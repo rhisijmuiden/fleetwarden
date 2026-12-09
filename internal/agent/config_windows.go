@@ -525,6 +525,10 @@ func (s *regValueStore) Delete(name string) error {
 		return err
 	}
 	defer k.Close()
+	if def, ok := RegistryRestoreValue(name); ok {
+		// A driver's start type is put back, never removed.
+		return k.SetDWordValue(value, def)
+	}
 	if err := k.DeleteValue(value); err != nil && !errors.Is(err, registry.ErrNotExist) {
 		return err
 	}

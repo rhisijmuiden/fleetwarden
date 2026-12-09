@@ -1,0 +1,125 @@
+import type { ReactNode } from "react";
+import type { TFunction } from "i18next";
+import { BatteryCharging, Globe, HardDrive, LayoutTemplate, Monitor, Printer, ShieldCheck, ShieldUser, Usb, Wand2, type LucideIcon } from "lucide-react";
+import type {
+  AccessLevels,
+  AdminSettings,
+  BrowserSettings,
+  DeviceControlSettings,
+  DriveSettings,
+  Platform,
+  PolicyStepKey,
+  PowerSettings,
+  PrinterSettings,
+  SecurityBaselineSettings,
+  WorkstationStep,
+} from "../../api";
+import { AdminsForm, BrowserForm, DrivesForm, PowerForm, PrintersForm, defaultSettings } from "../configurations/forms";
+import { DeviceControlForm, SecurityBaselineForm, WorkstationForm, baselineKeys } from "./forms";
+
+// The wizard steps of Endpoint Management. Keys and modules match the
+// server's steps (internal/epm); the server says which modules are on.
+
+export type StepFormProps = { value: unknown; onChange: (v: unknown) => void; platform: Platform; levels: AccessLevels };
+
+export type StepDef = {
+  key: PolicyStepKey;
+  icon: LucideIcon;
+  defaults: (platform: Platform) => unknown;
+  Form: (p: StepFormProps) => ReactNode;
+  // summary lists what the step sets, in a few words each.
+  summary: (v: unknown, t: TFunction) => string[];
+};
+
+const dc = (v: unknown) => v as DeviceControlSettings;
+
+export const stepDefs: StepDef[] = [
+  {
+    key: "deviceControl",
+    icon: Usb,
+    defaults: () => ({ removableStorage: "block", disableAutorun: true }) satisfies DeviceControlSettings,
+    Form: ({ value, onChange, platform, levels }) => <DeviceControlForm value={dc(value)} onChange={onChange} platform={platform} levels={levels} />,
+    summary: (v, t) => {
+      const d = dc(v);
+      const out = (["removableStorage", "phones", "optical"] as const)
+        .filter((k) => d[k])
+        .map((k) => `${t(`endpoint.dc.kinds.${k}`)}: ${t(`endpoint.dc.levels.${d[k]}`)}`);
+      if (d.blockExecute) out.push(t("endpoint.dc.blockExecute"));
+      if (d.disableAutorun) out.push(t("endpoint.dc.autorun"));
+      return out;
+    },
+  },
+  {
+    key: "securityBaseline",
+    icon: ShieldCheck,
+    defaults: () =>
+      ({ defenderRealtime: true, puaProtection: true, cloudProtection: true, smartScreen: true, firewallOn: true, disableLlmnr: true, disableSmb1: true }) satisfies SecurityBaselineSettings,
+    Form: ({ value, onChange }) => <SecurityBaselineForm value={value as SecurityBaselineSettings} onChange={onChange} />,
+    summary: (v, t) => baselineKeys.filter((k) => (v as SecurityBaselineSettings)[k]).map((k) => t(`endpoint.sb.${k}`)),
+  },
+  {
+    key: "workstation",
+    icon: Monitor,
+    defaults: () =>
+      ({ wallpaper: "", wallpaperStyle: "fill", lockMinutes: 10, look: { theme: "light", taskbarAlign: "left", search: "icon", hideWidgets: true, disableCopilot: false, showExtensions: true, icons: { thisPc: true, recycleBin: true } } }) satisfies WorkstationStep,
+    Form: ({ value, onChange }) => <WorkstationForm value={value as WorkstationStep} onChange={onChange} />,
+    summary: (v, t) => {
+      const w = v as WorkstationStep;
+      const out: string[] = [];
+      if (w.wallpaper) out.push(t("endpoint.ws.sumWallpaper"));
+      if (w.lockMinutes) out.push(t("endpoint.ws.sumLock", { count: w.lockMinutes }));
+      if (w.look?.theme) out.push(t(`endpoint.ws.themes.${w.look.theme}`));
+      if (w.look?.taskbarAlign) out.push(t("endpoint.ws.sumTaskbar", { align: t(`endpoint.ws.align.${w.look.taskbarAlign}`).toLowerCase() }));
+      if (w.look?.hideWidgets) out.push(t("endpoint.ws.hideWidgets"));
+      if (w.look?.disableCopilot) out.push(t("endpoint.ws.disableCopilot"));
+      return out;
+    },
+  },
+  {
+    key: "power",
+    icon: BatteryCharging,
+    defaults: (p) => defaultSettings("power", p),
+    Form: ({ value, onChange }) => <PowerForm value={value as PowerSettings} onChange={onChange} />,
+    summary: (v, t) => (Object.keys(v as PowerSettings).length ? [t("endpoint.sum.settings", { count: Object.keys(v as PowerSettings).length })] : []),
+  },
+  {
+    key: "browser",
+    icon: Globe,
+    defaults: (p) => defaultSettings("browser", p),
+    Form: ({ value, onChange }) => <BrowserForm value={value as BrowserSettings} onChange={onChange} />,
+    summary: (v) => [(v as BrowserSettings).homepage || ""].filter(Boolean),
+  },
+  {
+    key: "drives",
+    icon: HardDrive,
+    defaults: (p) => defaultSettings("drives", p),
+    Form: ({ value, onChange }) => <DrivesForm value={value as DriveSettings} onChange={onChange} />,
+    summary: (v) => (v as DriveSettings).drives.map((d) => `${d.letter}: ${d.path}`),
+  },
+  {
+    key: "printers",
+    icon: Printer,
+    defaults: (p) => defaultSettings("printers", p),
+    Form: ({ value, onChange }) => <PrintersForm value={value as PrinterSettings} onChange={onChange} />,
+    summary: (v) => (v as PrinterSettings).printers.map((p) => p.name || p.path || p.address || "").filter(Boolean),
+  },
+  {
+    key: "admins",
+    icon: ShieldUser,
+    defaults: (p) => defaultSettings("admins", p),
+    Form: ({ value, onChange }) => <AdminsForm value={value as AdminSettings} onChange={onChange} />,
+    summary: (v) => (v as AdminSettings).members,
+  },
+];
+
+export const stepDef = (key: string) => stepDefs.find((s) => s.key === key);
+
+// Templates pick the steps a policy starts with.
+export type Template = { key: string; icon: LucideIcon; steps: PolicyStepKey[]; platforms: Platform[] };
+
+export const templates: Template[] = [
+  { key: "deviceControl", icon: Usb, steps: ["deviceControl"], platforms: ["windows", "linux"] },
+  { key: "workstation", icon: LayoutTemplate, steps: ["workstation", "deviceControl", "securityBaseline", "power"], platforms: ["windows"] },
+  { key: "security", icon: ShieldCheck, steps: ["securityBaseline", "deviceControl"], platforms: ["windows"] },
+  { key: "blank", icon: Wand2, steps: [], platforms: ["windows", "linux"] },
+];

@@ -46,6 +46,7 @@
     "distribution": "Distributieservers",
     "integrations": "Koppelingen",
     "mcp": "AI-assistenten (MCP)",
+    "endpointManagement": "Endpointbeheer",
     "osdeploy": "OS-installatie",
     "servers": "Servers"
   },
@@ -260,7 +261,7 @@
     "invalid_scan_interval": "Inventaris elke 15 minuten tot 7 dagen, updatescans elk uur tot 7 dagen.",
     "invalid_time_zone": "Onbekende tijdzone.",
     "invalid_approvals": "Een goedkeuringsregel is ongeldig (wachttijd 0 tot 365 dagen).",
-    "policy_exists": "Er bestaat al een patchbeleid met deze naam.",
+    "policy_exists": "Er bestaat al een policy, profiel of configuratie met deze naam.",
     "invalid_policy": "Dit patchbeleid bestaat niet.",
     "unknown_update": "Deze update ontbreekt niet op het apparaat. Scan opnieuw.",
     "nothing_to_install": "Er zijn geen goedgekeurde updates om te installeren. Selecteer updates of keur ze eerst goed.",
@@ -470,15 +471,24 @@
     "invalid_token_expiry": "De geldigheid mag maximaal 365 dagen zijn.",
     "unknown_client": "Deze assistent is niet (meer) geregistreerd. Verwijder de connector in de assistent en voeg hem opnieuw toe.",
     "mcp_oauth_disabled": "Aanmelden van assistenten via OAuth staat uit. Gebruik een persoonlijk token.",
+    "managed_by_policy": "Dit hoort bij een Endpoint Management-policy. Pas het aan via de policy.",
+    "no_steps": "Kies minstens één bouwsteen.",
+    "invalid_step": "Er klopt iets niet in deze stap",
+    "module_disabled": "De module van deze stap staat uit",
+    "invalid_device_access": "Dit toegangsniveau bestaat niet voor dit soort apparaat op dit platform.",
+    "invalid_theme": "Onbekend thema.",
+    "invalid_taskbar": "Onbekende taakbalkpositie.",
+    "invalid_search": "Onbekende instelling voor het zoekvak.",
+    "platform_cannot_change": "Het platform van een policy kan niet veranderen.",
     "totp_setup_required": "Stel eerst tweestapsverificatie in.",
     "totp_required": "Je beheerder verplicht tweestapsverificatie; je kunt het niet uitzetten.",
+    "updates_paused": "Updates staan op een noodstop. Hervat de updates eerst.",
+    "invalid_pin_version": "Vul een functieversie in, zoals 24H2.",
+    "invalid_days": "Kies tussen 1 en 35 dagen.",
     "not_a_server": "Dit apparaat is geen Windows Server.",
     "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
     "invalid_server_action": "Onbekende serveractie.",
-    "too_many_services": "Je kunt maximaal 50 services per server bewaken.",
-    "updates_paused": "Updates staan op een noodstop. Hervat de updates eerst.",
-    "invalid_pin_version": "Vul een functieversie in, zoals 24H2.",
-    "invalid_days": "Kies tussen 1 en 35 dagen."
+    "too_many_services": "Je kunt maximaal 50 services per server bewaken."
   },
   "login": {
     "title": "Inloggen",
@@ -2624,7 +2634,9 @@
       "desktop": "Bureaublad",
       "power": "Energie",
       "admins": "Lokale beheerders",
-      "firewall": "Firewall"
+      "firewall": "Firewall",
+      "devicecontrol": "Apparaatbeheer",
+      "workstation": "Uiterlijk bureaublad"
     },
     "typeHints": {
       "browser": "Startpagina, startknop, wachtwoordmanager en verplichte extensies voor Chrome, Edge en Firefox.",
@@ -2635,7 +2647,9 @@
       "desktop": "Achtergrond voor elke gebruiker en de pc vergrendelen na een tijd zonder invoer.",
       "power": "Wanneer het scherm uitgaat en de pc slaapt of in sluimerstand gaat, op netstroom en op de accu.",
       "admins": "Accounts en groepen die aan de lokale groep Administrators worden toegevoegd.",
-      "firewall": "Windows Firewall-regels die verkeer toestaan of blokkeren op poort, adres of programma."
+      "firewall": "Windows Firewall-regels die verkeer toestaan of blokkeren op poort, adres of programma.",
+      "devicecontrol": "USB-opslag, telefoons en cd/dvd: toegestaan, alleen-lezen, geblokkeerd of alleen met BitLocker. Gemaakt door Endpoint Management.",
+      "workstation": "Thema, taakbalk, zoeken, widgets en bureaubladiconen. Gemaakt door Endpoint Management."
     },
     "cols": {
       "name": "Configuratie",
@@ -4625,6 +4639,242 @@
       "kill_process": "Beëindigt een proces. Vraagt bevestiging met de hostnaam."
     }
   },
+  "endpoint": {
+    "title": "Endpointbeheer",
+    "subtitle": "Policies die je met een wizard bouwt: apparaatbeheer, een standaardwerkplek en een beveiligingsbasis. FleetWarden zet elke policy om in configuraties en houdt die op elk apparaat in stand.",
+    "new": "Nieuwe policy",
+    "search": "Policies zoeken",
+    "disabled": "Uit",
+    "noGroups": "Geen groepen",
+    "noGroupsHint": "Zonder groepen bereikt de policy nog geen apparaten.",
+    "noDevices": "Geen apparaten in de groepen",
+    "compliantOf": "{{compliant}} van {{devices}} in orde",
+    "appliedOf": "{{applied}} van {{total}} instellingen toegepast",
+    "stepsHidden": "{{count}} configuraties",
+    "emptyTitle": "Bouw je eerste policy",
+    "emptyText": "Kies een startpunt. De wizard loopt elke instelling met je door en laat zien wat hij maakt voordat er iets naar een apparaat gaat.",
+    "stats": {
+      "policies": "Policies",
+      "targets": "Doelapparaten",
+      "compliant": "In orde",
+      "failed": "Met fouten",
+      "repaired": "Hersteld",
+      "assignments": "Apparaattoewijzingen"
+    },
+    "cols": {
+      "name": "Policy",
+      "steps": "Bouwstenen",
+      "groups": "Groepen",
+      "compliance": "Naleving",
+      "changed": "Gewijzigd",
+      "device": "Apparaat",
+      "state": "Status",
+      "reported": "Laatste melding"
+    },
+    "states": {
+      "compliant": "In orde",
+      "failed": "Mislukt",
+      "pending": "Wacht",
+      "disabled": "Uit"
+    },
+    "applyNow": "Nu toepassen",
+    "applySent": "Verstuurd naar {{count}} apparaten.",
+    "editWizard": "Wijzigen in wizard",
+    "contents": "Wat deze policy doet",
+    "devices": "Apparaten",
+    "madeOf": "Bestaat uit {{count}} configuraties in een eigen profiel.",
+    "openProfile": "Profiel openen",
+    "openPolicy": "Policy openen",
+    "policyBadge": "Policy",
+    "managedConfig": "Deze configuratie hoort bij een Endpoint Management-policy. Pas haar aan via de policy.",
+    "managedProfile": "Dit profiel hoort bij een Endpoint Management-policy en verandert mee.",
+    "repairedTitle": "Op {{count}} apparaten zijn instellingen buiten FleetWarden om gewijzigd",
+    "deleteTitle": "Policy verwijderen",
+    "deleteText": "\"{{name}}\" verwijderen? De configuraties en het profiel gaan mee, en apparaten halen de instellingen weg bij hun volgende controle.",
+    "modules": {
+      "endpoint-management": "Endpointbeheer",
+      "security": "Beveiliging",
+      "browsers": "Browserbeheer",
+      "software": "Software"
+    },
+    "templates": {
+      "deviceControl": {
+        "title": "Apparaatbeheer",
+        "text": "USB-sticks, telefoons en cd/dvd blokkeren of beperken. Muis en toetsenbord blijven werken."
+      },
+      "workstation": {
+        "title": "Standaardwerkplek",
+        "text": "Hoe elke werkplek eruitziet en werkt: bureaublad, taakbalk, USB, beveiliging en energie. Voeg naar wens browser, schijven en printers toe."
+      },
+      "security": {
+        "title": "Beveiligingsbasis",
+        "text": "Defender, SmartScreen, firewall en oude protocollen uit, plus USB-beheer."
+      },
+      "blank": {
+        "title": "Leeg beginnen",
+        "text": "Kies de bouwstenen zelf."
+      }
+    },
+    "steps": {
+      "deviceControl": {
+        "title": "Apparaatbeheer",
+        "text": "Wat gebruikers met USB-opslag, telefoons en cd/dvd mogen."
+      },
+      "securityBaseline": {
+        "title": "Beveiligingsbasis",
+        "text": "Windows-beveiliging als policy, zodat gebruikers die niet uit kunnen zetten."
+      },
+      "workstation": {
+        "title": "Bureaublad en taakbalk",
+        "text": "Achtergrond, schermvergrendeling, thema, taakbalk en bureaubladiconen."
+      },
+      "power": {
+        "title": "Energie",
+        "text": "Wanneer scherm, slaapstand en sluimerstand ingaan."
+      },
+      "browser": {
+        "title": "Browser",
+        "text": "Startpagina, startknop, wachtwoordbeheer en extensies."
+      },
+      "drives": {
+        "title": "Netwerkschijven",
+        "text": "Schijfletters die elke gebruiker bij het aanmelden krijgt."
+      },
+      "printers": {
+        "title": "Printers",
+        "text": "Gedeelde en netwerkprinters, met een standaardprinter."
+      },
+      "admins": {
+        "title": "Lokale beheerders",
+        "text": "Accounts en groepen in de lokale groep Administrators."
+      }
+    },
+    "wizard": {
+      "title": "Nieuwe policy",
+      "editTitle": "{{name}} wijzigen",
+      "subtitle": "Beantwoord een paar vragen; FleetWarden doet de rest.",
+      "progress": "Stappen van de wizard",
+      "start": "Start",
+      "startHint": "Kies het platform en een startpunt.",
+      "blocks": "Bouwstenen",
+      "blocksHint": "Kies wat deze policy regelt. Bouwstenen van modules die uit staan kun je niet kiezen.",
+      "assign": "Naam en groepen",
+      "assignHint": "Geef de policy een naam en kies de apparaatgroepen waarvoor hij geldt.",
+      "review": "Controleren",
+      "reviewHint": "Controleer de samenvatting. Na opslaan gaat de policy binnen een minuut naar de apparaten.",
+      "template": "Startpunt",
+      "platformLabel": "Platform",
+      "platformHint": {
+        "windows": "Windows 10 en 11 werkplekken en servers",
+        "linux": "Debian, Ubuntu en andere Linux-systemen"
+      },
+      "moduleOff": "Module {{module}} staat uit",
+      "noSteps": "Geen bouwstenen beschikbaar.",
+      "name": "Naam",
+      "description": "Omschrijving (optioneel)",
+      "enabled": "Policy staat aan",
+      "enabledHint": "Uit bewaart de policy maar haalt de instellingen van de apparaten.",
+      "groups": "Apparaatgroepen",
+      "willCreate": "FleetWarden maakt deze configuraties",
+      "nothingYet": "Nog niets ingesteld",
+      "back": "Terug",
+      "next": "Volgende",
+      "create": "Policy aanmaken",
+      "saveChanges": "Wijzigingen opslaan"
+    },
+    "dc": {
+      "inputSafe": "Muizen, toetsenborden, headsets, webcams en dockingstations worden nooit geblokkeerd: alleen opslag wordt beperkt.",
+      "kinds": {
+        "removableStorage": "USB-sticks en externe schijven",
+        "phones": "Telefoons, tablets en camera's",
+        "optical": "Cd, dvd en Blu-ray"
+      },
+      "kindHints": {
+        "removableStorage": "Ook geheugenkaarten in USB-kaartlezers.",
+        "phones": "Apparaten die als draagbaar apparaat verbinden (MTP/PTP). Opladen blijft werken.",
+        "optical": "Interne en externe stations."
+      },
+      "levels": {
+        "none": "Toegestaan",
+        "readonly": "Alleen-lezen",
+        "block": "Geblokkeerd",
+        "encrypted": "Alleen BitLocker"
+      },
+      "encryptedHint": "Gebruikers kunnen elke USB-stick lezen, maar alleen schrijven naar sticks met BitLocker To Go. Ze kunnen een stick zelf versleutelen via Verkenner (rechtsklik, BitLocker inschakelen).",
+      "blockHintWin": "Ook het USB-opslagstuurprogramma gaat uit. Een stick die al in de pc zit blijft werken tot hij eruit gaat of de pc herstart.",
+      "blockHintLinux": "De kernelmodules usb-storage, uas en (voor cd/dvd) sr_mod worden uitgeschakeld. Een apparaat in gebruik blijft werken tot het eruit gaat of het systeem herstart.",
+      "blockExecute": "Programma's op USB-opslag blokkeren",
+      "blockExecuteHint": "Programma's op verwisselbare schijven kunnen niet starten.",
+      "autorun": "Automatisch afspelen uit",
+      "autorunHint": "Er start niets vanzelf als een schijf of stick erin gaat."
+    },
+    "sb": {
+      "defenderRealtime": "Realtimebeveiliging van Defender altijd aan",
+      "defenderRealtimeHint": "Gebruikers en malware kunnen haar niet uitzetten.",
+      "puaProtection": "Mogelijk ongewenste apps blokkeren",
+      "puaProtectionHint": "Adware, bundelsoftware en cryptominers.",
+      "cloudProtection": "Cloudbeveiliging",
+      "cloudProtectionHint": "Nieuwe dreigingen sneller herkend; veilige voorbeelden worden automatisch verstuurd.",
+      "smartScreen": "SmartScreen voor apps en bestanden",
+      "smartScreenHint": "Waarschuwt voordat onbekende downloads starten.",
+      "firewallOn": "Firewall aan op elk netwerk",
+      "firewallOnHint": "Domein-, privé- en openbaar profiel.",
+      "disableLlmnr": "LLMNR uitzetten",
+      "disableLlmnrHint": "Een oude naamopzoeking die aanvallers misbruiken om wachtwoorden te stelen.",
+      "disableSmb1": "SMBv1-delen uitzetten",
+      "disableSmb1Hint": "Het protocol dat WannaCry gebruikte. Werkt na een herstart.",
+      "hint": "BitLocker voor de systeemschijf komt als eigen bouwsteen."
+    },
+    "ws": {
+      "wallpaperTitle": "Achtergrond en schermvergrendeling",
+      "lookTitle": "Uiterlijk en taakbalk",
+      "iconsTitle": "Bureaubladiconen",
+      "theme": "Thema",
+      "taskbar": "Taakbalk",
+      "search": "Zoeken op de taakbalk",
+      "themes": {
+        "none": "Keuze gebruiker",
+        "light": "Licht",
+        "dark": "Donker"
+      },
+      "align": {
+        "none": "Keuze gebruiker",
+        "left": "Links",
+        "center": "Midden"
+      },
+      "searchModes": {
+        "none": "Keuze gebruiker",
+        "hidden": "Verborgen",
+        "icon": "Pictogram",
+        "box": "Zoekvak"
+      },
+      "tri": {
+        "none": "Keuze gebruiker",
+        "show": "Tonen",
+        "hide": "Verbergen"
+      },
+      "hideWidgets": "Widgets verbergen",
+      "disableCopilot": "Copilot uitzetten",
+      "disableCopilotHint": "Verwijdert ook de Copilot-app waar Windows dat toestaat.",
+      "hideTaskView": "Knop Taakweergave verbergen",
+      "showExtensions": "Bestandsextensies tonen",
+      "icons": {
+        "thisPc": "Deze pc",
+        "recycleBin": "Prullenbak",
+        "userFiles": "Bestanden van gebruiker",
+        "network": "Netwerk",
+        "controlPanel": "Configuratiescherm"
+      },
+      "previewCaption": "Voorbeeld van het bureaublad",
+      "hint": "Thema, taakbalk en iconen worden teruggezet als een gebruiker ze wijzigt. Taakbalkwijzigingen zie je bij de volgende aanmelding.",
+      "sumWallpaper": "Bedrijfsachtergrond",
+      "sumLock": "Vergrendelen na {{count}} min",
+      "sumTaskbar": "Taakbalk {{align}}"
+    },
+    "sum": {
+      "settings": "{{count}} instellingen"
+    }
+  },
   "totpAdvice": {
     "title": "Tweestapsverificatie staat uit",
     "firstLogin": "We raden sterk aan om het nu aan te zetten. Met alleen een wachtwoord heeft iedereen die het raadt of steelt de controle over alle beheerde apparaten.",
@@ -4716,7 +4966,7 @@
       "selfservice": "Softwarecatalogus en hulpvragen vanuit de tray-app, servicedesktickets.",
       "mcp": "Laat Claude en andere AI-assistenten apparaten opzoeken en beheren.",
       "macos": "Agent en beheer voor Macs.",
-      "windows-server": "Rollen en onderdelen, openstaande herstarts en bewaakte services van elke Windows Server."
+      "windows-server": "Serverrollen, -onderdelen en serverbeleid."
     },
     "effects": {
       "windows-update": "Windows-apparaten krijgen Windows Update weer in eigen hand; FleetWarden scant en installeert niet meer. Linux-updates lopen door als die module aan staat.",
@@ -4736,7 +4986,7 @@
       "selfservice": "De tray-app biedt geen catalogus of hulpvragen meer; ticketsynchronisatie stopt.",
       "mcp": "AI-assistenten verliezen direct hun toegang; tokens blijven bewaard.",
       "macos": "Macs worden niet meer beheerd.",
-      "windows-server": "De pagina Servers en het tabblad Server verdwijnen en agents bewaken geen services meer. Rapporten en instellingen blijven bewaard."
+      "windows-server": "Serverbeheer stopt."
     }
   },
   "osd": {
@@ -5513,6 +5763,30 @@
         }
       }
     },
+    "endpoint": {
+      "label": "Endpoint",
+      "title": "Endpointbeheer",
+      "tagline": "Policysets bouwen met een wizard",
+      "intro": "Bouw policies uit bouwstenen: USB- en apparaatbeheer, BitLocker, een beveiligingsbasis, het uiterlijk van de standaardwerkplek, energie, browser, schijven en printers. Bouwstenen van modules die uit staan worden niet aangeboden. FleetWarden maakt van een policy configuraties die agents afdwingen en herstellen.",
+      "steps": {
+        "create": {
+          "title": "Start de wizard",
+          "text": "Kies een sjabloon zoals Standaardwerkplek, of begin leeg, en beantwoord de vragen per bouwsteen.",
+          "action": "Nieuwe policy"
+        },
+        "assign": {
+          "title": "Kies de groepen",
+          "text": "In de wizard kies je de apparaatgroepen. Apparaten die in een groep komen krijgen de policy automatisch.",
+          "action": "Groepen openen"
+        },
+        "follow": {
+          "title": "Controleer de naleving",
+          "text": "Zie per policy en per apparaat waar hij is toegepast, mislukt of hersteld.",
+          "action": "Policies openen"
+        }
+      },
+      "policies": "Policies"
+    },
     "servers": {
       "label": "Servers",
       "title": "Windows Server",
@@ -5540,6 +5814,120 @@
           "action": "Meldingsregels"
         }
       }
+    }
+  },
+  "wu": {
+    "pause": {
+      "button": "Noodstop",
+      "title": "Alle update-installaties stoppen",
+      "text": "Gebruik dit als een update problemen geeft. Er gaat niets verloren: goedkeuringen, beleid en scans blijven zoals ze zijn.",
+      "effects": {
+        "jobs": "Er starten geen nieuwe updatetaken, niet in het onderhoudsvenster en niet met de hand. Taken die wachten installeren niet.",
+        "windows": "De eigen updates van Windows worden ook gepauzeerd, ook op apparaten die FleetWarden niet overneemt.",
+        "scans": "Scans gaan door, zodat je blijft zien wat er ontbreekt."
+      },
+      "days": "Pauzeren voor",
+      "dayOption_one": "{{count}} dag",
+      "dayOption_other": "{{count}} dagen",
+      "reason": "Reden",
+      "reasonHint": "Zichtbaar voor andere beheerders, bijvoorbeeld het KB-nummer dat problemen geeft.",
+      "confirm_one": "Stoppen voor {{count}} dag",
+      "confirm_other": "Stoppen voor {{count}} dagen",
+      "activeTitle": "Noodstop: er worden geen updates geïnstalleerd tot {{date}}",
+      "activeText": "Gestart door {{by}} op {{at}}.",
+      "resume": "Updates hervatten"
+    },
+    "devices": {
+      "search": "Apparaten zoeken",
+      "allPlatforms": "Alle platforms",
+      "filter": {
+        "all": "Alle",
+        "missing": "Ontbrekende updates",
+        "upToDate": "Bijgewerkt",
+        "conflict": "Conflicten"
+      },
+      "empty": "Geen apparaten gevonden.",
+      "device": "Apparaat",
+      "build": "Versie en build",
+      "source": "Bron",
+      "missing": "Ontbreekt",
+      "status": "Status",
+      "lastScan": "Laatste scan",
+      "noPolicy": "geen patchbeleid",
+      "critical": "Kritiek",
+      "securityCount": "Beveiliging en cumulatief",
+      "other": "Overig",
+      "state": {
+        "running": "Taak bezig",
+        "scanError": "Scan mislukt",
+        "notScanned": "Nog niet gescand",
+        "reboot": "Herstart nodig",
+        "missing": "Updates ontbreken",
+        "upToDate": "Bijgewerkt"
+      },
+      "policyLine": "Patchbeleid: {{name}}",
+      "noPolicyLine": "Geen patchbeleid: updates worden getoond maar niet automatisch geïnstalleerd.",
+      "scanNow": "Nu scannen",
+      "none": "Er ontbreekt niets.",
+      "notScannedYet": "Dit apparaat is nog niet gescand.",
+      "kb": {
+        "approved": "Goedgekeurd",
+        "scheduled": "Goedgekeurd vanaf {{date}}",
+        "waiting": "Wacht op goedkeuring",
+        "declined": "Afgewezen"
+      }
+    },
+    "source": {
+      "windows-update": "Windows Update",
+      "microsoft-update": "Microsoft Update",
+      "wsus": "WSUS",
+      "apt": "apt",
+      "fake": "Test"
+    },
+    "conflict": {
+      "wsus": {
+        "label": "WSUS",
+        "text": "Er is een WSUS-server ingesteld via Groepsbeleid. Windows vraagt updates aan WSUS, niet aan Microsoft."
+      },
+      "intune": {
+        "label": "Intune",
+        "text": "Intune (MDM) stelt Windows Update-beleid in op dit apparaat."
+      },
+      "deferral": {
+        "label": "Uitstel",
+        "text": "Windows Update for Business-beleid stelt updates uit of pauzeert ze."
+      },
+      "gpo-auto": {
+        "label": "Groepsbeleid",
+        "text": "Groepsbeleid stelt automatische installatie in, waardoor updates buiten FleetWarden om kunnen worden geïnstalleerd."
+      }
+    },
+    "settings": {
+      "scope": "Deze instellingen gelden voor Windows-apparaten in een groep met een patchbeleid. Of de eigen automatische installaties van Windows uit gaan, stel je per beleid in.",
+      "policiesLink": "Naar het beleid",
+      "takeoverTitle": "Overname",
+      "takeoverText": "Hoe ver FleetWarden Windows Update uit handen van Windows en de gebruiker neemt.",
+      "microsoftUpdate": "Ook andere Microsoft-producten bijwerken",
+      "microsoftUpdateHint": "Registreert Microsoft Update, zodat ook updates voor Office (MSI), .NET, Visual C++ en SQL Server-tools verschijnen en worden geïnstalleerd.",
+      "hide": "Windows Update verbergen voor gebruikers",
+      "hideHint": "Gebruikers kunnen in Instellingen niet meer zoeken naar updates, installeren of pauzeren. FleetWarden beslist.",
+      "pinTitle": "Windows-versie",
+      "pinText": "Houd apparaten op één functieversie. Nieuwere versies worden pas aangeboden als je hier de versie wijzigt; functie-updates hebben daarnaast goedkeuring in het beleid nodig.",
+      "pin": "Apparaten op één versie houden",
+      "pinHint": "Zet het beleid voor de doelversie op de apparaten.",
+      "product": "Product",
+      "version": "Versie",
+      "versionHint": "Bijvoorbeeld 24H2. Apparaten op een oudere versie kunnen bijwerken tot deze.",
+      "conflictsTitle": "Conflicten",
+      "conflictsText": "Wat FleetWarden doet als WSUS, Intune of uitstelbeleid ook Windows Update beheren.",
+      "conflicts": {
+        "report": "Melden",
+        "reportHint": "Toon het conflict op het tabblad Apparaten en laat de instellingen met rust.",
+        "override": "Overrulen",
+        "overrideHint": "Wijs Windows weer naar Microsoft en verwijder uitstelbeleid. Wordt teruggezet als je terugschakelt."
+      },
+      "intuneNote": "Intune-beleid kan niet vanaf het apparaat worden overruled; dat wordt altijd alleen gemeld.",
+      "saved": "Opgeslagen. Apparaten krijgen de instellingen binnen een minuut."
     }
   },
   "servers": {
@@ -5688,120 +6076,6 @@
         "recovered": "Draait weer",
         "missing": "Niet geïnstalleerd"
       }
-    }
-  },
-  "wu": {
-    "pause": {
-      "button": "Noodstop",
-      "title": "Alle update-installaties stoppen",
-      "text": "Gebruik dit als een update problemen geeft. Er gaat niets verloren: goedkeuringen, beleid en scans blijven zoals ze zijn.",
-      "effects": {
-        "jobs": "Er starten geen nieuwe updatetaken, niet in het onderhoudsvenster en niet met de hand. Taken die wachten installeren niet.",
-        "windows": "De eigen updates van Windows worden ook gepauzeerd, ook op apparaten die FleetWarden niet overneemt.",
-        "scans": "Scans gaan door, zodat je blijft zien wat er ontbreekt."
-      },
-      "days": "Pauzeren voor",
-      "dayOption_one": "{{count}} dag",
-      "dayOption_other": "{{count}} dagen",
-      "reason": "Reden",
-      "reasonHint": "Zichtbaar voor andere beheerders, bijvoorbeeld het KB-nummer dat problemen geeft.",
-      "confirm_one": "Stoppen voor {{count}} dag",
-      "confirm_other": "Stoppen voor {{count}} dagen",
-      "activeTitle": "Noodstop: er worden geen updates geïnstalleerd tot {{date}}",
-      "activeText": "Gestart door {{by}} op {{at}}.",
-      "resume": "Updates hervatten"
-    },
-    "devices": {
-      "search": "Apparaten zoeken",
-      "allPlatforms": "Alle platforms",
-      "filter": {
-        "all": "Alle",
-        "missing": "Ontbrekende updates",
-        "upToDate": "Bijgewerkt",
-        "conflict": "Conflicten"
-      },
-      "empty": "Geen apparaten gevonden.",
-      "device": "Apparaat",
-      "build": "Versie en build",
-      "source": "Bron",
-      "missing": "Ontbreekt",
-      "status": "Status",
-      "lastScan": "Laatste scan",
-      "noPolicy": "geen patchbeleid",
-      "critical": "Kritiek",
-      "securityCount": "Beveiliging en cumulatief",
-      "other": "Overig",
-      "state": {
-        "running": "Taak bezig",
-        "scanError": "Scan mislukt",
-        "notScanned": "Nog niet gescand",
-        "reboot": "Herstart nodig",
-        "missing": "Updates ontbreken",
-        "upToDate": "Bijgewerkt"
-      },
-      "policyLine": "Patchbeleid: {{name}}",
-      "noPolicyLine": "Geen patchbeleid: updates worden getoond maar niet automatisch geïnstalleerd.",
-      "scanNow": "Nu scannen",
-      "none": "Er ontbreekt niets.",
-      "notScannedYet": "Dit apparaat is nog niet gescand.",
-      "kb": {
-        "approved": "Goedgekeurd",
-        "scheduled": "Goedgekeurd vanaf {{date}}",
-        "waiting": "Wacht op goedkeuring",
-        "declined": "Afgewezen"
-      }
-    },
-    "source": {
-      "windows-update": "Windows Update",
-      "microsoft-update": "Microsoft Update",
-      "wsus": "WSUS",
-      "apt": "apt",
-      "fake": "Test"
-    },
-    "conflict": {
-      "wsus": {
-        "label": "WSUS",
-        "text": "Er is een WSUS-server ingesteld via Groepsbeleid. Windows vraagt updates aan WSUS, niet aan Microsoft."
-      },
-      "intune": {
-        "label": "Intune",
-        "text": "Intune (MDM) stelt Windows Update-beleid in op dit apparaat."
-      },
-      "deferral": {
-        "label": "Uitstel",
-        "text": "Windows Update for Business-beleid stelt updates uit of pauzeert ze."
-      },
-      "gpo-auto": {
-        "label": "Groepsbeleid",
-        "text": "Groepsbeleid stelt automatische installatie in, waardoor updates buiten FleetWarden om kunnen worden geïnstalleerd."
-      }
-    },
-    "settings": {
-      "scope": "Deze instellingen gelden voor Windows-apparaten in een groep met een patchbeleid. Of de eigen automatische installaties van Windows uit gaan, stel je per beleid in.",
-      "policiesLink": "Naar het beleid",
-      "takeoverTitle": "Overname",
-      "takeoverText": "Hoe ver FleetWarden Windows Update uit handen van Windows en de gebruiker neemt.",
-      "microsoftUpdate": "Ook andere Microsoft-producten bijwerken",
-      "microsoftUpdateHint": "Registreert Microsoft Update, zodat ook updates voor Office (MSI), .NET, Visual C++ en SQL Server-tools verschijnen en worden geïnstalleerd.",
-      "hide": "Windows Update verbergen voor gebruikers",
-      "hideHint": "Gebruikers kunnen in Instellingen niet meer zoeken naar updates, installeren of pauzeren. FleetWarden beslist.",
-      "pinTitle": "Windows-versie",
-      "pinText": "Houd apparaten op één functieversie. Nieuwere versies worden pas aangeboden als je hier de versie wijzigt; functie-updates hebben daarnaast goedkeuring in het beleid nodig.",
-      "pin": "Apparaten op één versie houden",
-      "pinHint": "Zet het beleid voor de doelversie op de apparaten.",
-      "product": "Product",
-      "version": "Versie",
-      "versionHint": "Bijvoorbeeld 24H2. Apparaten op een oudere versie kunnen bijwerken tot deze.",
-      "conflictsTitle": "Conflicten",
-      "conflictsText": "Wat FleetWarden doet als WSUS, Intune of uitstelbeleid ook Windows Update beheren.",
-      "conflicts": {
-        "report": "Melden",
-        "reportHint": "Toon het conflict op het tabblad Apparaten en laat de instellingen met rust.",
-        "override": "Overrulen",
-        "overrideHint": "Wijs Windows weer naar Microsoft en verwijder uitstelbeleid. Wordt teruggezet als je terugschakelt."
-      },
-      "intuneNote": "Intune-beleid kan niet vanaf het apparaat worden overruled; dat wordt altijd alleen gemeld.",
-      "saved": "Opgeslagen. Apparaten krijgen de instellingen binnen een minuut."
     }
   }
 }

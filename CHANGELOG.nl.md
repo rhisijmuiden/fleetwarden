@@ -7,6 +7,17 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Endpointbeheer (Beheer > Endpointbeheer): bouw policies met een wizard uit
+  bouwstenen: apparaatbeheer (USB-opslag, telefoons en cd/dvd toegestaan,
+  alleen-lezen, geblokkeerd of alleen met BitLocker To Go; muis en toetsenbord
+  worden nooit geraakt; Windows en Linux), een beveiligingsbasis (Defender,
+  SmartScreen, firewall, LLMNR en SMBv1 uit), bureaublad en taakbalk
+  (achtergrond, vergrendeling, thema, taakbalk, zoeken, Widgets, Copilot,
+  bureaubladiconen, met live voorbeeld), energie, browser, netwerkschijven,
+  printers en lokale beheerders. Bouwstenen van modules die uit staan worden
+  niet aangeboden. Een policy wordt configuraties en een profiel die agents
+  afdwingen en herstellen; het overzicht toont de naleving per policy en
+  apparaat. Zie docs/endpoint-management.nl.md.
 - Module Windows Server: een pagina Servers en een tabblad Server voor elke
   Windows Server met rollen en onderdelen, een openstaande herstart en
   bewaakte services. Rollen en onderdelen installeren of verwijderen vanuit de

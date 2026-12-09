@@ -56,6 +56,8 @@ import {
   Configurations,
 } from "./pages/configurations/Configurations";
 import { ConfigProfiles, ProfileEditor } from "./pages/configurations/Profiles";
+import { EndpointPolicies, EndpointPolicyDetail } from "./pages/endpoint/Policies";
+import { PolicyWizard } from "./pages/endpoint/PolicyWizard";
 import { PowerPage } from "./pages/power/Power";
 import { SelfService } from "./pages/selfservice/SelfService";
 import { OSDeploy } from "./pages/osdeploy/OSDeploy";
@@ -117,6 +119,30 @@ const adminPages: {
     path: "/deployments/:id",
     perm: "devices.view",
     element: <DeploymentDetail />, module: "software"
+  },
+  {
+    path: "/endpoint-management",
+    perm: "devices.view",
+    element: <EndpointPolicies />,
+    module: "endpoint-management",
+  },
+  {
+    path: "/endpoint-management/new",
+    perm: "config.manage",
+    element: <PolicyWizard key="new" />,
+    module: "endpoint-management",
+  },
+  {
+    path: "/endpoint-management/:id",
+    perm: "devices.view",
+    element: <EndpointPolicyDetail />,
+    module: "endpoint-management",
+  },
+  {
+    path: "/endpoint-management/:id/edit",
+    perm: "config.manage",
+    element: <PolicyWizard key="edit" />,
+    module: "endpoint-management",
   },
   {
     path: "/configurations",

@@ -20,6 +20,8 @@ type ConfigProfile struct {
 	UpdatedBy   string    `json:"updatedBy"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
+	// PolicyID is the Endpoint Management policy the profile belongs to.
+	PolicyID *int64 `json:"policyId"`
 	// Devices in its groups, within the caller's scope.
 	Devices int `json:"devices"`
 }
@@ -27,12 +29,12 @@ type ConfigProfile struct {
 const profileCols = `p.id, p.name, p.description, p.enabled, p.group_ids,
 	COALESCE((SELECT array_agg(pi.configuration_id ORDER BY pi.configuration_id) FROM configuration_profile_items pi WHERE pi.profile_id = p.id), '{}'),
 	p.created_by, p.updated_by, p.created_at, p.updated_at,
-	(SELECT count(*) FROM devices d WHERE d.group_id = ANY(p.group_ids) AND ($1 OR d.group_id = ANY($2)))::int`
+	(SELECT count(*) FROM devices d WHERE d.group_id = ANY(p.group_ids) AND ($1 OR d.group_id = ANY($2)))::int, p.policy_id`
 
 func scanProfile(row pgx.Row) (ConfigProfile, error) {
 	var p ConfigProfile
 	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.Enabled, &p.GroupIDs, &p.ConfigIDs, &p.CreatedBy, &p.UpdatedBy,
-		&p.CreatedAt, &p.UpdatedAt, &p.Devices)
+		&p.CreatedAt, &p.UpdatedAt, &p.Devices, &p.PolicyID)
 	p.GroupIDs, p.ConfigIDs = groupIDs(p.GroupIDs), groupIDs(p.ConfigIDs)
 	return p, mapErr(err)
 }

@@ -1,0 +1,108 @@
+# Endpointbeheer
+
+Engelse versie: [endpoint-management.md](endpoint-management.md).
+
+Endpointbeheer bouwt **policies** met een wizard. Een policy beantwoordt per
+bouwsteen (apparaatbeheer, een standaardwerkplek, een beveiligingsbasis, ...)
+een paar vragen, en FleetWarden zet de antwoorden om in gewone
+[configuraties](configurations.nl.md) plus één configuratieprofiel die bij de
+policy horen. Agents passen ze toe zoals elke andere configuratie: ze
+controleren ze elke 30 minuten, zetten terug wat gewijzigd is en melden de
+status.
+
+Menu: **Beheer > Endpointbeheer**. Bekijken vraagt `devices.view`, policies
+maken en wijzigen `config.manage` (beheerders).
+
+## De wizard
+
+1. **Start**: Windows of Linux, en een startpunt: *Apparaatbeheer*,
+   *Standaardwerkplek*, *Beveiligingsbasis* of *Leeg beginnen*.
+2. **Bouwstenen**: wat de policy regelt. Een bouwsteen waarvan de module uit
+   staat kun je niet kiezen (de beveiligingsbasis vraagt bijvoorbeeld de module
+   Beveiliging).
+3. Eén pagina per bouwsteen. *Volgende* laat de server de pagina eerst
+   controleren.
+4. **Naam en groepen**: de apparaatgroepen waarvoor de policy geldt.
+5. **Controleren**: een samenvatting en de configuraties die FleetWarden maakt.
+
+Een policy wijzigen opent dezelfde wizard. Het platform kan niet veranderen.
+
+## Bouwstenen
+
+| Bouwsteen | Module | Platforms | Maakt |
+| --- | --- | --- | --- |
+| Apparaatbeheer | Endpointbeheer | Windows, Linux | `devicecontrol` |
+| Beveiligingsbasis | Beveiliging | Windows | `registry` |
+| Bureaublad en taakbalk | Endpointbeheer | Windows | `desktop`, `workstation` |
+| Energie | Endpointbeheer | Windows | `power` |
+| Browser | Browserbeheer | Windows, Linux | `browser` |
+| Netwerkschijven | Endpointbeheer | Windows | `drives` |
+| Printers | Endpointbeheer | Windows | `printers` |
+| Lokale beheerders | Endpointbeheer | Windows | `admins` |
+
+### Apparaatbeheer
+
+Per soort apparaat: toegestaan, alleen-lezen, geblokkeerd, of (USB-opslag op
+Windows) **alleen BitLocker**. Alleen opslag wordt geraakt: muizen,
+toetsenborden, headsets, webcams en docks blijven altijd werken.
+
+Windows:
+
+- USB-sticks, externe schijven en kaartlezers: de policies *Toegang tot
+  verwisselbare opslag* (`HKLM\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices`,
+  klasse `{53f5630d-...}`). *Geblokkeerd* zet ook het starttype van de
+  stuurprogramma's `USBSTOR` en `UASPStor` op 4 (uitgeschakeld), zodat de
+  blokkade blijft staan ook als die policy niet werkt; als de policy weggaat
+  gaat het starttype terug naar 3, het wordt nooit verwijderd.
+- *Alleen BitLocker*: "Schrijftoegang weigeren tot verwisselbare stations die
+  niet door BitLocker zijn beveiligd" (`RDVDenyWriteAccess`). Gebruikers kunnen
+  elke stick lezen en een stick zelf versleutelen via Verkenner.
+- Telefoons en camera's (MTP/PTP, beide WPD-klassen) en cd/dvd.
+- Optioneel: programma's op verwisselbare opslag blokkeren (`Deny_Execute`)
+  en Automatisch afspelen uit (`NoDriveTypeAutoRun = 255`, `NoAutorun = 1`).
+
+Een apparaat dat al in de pc zit blijft werken tot het eruit gaat of de pc
+herstart.
+
+Linux: *Geblokkeerd* schrijft `/etc/modprobe.d/fleetwarden-devicecontrol.conf`
+(`usb_storage`, `uas`, en `sr_mod` voor cd/dvd) en haalt de modules weg als ze
+niet in gebruik zijn. *Alleen-lezen* voor USB-opslag is een udev-regel
+(`/etc/udev/rules.d/80-fleetwarden-devicecontrol.rules`) die nieuwe
+USB-blokapparaten alleen-lezen maakt voordat de desktop ze koppelt. Telefoons
+kun je op Linux niet beperken.
+
+### Beveiligingsbasis
+
+Windows-policies die gebruikers niet uit kunnen zetten: realtimebeveiliging
+van Defender, mogelijk ongewenste apps blokkeren, cloudbeveiliging,
+SmartScreen, de firewall op elk profiel, LLMNR uit en SMBv1-delen uit (na een
+herstart).
+
+### Bureaublad en taakbalk
+
+Achtergrond en schermvergrendeling (policies), en het uiterlijk van het
+bureaublad voor elke gebruiker: licht of donker thema, taakbalk links of in het
+midden, het zoekvak, Taakweergave, Widgets, Copilot, bestandsextensies en de
+bureaubladiconen (Deze pc, Prullenbak, bestanden van de gebruiker, Netwerk,
+Configuratiescherm). Thema, taakbalk en iconen zijn gebruikersvoorkeuren: de
+agent zet ze terug als een gebruiker ze wijzigt. Taakbalkwijzigingen zie je bij
+de volgende aanmelding. *Copilot uitzetten* zet ook
+`RemoveMicrosoftCopilotApp`, die de app verwijdert waar Windows dat toestaat.
+
+## Configuraties van een policy
+
+De configuraties van een policy heten `<policy> · <bouwsteen>` en zitten in
+een profiel met de naam en groepen van de policy. Ze en dat profiel kun je
+alleen via de policy wijzigen (de API antwoordt `409 managed_by_policy`), ze
+kunnen niet in andere profielen, en ze gaan weg met de policy. Blijft een
+bouwsteen staan, dan houdt de configuratie haar geschiedenis en krijgt ze
+alleen een nieuwe revisie als de instellingen veranderen.
+
+Stellen twee policies hetzelfde in voor een apparaat, dan gaat de policy met
+het lagere prioriteitsnummer eerst en wint de latere, net als bij configuraties.
+
+## API
+
+Zie de Engelse versie voor de tabel met endpoints onder
+`/api/v1/endpoint/...`. Fouten over één stap hebben de stap in `detail`, bijvoorbeeld
+`{"error": "invalid_wallpaper", "detail": "workstation"}`.

@@ -122,6 +122,12 @@ func configItem(c store.Configuration) (agentproto.ConfigItem, error) {
 	case agentproto.ConfigFirewall:
 		it.Firewall = &agentproto.FirewallSettings{}
 		err = json.Unmarshal(c.Settings, it.Firewall)
+	case agentproto.ConfigDeviceControl:
+		it.DeviceControl = &agentproto.DeviceControlSettings{}
+		err = json.Unmarshal(c.Settings, it.DeviceControl)
+	case agentproto.ConfigWorkstation:
+		it.Workstation = &agentproto.WorkstationSettings{}
+		err = json.Unmarshal(c.Settings, it.Workstation)
 	default:
 		err = errors.New("unknown configuration type")
 	}
@@ -261,6 +267,18 @@ func validateConfig(c *store.Configuration) string {
 			return "invalid_settings"
 		}
 		bad, v = validFirewall(&p), p
+	case agentproto.ConfigDeviceControl:
+		var p agentproto.DeviceControlSettings
+		if dec.Decode(&p) != nil {
+			return "invalid_settings"
+		}
+		bad, v = validDeviceControl(&p, c.Platform), p
+	case agentproto.ConfigWorkstation:
+		var p agentproto.WorkstationSettings
+		if dec.Decode(&p) != nil {
+			return "invalid_settings"
+		}
+		bad, v = validWorkstation(&p), p
 	}
 	if bad != "" {
 		return bad
@@ -706,8 +724,13 @@ func (s *Server) configFromReq(w http.ResponseWriter, r *http.Request, req confi
 		return false
 	}
 	for _, id := range c.ProfileIDs {
-		if _, err := s.st.ConfigProfileByID(r.Context(), id, store.Scope{All: true}); err != nil {
+		p, err := s.st.ConfigProfileByID(r.Context(), id, store.Scope{All: true})
+		if err != nil {
 			apiError(w, http.StatusBadRequest, "unknown_profile")
+			return false
+		}
+		if p.PolicyID != nil && (c.PolicyID == nil || *c.PolicyID != *p.PolicyID) {
+			apiError(w, http.StatusConflict, "managed_by_policy")
 			return false
 		}
 	}
@@ -784,9 +807,19 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, configView{Configuration: c, Devices: devs})
 }
 
+// policyManaged answers 409 for configurations and profiles that belong to
+// an Endpoint Management policy: they change through the policy only.
+func policyManaged(w http.ResponseWriter, policyID *int64) bool {
+	if policyID != nil {
+		apiError(w, http.StatusConflict, "managed_by_policy")
+		return true
+	}
+	return false
+}
+
 func (s *Server) handleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.loadConfig(w, r)
-	if !ok {
+	if !ok || policyManaged(w, c.PolicyID) {
 		return
 	}
 	var req configReq
@@ -821,7 +854,7 @@ func (s *Server) handleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteConfig(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.loadConfig(w, r)
-	if !ok {
+	if !ok || policyManaged(w, c.PolicyID) {
 		return
 	}
 	if err := s.st.DeleteConfiguration(r.Context(), c.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
