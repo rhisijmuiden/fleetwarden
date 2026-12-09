@@ -47,7 +47,8 @@
     "integrations": "Integrations",
     "mcp": "AI assistants (MCP)",
     "endpointManagement": "Endpoint management",
-    "osdeploy": "OS deployment"
+    "osdeploy": "OS deployment",
+    "servers": "Servers"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -484,6 +485,12 @@
     "updates_paused": "Updates are on an emergency stop. Resume updates first.",
     "invalid_pin_version": "Enter a feature version such as 24H2.",
     "invalid_days": "Choose between 1 and 35 days.",
+    "too_many_shortcuts": "At most 30 desktop shortcuts.",
+    "invalid_shortcut_name": "A shortcut name may not be empty or contain \\ / : * ? \" < > |.",
+    "invalid_shortcut_target": "A shortcut opens an http(s) address or a full path such as C:\\Program Files\\App\\app.exe or %ProgramFiles%\\App\\app.exe.",
+    "duplicate_shortcut": "Two shortcuts have the same name.",
+    "invalid_bitlocker_method": "Unknown encryption method.",
+    "bitlocker_needs_os": "Encrypting the other drives needs the system drive to be encrypted too.",
     "waiting_for_cache": "The approved updates are not in the server cache yet. They install once the files are ready.",
     "invalid_cache_ahead": "Choose between 0 and 72 hours.",
     "invalid_cache_size": "Choose at least 10 GB.",
@@ -506,7 +513,11 @@
     "invalid_template": "The template is incomplete or invalid.",
     "invalid_template_file": "This is not a FleetWarden template file.",
     "too_many_templates": "You have reached the maximum of 500 own templates.",
-    "builtin_template": "Built-in templates cannot be deleted."
+    "builtin_template": "Built-in templates cannot be deleted.",
+    "not_a_server": "This device is not a Windows Server.",
+    "invalid_features": "Pick between 1 and 50 roles or features.",
+    "invalid_server_action": "Unknown server action.",
+    "too_many_services": "You can watch up to 50 services per server."
   },
   "login": {
     "title": "Sign in",
@@ -1158,7 +1169,8 @@
       "drivers": "Drivers",
       "vulnerabilities": "Vulnerabilities",
       "manage": "Manage",
-      "security": "Security"
+      "security": "Security",
+      "server": "Server"
     },
     "system": "System",
     "osVersion": "Version",
@@ -2426,19 +2438,22 @@
         "threat": "Threat detected",
         "antivirus": "Antivirus off or out of date",
         "firewall": "Firewall off",
-        "encryption": "System drive not encrypted"
+        "encryption": "System drive not encrypted",
+        "service": "Watched service down"
       },
       "condition": {
         "threat": "Microsoft Defender reports an active threat",
         "antivirus": "No antivirus is on and up to date (Windows)",
         "firewall": "The firewall is off for one or more profiles",
-        "encryption": "Disk encryption is off, suspended or incomplete"
+        "encryption": "Disk encryption is off, suspended or incomplete",
+        "service": "A watched service on a server is stopped and could not be started"
       },
       "hint": {
         "threat": "Opens as soon as Defender reports a threat it has not removed.",
         "antivirus": "Linux devices without antivirus are left out.",
         "firewall": "Looks at every Windows network profile and the Linux firewall.",
-        "encryption": "Usually limited to workstations: laptops get lost, servers rarely."
+        "encryption": "Usually limited to workstations: laptops get lost, servers rarely.",
+        "service": "Set the services to watch on a server's Server tab. One alert per service."
       }
     }
   },
@@ -2796,7 +2811,8 @@
       "admins": "Local administrators",
       "firewall": "Firewall",
       "devicecontrol": "Device control",
-      "workstation": "Desktop look"
+      "workstation": "Desktop look",
+      "bitlocker": "BitLocker"
     },
     "typeHints": {
       "browser": "Start page, home button, password manager and forced extensions for Chrome, Edge and Firefox.",
@@ -2809,7 +2825,8 @@
       "admins": "Accounts and groups that are added to the local Administrators group.",
       "firewall": "Windows Firewall rules that allow or block traffic by port, address or program.",
       "devicecontrol": "USB storage, phones and CD/DVD: allowed, read-only, blocked or BitLocker only. Made by Endpoint Management.",
-      "workstation": "Theme, taskbar, search, widgets and desktop icons. Made by Endpoint Management."
+      "workstation": "Theme, taskbar, search, widgets and desktop icons. Made by Endpoint Management.",
+      "bitlocker": "Encrypt the system drive and other internal drives with BitLocker. Made by Endpoint Management."
     },
     "cols": {
       "name": "Configuration",
@@ -4869,7 +4886,7 @@
       },
       "security": {
         "title": "Security baseline",
-        "text": "Defender, SmartScreen, firewall and old protocols off, plus USB control."
+        "text": "Defender, SmartScreen, firewall and old protocols off, BitLocker and USB control."
       },
       "blank": {
         "title": "Start from scratch",
@@ -4908,6 +4925,10 @@
       "admins": {
         "title": "Local administrators",
         "text": "Accounts and groups in the local Administrators group."
+      },
+      "bitlocker": {
+        "title": "BitLocker",
+        "text": "Encrypt the system drive and the other internal drives; recovery keys are stored in FleetWarden."
       }
     },
     "wizard": {
@@ -5030,10 +5051,32 @@
       "hint": "Theme, taskbar and icons are put back when a user changes them. Taskbar changes show at the next sign-in.",
       "sumWallpaper": "Company wallpaper",
       "sumLock": "Lock after {{count}} min",
-      "sumTaskbar": "Taskbar {{align}}"
+      "sumTaskbar": "Taskbar {{align}}",
+      "shortcutsTitle": "Desktop shortcuts",
+      "shortcutsText": "Shortcuts on the desktop of every user: a web address or a program. Shortcuts that are taken out of the policy are removed again.",
+      "shortcutName": "Name",
+      "shortcutNamePlaceholder": "Intranet",
+      "shortcutTarget": "Web address or program",
+      "shortcutArgs": "Arguments (optional)",
+      "shortcutIcon": "Icon (optional)",
+      "shortcutIconPlaceholder": "Icon: C:\\path\\app.exe,0",
+      "shortcutAdd": "Add shortcut",
+      "sumShortcuts_one": "{{count}} desktop shortcut",
+      "sumShortcuts_other": "{{count}} desktop shortcuts"
     },
     "sum": {
       "settings": "{{count}} settings"
+    },
+    "bl": {
+      "encryptOs": "Encrypt the system drive",
+      "encryptOsHint": "With the TPM, so users notice nothing at start-up. PCs without a ready TPM report an error.",
+      "encryptFixed": "Encrypt the other internal drives",
+      "encryptFixedHint": "Data drives such as D: unlock automatically once Windows has started.",
+      "usedSpaceOnly": "Encrypt used space only",
+      "usedSpaceOnlyHint": "Much faster. Safe on new PCs; on used PCs deleted files stay readable on the free space until overwritten.",
+      "method": "Encryption",
+      "hint": "Every drive gets a recovery password. The agent sends it straight to FleetWarden; you find it under Security. Encryption runs in the background, users can keep working.",
+      "never": "FleetWarden never decrypts a drive. Removing this step stops enforcing it; drives stay encrypted."
     }
   },
   "totpAdvice": {
@@ -5947,6 +5990,34 @@
         }
       },
       "policies": "Policies"
+    },
+    "servers": {
+      "label": "Servers",
+      "title": "Windows Server",
+      "tagline": "Roles, restarts and services of your servers",
+      "intro": "Every Windows Server with its roles and features, a pending restart and the services you want running. The agent restarts watched services and you get an alert when one stays down.",
+      "steps": {
+        "find": {
+          "title": "Find your servers",
+          "text": "Devices that report Windows Server show up here after their first inventory.",
+          "action": "Servers"
+        },
+        "roles": {
+          "title": "Install roles and features",
+          "text": "Open a server, select roles or features on its Server tab and install or remove them.",
+          "action": "Servers"
+        },
+        "watch": {
+          "title": "Watch services",
+          "text": "Add the services that must keep running, such as DNS, NTDS or W3SVC. The agent starts them again when they stop.",
+          "action": "Services down"
+        },
+        "alerts": {
+          "title": "Get alerted",
+          "text": "The rule Watched service down mails you when a service stays down.",
+          "action": "Alert rules"
+        }
+      }
     }
   },
   "wu": {
@@ -6124,6 +6195,154 @@
         "error": "Sync error",
         "last": "Synced {{when}}",
         "never": "Not synced yet"
+      }
+    }
+  },
+  "servers": {
+    "title": "Servers",
+    "subtitle": "Roles, features, pending restarts and watched services of your Windows Servers.",
+    "all": "All servers",
+    "allHint": "Devices that report Windows Server as their operating system.",
+    "search": "Search server, domain or role",
+    "none": "No Windows Servers yet. They show up here after their first inventory.",
+    "noneMatch": "No servers match.",
+    "notReported": "not reported yet",
+    "noRoles": "no roles",
+    "no": "no",
+    "build": "build {{build}}",
+    "servicesDown_one": "{{count}} down",
+    "servicesDown_other": "{{count}} down",
+    "servicesOk_one": "{{count}} running",
+    "servicesOk_other": "all {{count}} running",
+    "tiles": {
+      "servers": "Servers",
+      "serversSub": "Windows Server",
+      "reboot": "Restart pending",
+      "rebootSub": "waiting for a restart",
+      "services": "Services down",
+      "servicesSub": "servers with a watched service down",
+      "unreported": "Not reported",
+      "unreportedSub": "no status yet"
+    },
+    "filters": {
+      "reboot": "Servers waiting for a restart",
+      "services": "Servers with a watched service down",
+      "unreported": "Servers without a status"
+    },
+    "col": {
+      "server": "Server",
+      "edition": "Edition",
+      "roles": "Roles",
+      "installed": "Installed",
+      "restart": "Restart",
+      "services": "Watched services",
+      "started": "Started",
+      "reported": "Status from"
+    },
+    "pending": {
+      "cbs": "a role, feature or update was installed",
+      "windows-update": "Windows Update",
+      "file-rename": "files are replaced at the next start",
+      "computer-rename": "the computer was renamed"
+    },
+    "device": {
+      "title": "Windows Server",
+      "collected": "Status from {{when}}",
+      "never": "No status yet",
+      "neverHint": "The agent sends the status of this server after its next inventory, or when you refresh.",
+      "refresh": "Refresh",
+      "refreshRequested": "Asked the server for its status.",
+      "restartPending": "Restart pending",
+      "noRestart": "Not needed",
+      "pendingBecause": "Windows waits for a restart: {{reasons}}.",
+      "partial": "Part of the status could not be read"
+    },
+    "features": {
+      "title": "Roles and features",
+      "subtitle": "What Server Manager shows, read with Get-WindowsFeature. Select to install or remove.",
+      "search": "Search roles and features",
+      "show": "Show",
+      "filter": {
+        "installed": "Installed",
+        "available": "Not installed",
+        "all": "Everything"
+      },
+      "none": "Nothing matches.",
+      "busy": "A change is running on this server. You can pick the next one when it is done.",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "installN_one": "Install {{count}}",
+      "installN_other": "Install {{count}}",
+      "removeN_one": "Remove {{count}}",
+      "removeN_other": "Remove {{count}}",
+      "types": {
+        "role": "Role",
+        "role-service": "Role service",
+        "feature": "Feature"
+      },
+      "states": {
+        "installed": "Installed",
+        "available": "Available",
+        "removed": "Removed from disk",
+        "install-pending": "Installs at restart",
+        "uninstall-pending": "Removed at restart"
+      }
+    },
+    "confirm": {
+      "installTitle": "Install on {{host}}",
+      "removeTitle": "Remove from {{host}}",
+      "tools": "Include management tools",
+      "toolsHint": "The consoles and PowerShell modules that belong to the role.",
+      "restart": "Restart when needed",
+      "restartHint": "Off: the server waits for you, and the Servers page shows it as restart pending.",
+      "removeWarning": "Removing a role stops what it serves. Roles and features that depend on it are removed too."
+    },
+    "actions": {
+      "title": "Changes",
+      "subtitle": "Roles and features installed or removed from FleetWarden.",
+      "none": "No changes yet.",
+      "install": "Install",
+      "remove": "Remove",
+      "restartNeeded": "Restart needed",
+      "bySystem": "OS deployment",
+      "started": "The change has started on the server.",
+      "queued": "The server is offline; the change starts when it connects.",
+      "states": {
+        "queued": "Waiting",
+        "running": "Running",
+        "completed": "Done",
+        "failed": "Failed"
+      }
+    },
+    "watch": {
+      "title": "Watched services",
+      "subtitle": "The agent checks these every minute and starts them again when they stop. A service that stays down opens an alert.",
+      "none": "No services watched yet.",
+      "service": "Service",
+      "state": "State",
+      "autoRestart": "Restart automatically",
+      "lastEvent": "Last event",
+      "remove": "Stop watching",
+      "add": "Watch",
+      "addPlaceholder": "Service name, e.g. DNS or W3SVC",
+      "addHint": "The service name, not the display name (sc query shows it).",
+      "restartFailedHint": "After three failed starts the agent waits until the service runs again.",
+      "states": {
+        "running": "Running",
+        "stopped": "Stopped",
+        "failed": "Failed",
+        "restart_failed": "Start failed",
+        "missing": "Not installed",
+        "starting": "Starting",
+        "stopping": "Stopping",
+        "paused": "Paused"
+      },
+      "events": {
+        "stopped": "Stopped",
+        "restarted": "Started again",
+        "restart_failed": "Start failed",
+        "recovered": "Running again",
+        "missing": "Not installed"
       }
     }
   }

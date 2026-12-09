@@ -40,6 +40,12 @@ func TestEndpointPolicies(t *testing.T) {
 		{"empty device control", map[string]any{"name": "x", "platform": "windows", "answers": map[string]any{"deviceControl": map[string]any{}}}, "invalid_step", "deviceControl"},
 		{"bad theme", map[string]any{"name": "x", "platform": "windows", "answers": map[string]any{"workstation": map[string]any{"look": map[string]any{"theme": "pink"}}}}, "invalid_theme", "workstation"},
 		{"bad wallpaper", map[string]any{"name": "x", "platform": "windows", "answers": map[string]any{"workstation": map[string]any{"wallpaper": "http://evil/x.jpg"}}}, "invalid_wallpaper", "workstation"},
+		{"bitlocker fixed only", map[string]any{"name": "x", "platform": "windows", "answers": map[string]any{"bitlocker": map[string]any{"encryptFixed": true}}}, "bitlocker_needs_os", "bitlocker"},
+		{"bitlocker method", map[string]any{"name": "x", "platform": "windows", "answers": map[string]any{"bitlocker": map[string]any{"encryptOs": true, "method": "rot13"}}}, "invalid_bitlocker_method", "bitlocker"},
+		{"shortcut name", map[string]any{"name": "x", "platform": "windows", "answers": map[string]any{"workstation": map[string]any{"look": map[string]any{"shortcuts": []any{map[string]any{"name": `a\b`, "target": "https://x.nl"}}}}}}, "invalid_shortcut_name", "workstation"},
+		{"shortcut target", map[string]any{"name": "x", "platform": "windows", "answers": map[string]any{"workstation": map[string]any{"look": map[string]any{"shortcuts": []any{map[string]any{"name": "App", "target": "notepad.exe"}}}}}}, "invalid_shortcut_target", "workstation"},
+		{"shortcut twice", map[string]any{"name": "x", "platform": "windows", "answers": map[string]any{"workstation": map[string]any{"look": map[string]any{"shortcuts": []any{
+			map[string]any{"name": "Intranet", "target": "https://intra.example"}, map[string]any{"name": "intranet", "target": `C:\x.exe`}}}}}}, "duplicate_shortcut", "workstation"},
 		{"unknown group", map[string]any{"name": "x", "platform": "linux", "groupIds": []int64{9999}, "answers": map[string]any{"deviceControl": map[string]any{"removableStorage": "block"}}}, "unknown_group", ""},
 	}
 	for _, b := range bad {
@@ -56,6 +62,16 @@ func TestEndpointPolicies(t *testing.T) {
 		"workstation":      map[string]any{"wallpaper": `\\fs01\brand\wall.jpg`, "lockMinutes": 10, "look": map[string]any{"theme": "dark", "taskbarAlign": "left", "icons": map[string]any{"thisPc": true}}},
 		"power":            map[string]any{"monitorAc": 15},
 	}}
+	// BitLocker and shortcuts compile too (checked here, left out of the
+	// policy below so its counts stay as they are).
+	extra := map[string]any{"name": "Encrypted", "platform": "windows", "answers": map[string]any{
+		"bitlocker":   map[string]any{"encryptOs": true, "encryptFixed": true, "usedSpaceOnly": true},
+		"workstation": map[string]any{"look": map[string]any{"shortcuts": []any{map[string]any{"name": "Intranet", "target": "https://intra.example"}, map[string]any{"name": "Notepad", "target": `%WINDIR%\notepad.exe`}}}},
+	}}
+	var epv struct{ Items []epPreviewItem }
+	if code := admin.do("POST", "/api/v1/endpoint/preview", extra, &epv); code != 200 || len(epv.Items) != 2 || epv.Items[0].Type != "bitlocker" || epv.Items[1].Type != "workstation" {
+		t.Fatalf("bitlocker preview: %d %+v", code, epv)
+	}
 	var pv struct{ Items []epPreviewItem }
 	if code := admin.do("POST", "/api/v1/endpoint/preview", win, &pv); code != 200 || len(pv.Items) != 5 || pv.Items[0].Name != "Standard workstation · Device control" ||
 		pv.Items[0].Type != "devicecontrol" || pv.Items[1].Type != "registry" || pv.Items[3].Name != "Standard workstation · Desktop look" {

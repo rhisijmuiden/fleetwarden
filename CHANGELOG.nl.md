@@ -26,6 +26,13 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   niet aangeboden. Een policy wordt configuraties en een profiel die agents
   afdwingen en herstellen; het overzicht toont de naleving per policy en
   apparaat. Zie docs/endpoint-management.nl.md.
+- Module Windows Server: een pagina Servers en een tabblad Server voor elke
+  Windows Server met rollen en onderdelen, een openstaande herstart en
+  bewaakte services. Rollen en onderdelen installeren of verwijderen vanuit de
+  webinterface (met beheerhulpprogramma's, herstart optioneel); de agent
+  bewaakt services elke minuut, start gestopte services opnieuw en de nieuwe
+  meldingsregel *Watched service down* meldt de services die eruit blijven
+  liggen. Zie docs/windows-server.nl.md.
 - Modulebalk bovenaan: een tab per module die aan staat, met een menu van de
   pagina's en een startpagina die het proces stap voor stap uitlegt met een
   link naar elke stap. Het menu links houdt dashboard, apparaten, groepen,
@@ -75,6 +82,11 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   WinPE-drivers gaan in het medium, Windows-drivers worden op fabrikant en
   model gekoppeld. De agent wordt tijdens Setup met een eenmalig token
   geïnstalleerd en meldt zich in de juiste groep.
+- Endpointbeheer: bouwsteen BitLocker (module Beveiliging) versleutelt de
+  systeemschijf met de TPM en eventueel de andere interne schijven,
+  herstelsleutels komen direct in FleetWarden en er wordt nooit ontsleuteld.
+  Bureaublad en taakbalk kan snelkoppelingen naar websites en programma's op
+  het bureaublad van iedere gebruiker zetten.
 - Tweestapsverificatie kan verplicht worden voor alle lokale accounts
   (Administratie > Authenticatie, standaard uit). Accounts zonder moeten het
   bij de volgende aanmelding instellen en kunnen het niet uitzetten. Zolang

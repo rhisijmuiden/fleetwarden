@@ -39,12 +39,13 @@ const (
 	// Endpoint Management policies.
 	ConfigDeviceControl = "devicecontrol" // USB storage, phones and CD/DVD (Windows, Linux)
 	ConfigWorkstation   = "workstation"   // look of the desktop, taskbar and Explorer (Windows)
+	ConfigBitLocker     = "bitlocker"     // encrypt the system drive and fixed drives (Windows)
 )
 
 // ConfigTypes lists the types per platform.
 var ConfigTypes = map[string][]string{
 	"windows": {ConfigBrowser, ConfigRegistry, ConfigScript, ConfigDrives, ConfigPrinters,
-		ConfigDesktop, ConfigPower, ConfigAdmins, ConfigFirewall, ConfigDeviceControl, ConfigWorkstation},
+		ConfigDesktop, ConfigPower, ConfigAdmins, ConfigFirewall, ConfigDeviceControl, ConfigWorkstation, ConfigBitLocker},
 	"linux": {ConfigBrowser, ConfigScript, ConfigDeviceControl},
 }
 
@@ -98,6 +99,7 @@ type ConfigItem struct {
 
 	DeviceControl *DeviceControlSettings `json:"deviceControl,omitempty"`
 	Workstation   *WorkstationSettings   `json:"workstation,omitempty"`
+	BitLocker     *BitLockerSettings     `json:"bitlocker,omitempty"`
 }
 
 // Browser keys.
@@ -420,6 +422,41 @@ type WorkstationSettings struct {
 	DisableCopilot bool         `json:"disableCopilot,omitempty"`
 	ShowExtensions bool         `json:"showExtensions,omitempty"`
 	Icons          DesktopIcons `json:"icons,omitzero"`
+	// Shortcuts are put on the desktop of every user (the public desktop).
+	// Shortcuts the agent made are removed when they are no longer
+	// configured.
+	Shortcuts []Shortcut `json:"shortcuts,omitempty"`
+}
+
+// Shortcut is a desktop shortcut to a web address or a program.
+type Shortcut struct {
+	Name string `json:"name"` // file name without extension
+	// Target is an http(s) address or the full path of a program or file.
+	Target    string `json:"target"`
+	Arguments string `json:"arguments,omitempty"` // programs only
+	// Icon is an .ico or .exe file, optionally with ",index" (programs).
+	Icon string `json:"icon,omitempty"`
+}
+
+// BitLocker encryption methods.
+const (
+	BitLockerXTS128 = "xts_aes128"
+	BitLockerXTS256 = "xts_aes256"
+)
+
+// BitLockerSettings makes the agent turn BitLocker on. It never turns it
+// off: a drive stays encrypted when the configuration goes. Recovery keys
+// reach FleetWarden with the next security report (see security.go).
+type BitLockerSettings struct {
+	// EncryptOS encrypts the system drive with the TPM, without a PIN.
+	EncryptOS bool `json:"encryptOs,omitempty"`
+	// EncryptFixed encrypts the other internal drives with a recovery
+	// password and unlocks them automatically; it needs EncryptOS.
+	EncryptFixed bool   `json:"encryptFixed,omitempty"`
+	Method       string `json:"method,omitempty"` // default xts_aes256
+	// UsedSpaceOnly encrypts only the space in use (much faster; fine for
+	// new PCs).
+	UsedSpaceOnly bool `json:"usedSpaceOnly,omitempty"`
 }
 
 // Configuration states in a report.

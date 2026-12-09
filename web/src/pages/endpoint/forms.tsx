@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { Ban, Check, Disc3, Eye, Keyboard, Lock, Mouse, Smartphone, Usb, type LucideIcon } from "lucide-react";
+import { AppWindow, Ban, Check, Disc3, Eye, Globe, Keyboard, Lock, Mouse, Plus, Smartphone, Usb, type LucideIcon } from "lucide-react";
 import type {
   AccessLevels,
+  BitLockerSettings,
+  Shortcut,
   DesktopIconKey,
   DeviceAccess,
   DeviceControlSettings,
@@ -11,8 +13,8 @@ import type {
   WorkstationSettings,
   WorkstationStep,
 } from "../../api";
-import { Alert, Switch } from "../../components/ui";
-import { DesktopForm } from "../configurations/forms";
+import { Alert, Button, Input, Switch } from "../../components/ui";
+import { DesktopForm, RemoveButton } from "../configurations/forms";
 
 // Segmented picks one of a few options.
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; icon?: LucideIcon }[]; onChange: (v: T) => void; label: string }) {
@@ -138,6 +140,20 @@ export function DesktopPreview({ look, wallpaper }: { look: WorkstationSettings;
               <span className="truncate text-[9px] leading-none text-white drop-shadow">{t(`endpoint.ws.icons.${k}`)}</span>
             </div>
           ))}
+          {(look.shortcuts ?? [])
+            .filter((s) => s.name.trim())
+            .slice(0, Math.max(0, 6 - icons.length))
+            .map((s, i) => {
+              const Icon = isWebTarget(s.target) ? Globe : AppWindow;
+              return (
+                <div key={i} className="flex w-14 flex-col items-center gap-1">
+                  <span className="grid size-6 place-items-center rounded-md bg-white/90 text-sky-700 shadow">
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="w-full truncate text-center text-[9px] leading-none text-white drop-shadow">{s.name}</span>
+                </div>
+              );
+            })}
         </div>
         <div className={`absolute inset-x-0 bottom-0 flex h-8 items-center gap-1.5 px-3 backdrop-blur ${dark ? "bg-black/70" : "bg-white/75"} ${left ? "justify-start" : "justify-center"}`}>
           <span className={`size-4 rounded-sm ${dark ? "bg-sky-400" : "bg-sky-600"}`} />
@@ -160,6 +176,39 @@ export function DesktopPreview({ look, wallpaper }: { look: WorkstationSettings;
 }
 
 type Tri = "" | "show" | "hide";
+
+export const isWebTarget = (target: string) => /^https?:\/\//i.test(target.trim());
+
+// ShortcutsEditor edits the shortcuts on the public desktop.
+function ShortcutsEditor({ value, onChange }: { value: Shortcut[]; onChange: (v: Shortcut[]) => void }) {
+  const { t } = useTranslation();
+  const setRow = (i: number, patch: Partial<Shortcut>) => onChange(value.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  return (
+    <div className="space-y-3">
+      {value.map((s, i) => {
+        const web = isWebTarget(s.target);
+        return (
+          <div key={i} className="grid items-start gap-2 rounded-md border border-line p-3 sm:grid-cols-[180px_1fr_auto]">
+            <Input aria-label={t("endpoint.ws.shortcutName")} placeholder={t("endpoint.ws.shortcutNamePlaceholder")} value={s.name} maxLength={80} onChange={(e) => setRow(i, { name: e.target.value })} />
+            <div className="space-y-2">
+              <Input aria-label={t("endpoint.ws.shortcutTarget")} placeholder="https://intranet.example.com  ·  C:\Program Files\App\app.exe" value={s.target} onChange={(e) => setRow(i, { target: e.target.value })} className="font-mono text-xs" />
+              {s.target.trim() && !web && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Input aria-label={t("endpoint.ws.shortcutArgs")} placeholder={t("endpoint.ws.shortcutArgs")} value={s.arguments ?? ""} onChange={(e) => setRow(i, { arguments: e.target.value })} className="font-mono text-xs" />
+                  <Input aria-label={t("endpoint.ws.shortcutIcon")} placeholder={t("endpoint.ws.shortcutIconPlaceholder")} value={s.icon ?? ""} onChange={(e) => setRow(i, { icon: e.target.value })} className="font-mono text-xs" />
+                </div>
+              )}
+            </div>
+            <RemoveButton onClick={() => onChange(value.filter((_, j) => j !== i))} />
+          </div>
+        );
+      })}
+      <Button variant="secondary" size="sm" icon={<Plus className="size-4" />} disabled={value.length >= 30} onClick={() => onChange([...value, { name: "", target: "" }])}>
+        {t("endpoint.ws.shortcutAdd")}
+      </Button>
+    </div>
+  );
+}
 
 export function WorkstationForm({ value, onChange }: { value: WorkstationStep; onChange: (v: WorkstationStep) => void }) {
   const { t } = useTranslation();
@@ -211,12 +260,57 @@ export function WorkstationForm({ value, onChange }: { value: WorkstationStep; o
               })}
             </div>
           </section>
+          <section className="space-y-3 border-t border-line pt-6">
+            <div>
+              <h3 className="text-sm font-semibold">{t("endpoint.ws.shortcutsTitle")}</h3>
+              <p className="text-sm text-muted">{t("endpoint.ws.shortcutsText")}</p>
+            </div>
+            <ShortcutsEditor
+              value={look.shortcuts ?? []}
+              onChange={(shortcuts) => {
+                if (shortcuts.length) setLook({ shortcuts });
+                else {
+                  const { shortcuts: _drop, ...rest } = look;
+                  void _drop;
+                  onChange({ ...value, look: rest });
+                }
+              }}
+            />
+          </section>
           <Alert tone="info">{t("endpoint.ws.hint")}</Alert>
         </div>
         <div className="order-first w-full max-w-sm 2xl:sticky 2xl:top-6 2xl:order-none 2xl:max-w-none 2xl:self-start">
           <DesktopPreview look={look} wallpaper={!!value.wallpaper} />
         </div>
       </div>
+    </div>
+  );
+}
+
+export function BitLockerForm({ value, onChange }: { value: BitLockerSettings; onChange: (v: BitLockerSettings) => void }) {
+  const { t } = useTranslation();
+  const set = (patch: Partial<BitLockerSettings>) => onChange({ ...value, ...patch });
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Switch checked={!!value.encryptOs} onChange={(encryptOs) => set(encryptOs ? { encryptOs } : { encryptOs, encryptFixed: false })} label={t("endpoint.bl.encryptOs")} description={t("endpoint.bl.encryptOsHint")} />
+        {value.encryptOs && <Switch checked={!!value.encryptFixed} onChange={(encryptFixed) => set({ encryptFixed })} label={t("endpoint.bl.encryptFixed")} description={t("endpoint.bl.encryptFixedHint")} />}
+        <Switch checked={!!value.usedSpaceOnly} onChange={(usedSpaceOnly) => set({ usedSpaceOnly })} label={t("endpoint.bl.usedSpaceOnly")} description={t("endpoint.bl.usedSpaceOnlyHint")} />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[150px_1fr] sm:items-center">
+        <span className="text-sm text-muted">{t("endpoint.bl.method")}</span>
+        <Segmented
+          label={t("endpoint.bl.method")}
+          value={value.method ?? "xts_aes256"}
+          onChange={(method) => set({ method })}
+          options={[
+            { value: "xts_aes256", label: "XTS-AES 256" },
+            { value: "xts_aes128", label: "XTS-AES 128" },
+          ]}
+        />
+      </div>
+      <Alert tone="info">{t("endpoint.bl.hint")}</Alert>
+      <Alert tone="warning">{t("endpoint.bl.never")}</Alert>
     </div>
   );
 }
