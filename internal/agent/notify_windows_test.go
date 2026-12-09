@@ -94,3 +94,65 @@ func TestTrayApp(t *testing.T) {
 		t.Fatalf("the tray app did not answer at the end of its countdown (answer %+v after %s)", ans, took)
 	}
 }
+
+// TestTrayAppUserScreens sends the real tray app a progress screen (window,
+// locked full screen, done), activity notifications and every phase of a
+// restart plan, and checks that it keeps running (a XAML or layout error
+// ends the app).
+func TestTrayAppUserScreens(t *testing.T) {
+	exe := os.Getenv("FW_TRAY_EXE")
+	if exe == "" {
+		t.Skip("FW_TRAY_EXE not set")
+	}
+	h, name := testPipe(t)
+	cmd := exec.Command(exe, "--pipe", name)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- cmd.Wait() }()
+	defer cmd.Process.Kill()
+	for i := 0; ; i++ {
+		if c, _ := h.snapshot(); len(c) == 1 {
+			break
+		}
+		if i > 300 {
+			t.Fatal("the tray app did not connect")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	alive := func(step string) {
+		t.Helper()
+		select {
+		case err := <-exited:
+			t.Fatalf("the tray app stopped after %s: %v", step, err)
+		case <-time.After(1500 * time.Millisecond):
+		}
+	}
+	now := time.Now().UTC()
+	st := ProgressState{ID: "7", Mode: "window", Phase: PhaseDownloading, Percent: 12, Index: 1, Total: 2, Title: "KB5072033", Updates: 2,
+		StartedAt: now.Format(time.RFC3339), ProductName: "FleetWarden CI", AccentColor: "#12A150"}
+	h.Progress(&st)
+	alive("a progress window")
+	st.Mode, st.Lock, st.Phase, st.Percent, st.EtaSeconds, st.RebootLikely = "fullscreen", true, PhaseInstalling, 57, 420, true
+	h.Progress(&st)
+	alive("a locked full screen")
+	st.Phase, st.Percent, st.Installed, st.RebootRequired, st.Lock = PhaseDone, 100, 2, true, false
+	h.Progress(&st)
+	alive("a finished full screen")
+	h.Progress(nil)
+	h.Activity(Activity{ID: "software-1", Kind: "software", Action: "install", Name: "7-Zip", State: "running"})
+	alive("an activity notification")
+	h.Activity(Activity{ID: "software-1", Kind: "software", Action: "install", Name: "7-Zip", State: "done"})
+	alive("a finished activity")
+	by := now.Add(12 * time.Hour)
+	for _, ph := range []struct {
+		phase string
+		at    time.Time
+	}{{RestartAsk, by}, {RestartPlanned, by}, {RestartWarn, now.Add(30 * time.Minute)}, {RestartFinal, now.Add(5 * time.Minute)}} {
+		h.RestartPlan(&RestartPlan{ID: "7", Phase: ph.phase, At: ph.at.Format(time.RFC3339), By: by.Format(time.RFC3339), WarnMinutes: 30, FinalMinutes: 5, Updates: 2, ProductName: "FleetWarden CI"})
+		alive("restart plan " + ph.phase)
+	}
+	h.RestartPlan(nil)
+	alive("the end of the restart plan")
+}

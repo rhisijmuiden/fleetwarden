@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { post, put, type Approval, type ApprovalMode, type PatchCategory, type PatchPolicy, type RebootPolicy } from "../../api";
+import { post, put, type Approval, type ApprovalMode, type PatchCategory, type PatchPolicy, type RebootPolicy, type UserScreen } from "../../api";
+import { UserScreenSection } from "./UserScreenSection";
 import { Alert, Button, Field, Input, Modal, Select, Switch, useErrorText } from "../../components/ui";
 import { minutesToTime, timeToMinutes, weekOrder, weekdayNames } from "./util";
 
@@ -50,8 +51,8 @@ export function PolicyForm({
   }, [editing]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
-  const setApproval = (c: PatchCategory, a: Partial<Approval>) =>
-    setD((x) => ({ ...x, approvals: { ...x.approvals, [c]: { ...(x.approvals[c] ?? { mode: "manual", delayDays: 0 }), ...a } } }));
+  const setScreen = (u: Partial<UserScreen>) => setD((x) => ({ ...x, userScreen: { ...x.userScreen, ...u } }));
+  const setApproval = (c: PatchCategory, a: Partial<Approval>) => setD((x) => ({ ...x, approvals: { ...x.approvals, [c]: { ...(x.approvals[c] ?? { mode: "manual", delayDays: 0 }), ...a } } }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -88,12 +89,8 @@ export function PolicyForm({
       <form id="policy-form" onSubmit={submit} className="space-y-6">
         {error && <Alert tone="danger">{error}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t("patches.policyName")}>
-            {(id) => <Input id={id} required maxLength={100} value={d.name} onChange={(e) => set("name", e.target.value)} />}
-          </Field>
-          <Field label={t("groups.description")}>
-            {(id) => <Input id={id} maxLength={500} value={d.description} onChange={(e) => set("description", e.target.value)} />}
-          </Field>
+          <Field label={t("patches.policyName")}>{(id) => <Input id={id} required maxLength={100} value={d.name} onChange={(e) => set("name", e.target.value)} />}</Field>
+          <Field label={t("groups.description")}>{(id) => <Input id={id} maxLength={500} value={d.description} onChange={(e) => set("description", e.target.value)} />}</Field>
         </div>
         <Switch checked={d.enabled} onChange={(v) => set("enabled", v)} label={t("patches.enabled")} description={t("patches.enabledHint")} />
 
@@ -198,7 +195,7 @@ export function PolicyForm({
           <Field label={t("patches.rebootPolicy")} hint={t(`patches.rebootHints.${d.reboot}`)}>
             {(id) => (
               <Select id={id} value={d.reboot} onChange={(e) => set("reboot", e.target.value as RebootPolicy)}>
-                {(["prompt", "automatic", "never"] as RebootPolicy[]).map((r) => (
+                {(["deadline", "prompt", "automatic", "never"] as RebootPolicy[]).map((r) => (
                   <option key={r} value={r}>
                     {t(`patches.reboot.${r}`)}
                   </option>
@@ -207,7 +204,7 @@ export function PolicyForm({
             )}
           </Field>
           <Switch checked={d.notifyUsers} onChange={(v) => set("notifyUsers", v)} label={t("patches.notifyUsers")} description={t("patches.notifyUsersHint")} />
-          {(d.notifyUsers || d.reboot !== "never") && (
+          {(d.notifyUsers || d.reboot === "prompt" || d.reboot === "automatic") && (
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label={t("patches.maxPostpones")}>
                 {(id) => <Input id={id} type="number" min={0} max={20} value={d.maxPostpones} onChange={(e) => set("maxPostpones", Number(e.target.value) || 0)} />}
@@ -221,6 +218,8 @@ export function PolicyForm({
             </div>
           )}
         </section>
+
+        <UserScreenSection value={d.userScreen} reboot={d.reboot} onChange={setScreen} />
 
         <section className="space-y-3">
           <h3 className="text-sm font-semibold">{t("patches.advanced")}</h3>
