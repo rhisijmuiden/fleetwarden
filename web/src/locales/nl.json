@@ -529,7 +529,9 @@
     "invalid_template": "Het sjabloon is onvolledig of ongeldig.",
     "invalid_template_file": "Dit is geen sjabloonbestand van FleetWarden.",
     "too_many_templates": "Je hebt het maximum van 500 eigen sjablonen bereikt.",
-    "builtin_template": "Ingebouwde sjablonen kun je niet verwijderen."
+    "builtin_template": "Ingebouwde sjablonen kun je niet verwijderen.",
+    "invalid_device_kind": "Kies alle apparaten, werkplekken of servers.",
+    "step_wrong_kind": "Deze bouwsteen is niet voor dit soort apparaat"
   },
   "login": {
     "title": "Inloggen",
@@ -6012,6 +6014,11 @@
           "title": "Een melding krijgen",
           "text": "De regel Watched service down mailt je als een service eruit blijft liggen.",
           "action": "Meldingsregels"
+        },
+        "harden": {
+          "title": "Servers dichttimmeren",
+          "text": "Maak in Endpoint Management een policy voor servers met de Windows Server-baseline: SMB-ondertekening, alleen NTLMv2, geen oude TLS.",
+          "action": "Nieuwe serverpolicy"
         }
       }
     }
@@ -6250,7 +6257,8 @@
       "endpoint-management": "Endpointbeheer",
       "security": "Beveiliging",
       "browsers": "Browserbeheer",
-      "software": "Software"
+      "software": "Software",
+      "windows-server": "Windows Server"
     },
     "templates": {
       "deviceControl": {
@@ -6268,6 +6276,10 @@
       "blank": {
         "title": "Leeg beginnen",
         "text": "Kies de bouwstenen zelf."
+      },
+      "server": {
+        "title": "Windows Server-baseline",
+        "text": "Hardening en beveiligingsinstellingen voor je servers."
       }
     },
     "steps": {
@@ -6306,6 +6318,10 @@
       "bitlocker": {
         "title": "BitLocker",
         "text": "Versleutel de systeemschijf en de andere interne schijven; herstelsleutels worden in FleetWarden bewaard."
+      },
+      "serverHardening": {
+        "title": "Serverhardening",
+        "text": "Protocolinstellingen uit de beveiligingsbaselines van Microsoft voor Windows Server: SMB-ondertekening, alleen NTLMv2, geen oude TLS."
       }
     },
     "wizard": {
@@ -6339,7 +6355,9 @@
       "back": "Terug",
       "next": "Volgende",
       "create": "Policy aanmaken",
-      "saveChanges": "Wijzigingen opslaan"
+      "saveChanges": "Wijzigingen opslaan",
+      "kindLabel": "Soort apparaat",
+      "kindHint": "Een policy voor servers of werkplekken bereikt alleen die apparaten in zijn groepen. Sommige bouwstenen zijn alleen voor servers."
     },
     "dc": {
       "inputSafe": "Muizen, toetsenborden, headsets, webcams en dockingstations worden nooit geblokkeerd: alleen opslag wordt beperkt.",
@@ -6454,6 +6472,26 @@
       "method": "Versleuteling",
       "hint": "Iedere schijf krijgt een herstelwachtwoord. De agent stuurt dat direct naar FleetWarden; je vindt het onder Beveiliging. Versleutelen gebeurt op de achtergrond, gebruikers kunnen gewoon doorwerken.",
       "never": "FleetWarden ontsleutelt nooit een schijf. Haal je deze stap weg, dan wordt hij niet meer afgedwongen; schijven blijven versleuteld."
+    },
+    "sh": {
+      "smbSigning": "SMB-ondertekening verplicht",
+      "smbSigningHint": "Server en client ondertekenen elk SMB-pakket, zodat relay-aanvallen mislukken. Heel oude NAS-apparaten kunnen dan niet meer verbinden.",
+      "ntlmv2Only": "Alleen NTLMv2",
+      "ntlmv2OnlyHint": "Weigert LM en NTLMv1 en bewaart geen LM-hashes.",
+      "restrictAnonymous": "Geen anonieme toegang",
+      "restrictAnonymousHint": "Anonieme gebruikers kunnen geen accounts en shares opvragen.",
+      "legacyTlsOff": "SSL 3.0, TLS 1.0 en 1.1 uit",
+      "legacyTlsOffHint": "Alleen TLS 1.2 en nieuwer. Werkt na een herstart.",
+      "rdpNla": "Extern bureaublad alleen met NLA",
+      "rdpNlaHint": "Eerst aanmelden voordat een sessie start, via TLS met hoge versleuteling.",
+      "spoolerOff": "Print Spooler uit",
+      "spoolerOffHint": "Voor servers die geen printers delen, zoals domeincontrollers. Werkt na een herstart.",
+      "hint": "Probeer een hardeningpolicy eerst op één testserver: oude clients, printers of applicaties kunnen afhangen van wat hij uitzet."
+    },
+    "kinds": {
+      "all": "Alle apparaten",
+      "workstation": "Werkplekken",
+      "server": "Servers"
     }
   },
   "servers": {

@@ -1852,7 +1852,9 @@ export type DeviceConfigsView = {
 // ---- endpoint management ----
 
 export type PolicyStepKey = string;
-export type PolicyStep = { key: PolicyStepKey; module: string; platforms: Platform[]; available: boolean };
+// PolicyDeviceKind is the kind of device a policy targets; "" is every device.
+export type PolicyDeviceKind = "" | "workstation" | "server";
+export type PolicyStep = { key: PolicyStepKey; module: string; platforms: Platform[]; kinds: PolicyDeviceKind[]; available: boolean };
 export type AccessLevels = Record<string, Partial<Record<StorageClass, DeviceAccess[]>>>;
 
 export type EndpointPolicy = {
@@ -1860,6 +1862,7 @@ export type EndpointPolicy = {
   name: string;
   description: string;
   platform: Platform;
+  deviceKind: PolicyDeviceKind;
   template: string;
   answers: Record<PolicyStepKey, unknown>; // empty for users who may not see settings
   enabled: boolean;
@@ -1895,6 +1898,15 @@ export type PolicyDeviceState = {
 export type EndpointPolicyView = { policy: EndpointPolicy; devices: PolicyDeviceState[]; steps: PolicyStep[]; levels: AccessLevels };
 
 export type PolicyPreviewItem = { key: string; step: PolicyStepKey; name: string; type: ConfigType; settings: unknown };
+
+export type ServerHardeningSettings = {
+  smbSigning?: boolean;
+  ntlmv2Only?: boolean;
+  restrictAnonymous?: boolean;
+  legacyTlsOff?: boolean;
+  rdpNla?: boolean;
+  spoolerOff?: boolean;
+};
 
 // ---- drivers and firmware ----
 

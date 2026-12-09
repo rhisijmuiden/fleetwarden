@@ -15,8 +15,10 @@ maken en wijzigen `config.manage` (beheerders).
 
 ## De wizard
 
-1. **Start**: Windows of Linux, en een startpunt: *Apparaatbeheer*,
-   *Standaardwerkplek*, *Beveiligingsbasis* of *Leeg beginnen*.
+1. **Start**: Windows of Linux, het soort apparaat (*Alle apparaten*,
+   *Werkplekken* of *Servers*) en een startpunt: *Apparaatbeheer*,
+   *Standaardwerkplek*, *Beveiligingsbasis*, *Windows Server-baseline* of
+   *Leeg beginnen*.
 2. **Bouwstenen**: wat de policy regelt. Een bouwsteen waarvan de module uit
    staat kun je niet kiezen (de beveiligingsbasis vraagt bijvoorbeeld de module
    Beveiliging).
@@ -27,6 +29,13 @@ maken en wijzigen `config.manage` (beheerders).
 
 Een policy wijzigen opent dezelfde wizard. Het platform kan niet veranderen.
 
+Een policy voor *Werkplekken* of *Servers* bereikt alleen apparaten van dat
+soort in zijn groepen (het soort dat de agent meldt: Windows Server is een
+server, Windows 10 en 11 zijn werkplekken). De configuraties krijgen dat soort
+ook mee, dus een serverpolicy op een gemengde groep laat de werkplekken met
+rust. Sommige bouwstenen, zoals serverhardening, zijn er alleen voor
+serverpolicies.
+
 ## Bouwstenen
 
 | Bouwsteen | Module | Platforms | Maakt |
@@ -34,6 +43,7 @@ Een policy wijzigen opent dezelfde wizard. Het platform kan niet veranderen.
 | Apparaatbeheer | Endpointbeheer | Windows, Linux | `devicecontrol` |
 | Beveiligingsbasis | Beveiliging | Windows | `registry` |
 | BitLocker | Beveiliging | Windows | `bitlocker` |
+| Serverhardening (alleen servers) | Windows Server | Windows | `registry` |
 | Bureaublad en taakbalk | Endpointbeheer | Windows | `desktop`, `workstation` |
 | Energie | Endpointbeheer | Windows | `power` |
 | Browser | Browserbeheer | Windows, Linux | `browser` |
@@ -115,6 +125,17 @@ Snelkoppelingen komen op het openbare bureaublad (iedere gebruiker): een
 markeert zijn snelkoppelingen en verwijdert alleen die van hemzelf als ze uit
 de policy gaan; een gewijzigde snelkoppeling wordt teruggezet.
 
+### Serverhardening
+
+Protocolinstellingen uit de beveiligingsbaselines van Microsoft voor Windows
+Server, als registerwaarden die de agent op hun plek houdt: SMB-ondertekening
+verplicht (server en client), alleen NTLMv2 zonder LM-hashes, geen anonieme
+toegang, SSL 3.0, TLS 1.0 en 1.1 uit (werkt na een herstart), Extern
+bureaublad alleen met NLA via TLS, en Print Spooler uit voor servers die geen
+printers delen (werkt na een herstart). Heel oude NAS-apparaten kunnen na
+SMB-ondertekening niet meer verbinden: probeer een hardeningpolicy eerst op
+één testserver.
+
 ## Configuraties van een policy
 
 De configuraties van een policy heten `<policy> · <bouwsteen>` en zitten in
@@ -131,4 +152,5 @@ het lagere prioriteitsnummer eerst en wint de latere, net als bij configuraties.
 
 Zie de Engelse versie voor de tabel met endpoints onder
 `/api/v1/endpoint/...`. Fouten over één stap hebben de stap in `detail`, bijvoorbeeld
-`{"error": "invalid_wallpaper", "detail": "workstation"}`.
+`{"error": "invalid_wallpaper", "detail": "workstation"}`. Een bouwsteen die
+niet past bij het soort apparaat van de policy geeft `step_wrong_kind`.

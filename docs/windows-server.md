@@ -58,6 +58,14 @@ alert per service that is stopped, failed to start or is not installed, and
 closes it when the service runs again. Starts, stops and failures are in the
 audit log (`server.service.*`).
 
+## Server policies
+
+Server settings are policies in Endpoint Management: choose *Servers* as the
+type of device, or start from *Windows Server baseline*. The *Server
+hardening* block (SMB signing, NTLMv2 only, no anonymous access, no old TLS,
+Remote Desktop with NLA, Print Spooler off) is only offered there and needs
+this module. See docs/endpoint-management.md.
+
 ## OS deployment
 
 Once the OS deployment module is available, it can install roles on a new

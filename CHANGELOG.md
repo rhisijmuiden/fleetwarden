@@ -17,6 +17,12 @@ published as `X.Y.Z-test.N` before a release.
   codes, detection rules (program, file, registry, MSI code, script; all must
   match), requirements (architecture, Windows build, free disk), dependencies
   and supersedes with "Update devices with an older version". See docs/software.md.
+- Server policies: Endpoint Management policies can target all devices,
+  only workstations or only servers, and their configurations only reach
+  devices of that kind. New building block *Server hardening* (Windows
+  Server module; SMB signing, NTLMv2 only, no anonymous access, SSL 3.0 and
+  TLS 1.0/1.1 off, Remote Desktop with NLA, Print Spooler off) and the
+  starting point *Windows Server baseline*.
 - Endpoint management (Management > Endpoint management): build policies with
   a wizard from building blocks: device control (USB storage, phones and
   CD/DVD allowed, read-only, blocked or BitLocker To Go only; mice and

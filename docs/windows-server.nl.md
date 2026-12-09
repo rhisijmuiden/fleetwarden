@@ -63,6 +63,14 @@ De ingebouwde meldingsregel **Watched service down** (Meldingen > Regels) opent
 geïnstalleerd is, en sluit die zodra de service weer draait. Starts, stops en
 fouten staan in het auditlogboek (`server.service.*`).
 
+## Serverpolicies
+
+Serverinstellingen zijn policies in Endpoint Management: kies *Servers* als
+soort apparaat, of begin met *Windows Server-baseline*. De bouwsteen
+*Serverhardening* (SMB-ondertekening, alleen NTLMv2, geen anonieme toegang,
+geen oude TLS, Extern bureaublad met NLA, Print Spooler uit) staat alleen
+daar en vraagt deze module. Zie docs/endpoint-management.nl.md.
+
 ## OS-installatie
 
 Zodra de OS-installatiemodule beschikbaar is, kan die rollen op een nieuwe
