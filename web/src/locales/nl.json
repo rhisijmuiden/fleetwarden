@@ -522,7 +522,11 @@
     "invalid_m365_channel": "Onbekend updatekanaal of architectuur.",
     "invalid_m365_languages": "Een taal is ongeldig; gebruik codes als nl-nl, met Taal van Windows als eerste.",
     "invalid_m365_apps": "Onbekende app, of alle apps zijn weggelaten.",
-    "invalid_m365_updates": "De update-instellingen zijn ongeldig (build 16.0.x.y, wachttijd 0-90 dagen)."
+    "invalid_m365_updates": "De update-instellingen zijn ongeldig (build 16.0.x.y, wachttijd 0-90 dagen).",
+    "invalid_set": "Een set heeft 1 tot 50 pakketten en hooguit 100 groepen.",
+    "set_exists": "Er bestaat al een set met deze naam.",
+    "managed_by_set": "Deze uitrol hoort bij een softwareset; wijzig de set.",
+    "nothing_to_fix": "Dit pakket lost nu geen open CVE's op."
   },
   "login": {
     "title": "Inloggen",
@@ -1656,7 +1660,8 @@
     "tabs": {
       "library": "Bibliotheek",
       "installed": "Geïnstalleerde software",
-      "browsers": "Browsers"
+      "browsers": "Browsers",
+      "sets": "Sets"
     },
     "library_one": "{{count}} pakket",
     "library_other": "{{count}} pakketten",
@@ -2069,6 +2074,36 @@
       "forceShutdownHint": "Gebruikers kunnen niet-opgeslagen werk kwijtraken.",
       "xml": "configuration.xml",
       "signed": "setup.exe moet door Microsoft ondertekend zijn"
+    },
+    "fix": {
+      "badge": "Verhelpt {{count}} CVE's op {{devices}} apparaten",
+      "rollOut": "Fix uitrollen",
+      "rollOutHint": "Installeer dit pakket op de apparaten met deze open CVE's.",
+      "started": "{{name}} gaat naar {{count}} apparaten met open CVE's."
+    },
+    "sets": {
+      "title": "Softwaresets ({{count}})",
+      "hint": "Pakketten die bij elkaar horen, gekoppeld aan groepen. Apparaten die in een groep komen krijgen de hele set, en nieuwe versies gaan opnieuw uit.",
+      "add": "Nieuwe set",
+      "emptyTitle": "Nog geen sets",
+      "emptyText": "Maak een set zoals \"Standaard werkplek\" met de pakketten die elke pc nodig heeft, en koppel hem aan groepen.",
+      "newTitle": "Nieuwe softwareset",
+      "editTitle": "Softwareset bewerken",
+      "name": "Naam",
+      "namePlaceholder": "Standaard werkplek",
+      "description": "Omschrijving",
+      "packages": "Pakketten ({{count}})",
+      "orderHint": "Apparaten installeren ze in deze volgorde.",
+      "noPackages": "Klik rechts op pakketten om ze toe te voegen.",
+      "groups": "Groepen",
+      "groupsHint": "Haal je een groep of pakket weg, dan stopt wat nog niet begonnen is; geïnstalleerde software blijft staan.",
+      "noGroups": "Nog geen groepen",
+      "noDevices": "Geen apparaten in deze groepen",
+      "compliance": "{{pct}}% compleet: {{done}} van {{total}} apparaten hebben alles",
+      "failedDevices": "{{count}} met een fout",
+      "failedCount": "{{count}} mislukt",
+      "deleteTitle": "Set verwijderen",
+      "deleteText": "{{name}} wordt verwijderd en de uitrollen ervan stoppen. Geïnstalleerde software blijft op de apparaten staan."
     }
   },
   "deployments": {
@@ -3559,7 +3594,18 @@
     "deviceClean": "Geen bekende kwetsbaarheden op dit apparaat.",
     "unsupported": "FleetWarden controleert Windows, Debian en Proxmox VE. Andere systemen worden nog niet gecontroleerd.",
     "pending": "Er zijn nieuwe inventaris- of updategegevens binnen; het apparaat wordt zo opnieuw gecontroleerd.",
-    "showAccepted": "Geaccepteerde risico's tonen"
+    "showAccepted": "Geaccepteerde risico's tonen",
+    "autoFix": "Automatisch oplossen",
+    "autoFixHint": "Rol pakketten uit de bibliotheek uit die open CVE's in programma's oplossen, hooguit één keer per dag per apparaat. Windows-updates blijven het patchbeleid volgen.",
+    "autoFixSeverity": "Vanaf ernst",
+    "autoFixSeverityHint": "CVE's op of boven dit niveau worden zonder vragen opgelost.",
+    "autoFixLevel": {
+      "critical": "Kritiek",
+      "high": "Hoog en kritiek",
+      "medium": "Gemiddeld en hoger"
+    },
+    "autoFixKev": "Altijd bij misbruikte CVE's (KEV)",
+    "autoFixKevHint": "Ook lager ingeschaalde CVE's op de CISA-lijst van misbruikte kwetsbaarheden."
   },
   "manage": {
     "title": "Beheer",

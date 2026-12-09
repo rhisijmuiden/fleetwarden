@@ -522,7 +522,11 @@
     "invalid_m365_channel": "Unknown update channel or architecture.",
     "invalid_m365_languages": "A language is not valid; use codes like nl-nl, with Language of Windows first.",
     "invalid_m365_apps": "Unknown app, or every app is left out.",
-    "invalid_m365_updates": "The update settings are invalid (build 16.0.x.y, wait 0-90 days)."
+    "invalid_m365_updates": "The update settings are invalid (build 16.0.x.y, wait 0-90 days).",
+    "invalid_set": "A set has 1 to 50 packages and at most 100 groups.",
+    "set_exists": "A set with this name already exists.",
+    "managed_by_set": "This deployment belongs to a software set; change the set instead.",
+    "nothing_to_fix": "This package fixes no open CVEs right now."
   },
   "login": {
     "title": "Sign in",
@@ -1656,7 +1660,8 @@
     "tabs": {
       "library": "Library",
       "installed": "Installed software",
-      "browsers": "Browsers"
+      "browsers": "Browsers",
+      "sets": "Sets"
     },
     "library_one": "{{count}} package",
     "library_other": "{{count}} packages",
@@ -2069,6 +2074,36 @@
       "forceShutdownHint": "Users may lose unsaved work.",
       "xml": "configuration.xml",
       "signed": "setup.exe must be signed by Microsoft"
+    },
+    "fix": {
+      "badge": "Fixes {{count}} CVEs on {{devices}} devices",
+      "rollOut": "Roll out fix",
+      "rollOutHint": "Install this package on the devices with these open CVEs.",
+      "started": "{{name}} goes to {{count}} devices with open CVEs."
+    },
+    "sets": {
+      "title": "Software sets ({{count}})",
+      "hint": "Packages that belong together, linked to groups. Devices that join a group get the whole set, and new versions go out again.",
+      "add": "New set",
+      "emptyTitle": "No sets yet",
+      "emptyText": "Make a set such as \"Standard workstation\" with the packages every PC needs, and link it to groups.",
+      "newTitle": "New software set",
+      "editTitle": "Edit software set",
+      "name": "Name",
+      "namePlaceholder": "Standard workstation",
+      "description": "Description",
+      "packages": "Packages ({{count}})",
+      "orderHint": "Devices install them in this order.",
+      "noPackages": "Click packages on the right to add them.",
+      "groups": "Groups",
+      "groupsHint": "Taking a group or package out stops what has not started; installed software stays.",
+      "noGroups": "No groups yet",
+      "noDevices": "No devices in these groups",
+      "compliance": "{{pct}}% complete: {{done}} of {{total}} devices have everything",
+      "failedDevices": "{{count}} with a failure",
+      "failedCount": "{{count}} failed",
+      "deleteTitle": "Delete set",
+      "deleteText": "{{name}} is deleted and its deployments stop. Installed software stays on the devices."
     }
   },
   "deployments": {
@@ -3559,7 +3594,18 @@
     "deviceClean": "No known vulnerabilities on this device.",
     "unsupported": "FleetWarden checks Windows, Debian and Proxmox VE. Other systems are not checked yet.",
     "pending": "New inventory or update data arrived; the device is checked again shortly.",
-    "showAccepted": "Show accepted risks"
+    "showAccepted": "Show accepted risks",
+    "autoFix": "Fix automatically",
+    "autoFixHint": "Roll out library packages that fix open program CVEs, at most once a day per device. Windows updates keep following the patch policies.",
+    "autoFixSeverity": "From severity",
+    "autoFixSeverityHint": "CVEs at or above this level are fixed without asking.",
+    "autoFixLevel": {
+      "critical": "Critical",
+      "high": "High and critical",
+      "medium": "Medium and above"
+    },
+    "autoFixKev": "Always for exploited CVEs (KEV)",
+    "autoFixKevHint": "Also lower-rated CVEs on CISA's list of exploited vulnerabilities."
   },
   "manage": {
     "title": "Manage",

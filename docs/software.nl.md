@@ -149,6 +149,34 @@ resultaat per apparaat en het installatielog te zien, mislukte apparaten
 van een apparaat toont de eigen taken en heeft **Software installeren** voor
 één apparaat.
 
+## Softwaresets
+
+**Software > Sets** bundelt pakketten die bij elkaar horen, zoals *Standaard
+werkplek*, en koppelt ze aan groepen. Een set houdt per pakket één doorlopende
+uitrol bij (met de naam *Set: pakket*): apparaten die in een groep komen
+krijgen de hele set, in de volgorde van de lijst, en een nieuwe versie van een
+pakket gaat opnieuw uit. De kaart toont hoeveel apparaten alles hebben en
+hoeveel er een fout hebben.
+
+- Haal je een pakket of groep uit een set, dan stoppen de taken die nog niet
+  begonnen zijn. Geïnstalleerde software blijft op de apparaten staan; gebruik
+  daarvoor **Verwijderen**.
+- Een set verwijderen stopt de uitrollen op dezelfde manier. Een pakket dat in
+  een set zit kan niet worden verwijderd, en de uitrollen van een set stop je
+  alleen door de set aan te passen.
+- Een set heeft hooguit 50 pakketten en 100 groepen. Je hebt het recht
+  **Software uitrollen en verwijderen** nodig, en je kunt alleen groepen koppelen die je mag
+  beheren.
+
+## Kwetsbaarheden oplossen vanuit de bibliotheek
+
+Lost een nieuwere versie van een pakket in de bibliotheek een open CVE op een
+apparaat op (gekoppeld op winget-ID of programmanaam, en niet vastgezet op een
+oudere versie), dan toont de bibliotheek *Verhelpt N CVE's op N apparaten*
+naast het pakket. **Fix uitrollen** installeert het pakket op precies die
+apparaten. Kwetsbaarheden kan dit ook automatisch doen; zie
+docs/vulnerabilities.nl.md.
+
 ## Verwijderen
 
 Je kunt elk programma uit de inventaris verwijderen, ook programma's die

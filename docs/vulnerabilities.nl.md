@@ -104,6 +104,24 @@ het recht **Apparaten beheren** nodig.
 Het resultaat toont per apparaat wat is gestart en wat is overgeslagen, met de
 reden. Elke uitrol komt in het auditlog.
 
+## Automatisch oplossen
+
+Op **Bronnen en instellingen** van de pagina Kwetsbaarheden rolt **Automatisch
+oplossen** pakketten uit de bibliotheek uit die open CVE's in programma's
+oplossen, zonder te vragen:
+
+- **Vanaf ernst**: kritiek (standaard), hoog en kritiek, of gemiddeld en
+  hoger.
+- **Altijd bij misbruikte CVE's (KEV)**: ook lager ingeschaalde CVE's op de
+  CISA-lijst van misbruikte kwetsbaarheden.
+
+Alleen pakketten die al in de softwarebibliotheek staan worden gebruikt (zie
+*Kwetsbaarheden oplossen vanuit de bibliotheek* in docs/software.nl.md),
+hooguit één keer per dag per apparaat, en nooit terwijl het apparaat een open
+softwaretaak heeft. De server kijkt elke 15 minuten na het koppelen. Windows-
+updates blijven het patchbeleid volgen. Wijzigingen in deze instellingen komen
+in het auditlog.
+
 ## Een risico accepteren
 
 Geldt een kwetsbaarheid niet, of is hij nog niet op te lossen, accepteer het

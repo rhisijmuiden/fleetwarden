@@ -354,6 +354,12 @@ func (s *Server) softwareRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/software/templates/{key}/package", manage(s.handleTemplatePackage))
 	mux.Handle("DELETE /api/v1/software/templates/{key}", manage(s.handleDeleteSoftwareTemplate))
 
+	mux.Handle("GET /api/v1/software/fixes", view(s.handlePackageFixes))
+	mux.Handle("POST /api/v1/software/packages/{id}/fix", deploy(s.handleRolloutPackageFix))
+	mux.Handle("GET /api/v1/software/sets", view(s.handleListSoftwareSets))
+	mux.Handle("POST /api/v1/software/sets", deploy(s.handleCreateSoftwareSet))
+	mux.Handle("PUT /api/v1/software/sets/{id}", deploy(s.handleUpdateSoftwareSet))
+	mux.Handle("DELETE /api/v1/software/sets/{id}", deploy(s.handleDeleteSoftwareSet))
 	mux.Handle("GET /api/v1/deployments", view(s.handleListDeployments))
 	mux.Handle("POST /api/v1/deployments", deploy(s.handleCreateDeployment))
 	mux.Handle("GET /api/v1/deployments/{id}", view(s.handleGetDeployment))
@@ -945,6 +951,10 @@ func (s *Server) handleGetDeployment(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCancelDeployment(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.deploymentInScope(w, r)
 	if !ok {
+		return
+	}
+	if d.SetID != nil && d.CancelledAt == nil {
+		apiError(w, http.StatusConflict, "managed_by_set")
 		return
 	}
 	u, _ := currentUser(r)

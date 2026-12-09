@@ -890,6 +890,25 @@ export type Supersede = { packageId: number; uninstall: boolean };
 
 export type I18nText = { en?: string; nl?: string };
 
+// What a library package fixes: open program CVEs on devices.
+export type PackageFix = { packageId: number; cves: number; devices: number; severity: string; kev: boolean; top: string[] };
+
+export type SetCompliance = { devices: number; compliant: number; pending: number; failed: number };
+export type SoftwareSetView = {
+  id: number;
+  name: string;
+  description: string;
+  packageIds: number[];
+  groupIds: number[];
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  packages: { id: number; name: string; platform: Platform; source: PackageSource }[];
+  groups: { id: number; name: string }[];
+  compliance: SetCompliance;
+  deployments: Deployment[];
+};
+
 // Microsoft 365 Apps from the Office CDN (Office Deployment Tool).
 export type OfficeUpdates = "microsoft" | "fleetwarden";
 export type OfficeConfig = {
@@ -2319,6 +2338,9 @@ export type VulnSettings = {
   debian: boolean;
   msrc: boolean;
   msrcMonths: number;
+  autoFix: boolean;
+  autoFixSeverity: "critical" | "high" | "medium";
+  autoFixKev: boolean;
 };
 
 export type VulnStatus = {

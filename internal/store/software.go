@@ -204,8 +204,10 @@ func (s *Store) DeleteSoftwarePackage(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 	var users []string
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(array_agg(name ORDER BY name), '{}') FROM software_packages
-		WHERE id <> $1 AND ($1 = ANY(dependencies) OR supersedes @> jsonb_build_array(jsonb_build_object('packageId', $1::bigint)))`, id).Scan(&users); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(array_agg(name ORDER BY name), '{}') FROM (
+		SELECT name FROM software_packages
+		WHERE id <> $1 AND ($1 = ANY(dependencies) OR supersedes @> jsonb_build_array(jsonb_build_object('packageId', $1::bigint)))
+		UNION ALL SELECT name FROM software_sets WHERE $1 = ANY(package_ids)) u`, id).Scan(&users); err != nil {
 		return err
 	}
 	if len(users) > 0 {
@@ -277,8 +279,10 @@ type Deployment struct {
 	RequestedBy      string     `json:"requestedBy"`
 	CreatedAt        time.Time  `json:"createdAt"`
 	CancelledAt      *time.Time `json:"cancelledAt"`
-	Groups           []GroupRef `json:"groups"`
-	Counts           JobCounts  `json:"counts"`
+	// SetID is the software set that keeps this deployment.
+	SetID  *int64     `json:"setId"`
+	Groups []GroupRef `json:"groups"`
+	Counts JobCounts  `json:"counts"`
 }
 
 // JobCounts counts the jobs of a deployment by outcome.
@@ -294,7 +298,7 @@ type JobCounts struct {
 }
 
 const deploymentCols = `x.id, x.name, x.action, x.package_id, x.platform, x.uninstall_name, x.uninstall_version, x.uninstall_args,
-	x.uninstall_purge, x.browsers, x.group_ids, x.ongoing, x.start_at, x.expire_days, x.requested_by, x.created_at, x.cancelled_at,
+	x.uninstall_purge, x.browsers, x.group_ids, x.ongoing, x.start_at, x.expire_days, x.requested_by, x.created_at, x.cancelled_at, x.set_id,
 	COALESCE((SELECT json_agg(json_build_object('id', g.id, 'name', g.name) ORDER BY lower(g.name)) FROM device_groups g
 		WHERE g.id = ANY(x.group_ids)), '[]')`
 
@@ -314,7 +318,7 @@ func scanDeployment(row pgx.Row) (Deployment, error) {
 	var groups []byte
 	c := &x.Counts
 	err := row.Scan(&x.ID, &x.Name, &x.Action, &x.PackageID, &x.Platform, &x.UninstallName, &x.UninstallVersion, &x.UninstallArgs,
-		&x.UninstallPurge, &x.Browsers, &x.GroupIDs, &x.Ongoing, &x.StartAt, &expire, &x.RequestedBy, &x.CreatedAt, &x.CancelledAt, &groups,
+		&x.UninstallPurge, &x.Browsers, &x.GroupIDs, &x.Ongoing, &x.StartAt, &expire, &x.RequestedBy, &x.CreatedAt, &x.CancelledAt, &x.SetID, &groups,
 		&c.Total, &c.Pending, &c.Running, &c.Completed, &c.Skipped, &c.Failed, &c.Cancelled, &c.Reboot)
 	if err != nil {
 		return x, mapErr(err)
@@ -354,10 +358,10 @@ func (s *Store) CreateDeployment(ctx context.Context, d NewDeployment) (int64, i
 		d.Browsers = []string{}
 	}
 	err = tx.QueryRow(ctx, `INSERT INTO software_deployments (name, action, package_id, platform, uninstall_name, uninstall_version,
-		uninstall_args, uninstall_purge, browsers, group_ids, ongoing, start_at, expire_days, requested_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+		uninstall_args, uninstall_purge, browsers, group_ids, ongoing, start_at, expire_days, requested_by, set_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
 		d.Name, d.Action, d.PackageID, d.Platform, d.UninstallName, d.UninstallVersion, d.UninstallArgs, d.UninstallPurge, d.Browsers, d.GroupIDs,
-		d.Ongoing, d.StartAt, int16(d.ExpireDays), d.RequestedBy).Scan(&id)
+		d.Ongoing, d.StartAt, int16(d.ExpireDays), d.RequestedBy, d.SetID).Scan(&id)
 	if err != nil {
 		return 0, 0, mapErr(err)
 	}

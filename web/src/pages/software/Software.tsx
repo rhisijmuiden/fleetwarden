@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowUpCircle, Package, Pencil, Plus, RefreshCw, Rocket, Search, Trash2 } from "lucide-react";
-import { del, get, post, type CatalogStatus, type InstalledDevice, type InstalledSoftware, type PackagesView, type Platform, type SoftwarePackage } from "../../api";
+import { ArrowUpCircle, Package, Pencil, Plus, RefreshCw, Rocket, Search, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react";
+import { del, get, post, type CatalogStatus, type InstalledDevice, type InstalledSoftware, type PackageFix, type PackagesView, type Platform, type SoftwarePackage } from "../../api";
 import { useAuth } from "../../auth";
-import { Alert, Button, Card, Input, Modal, PageHeader, Select, Spinner, formatDate, useErrorText } from "../../components/ui";
+import { Alert, Badge, Button, Card, Input, Modal, PageHeader, Select, Spinner, formatDate, useErrorText } from "../../components/ui";
 import { PlatformBadge } from "../devices/util";
 import { DeployDialog, type DeployTarget } from "./DeployDialog";
 import { Browsers } from "./Browsers";
+import { Sets } from "./Sets";
 import { SourceBadge, formatSize } from "./util";
 
-type Tab = "library" | "installed" | "browsers";
-const tabs: Tab[] = ["library", "installed", "browsers"];
+type Tab = "library" | "sets" | "installed" | "browsers";
+const tabs: Tab[] = ["library", "sets", "installed", "browsers"];
 
 export function Software() {
   const { t } = useTranslation();
@@ -34,6 +35,7 @@ export function Software() {
         ))}
       </div>
       {tab === "library" && <Library />}
+      {tab === "sets" && <Sets />}
       {tab === "installed" && <Installed />}
       {tab === "browsers" && <Browsers />}
     </div>
@@ -56,11 +58,26 @@ function Library() {
   const [target, setTarget] = useState<DeployTarget | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [fixes, setFixes] = useState<Map<number, PackageFix>>(new Map());
+  const [notice, setNotice] = useState<string | null>(null);
   const load = useCallback(() => {
     get<PackagesView>("/software/packages")
       .then(setView)
       .catch((e) => setError(errorText(e)));
+    get<PackageFix[]>("/software/fixes")
+      .then((l) => setFixes(new Map(l.map((f) => [f.packageId, f]))))
+      .catch(() => setFixes(new Map()));
   }, []);
+  const rollOutFix = async (p: SoftwarePackage) => {
+    setError(null);
+    try {
+      const r = await post<{ id: number; jobs: number }>(`/software/packages/${p.id}/fix`, {});
+      setNotice(t("software.fix.started", { name: p.name, count: r.jobs }));
+      load();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
   useEffect(load, [load]);
 
   const shown = useMemo(() => {
@@ -102,6 +119,14 @@ function Library() {
     <div className="space-y-6">
       {error && <Alert tone="danger">{error}</Alert>}
       {saved && <Alert tone="success">{t("software.savedNotice", { name: saved })}</Alert>}
+      {notice && (
+        <Alert tone="success">
+          {notice}{" "}
+          <Link to="/deployments" className="font-medium underline">
+            {t("software.toDeployments")}
+          </Link>
+        </Alert>
+      )}
       {manage && <CatalogCard status={view.catalog} onRefreshed={load} />}
       <Card
         title={t("software.library", { count: view.packages.length })}
@@ -149,6 +174,7 @@ function Library() {
                       <div className="text-xs text-muted">
                         {[p.publisher, p.wingetId || p.aptPackage || p.fileName, p.fileSize ? formatSize(p.fileSize, i18n.language) : ""].filter(Boolean).join(" · ")}
                       </div>
+                      {fixes.get(p.id) && <FixBadge fix={fixes.get(p.id)!} />}
                     </td>
                     <td className="px-3 py-3">
                       <SourceBadge source={p.source} />
@@ -160,6 +186,11 @@ function Library() {
                     <td className="px-3 py-3 text-right tabular-nums">{p.installed}</td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1">
+                        {deploy && fixes.get(p.id) && (
+                          <Button size="sm" variant="danger" icon={<ShieldCheck className="size-4" />} onClick={() => rollOutFix(p)} title={t("software.fix.rollOutHint")}>
+                            {t("software.fix.rollOut")}
+                          </Button>
+                        )}
                         {deploy && (
                           <Button
                             size="sm"
@@ -224,6 +255,23 @@ function Library() {
         <p className="text-sm">{t("software.deleteText", { name: deleting?.name ?? "" })}</p>
       </Modal>
       <DeployDialog target={target} onClose={() => setTarget(null)} />
+    </div>
+  );
+}
+
+function FixBadge({ fix }: { fix: PackageFix }) {
+  const { t } = useTranslation();
+  const tone = fix.severity === "critical" || fix.severity === "high" ? "danger" : "warning";
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5" title={fix.top.join(", ")}>
+      <Badge tone={tone}>
+        <span className="inline-flex items-center gap-1">
+          <ShieldAlert className="size-3.5" />
+          {t("software.fix.badge", { count: fix.cves, devices: fix.devices })}
+        </span>
+      </Badge>
+      <Badge tone={tone}>{t(`vulns.severity.${fix.severity}`)}</Badge>
+      {fix.kev && <Badge tone="danger">KEV</Badge>}
     </div>
   );
 }

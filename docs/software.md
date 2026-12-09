@@ -140,6 +140,31 @@ result per device, the installer log, and to **Retry** failed devices or
 **Cancel** the rest. A device's **Software** tab shows its own jobs and has
 **Install software** for one device.
 
+## Software sets
+
+**Software > Sets** bundles packages that belong together, such as
+*Standard workstation*, and links them to groups. A set keeps one ongoing
+deployment per package (named *Set: package*): devices that join a group get
+the whole set, in the order of the list, and a new version of a package goes
+out again. The card shows how many devices have everything and how many have
+a failure.
+
+- Taking a package or group out of a set stops the jobs that have not started
+  yet. Installed software stays on the devices; use **Uninstall** for that.
+- Deleting a set stops its deployments the same way. A package that is in a
+  set can't be deleted, and a set's deployments can only be stopped by
+  changing the set.
+- A set holds at most 50 packages and 100 groups. You need the **Deploy and
+  uninstall software** permission, and you can only link groups you may manage.
+
+## Fixing vulnerabilities from the library
+
+When an open CVE on a device is fixed by a newer version of a package in the
+library (matched by winget ID or program name, and not pinned to an older
+version), the library shows *Fixes N CVEs on N devices* next to the package.
+**Roll out fix** installs the package on exactly those devices. Vulnerabilities
+can also do this automatically; see docs/vulnerabilities.md.
+
 ## Uninstalling
 
 You can remove any program from the inventory, also programs FleetWarden

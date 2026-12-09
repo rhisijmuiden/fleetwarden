@@ -100,6 +100,22 @@ permission.
 The result shows per device what was started and what was skipped, with the
 reason. Every fix is written to the audit log.
 
+## Fixing automatically
+
+On **Sources & settings** of the Vulnerabilities page, **Fix automatically** rolls out
+library packages that fix open program CVEs without asking:
+
+- **From severity**: critical (default), high and critical, or medium and
+  above.
+- **Always for exploited CVEs (KEV)**: also lower-rated CVEs on CISA's list of
+  exploited vulnerabilities.
+
+Only packages that are already in the software library are used (see *Fixing
+vulnerabilities from the library* in docs/software.md), at most once a day per
+device, and never while the device has an open software job. The server checks
+every 15 minutes after matching. Windows updates keep following the patch
+policies. Changing these settings is written to the audit log.
+
 ## Accepting a risk
 
 When a vulnerability does not apply or cannot be fixed yet, accept the risk

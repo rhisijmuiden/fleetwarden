@@ -61,6 +61,7 @@ export const areas: Area[] = [
     tint: "software",
     pages: [
       { to: "/software", label: "software.tabs.library" },
+      { to: "/software?tab=sets", label: "software.tabs.sets" },
       { to: "/deployments", label: "nav.deployments" },
       { to: "/software?tab=installed", label: "software.tabs.installed" },
       { to: "/software?tab=browsers", label: "software.tabs.browsers" },
