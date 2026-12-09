@@ -18,6 +18,13 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   niet aangeboden. Een policy wordt configuraties en een profiel die agents
   afdwingen en herstellen; het overzicht toont de naleving per policy en
   apparaat. Zie docs/endpoint-management.nl.md.
+- Module Windows Server: een pagina Servers en een tabblad Server voor elke
+  Windows Server met rollen en onderdelen, een openstaande herstart en
+  bewaakte services. Rollen en onderdelen installeren of verwijderen vanuit de
+  webinterface (met beheerhulpprogramma's, herstart optioneel); de agent
+  bewaakt services elke minuut, start gestopte services opnieuw en de nieuwe
+  meldingsregel *Watched service down* meldt de services die eruit blijven
+  liggen. Zie docs/windows-server.nl.md.
 - Modulebalk bovenaan: een tab per module die aan staat, met een menu van de
   pagina's en een startpagina die het proces stap voor stap uitlegt met een
   link naar elke stap. Het menu links houdt dashboard, apparaten, groepen,

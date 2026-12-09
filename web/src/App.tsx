@@ -49,6 +49,7 @@ import { RemoteViewer } from "./pages/remote/Viewer";
 import { Reports } from "./pages/reports/Reports";
 import { Alerts } from "./pages/alerts/Alerts";
 import { Security } from "./pages/security/Security";
+import { Servers } from "./pages/servers/Servers";
 import {
   ConfigDetail,
   ConfigEditor,
@@ -185,6 +186,7 @@ const adminPages: {
   { path: "/reports", perm: "devices.view", element: <Reports /> },
   { path: "/alerts", perm: "devices.view", element: <Alerts /> },
   { path: "/security", perm: "devices.view", element: <Security />, module: "security" },
+  { path: "/servers", perm: "devices.view", element: <Servers />, module: "windows-server" },
   { path: "/admin/users", perm: "users.manage", element: <Users /> },
   {
     path: "/admin/authentication",

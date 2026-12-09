@@ -2,7 +2,7 @@
 // page (/start/<id>) that explains the process step by step, and the pages
 // of the module. Texts are under "areas.<id>" in the translations.
 import type { LucideIcon } from "lucide-react";
-import { Cpu, HardDriveDownload, LifeBuoy, MonitorCog, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
+import { Cpu, HardDriveDownload, LifeBuoy, MonitorCog, Server, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
 import type { Permission } from "./api";
 import { patchModules, type ModuleKey } from "./modules";
 
@@ -160,6 +160,24 @@ export const areas: Area[] = [
     ],
   },
   {
+    id: "servers",
+    modules: ["windows-server"],
+    icon: Server,
+    perm: "devices.view",
+    tint: "windows-server",
+    pages: [
+      { to: "/servers", label: "servers.all" },
+      { to: "/servers?filter=reboot", label: "servers.tiles.reboot" },
+      { to: "/servers?filter=services", label: "servers.tiles.services" },
+    ],
+    steps: [
+      { id: "find", to: "/servers", label: "" },
+      { id: "roles", to: "/servers", label: "", perm: "devices.manage" },
+      { id: "watch", to: "/servers?filter=services", label: "", perm: "devices.manage" },
+      { id: "alerts", to: "/alerts?tab=rules", label: "", perm: "alerts.manage" },
+    ],
+  },
+  {
     id: "security",
     modules: ["security"],
     icon: ShieldEllipsis,
@@ -244,6 +262,7 @@ export function areaPaths(a: Area): string[] {
     endpoint: ["/endpoint-management"],
     drivers: ["/drivers"],
     osdeploy: ["/os-deployment"],
+    servers: ["/servers"],
     security: ["/security", "/vulnerabilities"],
     power: ["/power"],
     assets: ["/asset-management"],

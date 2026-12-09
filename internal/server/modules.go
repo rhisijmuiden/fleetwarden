@@ -85,6 +85,8 @@ var moduleRules = []moduleRule{
 	rule("/api/v1/devices/*/vulnerabilities", modules.Security),
 	rule("/api/v1/security", modules.Security),
 	rule("/api/v1/devices/*/security", modules.Security),
+	rule("/api/v1/servers", modules.WindowsServer),
+	rule("/api/v1/devices/*/server", modules.WindowsServer),
 	rule("/api/v1/power", modules.Power),
 	rule("/api/v1/devices/*/power", modules.Power),
 	rule("/api/v1/assets", modules.Assets),
@@ -260,6 +262,9 @@ func (s *Server) handlePutModules(w http.ResponseWriter, r *http.Request) {
 func (s *Server) modulesChanged(ctx context.Context, changed map[string]any) {
 	if on, ok := changed[modules.Remote].(bool); ok && !on {
 		s.endAllRemoteSessions(ctx)
+	}
+	if on, ok := changed[modules.WindowsServer].(bool); ok && on {
+		defer s.winServerModuleOn(ctx)
 	}
 	defaults := s.loadScanSettings(ctx)
 	devs, err := s.st.PatchDevices(ctx, s.hub.onlineIDs())
