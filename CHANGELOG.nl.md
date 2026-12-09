@@ -7,6 +7,10 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Modulebalk bovenaan: een tab per module die aan staat, met een menu van de
+  pagina's en een startpagina die het proces stap voor stap uitlegt met een
+  link naar elke stap. Het menu links houdt dashboard, apparaten, groepen,
+  rapporten, meldingen en administratie.
 - Nieuwe standaardhuisstijl **Pulse**: elektrisch blauw met een blauw-cyaan
   verloop, een limegroene signaalkleur voor alles wat live is, een
   inktblauw menu en een eigen kleur per module. Ook e-mails, PDF-rapporten en

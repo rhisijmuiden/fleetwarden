@@ -1,35 +1,23 @@
 import type { LucideIcon } from "lucide-react";
 import type { Permission } from "./api";
-import { patchModules, type ModuleKey } from "./modules";
+import type { ModuleKey } from "./modules";
 import {
   Bell,
   Blocks,
   Bot,
-  Boxes,
-  Bug,
-  Cpu,
   ScrollText,
   DatabaseBackup,
   FileBarChart,
   FolderTree,
-  HardDriveDownload,
   KeyRound,
   LayoutDashboard,
-  LifeBuoy,
   Mail,
   Network,
   Monitor,
-  MonitorPlay,
-  Package,
   Palette,
   Plug,
-  Power,
   RefreshCw,
-  Rocket,
   Settings,
-  SlidersHorizontal,
-  ShieldCheck,
-  ShieldEllipsis,
   ShieldHalf,
   Users,
   Warehouse,
@@ -47,7 +35,9 @@ export type NavItem = {
 
 export type NavGroup = { label: string; items: NavItem[] };
 
-// Menu grouped by task: what you look at, what you manage, what you learn, how you configure.
+// The menu on the left: overview, endpoints, insights and administration.
+// Modules (patching, software, remote control, ...) live in the module bar at
+// the top, see moduleNav.ts.
 export const navigation: NavGroup[] = [
   {
     label: "nav.overview",
@@ -58,22 +48,6 @@ export const navigation: NavGroup[] = [
     items: [
       { path: "/devices", label: "nav.devices", icon: Monitor, perm: "devices.view" },
       { path: "/groups", label: "nav.groups", icon: FolderTree, perm: "devices.view" },
-      { path: "/asset-management", label: "nav.assets", icon: Boxes, perm: "devices.view", module: "assets" },
-    ],
-  },
-  {
-    label: "nav.management",
-    items: [
-      { path: "/patches", label: "nav.patches", icon: ShieldCheck, perm: "devices.view", module: patchModules },
-      { path: "/vulnerabilities", label: "nav.vulnerabilities", icon: Bug, perm: "devices.view", module: "security" },
-      { path: "/drivers", label: "nav.drivers", icon: Cpu, perm: "devices.view", module: "drivers" },
-      { path: "/software", label: "nav.software", icon: Package, perm: "devices.view", module: "software" },
-      { path: "/deployments", label: "nav.deployments", icon: Rocket, perm: "devices.view", module: "software" },
-      { path: "/configurations", label: "nav.configurations", icon: SlidersHorizontal, perm: "devices.view", module: "configurations" },
-      { path: "/os-deployment", label: "nav.osdeploy", icon: HardDriveDownload, perm: "devices.view", module: "osdeploy" },
-      { path: "/power", label: "nav.power", icon: Power, perm: "devices.view", module: "power" },
-      { path: "/remote", label: "nav.remote", icon: MonitorPlay, perm: "remote.control", module: "remote" },
-      { path: "/selfservice", label: "nav.selfservice", icon: LifeBuoy, perm: "devices.view", badge: "selfservice", module: "selfservice" },
     ],
   },
   {
@@ -81,7 +55,6 @@ export const navigation: NavGroup[] = [
     items: [
       { path: "/reports", label: "nav.reports", icon: FileBarChart, perm: "devices.view" },
       { path: "/alerts", label: "nav.alerts", icon: Bell, perm: "devices.view", badge: "alerts" },
-      { path: "/security", label: "nav.security", icon: ShieldEllipsis, perm: "devices.view", module: "security" },
     ],
   },
   {

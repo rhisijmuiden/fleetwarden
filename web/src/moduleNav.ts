@@ -1,0 +1,236 @@
+// The module bar at the top: one entry per module area, each with a start
+// page (/start/<id>) that explains the process step by step, and the pages
+// of the module. Texts are under "areas.<id>" in the translations.
+import type { LucideIcon } from "lucide-react";
+import { Cpu, HardDriveDownload, LifeBuoy, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
+import type { Permission } from "./api";
+import { patchModules, type ModuleKey } from "./modules";
+
+export type AreaLink = {
+  to: string;
+  /** i18n key of the label. */
+  label: string;
+  perm?: Permission;
+  /** Only while this module is on as well (for example the self-service catalog). */
+  module?: ModuleKey;
+};
+
+export type AreaStep = AreaLink & { id: string };
+
+export type Area = {
+  id: string;
+  /** The area shows while any of these modules is on. */
+  modules: ModuleKey[];
+  icon: LucideIcon;
+  perm: Permission;
+  /** The colour token of the module (--fw-module-<tint>), falling back to the primary colour. */
+  tint: string;
+  pages: AreaLink[];
+  /** The process, in order. Each step links to where you do it. */
+  steps: AreaStep[];
+};
+
+export const areas: Area[] = [
+  {
+    id: "updates",
+    modules: patchModules,
+    icon: ShieldCheck,
+    perm: "devices.view",
+    tint: "windows-update",
+    pages: [
+      { to: "/patches", label: "patches.tabs.overview" },
+      { to: "/patches?tab=updates", label: "patches.tabs.updates" },
+      { to: "/patches?tab=policies", label: "patches.tabs.policies" },
+    ],
+    steps: [
+      { id: "policy", to: "/patches?tab=policies", label: "", perm: "patches.manage" },
+      { id: "groups", to: "/groups", label: "" },
+      { id: "scan", to: "/admin/settings", label: "", perm: "settings.manage" },
+      { id: "approve", to: "/patches?tab=updates", label: "" },
+      { id: "follow", to: "/patches", label: "" },
+    ],
+  },
+  {
+    id: "software",
+    modules: ["software"],
+    icon: Package,
+    perm: "devices.view",
+    tint: "software",
+    pages: [
+      { to: "/software", label: "software.tabs.library" },
+      { to: "/deployments", label: "nav.deployments" },
+      { to: "/software?tab=installed", label: "software.tabs.installed" },
+      { to: "/software?tab=browsers", label: "software.tabs.browsers" },
+    ],
+    steps: [
+      { id: "add", to: "/software", label: "", perm: "software.manage" },
+      { id: "deploy", to: "/software", label: "", perm: "software.deploy" },
+      { id: "follow", to: "/deployments", label: "" },
+      { id: "catalog", to: "/selfservice?tab=catalog", label: "", module: "selfservice" },
+    ],
+  },
+  {
+    id: "remote",
+    modules: ["remote"],
+    icon: MonitorPlay,
+    perm: "remote.control",
+    tint: "remote",
+    pages: [
+      { to: "/remote", label: "areas.remote.sessions" },
+      { to: "/devices", label: "nav.devices" },
+    ],
+    steps: [
+      { id: "consent", to: "/groups", label: "", perm: "groups.manage" },
+      { id: "connection", to: "/admin/settings", label: "", perm: "settings.manage" },
+      { id: "connect", to: "/devices", label: "" },
+      { id: "log", to: "/remote", label: "" },
+    ],
+  },
+  {
+    id: "configurations",
+    modules: ["configurations"],
+    icon: SlidersHorizontal,
+    perm: "devices.view",
+    tint: "configurations",
+    pages: [
+      { to: "/configurations", label: "nav.configurations" },
+      { to: "/configurations/profiles", label: "areas.configurations.profiles" },
+    ],
+    steps: [
+      { id: "create", to: "/configurations/new", label: "", perm: "config.manage" },
+      { id: "profile", to: "/configurations/profiles", label: "" },
+      { id: "assign", to: "/configurations/profiles", label: "", perm: "config.manage" },
+      { id: "follow", to: "/configurations", label: "" },
+    ],
+  },
+  {
+    id: "drivers",
+    modules: ["drivers"],
+    icon: Cpu,
+    perm: "devices.view",
+    tint: "drivers",
+    pages: [
+      { to: "/drivers", label: "drivers.tabs.available" },
+      { to: "/drivers?tab=repository", label: "drivers.tabs.repository" },
+      { to: "/drivers?tab=uploads", label: "drivers.tabs.uploads" },
+      { to: "/drivers?tab=vendors", label: "drivers.tabs.vendors" },
+    ],
+    steps: [
+      { id: "vendors", to: "/drivers?tab=vendors", label: "", perm: "drivers.manage" },
+      { id: "approve", to: "/drivers", label: "", perm: "drivers.manage" },
+      { id: "policy", to: "/patches?tab=policies", label: "", module: "windows-update" },
+      { id: "follow", to: "/drivers?tab=repository", label: "" },
+    ],
+  },
+  {
+    id: "osdeploy",
+    modules: ["osdeploy"],
+    icon: HardDriveDownload,
+    perm: "devices.view",
+    tint: "osdeploy",
+    pages: [
+      { to: "/os-deployment", label: "osd.tabs.deployments" },
+      { to: "/os-deployment?tab=registrations", label: "osd.tabs.registrations" },
+      { to: "/os-deployment?tab=profiles", label: "osd.tabs.profiles" },
+      { to: "/os-deployment?tab=media", label: "osd.tabs.media" },
+      { to: "/os-deployment?tab=sources", label: "osd.tabs.sources" },
+      { to: "/os-deployment?tab=drivers", label: "osd.tabs.drivers" },
+    ],
+    steps: [
+      { id: "sources", to: "/os-deployment?tab=sources", label: "", perm: "osdeploy.manage" },
+      { id: "profiles", to: "/os-deployment?tab=profiles", label: "", perm: "osdeploy.manage" },
+      { id: "media", to: "/os-deployment?tab=media", label: "", perm: "osdeploy.manage" },
+      { id: "deploy", to: "/os-deployment", label: "", perm: "osdeploy.deploy" },
+    ],
+  },
+  {
+    id: "security",
+    modules: ["security"],
+    icon: ShieldEllipsis,
+    perm: "devices.view",
+    tint: "security",
+    pages: [
+      { to: "/security", label: "security.tabs.overview" },
+      { to: "/vulnerabilities", label: "nav.vulnerabilities" },
+      { to: "/security?tab=keys", label: "security.tabs.keys" },
+      { to: "/vulnerabilities?tab=sources", label: "areas.security.sources" },
+    ],
+    steps: [
+      { id: "status", to: "/security", label: "" },
+      { id: "sources", to: "/vulnerabilities?tab=sources", label: "" },
+      { id: "fix", to: "/vulnerabilities", label: "", perm: "vulns.manage" },
+      { id: "alerts", to: "/alerts?tab=rules", label: "", perm: "alerts.manage" },
+    ],
+  },
+  {
+    id: "power",
+    modules: ["power"],
+    icon: Power,
+    perm: "devices.view",
+    tint: "power",
+    pages: [
+      { to: "/power", label: "power.tabs.devices" },
+      { to: "/power?tab=schedules", label: "power.tabs.schedules" },
+      { to: "/power?tab=history", label: "power.tabs.history" },
+      { to: "/power?tab=settings", label: "power.tabs.settings" },
+    ],
+    steps: [
+      { id: "prepare", to: "/power?tab=settings", label: "", perm: "power.manage" },
+      { id: "schedule", to: "/power?tab=schedules", label: "", perm: "power.manage" },
+      { id: "now", to: "/power", label: "" },
+      { id: "history", to: "/power?tab=history", label: "" },
+    ],
+  },
+  {
+    id: "assets",
+    modules: ["assets"],
+    icon: Boxes,
+    perm: "devices.view",
+    tint: "assets",
+    pages: [
+      { to: "/asset-management", label: "assets.tabs.devices" },
+      { to: "/asset-management?tab=licenses", label: "assets.tabs.licenses" },
+    ],
+    steps: [
+      { id: "data", to: "/asset-management", label: "" },
+      { id: "licences", to: "/asset-management?tab=licenses", label: "", perm: "assets.manage" },
+      { id: "alerts", to: "/alerts?tab=rules", label: "", perm: "alerts.manage" },
+    ],
+  },
+  {
+    id: "selfservice",
+    modules: ["selfservice"],
+    icon: LifeBuoy,
+    perm: "devices.view",
+    tint: "selfservice",
+    pages: [
+      { to: "/selfservice", label: "selfservice.tabs.requests" },
+      { to: "/selfservice?tab=help", label: "selfservice.tabs.help" },
+      { to: "/selfservice?tab=catalog", label: "selfservice.tabs.catalog" },
+      { to: "/selfservice?tab=settings", label: "selfservice.tabs.settings", perm: "selfservice.manage" },
+    ],
+    steps: [
+      { id: "settings", to: "/selfservice?tab=settings", label: "", perm: "selfservice.manage" },
+      { id: "catalog", to: "/selfservice?tab=catalog", label: "" },
+      { id: "integrate", to: "/admin/integrations", label: "", perm: "settings.manage" },
+      { id: "handle", to: "/selfservice?tab=help", label: "" },
+    ],
+  },
+];
+
+/** The paths (without query) that belong to an area, for the active state. */
+export function areaPaths(a: Area): string[] {
+  const own: Record<string, string[]> = {
+    updates: ["/patches"],
+    software: ["/software", "/deployments"],
+    remote: ["/remote"],
+    configurations: ["/configurations"],
+    drivers: ["/drivers"],
+    osdeploy: ["/os-deployment"],
+    security: ["/security", "/vulnerabilities"],
+    power: ["/power"],
+    assets: ["/asset-management"],
+    selfservice: ["/selfservice"],
+  };
+  return [`/start/${a.id}`, ...(own[a.id] ?? [])];
+}

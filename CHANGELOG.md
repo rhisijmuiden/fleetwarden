@@ -7,6 +7,10 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Module bar at the top: a tab per module that is on, with a menu of its
+  pages and a start page that explains the process step by step with a link
+  to each step. The menu on the left keeps dashboard, devices, groups,
+  reports, alerts and administration.
 - New default house style **Pulse**: electric blue with a blue-cyan gradient,
   a lime signal colour for live state, an ink-blue menu and one colour per
   module. E-mails, PDF reports and the Windows tray pop-up use it too.

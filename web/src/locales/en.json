@@ -4694,7 +4694,7 @@
       "drivers": "Your own driver and BIOS repository from the Dell, HP and Lenovo catalogs.",
       "devicemgmt": "BIOS passwords, BIOS settings and flashing.",
       "security": "CVEs for all scanned software, automatic fixes, BitLocker keys, Defender and firewall.",
-      "osdeploy": "Install Windows 10/11 and Windows Server from a boot medium, with the agent enrolled right away.",
+      "osdeploy": "Install Windows and Linux on new or wiped devices.",
       "power": "Wake-on-LAN through other agents and power schedules.",
       "assets": "Asset register, licences and warranty alerts.",
       "selfservice": "Software catalog and help requests from the tray app, service desk tickets.",
@@ -4714,7 +4714,7 @@
       "drivers": "No driver or firmware installs in patch windows; catalog syncs stop.",
       "devicemgmt": "BIOS management stops.",
       "security": "CVE matching, fixes and security scans stop. Stored BitLocker recovery keys are kept but hidden.",
-      "osdeploy": "Boot media stop answering and installs in progress fail; sources, profiles and registrations are kept.",
+      "osdeploy": "OS installs stop.",
       "power": "Power schedules stop and wake/restart buttons disappear.",
       "assets": "The asset register, licences and warranty alerts disappear.",
       "selfservice": "The tray app no longer offers the catalog or help requests; ticket sync stops.",
@@ -5202,6 +5202,300 @@
       "error": "This row could not be saved.",
       "hostname_registered": "This computer name belongs to another registered machine.",
       "forbidden": "You need access to all groups for this."
+    }
+  },
+  "areas": {
+    "barLabel": "Modules",
+    "more": "More",
+    "startPage": "Start page",
+    "manageModules": "Switch modules on or off",
+    "module": "Module",
+    "howItWorks": "How it works",
+    "howItWorksHint": "Follow the steps in order the first time; each step takes you to where you do it.",
+    "pages": "Pages in this module",
+    "askAdmin": "An administrator does this step.",
+    "updates": {
+      "label": "Updates",
+      "title": "Windows and Linux updates",
+      "tagline": "How patching works, step by step",
+      "intro": "FleetWarden takes over Windows Update and apt: devices scan for missing updates, you decide what is approved, and updates are installed in your own maintenance windows with the restart rules you set.",
+      "steps": {
+        "policy": {
+          "title": "Create a patch policy",
+          "text": "Set the maintenance window, approval rules per category and restart behaviour.",
+          "action": "Open policies"
+        },
+        "groups": {
+          "title": "Assign it to groups",
+          "text": "Devices follow the policy of their group. Without a policy nothing is installed.",
+          "action": "Open groups"
+        },
+        "scan": {
+          "title": "Let devices scan",
+          "text": "Agents scan for missing updates every 6 hours by default; set the interval here.",
+          "action": "Scan settings"
+        },
+        "approve": {
+          "title": "Approve updates",
+          "text": "Rules approve most updates automatically; approve or decline the rest by hand.",
+          "action": "Open updates"
+        },
+        "follow": {
+          "title": "Follow the results",
+          "text": "See which devices are up to date, which need a restart and what failed.",
+          "action": "Open overview"
+        }
+      }
+    },
+    "software": {
+      "label": "Software",
+      "title": "Software deployment",
+      "tagline": "From package to installed, step by step",
+      "intro": "Install and remove software on Windows and Linux devices: from the winget catalog, your own installers or apt packages, for groups that stay up to date automatically.",
+      "steps": {
+        "add": {
+          "title": "Add a package",
+          "text": "Pick an app from the winget catalog, upload your own MSI/EXE/DEB or name an apt package.",
+          "action": "Open library"
+        },
+        "deploy": {
+          "title": "Deploy it",
+          "text": "Choose groups or devices; keep groups up to date so new devices get it too.",
+          "action": "Choose a package"
+        },
+        "follow": {
+          "title": "Follow the results",
+          "text": "See per device what was installed, skipped or failed, with the installer log.",
+          "action": "Open deployments"
+        },
+        "catalog": {
+          "title": "Offer it in self-service",
+          "text": "Users install approved apps themselves from the tray app.",
+          "action": "Open catalog"
+        }
+      }
+    },
+    "remote": {
+      "label": "Remote",
+      "title": "Remote control",
+      "tagline": "Get help on screen, step by step",
+      "intro": "Take over a Windows desktop in the browser, open a terminal on Linux, chat with the user or work unattended, with consent rules per group and a full session log.",
+      "steps": {
+        "consent": {
+          "title": "Set consent per group",
+          "text": "Ask, notify or connect directly; servers usually connect directly.",
+          "action": "Open groups"
+        },
+        "connection": {
+          "title": "Choose the connection",
+          "text": "Direct peer-to-peer (WebRTC) where possible, the relay through the server otherwise.",
+          "action": "Open settings"
+        },
+        "connect": {
+          "title": "Connect to a device",
+          "text": "Open a device and choose Remote control, Terminal or Chat.",
+          "action": "Open devices"
+        },
+        "log": {
+          "title": "Check the session log",
+          "text": "Every session is logged with who, when, how long and why it ended.",
+          "action": "Open sessions"
+        }
+      },
+      "sessions": "Sessions"
+    },
+    "configurations": {
+      "label": "Configurations",
+      "title": "Configuration management",
+      "tagline": "Settings enforced on devices, step by step",
+      "intro": "Enforce browser policies, drive and printer mappings, Windows settings and scripts on devices, also without a domain. Agents re-apply them so they stay as you set them.",
+      "steps": {
+        "create": {
+          "title": "Create a configuration",
+          "text": "One setting or mapping, for Windows or Linux.",
+          "action": "New configuration"
+        },
+        "profile": {
+          "title": "Bundle them in a profile",
+          "text": "A profile groups configurations that belong together, such as a standard workstation.",
+          "action": "Open profiles"
+        },
+        "assign": {
+          "title": "Assign to groups",
+          "text": "Devices in the groups get the profile and keep it.",
+          "action": "Assign a profile"
+        },
+        "follow": {
+          "title": "Check the results",
+          "text": "See per configuration where it applied and where it failed.",
+          "action": "Open configurations"
+        }
+      },
+      "profiles": "Profiles"
+    },
+    "drivers": {
+      "label": "Drivers",
+      "title": "Drivers and firmware",
+      "tagline": "Your own driver repository, step by step",
+      "intro": "Keep drivers and BIOS up to date from the Dell, HP and Lenovo catalogs and your own packages. Nothing installs until you approve it into your repository.",
+      "steps": {
+        "vendors": {
+          "title": "Switch on vendor catalogs",
+          "text": "Choose which vendors FleetWarden checks for your models.",
+          "action": "Vendor catalogs"
+        },
+        "approve": {
+          "title": "Approve into the repository",
+          "text": "Available drivers are downloaded into your repository when you approve them.",
+          "action": "Available drivers"
+        },
+        "policy": {
+          "title": "Allow them in the patch policy",
+          "text": "Drivers and firmware install in the patch window when the policy allows it.",
+          "action": "Open policies"
+        },
+        "follow": {
+          "title": "Follow the repository",
+          "text": "See what is in the repository and on how many devices it is installed.",
+          "action": "Open repository"
+        }
+      }
+    },
+    "security": {
+      "label": "Security",
+      "title": "Security",
+      "tagline": "From CVE to fix, step by step",
+      "intro": "FleetWarden matches all scanned software against known vulnerabilities (NVD, CISA KEV and vendors), rolls out fixes and keeps an eye on BitLocker, Defender and the firewall.",
+      "steps": {
+        "status": {
+          "title": "Check the security status",
+          "text": "Agents report BitLocker, Defender and firewall; recovery keys are stored encrypted.",
+          "action": "Open overview"
+        },
+        "sources": {
+          "title": "Check the CVE sources",
+          "text": "FleetWarden syncs the vulnerability sources daily.",
+          "action": "Open sources"
+        },
+        "fix": {
+          "title": "Roll out fixes",
+          "text": "Pick a CVE and roll out the update or new version that fixes it.",
+          "action": "Open vulnerabilities"
+        },
+        "alerts": {
+          "title": "Get alerted",
+          "text": "Alert rules warn you about new critical CVEs or devices without protection.",
+          "action": "Open alert rules"
+        }
+      },
+      "sources": "CVE sources"
+    },
+    "power": {
+      "label": "Power",
+      "title": "Power management",
+      "tagline": "Wake, restart and shut down, step by step",
+      "intro": "Wake devices with Wake-on-LAN through other agents in the same network, and restart or shut them down on a schedule.",
+      "steps": {
+        "prepare": {
+          "title": "Prepare Wake-on-LAN",
+          "text": "Agents switch on Wake-on-LAN in Windows where the hardware allows it.",
+          "action": "Open settings"
+        },
+        "schedule": {
+          "title": "Create a schedule",
+          "text": "Wake, restart or shut down groups at set times.",
+          "action": "Open schedules"
+        },
+        "now": {
+          "title": "Act right away",
+          "text": "Select devices and wake, restart or shut them down now.",
+          "action": "Open devices"
+        },
+        "history": {
+          "title": "Check the history",
+          "text": "Every power action with its result.",
+          "action": "Open history"
+        }
+      }
+    },
+    "assets": {
+      "label": "Assets",
+      "title": "Asset management",
+      "tagline": "Register, licences and warranty, step by step",
+      "intro": "Keep owner, location, purchase and warranty per device, track software licences against what is installed, and get warned before warranty ends.",
+      "steps": {
+        "data": {
+          "title": "Fill in asset data",
+          "text": "Edit devices one by one, in bulk or import a CSV.",
+          "action": "Open devices"
+        },
+        "licences": {
+          "title": "Add licences",
+          "text": "FleetWarden counts installations against your licences.",
+          "action": "Open licences"
+        },
+        "alerts": {
+          "title": "Warranty alerts",
+          "text": "Get an alert before warranty or a licence expires.",
+          "action": "Open alert rules"
+        }
+      }
+    },
+    "selfservice": {
+      "label": "Self-service",
+      "title": "Self-service and tickets",
+      "tagline": "Help for users from the tray, step by step",
+      "intro": "Users install approved software and ask for help from the tray app; requests land here or in your service desk, with the device details attached.",
+      "steps": {
+        "settings": {
+          "title": "Set up the tray",
+          "text": "Choose what users see and where help requests go.",
+          "action": "Open settings"
+        },
+        "catalog": {
+          "title": "Fill the catalog",
+          "text": "Pick the software users may install themselves, with or without approval.",
+          "action": "Open catalog"
+        },
+        "integrate": {
+          "title": "Connect your service desk",
+          "text": "TOPdesk, Freshservice, Jira, ServiceNow and more, or your own API.",
+          "action": "Open integrations"
+        },
+        "handle": {
+          "title": "Handle requests",
+          "text": "Approve installs and answer help requests, with remote control one click away.",
+          "action": "Open help requests"
+        }
+      }
+    },
+    "osdeploy": {
+      "label": "OS deployment",
+      "title": "OS deployment",
+      "tagline": "Install Windows from a FleetWarden boot medium",
+      "intro": "Install Windows and Windows Server unattended from a USB stick or ISO. The new machine enrolls itself and gets its group, policies and software.",
+      "steps": {
+        "sources": {
+          "title": "Add a Windows image",
+          "text": "Upload a Windows or Windows Server ISO, or point FleetWarden at one.",
+          "action": "Windows images"
+        },
+        "profiles": {
+          "title": "Make a profile",
+          "text": "Choose edition, language, disk layout and the group the machine joins.",
+          "action": "Profiles"
+        },
+        "media": {
+          "title": "Create a boot medium",
+          "text": "Download the boot ISO or put it on a USB stick.",
+          "action": "Boot media"
+        },
+        "deploy": {
+          "title": "Install machines",
+          "text": "Boot a machine from the medium and follow the installation here.",
+          "action": "Deployments"
+        }
+      }
     }
   }
 }
