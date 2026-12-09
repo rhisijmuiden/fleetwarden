@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Endherd · Endpointbeheer in eigen beheer</title>
+<meta name="description" content="Agentgebaseerd endpointbeheer voor Windows en Linux op je eigen server: patchen, software, overname, beveiliging, CVE&#x27;s en meer.">
+<meta property="og:title" content="Endherd · Endpointbeheer in eigen beheer">
+<meta property="og:description" content="Agentgebaseerd endpointbeheer voor Windows en Linux op je eigen server: patchen, software, overname, beveiliging, CVE&#x27;s en meer.">
+<meta property="og:image" content="../assets/img/hero-en.webp">
+<meta name="theme-color" content="#0a1122">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="https://rhisijmuiden.github.io/fleetwarden/">
+<link rel="alternate" hreflang="nl" href="https://rhisijmuiden.github.io/fleetwarden/nl/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap topin">
+<a class="brand" href="./"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2e5bff"/><stop offset="1" stop-color="#13c2e3"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#lg)"/><path d="M20 8.5 11 12v7c0 6.2 4 10.3 9 12.5 5-2.2 9-6.3 9-12.5v-7z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M13.5 20h3.5l2-4 2.5 8 2-4h3" fill="none" stroke="#b6f23a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Endherd</span></a>
+<nav class="nav">
+<a href="#features">Functies</a>
+<a href="#status">Status</a>
+<a href="#roadmap">Roadmap</a>
+<a href="#install">Installeren</a>
+</nav>
+<div class="topr"><a class="pill" href="../" hreflang="en">English</a>
+<a class="pill gh" href="https://github.com/rhisijmuiden/fleetwarden"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.1-1.3-.3-2.5-1-3.5.3-1.2.3-2.4 0-3.5 0 0-1 0-3 1.5-2.6-.5-5.4-.5-8 0C6 2 5 2 5 2c-.3 1.2-.3 2.4 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.4.5-.7 1-.8 1.7-.2.6-.2 1.2-.2 1.8v4"/><path d="M9 18c-4.5 2-5-2-7-2"/></svg><span>GitHub</span></a></div>
+</div></header>
+
+<section class="hero"><div class="glow"></div><div class="wrap">
+<p class="eyebrow"><span class="dot"></span>Nieuwe naam, voorheen FleetWarden · 1.0 uit · 1.1 op test</p>
+<h1>Hoed je endpoints.<br><span class="grad">Op je eigen server.</span></h1>
+<p class="lead">Een gratis alternatief voor Action1 en ManageEngine dat je zelf host. Patch, rol uit, neem over, beveilig en rapporteer over Windows, Linux en Proxmox vanaf je eigen Debian-server.</p>
+<div class="ctas"><a class="btn primary" href="#install">Installeer in één regel<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+<a class="btn ghost" href="https://github.com/rhisijmuiden/fleetwarden"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.1-1.3-.3-2.5-1-3.5.3-1.2.3-2.4 0-3.5 0 0-1 0-3 1.5-2.6-.5-5.4-.5-8 0C6 2 5 2 5 2c-.3 1.2-.3 2.4 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.4.5-.7 1-.8 1.7-.2.6-.2 1.2-.2 1.8v4"/><path d="M9 18c-4.5 2-5-2-7-2"/></svg>Bekijk op GitHub</a></div>
+<div class="frame"><img class="shot hero-shot" src="../assets/img/hero-nl.webp" alt="Dashboard" loading="lazy" decoding="async"></div>
+<dl class="stats">
+<div><dt>2.000</dt><dd>agents in de loadtest</dd></div>
+<div><dt>12</dt><dd>ingebouwde modules</dd></div>
+<div><dt>EN · NL</dt><dd>elk scherm</dd></div>
+<div><dt>AGPLv3</dt><dd>+ Commons Clause</dd></div>
+</dl></div></section>
+
+<section id="features" class="sec"><div class="wrap">
+<h2>Wat het nu al kan</h2><p class="sub">Alles hieronder is gebouwd, getest in CI en beschikbaar op het testkanaal. Elke kaart linkt naar de documentatie.</p>
+<div class="feats">
+<article class="feat" style="--tint:var(--fw-module-windows-update)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg></div><h3>Patchbeheer</h3><p>Windows Update en Debian/Proxmox apt met beleid per groep, goedkeuringen, onderhoudsvensters, ringen en meldingen aan de gebruiker met uitstel.</p>
+<div class="thumb"><div class="ph"><svg class="ic big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg></div></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/patching.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-software)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></div><h3>Software uitrollen</h3><p>Installeer uit de winget-catalogus of eigen MSI/EXE/DEB-pakketten, houd groepen bij, verwijder vanuit de inventaris en dwing browserupdates af.</p>
+<div class="thumb"><div class="ph"><svg class="ic big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></div></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/software.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-remote)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><h3>Overname en terminal</h3><p>Neem een Windows-bureaublad over in de browser (direct via WebRTC, met relay als terugval), een terminal op afstand voor Linux en Windows, chat met de aangemelde gebruiker en onbeheerde overname.</p>
+<div class="thumb"><img class="shot" src="../assets/img/terminal.webp" alt="Overname en terminal" loading="lazy" decoding="async"></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/remote.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-manage)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></div><h3>Beheren zonder overname</h3><p>Processen, services, logboeken en bestanden op een apparaat, zonder de gebruiker te storen.</p>
+<div class="thumb"><img class="shot" src="../assets/img/manage.webp" alt="Beheren zonder overname" loading="lazy" decoding="async"></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/manage.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-configurations)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></div><h3>Configuraties</h3><p>Browserbeleid, netwerkschijven en printers, register, firewall, energie, lokale beheerders en scripts, gebundeld in profielen.</p>
+<div class="thumb"><img class="shot" src="../assets/img/configurations.webp" alt="Configuraties" loading="lazy" decoding="async"></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/configurations.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-drivers)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></div><h3>Drivers en firmware</h3><p>Een eigen goedgekeurde repository met drivers van Windows Update, Dell, HP en Lenovo, BIOS-updates en fwupd.</p>
+<div class="thumb"><img class="shot" src="../assets/img/drivers.webp" alt="Drivers en firmware" loading="lazy" decoding="async"></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/drivers.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-security)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><h3>Beveiliging en kwetsbaarheden</h3><p>BitLocker-herstelsleutels, Defender, firewall en lokale beheerders, plus CVE&#x27;s uit NVD, CISA KEV, Microsoft en Debian met uitrol van de fix in één klik.</p>
+<div class="thumb"><img class="shot" src="../assets/img/vulnerabilities.webp" alt="Beveiliging en kwetsbaarheden" loading="lazy" decoding="async"></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/vulnerabilities.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-power)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></div><h3>Energiebeheer</h3><p>Wake-on-LAN via andere agents in het netwerk, geplande herstarts en afsluitingen, en wekken vóór het patchen.</p>
+<div class="thumb"><img class="shot" src="../assets/img/power.webp" alt="Energiebeheer" loading="lazy" decoding="async"></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/power.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-selfservice)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V5a2 2 0 0 1 4 0v5M11 10V4a2 2 0 0 1 4 0v6M15 10V6a2 2 0 0 1 4 0v8a8 8 0 0 1-8 8h-1a7 7 0 0 1-6-3l-2-4a2 2 0 0 1 3-2l2 2"/></svg></div><h3>Selfservice</h3><p>Vanuit de tray-app installeren gebruikers goedgekeurde software, starten ze updates en sturen ze hulpvragen die tickets worden.</p>
+<div class="thumb"><img class="shot" src="../assets/img/selfservice.webp" alt="Selfservice" loading="lazy" decoding="async"></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/selfservice.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-assets)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg></div><h3>Assetbeheer</h3><p>Eigenaar, locatie, garantie, aankoopgegevens en softwarelicenties, met meldingen voordat een garantie of licentie afloopt.</p>
+<div class="thumb"><img class="shot" src="../assets/img/assets.webp" alt="Assetbeheer" loading="lazy" decoding="async"></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/assets.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-endpoint-management)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></svg></div><h3>Koppelingen</h3><p>Servicedesks (TOPdesk, Freshservice, Jira SM, ServiceNow, Zendesk, HaloITSM, Zammad, GLPI) en eigen API-koppelingen.</p>
+<div class="thumb"><img class="shot" src="../assets/img/integrations.webp" alt="Koppelingen" loading="lazy" decoding="async"></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/integrations.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+<article class="feat" style="--tint:var(--fw-module-mcp)">
+<div class="fi"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg></div><h3>AI-assistenten (MCP)</h3><p>Een ingebouwde MCP-server laat assistenten zoals Claude apparaten opzoeken en beheren, met rollen, toegangsniveaus en een volledig auditlog.</p>
+<div class="thumb"><img class="shot" src="../assets/img/mcp.webp" alt="AI-assistenten (MCP)" loading="lazy" decoding="async"></div>
+<a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/mcp.nl.md">Documentatie<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></article>
+</div>
+<h3 class="h3">En alle basis</h3><ul class="basics">
+<li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><div><strong>Inventaris</strong><span>Hardware, software, schijven, gebruikers; groepen met rechten per rol en groep.</span></div></li>
+<li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><div><strong>Rapporten en meldingen</strong><span>PDF/CSV-rapporten, geplande rapportmails, meldingen bij offline apparaten en volle schijven.</span></div></li>
+<li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><div><strong>Beveiligde gateway</strong><span>Een DMZ-relay voor agents op internet, en distributieservers voor nevenvestigingen.</span></div></li>
+<li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><div><strong>Back-up en herstel</strong><span>Volledige en incrementele back-ups naar FTP, FTPS, SCP of OneDrive, herstel vanuit de UI.</span></div></li>
+<li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><div><strong>Eigen mailserver</strong><span>Je eigen SMTP-server met STARTTLS/TLS en moderne authenticatie.</span></div></li>
+<li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><div><strong>Updates vanuit de UI</strong><span>Server- en agentupdates met een productie- en een testkanaal, agentversies via goedkeuring.</span></div></li>
+<li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><div><strong>Aanmelden</strong><span>Lokale accounts met optionele 2FA, of Microsoft Entra ID single sign-on.</span></div></li>
+<li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><div><strong>Twee talen, white-label</strong><span>Overal Engels en Nederlands; je eigen logo en kleuren.</span></div></li>
+</ul></div></section>
+
+<section id="status" class="sec alt"><div class="wrap">
+<h2>Waar we nu staan</h2><p class="sub">Versie 1.0.0 staat sinds 9 november 2026 op het productiekanaal. Nieuw werk komt eerst op het testkanaal als 1.1.0-test-builds en gaat na goedkeuring naar productie.</p>
+<div class="scards">
+<div class="scard"><span class="sv">1.0.0</span><strong>Productie</strong><p>Stabiele release met securityreview en een loadtest met 2.000 agents.</p></div>
+<div class="scard"><span class="sv">1.1.0-test</span><strong>Testkanaal</strong><p>Alles wat hieronder nieuw is, bijgewerkt bij elke wijziging.</p></div>
+<div class="scard"><span class="sv">9</span><strong>Modules in aanbouw</strong><p>Worden nu tegelijk gebouwd; zie de roadmap.</p></div>
+</div>
+<div class="split"><div><h3 class="h3">Laatste wijzigingen</h3><ol class="timeline">
+<li><time>2026-11</time><span>AI-assistenten via de ingebouwde MCP-server (tokens, OAuth voor claude.ai, auditlog).</span></li>
+<li><time>2026-11</time><span>Installatie in één regel voor Debian 13 en een kant-en-klaar Proxmox LXC-template.</span></li>
+<li><time>2026-11</time><span>Agentupdates door een van de vijf nieuwste versies goed te keuren.</span></li>
+<li><time>2026-11</time><span>Chatten met de aangemelde gebruiker en onbeheerde overname.</span></li>
+<li><time>2026-11</time><span>Tickets vanuit de tray-app en koppelingen met servicedesks.</span></li>
+<li><time>2026-11</time><span>Distributieservers die installers, drivers en agentupdates cachen in nevenvestigingen.</span></li>
+<li><time>2026-11</time><span>Directe WebRTC-verbinding voor overnamesessies, plus veel reverse-proxyfixes.</span></li>
+<li><time>2026-11-09</time><span>Versie 1.0.0 uitgebracht: securityreview, loadtest met 2.000 agents, volledige documentatie.</span></li>
+</ol><a class="more" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/CHANGELOG.nl.md">Volledige changelog<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div><h3 class="h3">Meer schermen</h3><div class="gallery">
+<a href="../assets/img/agent-updates.webp"><img class="shot" src="../assets/img/agent-updates.webp" alt="agent updates" loading="lazy" decoding="async"></a>
+<a href="../assets/img/distribution.webp"><img class="shot" src="../assets/img/distribution.webp" alt="distribution" loading="lazy" decoding="async"></a>
+<a href="../assets/img/chat.webp"><img class="shot" src="../assets/img/chat.webp" alt="chat" loading="lazy" decoding="async"></a>
+<a href="../assets/img/vuln-rollout.webp"><img class="shot" src="../assets/img/vuln-rollout.webp" alt="vuln rollout" loading="lazy" decoding="async"></a>
+</div></div></div></div></section>
+
+<section id="roadmap" class="sec"><div class="wrap">
+<h2>Wat eraan komt</h2><p class="sub">Deze onderdelen worden nu gebouwd of zijn ontworpen en wachten op de start. Schermen komen uit ontwerpen en testbuilds en kunnen nog veranderen.</p>
+<div class="road">
+<article class="ritem" style="--tint:var(--fw-module-endpoint-management)">
+<div class="rthumb"><img class="shot" src="../assets/img/modules.webp" alt="Modulair Endherd" loading="lazy" decoding="async"></div>
+<div class="rbody"><span class="badge building">In aanbouw</span><h3>Modulair Endherd</h3><p>Zet elk onderdeel aan of uit. Alleen overname nodig? Zet de rest uit en menu&#x27;s, agenttaken en achtergrondtaken volgen.</p></div></article>
+<article class="ritem" style="--tint:var(--fw-module-windows-update)">
+<div class="rthumb"><img class="shot" src="../assets/img/windows-update.webp" alt="Windows Update overnemen" loading="lazy" decoding="async"></div>
+<div class="rbody"><span class="badge designed">Ontworpen</span><h3>Windows Update overnemen</h3><p>Neem Windows Update over van WSUS of Intune, pauzeer per groep, en een servercache zodat updates één keer per locatie worden gedownload.</p></div></article>
+<article class="ritem" style="--tint:var(--fw-module-software)">
+<div class="rthumb"><img class="shot" src="../assets/img/m365.webp" alt="Softwaresjablonen en Microsoft 365" loading="lazy" decoding="async"></div>
+<div class="rbody"><span class="badge designed">Ontworpen</span><h3>Softwaresjablonen en Microsoft 365</h3><p>Pakketbouwer met sjablonen, softwaresets, en Microsoft 365 Apps via de Office Deployment Tool.</p></div></article>
+<article class="ritem" style="--tint:var(--fw-module-security)">
+<div class="rthumb"><img class="shot" src="../assets/img/twofa.webp" alt="Beveiliging" loading="lazy" decoding="async"></div>
+<div class="rbody"><span class="badge building">In aanbouw</span><h3>Beveiliging</h3><p>Een tweede securityreview met updates van afhankelijkheden, en optionele tweestapsverificatie die een beheerder kan verplichten.</p></div></article>
+<article class="ritem" style="--tint:var(--fw-module-browsers)">
+<div class="rthumb"><img class="shot" src="../assets/img/browsers.webp" alt="Browserbeheer" loading="lazy" decoding="async"></div>
+<div class="rbody"><span class="badge building">In aanbouw</span><h3>Browserbeheer</h3><p>Beleid, extensies en instellingen voor Edge en Chrome, naast de geforceerde updates die er al zijn.</p></div></article>
+<article class="ritem" style="--tint:var(--fw-module-devicemgmt)">
+<div class="rthumb"><img class="shot" src="../assets/img/devicemgmt.webp" alt="Apparaatbeheer" loading="lazy" decoding="async"></div>
+<div class="rbody"><span class="badge building">In aanbouw</span><h3>Apparaatbeheer</h3><p>BIOS-wachtwoorden per groep (geen, uniek of gedeeld) op Dell, HP en Lenovo, vergrendelen en openen, BIOS-instellingen en flashen.</p></div></article>
+<article class="ritem" style="--tint:var(--fw-module-endpoint-management)">
+<div class="rthumb"><div class="ph"><svg class="ic big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></div></div>
+<div class="rbody"><span class="badge building">In aanbouw</span><h3>Endpoint Management-beleid</h3><p>Wizards die veelvoorkomende doelen (BitLocker, hardening, updates) omzetten in kant-en-klaar beleid per groep.</p></div></article>
+<article class="ritem" style="--tint:var(--fw-module-osdeploy)">
+<div class="rthumb"><img class="shot" src="../assets/img/osdeploy.webp" alt="OS-installatie" loading="lazy" decoding="async"></div>
+<div class="rbody"><span class="badge building">In aanbouw</span><h3>OS-installatie</h3><p>Installeer Windows en Windows Server vanaf een WinPE-ISO met profielen, goedkeuring en daarna automatisch de agent.</p></div></article>
+<article class="ritem" style="--tint:var(--fw-module-macos)">
+<div class="rthumb"><div class="ph"><svg class="ic big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div></div>
+<div class="rbody"><span class="badge designed">Ontworpen</span><h3>macOS</h3><p>Eerst een ondertekende macOS-agent (updates, software, overname), later ingebouwde MDM.</p></div></article>
+<article class="ritem" style="--tint:var(--fw-module-windows-server)">
+<div class="rthumb"><div class="ph"><svg class="ic big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></div></div>
+<div class="rbody"><span class="badge designed">Ontworpen</span><h3>Windows Server</h3><p>Rollen en onderdelen, bewaakte services, serverbeleid en patchen binnen onderhoudsvensters.</p></div></article>
+<article class="ritem" style="--tint:var(--fw-module-remote)">
+<div class="rthumb"><img class="shot" src="../assets/img/pulse-devices-nl.webp" alt="Nieuwe look: Pulse" loading="lazy" decoding="async"></div>
+<div class="rbody"><span class="badge designed">Ontworpen</span><h3>Nieuwe look: Pulse</h3><p>Een fris standaardthema met een donkere zijbalk, een eigen kleur per module en een lichte en donkere modus.</p></div></article>
+</div></div></section>
+
+<section id="install" class="sec dark"><div class="wrap">
+<h2>Installeer in één regel</h2><p class="sub">Op een schone Debian 13 (amd64) VM of server. Voeg <code>-s -- --channel test</code> toe voor de nieuwste testbuild, of gebruik het Proxmox LXC-template.</p>
+<pre class="code"><code><span class="pr">$</span> curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/fleetwarden/main/installer/install.sh | sudo bash</code></pre>
+<div class="reqs">
+<div><strong>Server</strong><span>Debian 13, 4 vCPU en 8 GB RAM voor maximaal 1.000 endpoints</span></div>
+<div><strong>Netwerk</strong><span>Een reverse proxy met TLS: Zoraxy, nginx, Caddy of Traefik</span></div>
+<div><strong>Agents</strong><span>Windows 10/11, Windows Server 2016+, Debian, Ubuntu, Proxmox VE</span></div>
+</div><a class="btn primary" href="https://github.com/rhisijmuiden/fleetwarden/blob/test/docs/install.nl.md">Installatiehandleiding<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div></section>
+
+<footer class="foot"><div class="wrap footin">
+<a class="brand" href="./"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2e5bff"/><stop offset="1" stop-color="#13c2e3"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#lg)"/><path d="M20 8.5 11 12v7c0 6.2 4 10.3 9 12.5 5-2.2 9-6.3 9-12.5v-7z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M13.5 20h3.5l2-4 2.5 8 2-4h3" fill="none" stroke="#b6f23a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Endherd</span></a>
+<p>Licentie AGPL v3.0 met Commons Clause: gratis te gebruiken en zelf te hosten, niet door te verkopen.<br>Endherd heette tot december 2026 FleetWarden; de code, repository en schermafbeeldingen gebruiken die naam nog. Schermafbeeldingen komen uit testbuilds met voorbeelddata.</p>
+<a class="pill" href="../">English</a>
+</div></footer>
+</body>
+</html>
