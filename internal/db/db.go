@@ -138,5 +138,11 @@ func list() ([]migration, error) {
 		out = append(out, migration{v, e.Name()})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].version < out[j].version })
+	for i := 1; i < len(out); i++ {
+		if out[i].version == out[i-1].version {
+			// Two branches picked the same number: renumber one of them.
+			return nil, fmt.Errorf("migrations %q and %q have the same number", out[i-1].name, out[i].name)
+		}
+	}
 	return out, nil
 }

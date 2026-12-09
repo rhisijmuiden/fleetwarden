@@ -23,6 +23,14 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   kerncijfers met iconen, tegels onder "Wat wil je doen?" die direct naar elk
   onderdeel van FleetWarden springen, een lijst van wat om aandacht vraagt met
   een knop om het op te pakken, en de verdeling van besturingssystemen.
+- Windows Update overnemen: nieuwe Updates-tabbladen *Apparaten* (versie,
+  build, bron, conflicten en ontbrekende kritieke/beveiligings-/overige
+  updates per apparaat, met goedkeuringsstatus per update) en
+  *Overname-instellingen* (ook andere Microsoft-producten bijwerken via
+  Microsoft Update, Windows Update verbergen voor gebruikers, apparaten op één
+  Windows-versie houden, WSUS- en uitstelbeleid melden of overrulen). Een
+  *Noodstop* pauzeert alle update-installaties voor 1-35 dagen. Zie
+  docs/patching.nl.md.
 - Modules: zet onderdelen van FleetWarden aan of uit onder Administratie >
   Modules (Windows Update, Linux-updates, software-uitrol, overname op
   afstand, beheer zonder overname, configuraties, drivers, beveiliging,

@@ -1271,6 +1271,8 @@ func (s *Server) handleVulnFix(w http.ResponseWriter, r *http.Request) {
 		sort.Strings(upd)
 		_, err = s.startPatchRun(ctx, id, pol, upd, nil, "manual", u.Username)
 		switch {
+		case errors.Is(err, errUpdatesPaused):
+			skip(id, "", "paused")
 		case errors.Is(err, store.ErrConflict):
 			skip(id, "", "run_open")
 		case errors.Is(err, errDeviceOffline):

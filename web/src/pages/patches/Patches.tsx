@@ -1,24 +1,71 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Check, Clock, Pencil, Plus, Search, ShieldAlert, ShieldCheck, Trash2, X } from "lucide-react";
-import { del, get, put, type PatchCategory, type PatchPolicies, type PatchPolicy, type PatchSummary, type UpdateSummary } from "../../api";
+import {
+  Check,
+  Clock,
+  Pencil,
+  Plus,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  del,
+  get,
+  put,
+  type PatchCategory,
+  type PatchPolicies,
+  type PatchPolicy,
+  type PatchSummary,
+  type UpdateSummary,
+} from "../../api";
 import { useAuth } from "../../auth";
-import { Alert, Badge, Button, Card, Input, Modal, PageHeader, Select, Spinner, formatDate, useErrorText } from "../../components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Spinner,
+  formatDate,
+  useErrorText,
+} from "../../components/ui";
 import { PlatformBadge, timeAgo } from "../devices/util";
 import { PolicyForm } from "./PolicyForm";
 import { CategoryBadge, RunState, formatInZone, windowText } from "./util";
+import {
+  PatchDevicesTab,
+  PauseBanner,
+  TakeoverSettingsTab,
+} from "./WindowsUpdate";
+import { useModules } from "../../modules";
 
-type Tab = "overview" | "updates" | "policies";
-const tabs: Tab[] = ["overview", "updates", "policies"];
+type Tab = "overview" | "devices" | "updates" | "policies" | "settings";
 
 export function Patches() {
   const { t } = useTranslation();
+  const { on } = useModules();
   const [params, setParams] = useSearchParams();
-  const tab = (tabs.includes(params.get("tab") as Tab) ? params.get("tab") : "overview") as Tab;
+  // Takeover settings only exist for Windows Update.
+  const tabs: Tab[] = on("windows-update")
+    ? ["overview", "devices", "updates", "policies", "settings"]
+    : ["overview", "devices", "updates", "policies"];
+  const tab = (
+    tabs.includes(params.get("tab") as Tab) ? params.get("tab") : "overview"
+  ) as Tab;
   return (
     <div className="space-y-6">
-      <PageHeader title={t("patches.title")} description={t("patches.subtitle")} />
+      <PageHeader
+        title={t("patches.title")}
+        description={t("patches.subtitle")}
+      />
+      <PauseBanner />
       <div className="flex gap-1 border-b border-line" role="tablist">
         {tabs.map((k) => (
           <button
@@ -33,20 +80,34 @@ export function Patches() {
         ))}
       </div>
       {tab === "overview" && <Overview />}
+      {tab === "devices" && <PatchDevicesTab />}
       {tab === "updates" && <Updates />}
       {tab === "policies" && <Policies />}
+      {tab === "settings" && <TakeoverSettingsTab />}
     </div>
   );
 }
 
-function Stat({ label, value, tone, icon }: { label: string; value: number | string; tone?: string; icon?: React.ReactNode }) {
+function Stat({
+  label,
+  value,
+  tone,
+  icon,
+}: {
+  label: string;
+  value: number | string;
+  tone?: string;
+  icon?: React.ReactNode;
+}) {
   return (
     <div className="rounded-lg border border-line bg-surface p-4">
       <div className="flex items-center gap-2 text-xs font-medium text-muted uppercase">
         {icon}
         {label}
       </div>
-      <div className={`mt-2 text-2xl font-semibold tabular-nums ${tone ?? ""}`}>{value}</div>
+      <div className={`mt-2 text-2xl font-semibold tabular-nums ${tone ?? ""}`}>
+        {value}
+      </div>
     </div>
   );
 }
@@ -75,25 +136,54 @@ function Overview() {
       {sum.policies === 0 && (
         <Alert tone="info" title={t("patches.noPolicyTitle")}>
           {t("patches.noPolicyText")}{" "}
-          <Link to="/patches?tab=policies" className="font-medium text-primary hover:underline">
+          <Link
+            to="/patches?tab=policies"
+            className="font-medium text-primary hover:underline"
+          >
             {t("patches.createPolicy")}
           </Link>
         </Alert>
       )}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Stat label={t("patches.stats.compliance")} value={s.scanned ? `${pct}%` : "–"} icon={<ShieldCheck className="size-4" />} />
-        <Stat label={t("patches.stats.missing")} value={s.missing} tone={s.missing ? "text-warning" : ""} />
-        <Stat label={t("patches.stats.security")} value={s.security} tone={s.security ? "text-danger" : ""} icon={<ShieldAlert className="size-4" />} />
+        <Stat
+          label={t("patches.stats.compliance")}
+          value={s.scanned ? `${pct}%` : "–"}
+          icon={<ShieldCheck className="size-4" />}
+        />
+        <Stat
+          label={t("patches.stats.missing")}
+          value={s.missing}
+          tone={s.missing ? "text-warning" : ""}
+        />
+        <Stat
+          label={t("patches.stats.security")}
+          value={s.security}
+          tone={s.security ? "text-danger" : ""}
+          icon={<ShieldAlert className="size-4" />}
+        />
         <Stat label={t("patches.stats.reboot")} value={s.rebootPending} />
-        <Stat label={t("patches.stats.managed")} value={`${s.managed} / ${s.devices}`} />
+        <Stat
+          label={t("patches.stats.managed")}
+          value={`${s.managed} / ${s.devices}`}
+        />
         <Stat label={t("patches.stats.scanned")} value={s.scanned} />
         <Stat label={t("patches.stats.running")} value={s.runsOpen} />
-        <Stat label={t("patches.stats.failed")} value={s.runsFailed} tone={s.runsFailed ? "text-danger" : ""} />
+        <Stat
+          label={t("patches.stats.failed")}
+          value={s.runsFailed}
+          tone={s.runsFailed ? "text-danger" : ""}
+        />
       </div>
-      {s.scanErrors > 0 && <Alert tone="warning">{t("patches.scanErrors", { count: s.scanErrors })}</Alert>}
+      {s.scanErrors > 0 && (
+        <Alert tone="warning">
+          {t("patches.scanErrors", { count: s.scanErrors })}
+        </Alert>
+      )}
       <Card title={t("patches.recentRuns")}>
         {sum.runs.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{t("patches.noRuns")}</p>
+          <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+            {t("patches.noRuns")}
+          </p>
         ) : (
           <RunsTable runs={sum.runs} lang={i18n.language} showDevice />
         )}
@@ -102,7 +192,15 @@ function Overview() {
   );
 }
 
-export function RunsTable({ runs, lang, showDevice }: { runs: PatchSummary["runs"]; lang: string; showDevice?: boolean }) {
+export function RunsTable({
+  runs,
+  lang,
+  showDevice,
+}: {
+  runs: PatchSummary["runs"];
+  lang: string;
+  showDevice?: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <div className="-mx-5 -my-5 overflow-x-auto">
@@ -110,7 +208,9 @@ export function RunsTable({ runs, lang, showDevice }: { runs: PatchSummary["runs
         <thead className="border-b border-line text-left text-xs text-muted uppercase">
           <tr>
             <th className="px-5 py-3 font-medium">{t("patches.started")}</th>
-            {showDevice && <th className="px-3 py-3 font-medium">{t("patches.device")}</th>}
+            {showDevice && (
+              <th className="px-3 py-3 font-medium">{t("patches.device")}</th>
+            )}
             <th className="px-3 py-3 font-medium">{t("patches.trigger")}</th>
             <th className="px-3 py-3 font-medium">{t("patches.status")}</th>
             <th className="px-3 py-3 font-medium">{t("patches.result")}</th>
@@ -120,10 +220,15 @@ export function RunsTable({ runs, lang, showDevice }: { runs: PatchSummary["runs
         <tbody className="divide-y divide-line">
           {runs.map((r) => (
             <tr key={r.id}>
-              <td className="px-5 py-2 whitespace-nowrap">{formatDate(r.startedAt, lang)}</td>
+              <td className="px-5 py-2 whitespace-nowrap">
+                {formatDate(r.startedAt, lang)}
+              </td>
               {showDevice && (
                 <td className="px-3 py-2">
-                  <Link to={`/devices/${r.deviceId}`} className="font-medium hover:text-primary">
+                  <Link
+                    to={`/devices/${r.deviceId}`}
+                    className="font-medium hover:text-primary"
+                  >
                     {r.hostname}
                   </Link>
                 </td>
@@ -136,17 +241,36 @@ export function RunsTable({ runs, lang, showDevice }: { runs: PatchSummary["runs
                 <RunState run={r} />
                 {r.state === "postponed" && r.postponedUntil && (
                   <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted">
-                    <Clock className="size-3" /> {formatDate(r.postponedUntil, lang)}
+                    <Clock className="size-3" />{" "}
+                    {formatDate(r.postponedUntil, lang)}
                   </span>
                 )}
               </td>
               <td className="px-3 py-2 whitespace-nowrap text-muted">
-                {t("patches.resultText", { installed: r.installed, total: r.updates.length })}
-                {r.failed > 0 && <span className="text-danger"> · {t("patches.failedCount", { count: r.failed })}</span>}
-                {r.postpones > 0 && <span> · {t("patches.postponedCount", { count: r.postpones })}</span>}
-                {r.rebootRequired && <span> · {t("patches.rebootNeeded")}</span>}
+                {t("patches.resultText", {
+                  installed: r.installed,
+                  total: r.updates.length,
+                })}
+                {r.failed > 0 && (
+                  <span className="text-danger">
+                    {" "}
+                    · {t("patches.failedCount", { count: r.failed })}
+                  </span>
+                )}
+                {r.postpones > 0 && (
+                  <span>
+                    {" "}
+                    · {t("patches.postponedCount", { count: r.postpones })}
+                  </span>
+                )}
+                {r.rebootRequired && (
+                  <span> · {t("patches.rebootNeeded")}</span>
+                )}
               </td>
-              <td className="max-w-[280px] truncate px-5 py-2 text-muted" title={r.message}>
+              <td
+                className="max-w-[280px] truncate px-5 py-2 text-muted"
+                title={r.message}
+              >
                 {r.message}
               </td>
             </tr>
@@ -157,7 +281,14 @@ export function RunsTable({ runs, lang, showDevice }: { runs: PatchSummary["runs
   );
 }
 
-const categories: PatchCategory[] = ["security", "critical", "cumulative", "definition", "feature", "other"];
+const categories: PatchCategory[] = [
+  "security",
+  "critical",
+  "cumulative",
+  "definition",
+  "feature",
+  "other",
+];
 
 function Updates() {
   const { t, i18n } = useTranslation();
@@ -203,9 +334,20 @@ function Updates() {
         <div className="flex flex-wrap gap-2">
           <div className="relative w-56 max-w-full">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("patches.searchUpdates")} className="pl-9" aria-label={t("patches.searchUpdates")} />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("patches.searchUpdates")}
+              className="pl-9"
+              aria-label={t("patches.searchUpdates")}
+            />
           </div>
-          <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-40" aria-label={t("patches.category")}>
+          <Select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-40"
+            aria-label={t("patches.category")}
+          >
             <option value="">{t("patches.allCategories")}</option>
             {categories.map((c) => (
               <option key={c} value={c}>
@@ -213,12 +355,22 @@ function Updates() {
               </option>
             ))}
           </Select>
-          <Select value={platform} onChange={(e) => setPlatform(e.target.value)} className="w-32" aria-label={t("devices.platform")}>
+          <Select
+            value={platform}
+            onChange={(e) => setPlatform(e.target.value)}
+            className="w-32"
+            aria-label={t("devices.platform")}
+          >
             <option value="">{t("devices.allPlatforms")}</option>
             <option value="windows">Windows</option>
             <option value="linux">Linux</option>
           </Select>
-          <Select value={decision} onChange={(e) => setDecision(e.target.value)} className="w-40" aria-label={t("patches.decision")}>
+          <Select
+            value={decision}
+            onChange={(e) => setDecision(e.target.value)}
+            className="w-40"
+            aria-label={t("patches.decision")}
+          >
             <option value="">{t("patches.allDecisions")}</option>
             <option value="none">{t("patches.decisions.none")}</option>
             <option value="approved">{t("patches.decisions.approved")}</option>
@@ -231,18 +383,30 @@ function Updates() {
       {!list ? (
         <Spinner />
       ) : list.length === 0 ? (
-        <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{t("patches.noMissing")}</p>
+        <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+          {t("patches.noMissing")}
+        </p>
       ) : (
         <div className="-mx-5 -my-5 max-h-[640px] overflow-auto">
           <table className="w-full min-w-[820px] text-sm">
             <thead className="sticky top-0 border-b border-line bg-surface text-left text-xs text-muted uppercase">
               <tr>
                 <th className="px-5 py-3 font-medium">{t("patches.update")}</th>
-                <th className="px-3 py-3 font-medium">{t("patches.category")}</th>
-                <th className="px-3 py-3 font-medium">{t("devices.platform")}</th>
-                <th className="px-3 py-3 text-right font-medium">{t("patches.devices")}</th>
-                <th className="px-3 py-3 font-medium">{t("patches.firstSeen")}</th>
-                <th className="px-5 py-3 text-right font-medium">{t("patches.decision")}</th>
+                <th className="px-3 py-3 font-medium">
+                  {t("patches.category")}
+                </th>
+                <th className="px-3 py-3 font-medium">
+                  {t("devices.platform")}
+                </th>
+                <th className="px-3 py-3 text-right font-medium">
+                  {t("patches.devices")}
+                </th>
+                <th className="px-3 py-3 font-medium">
+                  {t("patches.firstSeen")}
+                </th>
+                <th className="px-5 py-3 text-right font-medium">
+                  {t("patches.decision")}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -252,7 +416,8 @@ function Updates() {
                     <div className="font-medium">{u.title}</div>
                     <div className="text-xs text-muted">
                       {[u.kb, u.severity].filter(Boolean).join(" · ")}
-                      {u.releasedAt && ` · ${t("patches.released", { when: formatDate(u.releasedAt, i18n.language) })}`}
+                      {u.releasedAt &&
+                        ` · ${t("patches.released", { when: formatDate(u.releasedAt, i18n.language) })}`}
                     </div>
                   </td>
                   <td className="px-3 py-2">
@@ -261,13 +426,23 @@ function Updates() {
                   <td className="px-3 py-2">
                     <PlatformBadge platform={u.platform} />
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{u.devices}</td>
-                  <td className="px-3 py-2 whitespace-nowrap text-muted">{timeAgo(u.firstSeenAt, i18n.language)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {u.devices}
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap text-muted">
+                    {timeAgo(u.firstSeenAt, i18n.language)}
+                  </td>
                   <td className="px-5 py-2">
                     <div className="flex items-center justify-end gap-1">
                       {u.decision && (
                         <span title={u.decidedBy}>
-                          <Badge tone={u.decision === "approved" ? "success" : "danger"}>{t(`patches.decisions.${u.decision}`)}</Badge>
+                          <Badge
+                            tone={
+                              u.decision === "approved" ? "success" : "danger"
+                            }
+                          >
+                            {t(`patches.decisions.${u.decision}`)}
+                          </Badge>
                         </span>
                       )}
                       {approve && (
@@ -291,7 +466,11 @@ function Updates() {
                             onClick={() => decide(u, "declined")}
                           />
                           {u.decision && (
-                            <Button variant="ghost" size="sm" onClick={() => decide(u, "")}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => decide(u, "")}
+                            >
                               {t("patches.followPolicy")}
                             </Button>
                           )}
@@ -333,7 +512,10 @@ function Policies() {
         description={t("patches.policiesHint")}
         actions={
           manage && (
-            <Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>
+            <Button
+              icon={<Plus className="size-4" />}
+              onClick={() => setEditing("new")}
+            >
               {t("patches.addPolicy")}
             </Button>
           )
@@ -342,16 +524,26 @@ function Policies() {
         {!data ? (
           <Spinner />
         ) : data.policies.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{t("patches.noPolicies")}</p>
+          <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+            {t("patches.noPolicies")}
+          </p>
         ) : (
           <div className="-mx-5 -my-5 overflow-x-auto">
             <table className="w-full min-w-[820px] text-sm">
               <thead className="border-b border-line text-left text-xs text-muted uppercase">
                 <tr>
-                  <th className="px-5 py-3 font-medium">{t("patches.policyName")}</th>
-                  <th className="px-3 py-3 font-medium">{t("patches.window")}</th>
-                  <th className="px-3 py-3 font-medium">{t("patches.rebootPolicy")}</th>
-                  <th className="px-3 py-3 font-medium">{t("patches.groups")}</th>
+                  <th className="px-5 py-3 font-medium">
+                    {t("patches.policyName")}
+                  </th>
+                  <th className="px-3 py-3 font-medium">
+                    {t("patches.window")}
+                  </th>
+                  <th className="px-3 py-3 font-medium">
+                    {t("patches.rebootPolicy")}
+                  </th>
+                  <th className="px-3 py-3 font-medium">
+                    {t("patches.groups")}
+                  </th>
                   <th className="px-5 py-3 text-right font-medium">
                     <span className="sr-only">{t("common.actions")}</span>
                   </th>
@@ -364,24 +556,44 @@ function Policies() {
                       <div className="flex items-center gap-2 font-medium">
                         {p.name}
                         {!p.enabled && <Badge>{t("patches.disabled")}</Badge>}
-                        {p.enabled && p.windowOpen && <Badge tone="success">{t("patches.windowOpenNow")}</Badge>}
+                        {p.enabled && p.windowOpen && (
+                          <Badge tone="success">
+                            {t("patches.windowOpenNow")}
+                          </Badge>
+                        )}
                       </div>
-                      {p.description && <div className="mt-0.5 text-xs text-muted">{p.description}</div>}
+                      {p.description && (
+                        <div className="mt-0.5 text-xs text-muted">
+                          {p.description}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       <div>{windowText(p, i18n.language, t)}</div>
                       <div className="text-xs text-muted">
                         {p.timeZone || t("patches.serverTime")}
-                        {p.enabled && p.nextWindow && !p.windowOpen && ` · ${t("patches.nextWindow", { when: formatInZone(p.nextWindow, i18n.language, p.timeZone || data.serverTimeZone) })}`}
+                        {p.enabled &&
+                          p.nextWindow &&
+                          !p.windowOpen &&
+                          ` · ${t("patches.nextWindow", { when: formatInZone(p.nextWindow, i18n.language, p.timeZone || data.serverTimeZone) })}`}
                       </div>
                     </td>
                     <td className="px-3 py-3">
                       {t(`patches.reboot.${p.reboot}`)}
-                      {p.notifyUsers && <div className="text-xs text-muted">{t("patches.postponeSummary", { count: p.maxPostpones, minutes: p.postponeMinutes })}</div>}
+                      {p.notifyUsers && (
+                        <div className="text-xs text-muted">
+                          {t("patches.postponeSummary", {
+                            count: p.maxPostpones,
+                            minutes: p.postponeMinutes,
+                          })}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       {p.groups.length === 0 ? (
-                        <span className="text-muted">{t("patches.noGroups")}</span>
+                        <span className="text-muted">
+                          {t("patches.noGroups")}
+                        </span>
                       ) : (
                         <div className="flex flex-wrap gap-1">
                           {p.groups.map((g) => (
@@ -393,8 +605,22 @@ function Policies() {
                     <td className="px-5 py-3">
                       {manage && (
                         <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="sm" aria-label={t("common.edit")} title={t("common.edit")} icon={<Pencil className="size-4" />} onClick={() => setEditing(p)} />
-                          <Button variant="ghost" size="sm" aria-label={t("common.delete")} title={t("common.delete")} icon={<Trash2 className="size-4" />} onClick={() => setDeleting(p)} />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={t("common.edit")}
+                            title={t("common.edit")}
+                            icon={<Pencil className="size-4" />}
+                            onClick={() => setEditing(p)}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={t("common.delete")}
+                            title={t("common.delete")}
+                            icon={<Trash2 className="size-4" />}
+                            onClick={() => setDeleting(p)}
+                          />
                         </div>
                       )}
                     </td>
@@ -446,7 +672,13 @@ function Policies() {
           </>
         }
       >
-        <p className="text-sm">{deleting && t("patches.deletePolicyConfirm", { name: deleting.name, count: deleting.groups.length })}</p>
+        <p className="text-sm">
+          {deleting &&
+            t("patches.deletePolicyConfirm", {
+              name: deleting.name,
+              count: deleting.groups.length,
+            })}
+        </p>
       </Modal>
     </div>
   );

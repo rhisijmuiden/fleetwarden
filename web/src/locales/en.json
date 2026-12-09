@@ -470,7 +470,10 @@
     "unknown_client": "This assistant is not registered (any more). Remove the connector in the assistant and add it again.",
     "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead.",
     "totp_setup_required": "Set up two-factor authentication first.",
-    "totp_required": "Two-factor authentication is required by your administrator and cannot be turned off."
+    "totp_required": "Two-factor authentication is required by your administrator and cannot be turned off.",
+    "updates_paused": "Updates are on an emergency stop. Resume updates first.",
+    "invalid_pin_version": "Enter a feature version such as 24H2.",
+    "invalid_days": "Choose between 1 and 35 days."
   },
   "login": {
     "title": "Sign in",
@@ -1401,8 +1404,10 @@
     "subtitle": "Missing updates, approvals and maintenance windows for Windows, Debian and Proxmox.",
     "tabs": {
       "overview": "Overview",
+      "devices": "Devices",
       "updates": "Updates",
-      "policies": "Policies"
+      "policies": "Policies",
+      "settings": "Takeover settings"
     },
     "noPolicyTitle": "No patch policy yet",
     "noPolicyText": "Devices are only patched when their group has a patch policy.",
@@ -3140,7 +3145,8 @@
       "no_fix": "No fix available yet",
       "no_permission": "You may not deploy software",
       "catalog_not_loaded": "The winget catalog is not loaded yet",
-      "failed": "Could not be started"
+      "failed": "Could not be started",
+      "paused": "Updates are on an emergency stop"
     },
     "kev": "Exploited",
     "kevHint": "In CISA's catalog of Known Exploited Vulnerabilities",
@@ -5496,6 +5502,120 @@
           "action": "Deployments"
         }
       }
+    }
+  },
+  "wu": {
+    "pause": {
+      "button": "Emergency stop",
+      "title": "Stop all update installs",
+      "text": "Use this when an update causes trouble. Nothing is lost: approvals, policies and scans stay as they are.",
+      "effects": {
+        "jobs": "No new update jobs start, not in the maintenance window and not by hand. Jobs that are waiting do not install.",
+        "windows": "Windows' own updates are paused too, also on devices FleetWarden does not take over.",
+        "scans": "Scans go on, so you keep seeing what is missing."
+      },
+      "days": "Pause for",
+      "dayOption_one": "{{count}} day",
+      "dayOption_other": "{{count}} days",
+      "reason": "Reason",
+      "reasonHint": "Shown to other administrators, for example the KB number that causes trouble.",
+      "confirm_one": "Stop for {{count}} day",
+      "confirm_other": "Stop for {{count}} days",
+      "activeTitle": "Emergency stop: no updates are installed until {{date}}",
+      "activeText": "Started by {{by}} on {{at}}.",
+      "resume": "Resume updates"
+    },
+    "devices": {
+      "search": "Search devices",
+      "allPlatforms": "All platforms",
+      "filter": {
+        "all": "All",
+        "missing": "Missing updates",
+        "upToDate": "Up to date",
+        "conflict": "Conflicts"
+      },
+      "empty": "No devices match.",
+      "device": "Device",
+      "build": "Version and build",
+      "source": "Source",
+      "missing": "Missing",
+      "status": "Status",
+      "lastScan": "Last scan",
+      "noPolicy": "no patch policy",
+      "critical": "Critical",
+      "securityCount": "Security and cumulative",
+      "other": "Other",
+      "state": {
+        "running": "Job running",
+        "scanError": "Scan failed",
+        "notScanned": "Not scanned yet",
+        "reboot": "Restart pending",
+        "missing": "Missing updates",
+        "upToDate": "Up to date"
+      },
+      "policyLine": "Patch policy: {{name}}",
+      "noPolicyLine": "No patch policy: updates are listed but not installed automatically.",
+      "scanNow": "Scan now",
+      "none": "Nothing is missing.",
+      "notScannedYet": "This device has not been scanned yet.",
+      "kb": {
+        "approved": "Approved",
+        "scheduled": "Approved from {{date}}",
+        "waiting": "Waiting for approval",
+        "declined": "Declined"
+      }
+    },
+    "source": {
+      "windows-update": "Windows Update",
+      "microsoft-update": "Microsoft Update",
+      "wsus": "WSUS",
+      "apt": "apt",
+      "fake": "Test"
+    },
+    "conflict": {
+      "wsus": {
+        "label": "WSUS",
+        "text": "A WSUS server is set by Group Policy. Windows asks WSUS, not Microsoft, for updates."
+      },
+      "intune": {
+        "label": "Intune",
+        "text": "Intune (MDM) sets Windows Update policies on this device."
+      },
+      "deferral": {
+        "label": "Deferral",
+        "text": "Windows Update for Business policies defer or pause updates."
+      },
+      "gpo-auto": {
+        "label": "Group Policy",
+        "text": "Group Policy sets automatic install options that can install updates outside FleetWarden."
+      }
+    },
+    "settings": {
+      "scope": "These settings apply to Windows devices in a group with a patch policy. Whether Windows' own automatic installs are switched off is set per policy.",
+      "policiesLink": "Open the policies",
+      "takeoverTitle": "Takeover",
+      "takeoverText": "How far FleetWarden takes Windows Update out of Windows' and the user's hands.",
+      "microsoftUpdate": "Also update other Microsoft products",
+      "microsoftUpdateHint": "Registers Microsoft Update, so updates for Office (MSI), .NET, Visual C++ and SQL Server tools show up and install too.",
+      "hide": "Hide Windows Update from users",
+      "hideHint": "Users can no longer check for, install or pause updates in Settings. FleetWarden decides.",
+      "pinTitle": "Windows version",
+      "pinText": "Keep devices on one feature version. Newer versions are not offered until you change the version here; feature updates also need approval in the policy.",
+      "pin": "Keep devices on one version",
+      "pinHint": "Sets the target release version policy on the devices.",
+      "product": "Product",
+      "version": "Version",
+      "versionHint": "For example 24H2. Devices on an older version can update up to this one.",
+      "conflictsTitle": "Conflicts",
+      "conflictsText": "What FleetWarden does when WSUS, Intune or deferral policies also manage Windows Update.",
+      "conflicts": {
+        "report": "Report",
+        "reportHint": "Show the conflict on the Devices tab and leave the settings alone.",
+        "override": "Override",
+        "overrideHint": "Point Windows back at Microsoft and remove deferral policies. Restored when you switch back."
+      },
+      "intuneNote": "Intune policies cannot be overridden from the device; they are always only reported.",
+      "saved": "Saved. Devices get the settings within a minute."
     }
   }
 }
