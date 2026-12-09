@@ -7,6 +7,15 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- OS deployment (docs/osdeploy.md): install Windows 10/11 and Windows Server
+  from a FleetWarden boot medium (ISO or ZIP, also bootable over PXE with
+  iPXE/wimboot) that the server builds on Linux from your own Windows ISO.
+  Registered machines (MAC, serial or UUID) install unattended; other machines
+  get a wizard and wait for approval. Profiles for edition, language, time
+  zone, workgroup or domain join (OU), local administrator with a random
+  password per machine, product key and drivers. WinPE drivers go into the
+  medium, Windows drivers are matched by manufacturer and model. The agent is
+  installed during setup with a one-time token and enrolls in the right group.
 - MCP server for AI assistants such as Claude (`/mcp`, off by default):
   37 tools to look up and manage devices, updates, vulnerabilities, security,
   alerts, software and assets. Assistants act as a FleetWarden user (role and

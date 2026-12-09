@@ -7,6 +7,16 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- OS-installatie (docs/osdeploy.nl.md): installeer Windows 10/11 en Windows
+  Server vanaf een FleetWarden-opstartmedium (ISO of ZIP, ook via PXE met
+  iPXE/wimboot) dat de server op Linux bouwt uit je eigen Windows-ISO.
+  Geregistreerde machines (MAC, serienummer of UUID) installeren unattended;
+  andere machines krijgen een wizard en wachten op goedkeuring. Profielen voor
+  editie, taal, tijdzone, werkgroep of domeinkoppeling (OU), lokale beheerder
+  met een willekeurig wachtwoord per machine, productcode en drivers.
+  WinPE-drivers gaan in het medium, Windows-drivers worden op fabrikant en
+  model gekoppeld. De agent wordt tijdens Setup met een eenmalig token
+  geïnstalleerd en meldt zich in de juiste groep.
 - MCP-server voor AI-assistenten zoals Claude (`/mcp`, standaard uit):
   37 tools om apparaten, updates, kwetsbaarheden, beveiliging, meldingen,
   software en assets op te zoeken en te beheren. Assistenten handelen als een
