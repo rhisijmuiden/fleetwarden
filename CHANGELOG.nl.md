@@ -42,6 +42,13 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   Windows-versie houden, WSUS- en uitstelbeleid melden of overrulen). Een
   *Noodstop* pauzeert alle update-installaties voor 1-35 dagen. Zie
   docs/patching.nl.md.
+- Servercache voor Windows Update: kies onder Updates > Servercache of
+  apparaten updates bij Microsoft of bij de FleetWarden-server halen. De
+  server haalt goedgekeurde updates één keer op (vóór het onderhoudsvenster,
+  SHA-1-gecontroleerd, limieten voor grootte/leeftijd, bandbreedtelimiet,
+  herhaalpogingen), distributieservers kopiëren ze en de agent geeft ze met
+  CopyToCache aan Windows. Optioneel "alleen uit de cache" voor locaties met
+  een trage verbinding.
 - Apparaatbeheer (BIOS) voor zakelijke Dell-, HP- en Lenovo-apparaten, via de
   WMI-koppeling van de fabrikant: op slot zetten (BIOS-beheerderswachtwoord),
   wijzigen, open zetten en een met de hand gezet wachtwoord overnemen.

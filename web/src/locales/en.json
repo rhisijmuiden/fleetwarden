@@ -277,7 +277,7 @@
     "invalid_file": "Upload the installer first.",
     "invalid_installer_kind": "That installer type doesn't fit this file or platform.",
     "invalid_product_code": "The product code must be a GUID such as {12345678-...}.",
-    "invalid_source": "Unknown package source.",
+    "invalid_source": "Choose Microsoft or the server cache.",
     "invalid_timeout": "The timeout must be between 5 and 600 minutes.",
     "invalid_winget_id": "That is not a valid winget package ID.",
     "silent_args_required": "This installer type needs silent install arguments.",
@@ -495,7 +495,12 @@
     "invalid_theme": "Unknown theme.",
     "invalid_taskbar": "Unknown taskbar position.",
     "invalid_search": "Unknown search box setting.",
-    "platform_cannot_change": "The platform of a policy cannot change."
+    "platform_cannot_change": "The platform of a policy cannot change.",
+    "waiting_for_cache": "The approved updates are not in the server cache yet. They install once the files are ready.",
+    "invalid_cache_ahead": "Choose between 0 and 72 hours.",
+    "invalid_cache_size": "Choose at least 10 GB.",
+    "invalid_cache_cleanup": "Choose 1 day or more.",
+    "invalid_cache_bandwidth": "Enter 0 (no limit) or a positive number."
   },
   "login": {
     "title": "Sign in",
@@ -1430,7 +1435,8 @@
       "updates": "Updates",
       "policies": "Policies",
       "devices": "Devices",
-      "settings": "Takeover settings"
+      "settings": "Takeover settings",
+      "cache": "Server cache"
     },
     "noPolicyTitle": "No patch policy yet",
     "noPolicyText": "Devices are only patched when their group has a patch policy.",
@@ -3174,7 +3180,8 @@
       "no_permission": "You may not deploy software",
       "catalog_not_loaded": "The winget catalog is not loaded yet",
       "failed": "Could not be started",
-      "paused": "Updates are on an emergency stop"
+      "paused": "Updates are on an emergency stop",
+      "waiting_for_cache": "Waiting for the server cache"
     },
     "kev": "Exploited",
     "kevHint": "In CISA's catalog of Known Exploited Vulnerabilities",
@@ -5913,6 +5920,70 @@
       },
       "intuneNote": "Intune policies cannot be overridden from the device; they are always only reported.",
       "saved": "Saved. Devices get the settings within a minute."
+    },
+    "cache": {
+      "sourceTitle": "Where devices get update files",
+      "sourceText": "Windows decides which updates a device needs. Here you choose where the files come from.",
+      "source": {
+        "microsoft": "Straight from Microsoft",
+        "microsoftHint": "Each device downloads its own updates. Nothing to store on the server.",
+        "cache": "Server cache",
+        "cacheHint": "The server downloads each approved update once. Devices and distribution servers get it from there, which saves internet bandwidth."
+      },
+      "cacheOnly": "Only from the cache",
+      "cacheOnlyHint": "An update that is not ready in the cache waits instead of being downloaded from Microsoft. Use this for sites with a slow or metered connection.",
+      "ahead": "Fetch ahead (hours)",
+      "aheadHint": "Updates that become approved within this time are cached already, so they are ready when the maintenance window opens.",
+      "maxGb": "Maximum size (GB)",
+      "maxGbHint": "When the cache is full, the oldest files that no device needs are removed first.",
+      "cleanup": "Remove after (days)",
+      "cleanupHint": "Files that no device has needed for this long are removed.",
+      "bandwidth": "Download limit (kbit/s)",
+      "bandwidthHint": "0 means no limit. Applies to downloads from Microsoft only.",
+      "stats": {
+        "size": "Cache size",
+        "ofMax": "of {{max}}",
+        "ready": "Ready",
+        "files": "files",
+        "downloading": "Downloading",
+        "failed_one": "{{count}} file failed",
+        "failed_other": "{{count}} files failed",
+        "noFailed": "No failures",
+        "served": "Served to devices",
+        "servedHint": "Internet traffic saved on devices"
+      },
+      "updatesTitle": "Cached updates",
+      "updatesText": "Approved updates whose files the server keeps or is fetching.",
+      "retry": "Retry failed",
+      "retried_one": "{{count}} file queued again.",
+      "retried_other": "{{count}} files queued again.",
+      "empty": "Nothing cached yet. Approve updates and the server fetches their files.",
+      "col": {
+        "update": "Update",
+        "devices": "Devices",
+        "files": "Files",
+        "size": "Size",
+        "status": "Status",
+        "needed": "Needed from"
+      },
+      "state": {
+        "ready": "Ready",
+        "downloading": "Downloading",
+        "waiting": "Waiting",
+        "failed": "Failed"
+      },
+      "distTitle": "Distribution servers",
+      "distText": "Distribution servers copy the cached updates, so devices on that site download them locally.",
+      "distNone": "No distribution servers yet.",
+      "distLink": "Add one",
+      "dist": {
+        "inSync": "Up to date",
+        "syncing_one": "{{count}} file to go ({{size}})",
+        "syncing_other": "{{count}} files to go ({{size}})",
+        "error": "Sync error",
+        "last": "Synced {{when}}",
+        "never": "Not synced yet"
+      }
     }
   },
   "endpoint": {

@@ -28,8 +28,12 @@ beheerserver ──één keer per bestand──▶ distributieserver (vestiging)
   is, weigert of het bestand nog niet heeft. Een bestand waar een agent om
   vroeg, haalt hij als eerste op.
 
-Wat niet wordt gecachet: Windows Update-inhoud (agents halen die bij
-Microsoft), apt-pakketten voor Linux en winget-installatiebestanden, die van
+Windows Update-bestanden worden ook verspreid als de bron voor Windows Update
+de **Servercache** is (zie [patchbeheer](patching.nl.md#servercache)); de
+voortgang per distributieserver staat onder Updates > Servercache.
+
+Wat niet wordt gecachet: Windows Update-inhoud als apparaten die rechtstreeks
+bij Microsoft halen, apt-pakketten voor Linux en winget-installatiebestanden, die van
 de downloadsites van de leveranciers komen. Alleen bestanden die op de
 beheerserver staan, worden verspreid.
 

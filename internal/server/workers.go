@@ -40,6 +40,9 @@ func (s *Server) RunWorkers(ctx context.Context) {
 	if err := s.st.ResetInterruptedDriverDownloads(ctx); err != nil {
 		s.log.Warn("driver repository", "err", err)
 	}
+	if err := s.st.ResetWUDownloads(ctx); err != nil {
+		s.log.Warn("update cache", "err", err)
+	}
 	s.checkRepository(ctx)
 	s.vendorTick()
 	s.cleanTransfers()
@@ -65,6 +68,9 @@ func (s *Server) RunWorkers(ctx context.Context) {
 			s.backupTick(ctx)
 			s.agentUpdateTick(ctx)
 			s.patchTick(ctx)
+			if s.mods.On(modules.WindowsUpdate) {
+				s.wuCacheTick(ctx)
+			}
 			if s.mods.On(modules.Power) {
 				s.powerTick(ctx)
 			}

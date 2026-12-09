@@ -60,6 +60,7 @@ var moduleRules = []moduleRule{
 	rule("/api/v1/patches/windows", modules.WindowsUpdate),
 	rule("/api/v1/patches", modules.WindowsUpdate, modules.LinuxUpdates),
 	rule("/api/v1/devices/*/patches", modules.WindowsUpdate, modules.LinuxUpdates),
+	rule(agentproto.PathWUCache, modules.WindowsUpdate),
 	// The installed software is inventory: always on.
 	coreRule("/api/v1/software/installed"),
 	rule("/api/v1/software", modules.Software),

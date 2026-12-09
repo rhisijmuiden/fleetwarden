@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -32,6 +33,18 @@ type PatchBackend interface {
 	// Configure applies the policy settings the agent enforces itself.
 	Configure(cfg agentproto.PatchConfig) error
 }
+
+// PatchStager is a PatchBackend that can take update files from the
+// FleetWarden server cache instead of downloading them itself.
+type PatchStager interface {
+	// Stage hands the files to the update system: update ID -> leaf ID
+	// (empty for the update itself) -> file paths. It returns per update
+	// whether that worked.
+	Stage(ctx context.Context, files map[string]map[string][]string) map[string]error
+}
+
+// maxWUFileSize caps one Windows Update file from the server cache.
+const maxWUFileSize = 12 << 30
 
 // Prompt kinds.
 const (
@@ -277,6 +290,16 @@ func (a *Agent) handlePatchInstall(e *agentproto.Envelope) {
 			return
 		}
 	}
+	if len(job.Cache) > 2000 {
+		a.emit(agentproto.TypePatchStatus, agentproto.PatchStatus{RunID: job.RunID, State: agentproto.PatchFailed, Message: "too many cached files"})
+		return
+	}
+	for _, f := range job.Cache {
+		if !validCachedFile(f) {
+			a.emit(agentproto.TypePatchStatus, agentproto.PatchStatus{RunID: job.RunID, State: agentproto.PatchFailed, Message: "invalid cached update file"})
+			return
+		}
+	}
 	for _, d := range job.Drivers {
 		if !validDriverJob(d) {
 			a.emit(agentproto.TypePatchStatus, agentproto.PatchStatus{RunID: job.RunID, State: agentproto.PatchFailed, Message: "invalid driver update"})
@@ -361,9 +384,18 @@ func (a *Agent) runPatchJob(ctx context.Context, job agentproto.PatchInstall) {
 		var reboot bool
 		var err error
 		a.installMu.Lock()
-		if len(job.Updates) > 0 {
-			results, reboot, err = be.Install(ctx, job.Updates, progress)
+		ids, cleanup := job.Updates, func() {}
+		if len(job.Cache) > 0 && len(ids) > 0 {
+			var failed []agentproto.PatchResult
+			ids, failed, cleanup = a.stageCached(ctx, be, job, progress)
+			results = append(results, failed...)
 		}
+		if len(ids) > 0 {
+			var res []agentproto.PatchResult
+			res, reboot, err = be.Install(ctx, ids, progress)
+			results = append(results, res...)
+		}
+		cleanup()
 		if err == nil && len(job.Drivers) > 0 && ctx.Err() == nil {
 			dres, dreboot := a.installDrivers(ctx, job.Drivers, progress)
 			results = append(results, dres...)
@@ -511,4 +543,81 @@ func readJSONFile(path string, v any) bool {
 		return false
 	}
 	return json.Unmarshal(raw, v) == nil
+}
+
+// validCachedFile checks a cached file entry of a patch job.
+func validCachedFile(f agentproto.CachedFile) bool {
+	return patchIDRE.MatchString(f.UpdateID) && (f.Leaf == "" || patchIDRE.MatchString(f.Leaf)) &&
+		sha256HexRE.MatchString(strings.ToLower(f.SHA256)) && repoFileNameRE.MatchString(f.Name) && f.Size >= 0 && f.Size <= maxWUFileSize
+}
+
+// stageCached fetches the cached update files from the server (or a
+// distribution server) and hands them to the update system. It returns the
+// updates to install: with CacheOnly an update whose files could not be
+// staged fails here; otherwise Windows downloads it from Microsoft.
+func (a *Agent) stageCached(ctx context.Context, be PatchBackend, job agentproto.PatchInstall, progress func(string)) ([]string, []agentproto.PatchResult, func()) {
+	noop := func() {}
+	stager, ok := be.(PatchStager)
+	if !ok {
+		return job.Updates, nil, noop
+	}
+	dir, err := os.MkdirTemp(a.stateDir(), "wucache-")
+	if err != nil {
+		a.Log.Warn("update cache folder", "err", err)
+		return job.Updates, nil, noop
+	}
+	cleanup := func() { _ = os.RemoveAll(dir) }
+	want := map[string]bool{}
+	for _, id := range job.Updates {
+		want[strings.ToLower(id)] = true
+	}
+	files := map[string]map[string][]string{}
+	broken := map[string]error{}
+	for i, f := range job.Cache {
+		id := strings.ToLower(f.UpdateID)
+		if !want[id] || broken[id] != nil {
+			continue
+		}
+		progress(fmt.Sprintf("fetching %s from the server cache", f.Name))
+		sub := filepath.Join(dir, strconv.Itoa(i))
+		dst := filepath.Join(sub, f.Name)
+		err := os.Mkdir(sub, 0o700)
+		if err == nil {
+			err = a.downloadSigned(ctx, agentproto.PathWUCache+strings.ToLower(f.SHA256), f.SHA256, f.Size, dst)
+		}
+		if err != nil {
+			broken[id] = fmt.Errorf("fetch %s from the server cache: %w", f.Name, err)
+			delete(files, id)
+			continue
+		}
+		if files[id] == nil {
+			files[id] = map[string][]string{}
+		}
+		leaf := strings.ToLower(f.Leaf)
+		files[id][leaf] = append(files[id][leaf], dst)
+	}
+	if len(files) > 0 {
+		progress(fmt.Sprintf("handing %d cached update(s) to Windows Update", len(files)))
+		for id, err := range stager.Stage(ctx, files) {
+			if err != nil {
+				broken[id] = err
+			}
+		}
+	}
+	var ids []string
+	var failed []agentproto.PatchResult
+	for _, id := range job.Updates {
+		err := broken[strings.ToLower(id)]
+		if err == nil {
+			ids = append(ids, id)
+			continue
+		}
+		a.Log.Warn("cached update", "update", id, "err", err)
+		if job.CacheOnly {
+			failed = append(failed, agentproto.PatchResult{ID: id, Error: err.Error()})
+		} else {
+			ids = append(ids, id) // Windows downloads it from Microsoft
+		}
+	}
+	return ids, failed, cleanup
 }

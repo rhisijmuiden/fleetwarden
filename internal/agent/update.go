@@ -191,6 +191,9 @@ func (a *Agent) fetchSigned(ctx context.Context, cfg Config, base string, client
 	if strings.HasPrefix(path, agentproto.PathSoftware) || strings.HasPrefix(path, agentproto.PathRepository) {
 		limit = maxInstallerSize
 	}
+	if strings.HasPrefix(path, agentproto.PathWUCache) {
+		limit = maxWUFileSize // feature updates are several GB
+	}
 	f, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err

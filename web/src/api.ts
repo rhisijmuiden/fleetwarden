@@ -590,6 +590,47 @@ export type WUSettings = {
   pinProduct: "" | "Windows 11" | "Windows 10";
   pinVersion: string;
   conflicts: "report" | "override";
+  source: "microsoft" | "cache";
+  cacheOnly: boolean;
+  cacheAheadHours: number;
+  cacheMaxGb: number;
+  cacheCleanupDays: number;
+  cacheBandwidthKbps: number;
+};
+
+export type WUCacheUpdate = {
+  updateId: string;
+  title: string;
+  kb: string;
+  category: string;
+  devices: number;
+  files: number;
+  ready: number;
+  failed: number;
+  pending: number;
+  bytes: number;
+  error: string;
+  neededAt: string | null;
+};
+
+export type WUCacheDist = {
+  id: number;
+  name: string;
+  online: boolean;
+  files: number;
+  pendingFiles: number;
+  pendingBytes: number;
+  lastSyncAt: string | null;
+  syncError: string;
+  inSync: boolean;
+};
+
+export type WUCacheView = {
+  enabled: boolean;
+  stats: { files: number; ready: number; queued: number; downloading: number; failed: number; bytes: number; bytesServed: number };
+  maxBytes: number;
+  updates: WUCacheUpdate[];
+  distributionServers: WUCacheDist[];
 };
 
 export type PatchPause = {
