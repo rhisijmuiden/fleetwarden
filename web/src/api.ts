@@ -29,7 +29,9 @@ export type Permission =
   | "vulns.manage"
   | "security.keys"
   | "selfservice.manage"
-  | "selfservice.handle";
+  | "selfservice.handle"
+  | "osdeploy.manage"
+  | "osdeploy.deploy";
 
 export type Role = "administrator" | "technician" | "readonly";
 
@@ -68,6 +70,7 @@ export type Branding = {
   primaryColor: string;
   primaryColorDark: string;
   sidebarColor: string;
+  style: string; // house style key: pulse or classic
   hasLogo: boolean;
   hasFavicon: boolean;
   revision: number;

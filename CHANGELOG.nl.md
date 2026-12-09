@@ -14,6 +14,18 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   bewaakt services elke minuut, start gestopte services opnieuw en de nieuwe
   meldingsregel *Watched service down* meldt de services die eruit blijven
   liggen. Zie docs/windows-server.nl.md.
+- Nieuwe standaardhuisstijl **Pulse**: elektrisch blauw met een blauw-cyaan
+  verloop, een limegroene signaalkleur voor alles wat live is, een
+  inktblauw menu en een eigen kleur per module. Ook e-mails, PDF-rapporten en
+  de Windows-traypopup gebruiken hem.
+- Keuze van de huisstijl onder Administratie > Huisstijl: Pulse (standaard)
+  of Classic (de oorspronkelijke look), te wisselen zonder nieuwe build. Je
+  eigen naam, logo en kleuren gaan nog steeds voor. De IJmond360-stijl is
+  verwijderd; installaties die hem gebruikten gaan over op Pulse.
+- Het dashboard is nu een controlepaneel: score voor de vlootgezondheid,
+  kerncijfers met iconen, tegels onder "Wat wil je doen?" die direct naar elk
+  onderdeel van FleetWarden springen, een lijst van wat om aandacht vraagt met
+  een knop om het op te pakken, en de verdeling van besturingssystemen.
 - Modules: zet onderdelen van FleetWarden aan of uit onder Administratie >
   Modules (Windows Update, Linux-updates, software-uitrol, overname op
   afstand, beheer zonder overname, configuraties, drivers, beveiliging,
@@ -22,6 +34,16 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   achtergrondwerk stopt en agents negeren de taken ervan; de gegevens blijven
   bewaard. Profielen (*Alles*, *Alleen overname*, *Patchen en beveiliging*).
   Na een upgrade staat alles aan. Zie docs/modules.nl.md.
+- OS-installatie (docs/osdeploy.nl.md): installeer Windows 10/11 en Windows
+  Server vanaf een FleetWarden-opstartmedium (ISO of ZIP, ook via PXE met
+  iPXE/wimboot) dat de server op Linux bouwt uit je eigen Windows-ISO.
+  Geregistreerde machines (MAC, serienummer of UUID) installeren unattended;
+  andere machines krijgen een wizard en wachten op goedkeuring. Profielen voor
+  editie, taal, tijdzone, werkgroep of domeinkoppeling (OU), lokale beheerder
+  met een willekeurig wachtwoord per machine, productcode en drivers.
+  WinPE-drivers gaan in het medium, Windows-drivers worden op fabrikant en
+  model gekoppeld. De agent wordt tijdens Setup met een eenmalig token
+  geïnstalleerd en meldt zich in de juiste groep.
 - Tweestapsverificatie kan verplicht worden voor alle lokale accounts
   (Administratie > Authenticatie, standaard uit). Accounts zonder moeten het
   bij de volgende aanmelding instellen en kunnen het niet uitzetten. Zolang

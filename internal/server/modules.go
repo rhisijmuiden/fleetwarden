@@ -8,6 +8,7 @@ import (
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/auth"
 	"github.com/rhisijmuiden/fleetwarden/internal/modules"
+	"github.com/rhisijmuiden/fleetwarden/internal/osdproto"
 )
 
 const keyModules = "modules"
@@ -89,6 +90,8 @@ var moduleRules = []moduleRule{
 	rule("/api/v1/licenses", modules.Assets),
 	rule("/api/v1/devices/*/asset", modules.Assets),
 	rule("/api/v1/selfservice", modules.SelfService),
+	rule("/api/v1/osdeploy", modules.OSDeploy),
+	rule(osdproto.PathPrefix, modules.OSDeploy),
 	rule("/api/v1/mcp", modules.MCP),
 	rule(mcpPath, modules.MCP),
 	rule("/oauth", modules.MCP),

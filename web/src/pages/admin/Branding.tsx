@@ -1,16 +1,38 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ImageUp, RotateCcw, Trash2 } from "lucide-react";
-import tokens from "../../../../branding/ijmond360/tokens.json";
+import { Check, ImageUp, RotateCcw, Trash2 } from "lucide-react";
 import { api, del, put, type Branding as BrandingT } from "../../api";
 import { useBranding } from "../../branding";
 import { Alert, Button, Card, Field, Input, PageHeader, useErrorText } from "../../components/ui";
+import { defaultStyle, houseStyle, houseStyles, type HouseStyle } from "../../houseStyles";
 
-const defaults = {
-  primaryColor: tokens.color.light.primary,
-  primaryColorDark: tokens.color.dark.primary,
-  sidebarColor: tokens.color.light.sidebar,
-};
+const defaultsOf = (hs: HouseStyle) => ({
+  primaryColor: hs.light.primary,
+  primaryColorDark: hs.dark.primary,
+  sidebarColor: hs.light.sidebar,
+});
+
+// StylePreview draws a small sketch of a house style: sidebar, top bar and a card.
+function StylePreview({ hs }: { hs: HouseStyle }) {
+  const c = hs.light;
+  return (
+    <div className="flex h-20 overflow-hidden rounded-md border border-line" style={{ background: c.background }} aria-hidden>
+      <div className="flex w-1/4 flex-col gap-1.5 p-2" style={{ background: c.sidebar }}>
+        <img src={hs.logo} alt="" className="size-4 rounded-sm" />
+        <span className="h-1 w-3/4 rounded-full" style={{ background: c.accent ?? c.primary }} />
+        <span className="h-1 w-2/3 rounded-full bg-white/25" />
+        <span className="h-1 w-1/2 rounded-full bg-white/25" />
+      </div>
+      <div className="flex flex-1 flex-col gap-2 p-2">
+        <span className="h-2 w-1/2 rounded-full" style={{ background: c.surface }} />
+        <div className="flex flex-1 items-end gap-1.5 rounded-sm p-1.5" style={{ background: c.surface }}>
+          <span className="h-3 w-8 rounded-sm" style={{ background: c.primary }} />
+          {c.accent && <span className="size-3 rounded-full" style={{ background: c.accent }} />}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function ColorField({ label, value, fallback, onChange }: { label: string; value: string; fallback: string; onChange: (v: string) => void }) {
   const { t } = useTranslation();
@@ -83,7 +105,8 @@ export function Branding() {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const { branding, reload } = useBranding();
-  const [form, setForm] = useState({ productName: "", primaryColor: "", primaryColorDark: "", sidebarColor: "" });
+  const [form, setForm] = useState({ productName: "", primaryColor: "", primaryColorDark: "", sidebarColor: "", style: defaultStyle as string });
+  const defaults = defaultsOf(houseStyle(form.style));
   const [msg, setMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -93,11 +116,12 @@ export function Branding() {
       primaryColor: branding.primaryColor,
       primaryColorDark: branding.primaryColorDark,
       sidebarColor: branding.sidebarColor,
+      style: houseStyle(branding.style).key,
     });
-  }, [branding.productName, branding.primaryColor, branding.primaryColorDark, branding.sidebarColor]);
+  }, [branding.productName, branding.primaryColor, branding.primaryColorDark, branding.sidebarColor, branding.style]);
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
+  const save = async (e?: { preventDefault(): void }) => {
+    e?.preventDefault();
     setBusy(true);
     setMsg(null);
     try {
@@ -115,6 +139,42 @@ export function Branding() {
     <div className="space-y-6">
       <PageHeader title={t("branding.title")} description={t("branding.subtitle")} />
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      <Card title={t("branding.style")} description={t("branding.styleHint")}>
+        <div role="radiogroup" aria-label={t("branding.style")} className="grid gap-3 sm:grid-cols-3">
+          {houseStyles.map((hs) => {
+            const on = form.style === hs.key;
+            return (
+              <button
+                key={hs.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setForm({ ...form, style: hs.key })}
+                className={`space-y-3 rounded-lg border p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  on ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-line hover:border-primary/40"
+                }`}
+              >
+                <StylePreview hs={hs} />
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">
+                      {hs.name}
+                      {hs.key === defaultStyle && <span className="ml-2 text-xs font-normal text-muted">{t("branding.styleDefault")}</span>}
+                    </p>
+                    <p className="text-xs text-muted">{t(`branding.styles.${hs.key}`)}</p>
+                  </div>
+                  {on && <Check className="size-4 shrink-0 text-primary" />}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-4">
+          <Button onClick={() => void save()} loading={busy} disabled={form.style === houseStyle(branding.style).key}>
+            {t("branding.styleApply")}
+          </Button>
+        </div>
+      </Card>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title={t("branding.identity")}>
           <form onSubmit={save} className="space-y-5">

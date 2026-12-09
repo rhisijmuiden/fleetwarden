@@ -32,11 +32,11 @@ func hexRGB(s string, fallback rgb) rgb {
 }
 
 var (
-	colFg      = rgb{27, 19, 32}
-	colMuted   = rgb{107, 95, 114}
-	colLine    = rgb{227, 220, 232}
-	colSurface = rgb{247, 245, 249}
-	colPrimary = rgb{113, 60, 128} // IJmond Purple, branding/ijmond360
+	colFg      = rgb{11, 19, 36}
+	colMuted   = rgb{91, 101, 121}
+	colLine    = rgb{226, 231, 240}
+	colSurface = rgb{243, 245, 250}
+	colPrimary = rgb{46, 91, 255} // Pulse blue, branding/pulse
 	toneRGB    = map[string]rgb{ToneSuccess: {21, 128, 61}, ToneWarning: {180, 83, 9}, ToneDanger: {185, 28, 28}, ToneMuted: colMuted}
 )
 

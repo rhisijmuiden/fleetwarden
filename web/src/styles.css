@@ -1,8 +1,9 @@
 @import "tailwindcss";
-/* The active house style. Each house style lives in its own folder under branding/. */
-@import "../../branding/ijmond360/theme.css";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/epilogue";
+/* House styles, each in its own folder under branding/. Pulse is the default;
+ * the others apply when <html data-style="..."> names them (Administration > House style). */
+@import "../../branding/pulse/theme.css";
+@import "../../branding/classic/theme.css";
+@import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -24,6 +25,11 @@
   --color-sidebar: var(--fw-sidebar);
   --color-sidebar-fg: var(--fw-sidebar-text);
   --color-sidebar-active: var(--fw-sidebar-active);
+  --color-accent-contrast: var(--fw-accent-contrast);
+  --color-topbar: var(--fw-topbar);
+  --color-topbar-fg: var(--fw-topbar-text);
+  --color-topbar-active: var(--fw-topbar-active);
+  --color-topbar-indicator: var(--fw-topbar-indicator);
   --color-success: var(--fw-success);
   --color-warning: var(--fw-warning);
   --color-danger: var(--fw-danger);
@@ -33,6 +39,7 @@
   --radius-lg: var(--fw-radius-lg);
   --radius-xl: var(--fw-radius-xl);
   --shadow-card: var(--fw-shadow-card);
+  --shadow-pop: var(--fw-shadow-pop);
 }
 
 html,
@@ -58,4 +65,20 @@ body {
   h2.font-mono {
     font-family: var(--font-mono);
   }
+}
+
+/* Brand gradient of the active house style (logo tiles, avatars, hero banners). */
+@utility bg-gradient-brand {
+  background-image: var(--fw-gradient-brand);
+}
+
+/* Tint of one module: set style={{ "--tint": "var(--fw-module-<key>)" }} on a parent. */
+@utility text-tint {
+  color: var(--tint, var(--fw-primary));
+}
+@utility bg-tint {
+  background-color: var(--tint, var(--fw-primary));
+}
+@utility bg-tint-soft {
+  background-color: color-mix(in srgb, var(--tint, var(--fw-primary)) 13%, transparent);
 }
