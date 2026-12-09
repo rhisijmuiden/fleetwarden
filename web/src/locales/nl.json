@@ -45,7 +45,8 @@
     "selfservice": "Selfservice",
     "distribution": "Distributieservers",
     "integrations": "Koppelingen",
-    "mcp": "AI-assistenten (MCP)"
+    "mcp": "AI-assistenten (MCP)",
+    "servers": "Servers"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -415,7 +416,11 @@
     "unknown_client": "Deze assistent is niet (meer) geregistreerd. Verwijder de connector in de assistent en voeg hem opnieuw toe.",
     "mcp_oauth_disabled": "Aanmelden van assistenten via OAuth staat uit. Gebruik een persoonlijk token.",
     "totp_setup_required": "Stel eerst tweestapsverificatie in.",
-    "totp_required": "Je beheerder verplicht tweestapsverificatie; je kunt het niet uitzetten."
+    "totp_required": "Je beheerder verplicht tweestapsverificatie; je kunt het niet uitzetten.",
+    "not_a_server": "Dit apparaat is geen Windows Server.",
+    "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
+    "invalid_server_action": "Onbekende serveractie.",
+    "too_many_services": "Je kunt maximaal 50 services per server bewaken."
   },
   "login": {
     "title": "Inloggen",
@@ -1057,7 +1062,8 @@
       "drivers": "Drivers",
       "vulnerabilities": "Kwetsbaarheden",
       "manage": "Beheer",
-      "security": "Beveiliging"
+      "security": "Beveiliging",
+      "server": "Server"
     },
     "system": "Systeem",
     "osVersion": "Versie",
@@ -2176,19 +2182,22 @@
         "threat": "Dreiging gevonden",
         "antivirus": "Antivirus uit of verouderd",
         "firewall": "Firewall uit",
-        "encryption": "Systeemschijf niet versleuteld"
+        "encryption": "Systeemschijf niet versleuteld",
+        "service": "Bewaakte service ligt eruit"
       },
       "condition": {
         "threat": "Microsoft Defender meldt een actieve dreiging",
         "antivirus": "Geen antivirus die aan staat en bijgewerkt is (Windows)",
         "firewall": "De firewall staat uit voor een of meer profielen",
-        "encryption": "Schijfversleuteling staat uit, is onderbroken of onvolledig"
+        "encryption": "Schijfversleuteling staat uit, is onderbroken of onvolledig",
+        "service": "Een bewaakte service op een server is gestopt en kon niet worden gestart"
       },
       "hint": {
         "threat": "Gaat open zodra Defender een dreiging meldt die niet is verwijderd.",
         "antivirus": "Linux-apparaten zonder antivirus tellen niet mee.",
         "firewall": "Kijkt naar elk Windows-netwerkprofiel en de Linux-firewall.",
-        "encryption": "Meestal alleen voor werkplekken: laptops raken zoek, servers zelden."
+        "encryption": "Meestal alleen voor werkplekken: laptops raken zoek, servers zelden.",
+        "service": "Stel de te bewaken services in op het tabblad Server van een server. Eén melding per service."
       }
     }
   },
@@ -4635,7 +4644,7 @@
       "selfservice": "Softwarecatalogus en hulpvragen vanuit de tray-app, servicedesktickets.",
       "mcp": "Laat Claude en andere AI-assistenten apparaten opzoeken en beheren.",
       "macos": "Agent en beheer voor Macs.",
-      "windows-server": "Serverrollen, -onderdelen en serverbeleid."
+      "windows-server": "Rollen en onderdelen, openstaande herstarts en bewaakte services van elke Windows Server."
     },
     "effects": {
       "windows-update": "Windows-apparaten krijgen Windows Update weer in eigen hand; FleetWarden scant en installeert niet meer. Linux-updates lopen door als die module aan staat.",
@@ -4655,7 +4664,155 @@
       "selfservice": "De tray-app biedt geen catalogus of hulpvragen meer; ticketsynchronisatie stopt.",
       "mcp": "AI-assistenten verliezen direct hun toegang; tokens blijven bewaard.",
       "macos": "Macs worden niet meer beheerd.",
-      "windows-server": "Serverbeheer stopt."
+      "windows-server": "De pagina Servers en het tabblad Server verdwijnen en agents bewaken geen services meer. Rapporten en instellingen blijven bewaard."
+    }
+  },
+  "servers": {
+    "title": "Servers",
+    "subtitle": "Rollen, onderdelen, openstaande herstarts en bewaakte services van je Windows Servers.",
+    "all": "Alle servers",
+    "allHint": "Apparaten die Windows Server als besturingssysteem melden.",
+    "search": "Zoek server, domein of rol",
+    "none": "Nog geen Windows Servers. Ze verschijnen hier na hun eerste inventarisatie.",
+    "noneMatch": "Geen servers gevonden.",
+    "notReported": "nog niet gemeld",
+    "noRoles": "geen rollen",
+    "no": "nee",
+    "build": "build {{build}}",
+    "servicesDown_one": "{{count}} ligt eruit",
+    "servicesDown_other": "{{count}} liggen eruit",
+    "servicesOk_one": "{{count}} draait",
+    "servicesOk_other": "alle {{count}} draaien",
+    "tiles": {
+      "servers": "Servers",
+      "serversSub": "Windows Server",
+      "reboot": "Herstart nodig",
+      "rebootSub": "wachten op een herstart",
+      "services": "Services eruit",
+      "servicesSub": "servers met een bewaakte service die eruit ligt",
+      "unreported": "Niet gemeld",
+      "unreportedSub": "nog geen status"
+    },
+    "filters": {
+      "reboot": "Servers die wachten op een herstart",
+      "services": "Servers met een bewaakte service die eruit ligt",
+      "unreported": "Servers zonder status"
+    },
+    "col": {
+      "server": "Server",
+      "edition": "Editie",
+      "roles": "Rollen",
+      "installed": "Geïnstalleerd",
+      "restart": "Herstart",
+      "services": "Bewaakte services",
+      "started": "Gestart",
+      "reported": "Status van"
+    },
+    "pending": {
+      "cbs": "er is een rol, onderdeel of update geïnstalleerd",
+      "windows-update": "Windows Update",
+      "file-rename": "bestanden worden bij de volgende start vervangen",
+      "computer-rename": "de computer heeft een nieuwe naam"
+    },
+    "device": {
+      "title": "Windows Server",
+      "collected": "Status van {{when}}",
+      "never": "Nog geen status",
+      "neverHint": "De agent stuurt de status van deze server na de volgende inventarisatie, of als je vernieuwt.",
+      "refresh": "Vernieuwen",
+      "refreshRequested": "De server is om zijn status gevraagd.",
+      "restartPending": "Herstart nodig",
+      "noRestart": "Niet nodig",
+      "pendingBecause": "Windows wacht op een herstart: {{reasons}}.",
+      "partial": "Een deel van de status kon niet worden gelezen"
+    },
+    "features": {
+      "title": "Rollen en onderdelen",
+      "subtitle": "Wat Serverbeheer laat zien, gelezen met Get-WindowsFeature. Selecteer om te installeren of te verwijderen.",
+      "search": "Zoek rollen en onderdelen",
+      "show": "Toon",
+      "filter": {
+        "installed": "Geïnstalleerd",
+        "available": "Niet geïnstalleerd",
+        "all": "Alles"
+      },
+      "none": "Niets gevonden.",
+      "busy": "Er loopt een wijziging op deze server. Je kunt de volgende kiezen als die klaar is.",
+      "selected_one": "{{count}} geselecteerd",
+      "selected_other": "{{count}} geselecteerd",
+      "installN_one": "{{count}} installeren",
+      "installN_other": "{{count}} installeren",
+      "removeN_one": "{{count}} verwijderen",
+      "removeN_other": "{{count}} verwijderen",
+      "types": {
+        "role": "Rol",
+        "role-service": "Rolservice",
+        "feature": "Onderdeel"
+      },
+      "states": {
+        "installed": "Geïnstalleerd",
+        "available": "Beschikbaar",
+        "removed": "Van schijf verwijderd",
+        "install-pending": "Wordt bij herstart geïnstalleerd",
+        "uninstall-pending": "Wordt bij herstart verwijderd"
+      }
+    },
+    "confirm": {
+      "installTitle": "Installeren op {{host}}",
+      "removeTitle": "Verwijderen van {{host}}",
+      "tools": "Beheerhulpprogramma's meenemen",
+      "toolsHint": "De consoles en PowerShell-modules die bij de rol horen.",
+      "restart": "Herstarten als het nodig is",
+      "restartHint": "Uit: de server wacht op jou, en de pagina Servers toont hem als herstart nodig.",
+      "removeWarning": "Een rol verwijderen stopt wat hij levert. Rollen en onderdelen die ervan afhangen worden ook verwijderd."
+    },
+    "actions": {
+      "title": "Wijzigingen",
+      "subtitle": "Rollen en onderdelen die vanuit FleetWarden zijn geïnstalleerd of verwijderd.",
+      "none": "Nog geen wijzigingen.",
+      "install": "Installeren",
+      "remove": "Verwijderen",
+      "restartNeeded": "Herstart nodig",
+      "bySystem": "OS-installatie",
+      "started": "De wijziging is op de server gestart.",
+      "queued": "De server is offline; de wijziging start zodra hij verbinding maakt.",
+      "states": {
+        "queued": "Wacht",
+        "running": "Bezig",
+        "completed": "Klaar",
+        "failed": "Mislukt"
+      }
+    },
+    "watch": {
+      "title": "Bewaakte services",
+      "subtitle": "De agent controleert deze elke minuut en start ze opnieuw als ze stoppen. Een service die eruit blijft liggen geeft een melding.",
+      "none": "Nog geen services bewaakt.",
+      "service": "Service",
+      "state": "Status",
+      "autoRestart": "Automatisch herstarten",
+      "lastEvent": "Laatste gebeurtenis",
+      "remove": "Niet meer bewaken",
+      "add": "Bewaken",
+      "addPlaceholder": "Servicenaam, bijv. DNS of W3SVC",
+      "addHint": "De servicenaam, niet de weergavenaam (sc query toont hem).",
+      "restartFailedHint": "Na drie mislukte starts wacht de agent tot de service weer draait.",
+      "states": {
+        "running": "Draait",
+        "stopped": "Gestopt",
+        "failed": "Mislukt",
+        "restart_failed": "Starten mislukt",
+        "missing": "Niet geïnstalleerd",
+        "starting": "Start",
+        "stopping": "Stopt",
+        "paused": "Gepauzeerd"
+      },
+      "events": {
+        "stopped": "Gestopt",
+        "restarted": "Opnieuw gestart",
+        "restart_failed": "Starten mislukt",
+        "recovered": "Draait weer",
+        "missing": "Niet geïnstalleerd"
+      }
     }
   }
 }

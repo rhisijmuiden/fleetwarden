@@ -78,6 +78,9 @@ func (s *Server) RunWorkers(ctx context.Context) {
 			if s.mods.On(modules.Security) {
 				s.securityTick(ctx)
 			}
+			if s.mods.On(modules.WindowsServer) {
+				s.winServerTick(ctx)
+			}
 			s.alertTick(ctx)
 			if s.mods.On(modules.Security) {
 				s.vulnTick(ctx)

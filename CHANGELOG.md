@@ -7,6 +7,12 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Windows Server module: a Servers page and a Server tab for every Windows
+  Server with its roles and features, a pending restart and watched services.
+  Install or remove roles and features from the web interface (with
+  management tools, optional restart); the agent watches services every
+  minute, starts stopped ones again and the new alert rule *Watched service
+  down* reports the ones that stay down. See docs/windows-server.md.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,

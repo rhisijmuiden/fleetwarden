@@ -211,6 +211,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.powerRoutes(mux)
 	s.driverRoutes(mux)
 	s.securityRoutes(mux)
+	s.winServerRoutes(mux)
 	s.agentUpdateRoutes(mux)
 	s.softwareRoutes(mux)
 	s.configRoutes(mux)

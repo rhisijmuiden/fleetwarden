@@ -7,6 +7,13 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Module Windows Server: een pagina Servers en een tabblad Server voor elke
+  Windows Server met rollen en onderdelen, een openstaande herstart en
+  bewaakte services. Rollen en onderdelen installeren of verwijderen vanuit de
+  webinterface (met beheerhulpprogramma's, herstart optioneel); de agent
+  bewaakt services elke minuut, start gestopte services opnieuw en de nieuwe
+  meldingsregel *Watched service down* meldt de services die eruit blijven
+  liggen. Zie docs/windows-server.nl.md.
 - Modules: zet onderdelen van FleetWarden aan of uit onder Administratie >
   Modules (Windows Update, Linux-updates, software-uitrol, overname op
   afstand, beheer zonder overname, configuraties, drivers, beveiliging,

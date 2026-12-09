@@ -25,6 +25,7 @@ import {
   Power,
   RefreshCw,
   Rocket,
+  Server,
   Settings,
   SlidersHorizontal,
   ShieldCheck,
@@ -57,6 +58,7 @@ export const navigation: NavGroup[] = [
     items: [
       { path: "/devices", label: "nav.devices", icon: Monitor, perm: "devices.view" },
       { path: "/groups", label: "nav.groups", icon: FolderTree, perm: "devices.view" },
+      { path: "/servers", label: "nav.servers", icon: Server, perm: "devices.view", module: "windows-server" },
       { path: "/asset-management", label: "nav.assets", icon: Boxes, perm: "devices.view", module: "assets" },
     ],
   },

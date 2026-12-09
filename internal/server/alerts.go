@@ -16,6 +16,7 @@ import (
 
 	"github.com/rhisijmuiden/fleetwarden/internal/auth"
 	"github.com/rhisijmuiden/fleetwarden/internal/mail"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"github.com/rhisijmuiden/fleetwarden/internal/reports"
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
 )
@@ -130,6 +131,15 @@ func (s *Server) alertTick(ctx context.Context) {
 			}
 		}
 	}
+	var services map[string][]store.WatchedService
+	for _, r := range rules {
+		if r.Kind == "service" && services == nil && s.mods.On(modules.WindowsServer) {
+			if services, err = s.st.ServicesDown(ctx); err != nil {
+				s.log.Warn("alert watched services", "err", err)
+				return
+			}
+		}
+	}
 	for _, r := range rules {
 		fire := map[alertKey]firing{}
 		for _, d := range devices {
@@ -163,6 +173,11 @@ func (s *Server) alertTick(ctx context.Context) {
 					if p < r.Threshold || (isOpen && p < r.Threshold+diskHysteresis) {
 						fire[k] = firing{d, v.Mount, diskDetails{v.Mount, v.SizeBytes, v.FreeBytes, p}}
 					}
+				}
+			case "service":
+				for _, w := range services[d.ID] {
+					fire[alertKey{r.ID, d.ID, serviceAlertSubject(w)}] = firing{d, serviceAlertSubject(w),
+						serviceDetails{Service: serviceAlertName(w), State: w.State, Message: w.LastMessage}}
 				}
 			case "threat", "antivirus", "firewall", "encryption":
 				if sec, ok := security[d.ID]; ok {
@@ -241,6 +256,13 @@ func alertText(lang string, a store.Alert, devices []store.AlertDevice, now time
 			return reports.T(lang, "alert.threat", strings.Join(d.Threats, ", "))
 		}
 		return reports.T(lang, "alert."+a.Kind, reports.T(lang, d.Text))
+	case "service":
+		var d serviceDetails
+		_ = json.Unmarshal(a.Details, &d)
+		if resolved {
+			return reports.T(lang, "alert.back.service", d.Service)
+		}
+		return reports.T(lang, "alert.service", d.Service, reports.T(lang, "service."+d.State))
 	case "warranty":
 		if resolved {
 			return reports.T(lang, "alert.back.warranty")
@@ -443,8 +465,8 @@ func (s *Server) validAlertRule(ctx context.Context, r *store.AlertRule) string 
 		if r.Threshold < 1 || r.Threshold > 90 {
 			return "invalid_threshold"
 		}
-	case "threat", "antivirus", "firewall", "encryption":
-		r.Threshold = 0 // the security status decides
+	case "threat", "antivirus", "firewall", "encryption", "service":
+		r.Threshold = 0 // the reported status decides
 	case "warranty":
 		if r.Threshold < 0 || r.Threshold > 365 {
 			return "invalid_threshold"

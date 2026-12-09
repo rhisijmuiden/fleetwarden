@@ -45,7 +45,8 @@
     "selfservice": "Self-service",
     "distribution": "Distribution servers",
     "integrations": "Integrations",
-    "mcp": "AI assistants (MCP)"
+    "mcp": "AI assistants (MCP)",
+    "servers": "Servers"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -415,7 +416,11 @@
     "unknown_client": "This assistant is not registered (any more). Remove the connector in the assistant and add it again.",
     "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead.",
     "totp_setup_required": "Set up two-factor authentication first.",
-    "totp_required": "Two-factor authentication is required by your administrator and cannot be turned off."
+    "totp_required": "Two-factor authentication is required by your administrator and cannot be turned off.",
+    "not_a_server": "This device is not a Windows Server.",
+    "invalid_features": "Pick between 1 and 50 roles or features.",
+    "invalid_server_action": "Unknown server action.",
+    "too_many_services": "You can watch up to 50 services per server."
   },
   "login": {
     "title": "Sign in",
@@ -1057,7 +1062,8 @@
       "drivers": "Drivers",
       "vulnerabilities": "Vulnerabilities",
       "manage": "Manage",
-      "security": "Security"
+      "security": "Security",
+      "server": "Server"
     },
     "system": "System",
     "osVersion": "Version",
@@ -2176,19 +2182,22 @@
         "threat": "Threat detected",
         "antivirus": "Antivirus off or out of date",
         "firewall": "Firewall off",
-        "encryption": "System drive not encrypted"
+        "encryption": "System drive not encrypted",
+        "service": "Watched service down"
       },
       "condition": {
         "threat": "Microsoft Defender reports an active threat",
         "antivirus": "No antivirus is on and up to date (Windows)",
         "firewall": "The firewall is off for one or more profiles",
-        "encryption": "Disk encryption is off, suspended or incomplete"
+        "encryption": "Disk encryption is off, suspended or incomplete",
+        "service": "A watched service on a server is stopped and could not be started"
       },
       "hint": {
         "threat": "Opens as soon as Defender reports a threat it has not removed.",
         "antivirus": "Linux devices without antivirus are left out.",
         "firewall": "Looks at every Windows network profile and the Linux firewall.",
-        "encryption": "Usually limited to workstations: laptops get lost, servers rarely."
+        "encryption": "Usually limited to workstations: laptops get lost, servers rarely.",
+        "service": "Set the services to watch on a server's Server tab. One alert per service."
       }
     }
   },
@@ -4635,7 +4644,7 @@
       "selfservice": "Software catalog and help requests from the tray app, service desk tickets.",
       "mcp": "Let Claude and other AI assistants look up and manage devices.",
       "macos": "Agent and management for Macs.",
-      "windows-server": "Server roles, features and server policies."
+      "windows-server": "Roles and features, pending restarts and watched services of every Windows Server."
     },
     "effects": {
       "windows-update": "Windows devices get Windows Update back in their own hands; no more scans or installs from FleetWarden. Linux updates keep running if that module is on.",
@@ -4655,7 +4664,155 @@
       "selfservice": "The tray app no longer offers the catalog or help requests; ticket sync stops.",
       "mcp": "AI assistants lose access at once; tokens are kept.",
       "macos": "Macs are no longer managed.",
-      "windows-server": "Server management stops."
+      "windows-server": "The Servers page and the Server tab disappear and agents stop watching services. Reports and settings are kept."
+    }
+  },
+  "servers": {
+    "title": "Servers",
+    "subtitle": "Roles, features, pending restarts and watched services of your Windows Servers.",
+    "all": "All servers",
+    "allHint": "Devices that report Windows Server as their operating system.",
+    "search": "Search server, domain or role",
+    "none": "No Windows Servers yet. They show up here after their first inventory.",
+    "noneMatch": "No servers match.",
+    "notReported": "not reported yet",
+    "noRoles": "no roles",
+    "no": "no",
+    "build": "build {{build}}",
+    "servicesDown_one": "{{count}} down",
+    "servicesDown_other": "{{count}} down",
+    "servicesOk_one": "{{count}} running",
+    "servicesOk_other": "all {{count}} running",
+    "tiles": {
+      "servers": "Servers",
+      "serversSub": "Windows Server",
+      "reboot": "Restart pending",
+      "rebootSub": "waiting for a restart",
+      "services": "Services down",
+      "servicesSub": "servers with a watched service down",
+      "unreported": "Not reported",
+      "unreportedSub": "no status yet"
+    },
+    "filters": {
+      "reboot": "Servers waiting for a restart",
+      "services": "Servers with a watched service down",
+      "unreported": "Servers without a status"
+    },
+    "col": {
+      "server": "Server",
+      "edition": "Edition",
+      "roles": "Roles",
+      "installed": "Installed",
+      "restart": "Restart",
+      "services": "Watched services",
+      "started": "Started",
+      "reported": "Status from"
+    },
+    "pending": {
+      "cbs": "a role, feature or update was installed",
+      "windows-update": "Windows Update",
+      "file-rename": "files are replaced at the next start",
+      "computer-rename": "the computer was renamed"
+    },
+    "device": {
+      "title": "Windows Server",
+      "collected": "Status from {{when}}",
+      "never": "No status yet",
+      "neverHint": "The agent sends the status of this server after its next inventory, or when you refresh.",
+      "refresh": "Refresh",
+      "refreshRequested": "Asked the server for its status.",
+      "restartPending": "Restart pending",
+      "noRestart": "Not needed",
+      "pendingBecause": "Windows waits for a restart: {{reasons}}.",
+      "partial": "Part of the status could not be read"
+    },
+    "features": {
+      "title": "Roles and features",
+      "subtitle": "What Server Manager shows, read with Get-WindowsFeature. Select to install or remove.",
+      "search": "Search roles and features",
+      "show": "Show",
+      "filter": {
+        "installed": "Installed",
+        "available": "Not installed",
+        "all": "Everything"
+      },
+      "none": "Nothing matches.",
+      "busy": "A change is running on this server. You can pick the next one when it is done.",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "installN_one": "Install {{count}}",
+      "installN_other": "Install {{count}}",
+      "removeN_one": "Remove {{count}}",
+      "removeN_other": "Remove {{count}}",
+      "types": {
+        "role": "Role",
+        "role-service": "Role service",
+        "feature": "Feature"
+      },
+      "states": {
+        "installed": "Installed",
+        "available": "Available",
+        "removed": "Removed from disk",
+        "install-pending": "Installs at restart",
+        "uninstall-pending": "Removed at restart"
+      }
+    },
+    "confirm": {
+      "installTitle": "Install on {{host}}",
+      "removeTitle": "Remove from {{host}}",
+      "tools": "Include management tools",
+      "toolsHint": "The consoles and PowerShell modules that belong to the role.",
+      "restart": "Restart when needed",
+      "restartHint": "Off: the server waits for you, and the Servers page shows it as restart pending.",
+      "removeWarning": "Removing a role stops what it serves. Roles and features that depend on it are removed too."
+    },
+    "actions": {
+      "title": "Changes",
+      "subtitle": "Roles and features installed or removed from FleetWarden.",
+      "none": "No changes yet.",
+      "install": "Install",
+      "remove": "Remove",
+      "restartNeeded": "Restart needed",
+      "bySystem": "OS deployment",
+      "started": "The change has started on the server.",
+      "queued": "The server is offline; the change starts when it connects.",
+      "states": {
+        "queued": "Waiting",
+        "running": "Running",
+        "completed": "Done",
+        "failed": "Failed"
+      }
+    },
+    "watch": {
+      "title": "Watched services",
+      "subtitle": "The agent checks these every minute and starts them again when they stop. A service that stays down opens an alert.",
+      "none": "No services watched yet.",
+      "service": "Service",
+      "state": "State",
+      "autoRestart": "Restart automatically",
+      "lastEvent": "Last event",
+      "remove": "Stop watching",
+      "add": "Watch",
+      "addPlaceholder": "Service name, e.g. DNS or W3SVC",
+      "addHint": "The service name, not the display name (sc query shows it).",
+      "restartFailedHint": "After three failed starts the agent waits until the service runs again.",
+      "states": {
+        "running": "Running",
+        "stopped": "Stopped",
+        "failed": "Failed",
+        "restart_failed": "Start failed",
+        "missing": "Not installed",
+        "starting": "Starting",
+        "stopping": "Stopping",
+        "paused": "Paused"
+      },
+      "events": {
+        "stopped": "Stopped",
+        "restarted": "Started again",
+        "restart_failed": "Start failed",
+        "recovered": "Running again",
+        "missing": "Not installed"
+      }
     }
   }
 }
