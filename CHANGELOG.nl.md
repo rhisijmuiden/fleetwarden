@@ -7,6 +7,13 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Microsoft 365 Apps (Software > Bibliotheek > Pakket toevoegen > Microsoft
+  365 Apps): installeren vanaf het Office CDN van Microsoft met de Office
+  Deployment Tool (handtekening gecontroleerd door de agent), met producten
+  (ook Visio en Project), apps, kanaal, talen, gedeelde computeractivering en
+  verwijderen van MSI-Office. Updates door Microsoft op het kanaal, of
+  gecontroleerd door FleetWarden: een vastgezette build of de nieuwste build
+  na een wachttijd. Vier nieuwe sjablonen. Zie docs/software.nl.md.
 - Softwaresjablonen en pakketbouwer (Software > Bibliotheek > Pakket
   toevoegen): 20 ingebouwde geteste sjablonen met instelbare opties, eigen
   sjablonen met importeren/exporteren, en een stapsgewijze bouwer voor winget-,

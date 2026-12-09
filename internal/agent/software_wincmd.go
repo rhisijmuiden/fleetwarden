@@ -61,8 +61,15 @@ func installCommand(in agentproto.Installer, file, logFile, msiexec string) (str
 		return file, quoteArg(file) + " " + args, nil
 	case agentproto.KindScript:
 		return powershellExe, scriptCommandLine(powershellExe, file, ""), nil
+	case agentproto.KindODT:
+		return file, quoteArg(file) + " /configure " + quoteArg(odtConfigPath(file)), nil
 	}
 	return "", "", fmt.Errorf("installer kind %q is not supported on Windows", in.Kind)
+}
+
+// odtConfigPath is where configuration.xml goes for the ODT setup.exe file.
+func odtConfigPath(file string) string {
+	return file[:strings.LastIndexAny(file, `\/`)+1] + "configuration.xml"
 }
 
 // powershellExe is Windows PowerShell; set by software_builder_windows.go.
@@ -164,6 +171,11 @@ func uninstallCommand(e arpEntry, args, msiexec string, exists func(string) bool
 	}
 	if args != "" {
 		return exe, joinCommand(exe, rest+" "+args), nil
+	}
+	if strings.EqualFold(baseName(exe), "OfficeClickToRun.exe") {
+		// Microsoft 365 Apps: the Apps & features entry removes one product
+		// and language; DisplayLevel=False makes it unattended.
+		return exe, joinCommand(exe, rest+" DisplayLevel=False"), nil
 	}
 	fam := family(exe)
 	if fam == familyUnknown && innoUninsRE.MatchString(baseName(exe)) {

@@ -86,6 +86,7 @@ type Server struct {
 	mcpCodes   mcpCodes
 	fetcher    releaseFetcher
 	winget     *catalog.Winget
+	m365       m365State
 
 	backupOpts backup.Options
 	backupMu   sync.Mutex // held while a backup runs or a restore is prepared

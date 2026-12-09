@@ -6,9 +6,12 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -235,4 +238,23 @@ func nativeArch() string {
 		return "386"
 	}
 	return "amd64"
+}
+
+// verifyMicrosoftSignature checks that file carries a valid Authenticode
+// signature of Microsoft Corporation (the Office Deployment Tool).
+func verifyMicrosoftSignature(ctx context.Context, file string) error {
+	const script = `$s = Get-AuthenticodeSignature -LiteralPath $env:FW_SIGNED_FILE
+if ($s.Status -ne 'Valid') { Write-Output $s.Status; exit 2 }
+if ($s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { Write-Output $s.SignerCertificate.Subject; exit 3 }
+exit 0`
+	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(cctx, powershellPath(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script)
+	cmd.Env = append(os.Environ(), "FW_SIGNED_FILE="+file)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("the Office Deployment Tool is not signed by Microsoft (%s)", strings.TrimSpace(string(out)))
+	}
+	return nil
 }

@@ -517,7 +517,12 @@
     "not_a_server": "This device is not a Windows Server.",
     "invalid_features": "Pick between 1 and 50 roles or features.",
     "invalid_server_action": "Unknown server action.",
-    "too_many_services": "You can watch up to 50 services per server."
+    "too_many_services": "You can watch up to 50 services per server.",
+    "invalid_m365_products": "Pick one suite at most and up to 4 products.",
+    "invalid_m365_channel": "Unknown update channel or architecture.",
+    "invalid_m365_languages": "A language is not valid; use codes like nl-nl, with Language of Windows first.",
+    "invalid_m365_apps": "Unknown app, or every app is left out.",
+    "invalid_m365_updates": "The update settings are invalid (build 16.0.x.y, wait 0-90 days)."
   },
   "login": {
     "title": "Sign in",
@@ -1700,7 +1705,8 @@
       "upload": "Upload",
       "apt": "apt",
       "url": "Link",
-      "script": "Script"
+      "script": "Script",
+      "m365": "Microsoft 365"
     },
     "state": {
       "pending": "Waiting",
@@ -1748,7 +1754,9 @@
       "zip": "ZIP archive",
       "zipHint": "Unpacked on the device; then your command runs inside it.",
       "script": "Script",
-      "scriptHint": "A PowerShell script."
+      "scriptHint": "A PowerShell script.",
+      "odt": "Office Deployment Tool",
+      "odtHint": "Microsoft's setup.exe with a configuration.xml."
     },
     "deploy": {
       "titleInstall": "Deploy {{name}}",
@@ -1797,7 +1805,9 @@
         "url": "Download link",
         "urlHint": "A vendor link that always serves the newest installer.",
         "script": "PowerShell script",
-        "scriptHint": "A script that installs or configures something, without a file."
+        "scriptHint": "A script that installs or configures something, without a file.",
+        "m365": "Microsoft 365 Apps",
+        "m365Hint": "Word, Excel, Outlook and more, straight from Microsoft's cloud. Nothing to upload."
       },
       "aptPackage": "apt package name",
       "aptPackageHint": "The exact package name, such as htop or curl.",
@@ -1952,7 +1962,8 @@
       "ops": {
         "exists": "exists",
         "ge": "at least",
-        "eq": "equals"
+        "eq": "equals",
+        "has": "list contains"
       },
       "rule": {
         "program": "Program",
@@ -1968,7 +1979,8 @@
         "detect": "Detection",
         "requirements": "Requirements",
         "links": "Dependencies",
-        "selfservice": "Self-service"
+        "selfservice": "Self-service",
+        "office": "Microsoft 365"
       },
       "stepHint": {
         "source": "Where the package comes from.",
@@ -1977,12 +1989,87 @@
         "detect": "How FleetWarden knows it is installed, so devices that have it are skipped.",
         "requirements": "Devices that do not meet these skip the package.",
         "links": "What must be installed first and what this package replaces.",
-        "selfservice": "Let users install it themselves."
+        "selfservice": "Let users install it themselves.",
+        "office": "Products, apps, channel, languages and updates."
       }
     },
     "upgradeOlder": "Update devices with an older version",
     "noOlderDevices": "No devices have a package this one replaces.",
-    "savedNotice": "{{name}} is saved."
+    "savedNotice": "{{name}} is saved.",
+    "m365": {
+      "cdnTitle": "Installs straight from Microsoft's Office CDN",
+      "cdnHint": "The agent downloads Microsoft's Office Deployment Tool, checks Microsoft's signature and installs with the configuration below. Nothing is stored on your server; users activate by signing in with their Microsoft 365 account.",
+      "products": "Products",
+      "product": {
+        "none": "No suite (only add-ons)",
+        "O365ProPlusRetail": "Microsoft 365 Apps for enterprise",
+        "O365ProPlusEEANoTeamsRetail": "Microsoft 365 Apps for enterprise (EEA, without Teams)",
+        "O365BusinessRetail": "Microsoft 365 Apps for business",
+        "O365BusinessEEANoTeamsRetail": "Microsoft 365 Apps for business (EEA, without Teams)",
+        "VisioProRetail": "Visio Plan 2",
+        "VisioStdRetail": "Visio Standard",
+        "ProjectProRetail": "Project Plan 3/5",
+        "ProjectStdRetail": "Project Standard"
+      },
+      "apps": "Apps",
+      "appsHint": "Click an app to leave it out.",
+      "app": {
+        "Word": "Word",
+        "Excel": "Excel",
+        "PowerPoint": "PowerPoint",
+        "Outlook": "Outlook (classic)",
+        "OutlookForWindows": "New Outlook",
+        "OneNote": "OneNote",
+        "Access": "Access",
+        "Teams": "Teams",
+        "OneDrive": "OneDrive",
+        "Groove": "OneDrive for Business (old sync)",
+        "Lync": "Skype for Business",
+        "Publisher": "Publisher (retired)"
+      },
+      "channel": "Update channel",
+      "channelHint": "How often new features arrive.",
+      "channels": {
+        "Current": "Current Channel (monthly)",
+        "MonthlyEnterprise": "Monthly Enterprise Channel",
+        "SemiAnnual": "Semi-Annual Enterprise Channel",
+        "CurrentPreview": "Current Channel (Preview)",
+        "SemiAnnualPreview": "Semi-Annual Enterprise Channel (Preview)",
+        "BetaChannel": "Beta Channel (test only)"
+      },
+      "latest": "Newest build: {{version}} (version {{name}})",
+      "arch": "Architecture",
+      "archHint": "Must match an Office that is already installed.",
+      "languages": "Languages",
+      "matchOS": "Language of Windows",
+      "matchOSHint": "Falls back to English when Office has no such language.",
+      "addLanguage": "Add language (nl-nl)",
+      "removeLanguage": "Remove {{lang}}",
+      "updates": "Who keeps Office up to date",
+      "updatesMode": {
+        "microsoft": "Microsoft, automatically",
+        "microsoftHint": "Office updates itself from the CDN on its channel. Least work.",
+        "fleetwarden": "FleetWarden, controlled",
+        "fleetwardenHint": "Automatic updates off; FleetWarden brings devices to a build you pin, or to the newest build after a waiting period."
+      },
+      "version": "Build",
+      "versionHint": "Pin a build, or follow the channel.",
+      "follow": "Follow the channel (newest build after the waiting period)",
+      "delay": "Waiting period (days)",
+      "delayHint": "A new build reaches devices only after it has been out this long.",
+      "targetNow": "Devices are brought to build {{version}}. When the target changes, devices in ongoing deployments get the update.",
+      "noTarget": "The list of Office builds is not loaded yet. FleetWarden reads it every 6 hours; until then no device gets this package.",
+      "feedError": "The list of Office builds could not be read: {{error}}",
+      "fetched": "Office builds read {{at}}",
+      "removeMsi": "Remove older Office first",
+      "removeMsiHint": "Removes Office 2010-2016 installed with MSI.",
+      "shared": "Shared computer activation",
+      "sharedHint": "For Remote Desktop servers and shared PCs.",
+      "forceShutdown": "Close open Office apps",
+      "forceShutdownHint": "Users may lose unsaved work.",
+      "xml": "configuration.xml",
+      "signed": "setup.exe must be signed by Microsoft"
+    }
   },
   "deployments": {
     "title": "Deployments",

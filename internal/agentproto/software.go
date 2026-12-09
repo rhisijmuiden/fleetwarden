@@ -44,11 +44,18 @@ const (
 	KindZIP = "zip"
 	// KindScript is a PowerShell script (Installer.Script) without a file.
 	KindScript = "script"
+	// KindODT is the Office Deployment Tool: the agent downloads ODTURL,
+	// checks Microsoft's signature and runs setup.exe /configure with
+	// Installer.Config as configuration.xml (Microsoft 365 Apps).
+	KindODT = "odt"
 )
+
+// ODTURL is the Office Deployment Tool's setup.exe on Microsoft's Office CDN.
+const ODTURL = "https://officecdn.microsoft.com/pr/wsus/setup.exe"
 
 // InstallerKinds lists the kinds per platform.
 var InstallerKinds = map[string][]string{
-	"windows": {KindMSI, KindEXE, KindInno, KindNullsoft, KindBurn, KindZIP, KindScript},
+	"windows": {KindMSI, KindEXE, KindInno, KindNullsoft, KindBurn, KindZIP, KindScript, KindODT},
 	"linux":   {KindApt, KindDeb},
 }
 
@@ -99,6 +106,8 @@ type Installer struct {
 	Command string `json:"command,omitempty"`
 	// Script is the PowerShell script of KindScript.
 	Script string `json:"script,omitempty"`
+	// Config is configuration.xml of KindODT.
+	Config string `json:"config,omitempty"`
 }
 
 // Detection rule types. All rules of a Detect must match for the program
@@ -115,7 +124,10 @@ const (
 const (
 	OpEqual   = "eq"
 	OpAtLeast = "ge"
-	OpExists  = "" // only check that it is there
+	// OpContains: the value is a comma-separated list that holds Data
+	// (ignoring case), such as ProductReleaseIds of Microsoft 365 Apps.
+	OpContains = "has"
+	OpExists   = "" // only check that it is there
 )
 
 // DetectRule is one condition of a Detect.

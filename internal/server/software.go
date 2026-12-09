@@ -53,6 +53,7 @@ func (s *Server) softwareTick(ctx context.Context) {
 			}
 		}()
 	}
+	s.m365Tick()
 	if _, err := s.st.ExpandDeployments(ctx); err != nil {
 		s.log.Warn("software deployments", "err", err)
 	}
@@ -344,6 +345,8 @@ func (s *Server) softwareRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/software/installed/devices", view(s.handleInstalledDevices))
 	mux.Handle("GET /api/v1/software/browsers", view(s.handleBrowserReport))
 	mux.Handle("GET /api/v1/software/packages/{id}/superseded-devices", view(s.handleSupersededDevices))
+	mux.Handle("GET /api/v1/software/m365/releases", view(s.handleM365Releases))
+	mux.Handle("POST /api/v1/software/m365/preview", manage(s.handleM365Preview))
 	mux.Handle("GET /api/v1/software/templates", view(s.handleListSoftwareTemplates))
 	mux.Handle("POST /api/v1/software/templates", manage(s.handleSaveSoftwareTemplate))
 	mux.Handle("POST /api/v1/software/templates/import", manage(s.handleImportSoftwareTemplates))
@@ -438,7 +441,7 @@ func (s *Server) validPackage(ctx context.Context, p *store.SoftwarePackage) str
 				p.Platform = "linux"
 			}
 		}
-		if !agentproto.ValidKind(p.Platform, p.InstallerKind) || p.InstallerKind == agentproto.KindApt || p.InstallerKind == agentproto.KindScript {
+		if !agentproto.ValidKind(p.Platform, p.InstallerKind) || p.InstallerKind == agentproto.KindApt || p.InstallerKind == agentproto.KindScript || p.InstallerKind == agentproto.KindODT {
 			return "invalid_installer_kind"
 		}
 		if p.InstallerKind == agentproto.KindEXE && p.InstallArgs == "" {
@@ -462,11 +465,15 @@ func (s *Server) validPackage(ctx context.Context, p *store.SoftwarePackage) str
 		if !validDownloadURL(p.DownloadURL) {
 			return "invalid_download_url"
 		}
-		if !agentproto.ValidKind("windows", p.InstallerKind) || p.InstallerKind == agentproto.KindScript {
+		if !agentproto.ValidKind("windows", p.InstallerKind) || p.InstallerKind == agentproto.KindScript || p.InstallerKind == agentproto.KindODT {
 			return "invalid_installer_kind"
 		}
 		if p.InstallerKind == agentproto.KindEXE && p.InstallArgs == "" {
 			return "silent_args_required"
+		}
+	case store.SourceM365:
+		if bad := s.validM365(p); bad != "" {
+			return bad
 		}
 	case store.SourceScript:
 		p.Platform, p.InstallerKind = "windows", agentproto.KindScript
@@ -485,6 +492,9 @@ func (s *Server) validPackage(ctx context.Context, p *store.SoftwarePackage) str
 	}
 	if p.Source != store.SourceScript {
 		p.Script = ""
+	}
+	if p.Source != store.SourceM365 {
+		p.Office = nil
 	}
 	if p.InstallerKind != agentproto.KindZIP {
 		p.InstallCommand = ""
@@ -528,11 +538,15 @@ func (s *Server) handleUpdatePackage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.ID = id
+	old, _ := s.st.SoftwarePackageByID(r.Context(), id)
 	if bad := s.validPackage(r.Context(), &p); bad != "" {
 		apiError(w, http.StatusBadRequest, bad)
 		return
 	}
 	err := s.st.UpdateSoftwarePackage(r.Context(), p)
+	if err == nil && packageChangedForDevices(old, p) {
+		_, err = s.st.RequeuePackageJobs(r.Context(), id)
+	}
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		apiError(w, http.StatusNotFound, "not_found")

@@ -91,6 +91,10 @@ func validRules(rules []agentproto.DetectRule) string {
 		r.Script = cleanScript(r.Script)
 		switch r.Op {
 		case agentproto.OpExists, agentproto.OpEqual, agentproto.OpAtLeast:
+		case agentproto.OpContains: // lists in registry values only
+			if r.Type != agentproto.RuleRegistry {
+				return "invalid_detect_rule"
+			}
 		default:
 			return "invalid_detect_rule"
 		}
@@ -235,6 +239,8 @@ func (s *Server) packageInstaller(ctx context.Context, p store.SoftwarePackage, 
 	case store.SourceApt:
 		in = agentproto.Installer{Kind: agentproto.KindApt, Package: p.AptPackage, Args: p.InstallArgs}
 		det = &agentproto.Detect{Name: p.AptPackage, Version: p.Version}
+	case store.SourceM365:
+		return s.m365Installer(p)
 	default:
 		return in, nil, fmt.Errorf("unknown package source %q", p.Source)
 	}

@@ -7,6 +7,13 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Microsoft 365 Apps (Software > Library > Add package > Microsoft 365 Apps):
+  install from Microsoft's Office CDN with the Office Deployment Tool (signature
+  checked by the agent), with products (also Visio and Project), apps,
+  channel, languages, shared computer activation and removal of MSI Office.
+  Updates either by Microsoft on the channel, or controlled by FleetWarden: a
+  pinned build or the newest build after a waiting period. Four new templates.
+  See docs/software.md.
 - Software templates and package builder (Software > Library > Add package):
   20 built-in tested templates with settable options, own templates with
   import/export, and a step-by-step builder for winget, upload (MSI/EXE/ZIP),
