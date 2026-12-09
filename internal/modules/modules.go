@@ -67,7 +67,7 @@ var All = []Def{
 	{Key: SelfService},
 	{Key: MCP},
 	{Key: MacOS, Planned: true},
-	{Key: WindowsServer, Planned: true},
+	{Key: WindowsServer},
 }
 
 // Known reports whether key names a module.

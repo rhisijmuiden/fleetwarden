@@ -1473,7 +1473,8 @@ export type AlertKind =
   | "threat"
   | "antivirus"
   | "firewall"
-  | "encryption";
+  | "encryption"
+  | "service";
 
 export const securityAlertKinds: AlertKind[] = [
   "threat",
@@ -2702,4 +2703,86 @@ export type McpConsent = {
   redirectHost: string;
   requested: McpLevel;
   maxLevel: McpLevel;
+};
+
+// ---- Windows Server ----
+
+export type ServerFeatureType = "role" | "role-service" | "feature";
+export type ServerFeatureState = "installed" | "available" | "removed" | "install-pending" | "uninstall-pending";
+
+export type ServerFeature = {
+  name: string;
+  displayName: string;
+  type: ServerFeatureType;
+  parent?: string;
+  depth: number;
+  state: ServerFeatureState;
+};
+
+export type PendingReason = "cbs" | "windows-update" | "file-rename" | "computer-rename";
+
+export type ServerReport = {
+  collectedAt: string;
+  features: ServerFeature[];
+  pendingReboot: boolean;
+  pendingReasons?: PendingReason[];
+  services: { name: string; displayName?: string; state: string; startType?: string }[];
+  errors?: string[];
+};
+
+export type WatchedService = {
+  name: string;
+  restart: boolean;
+  displayName: string;
+  state: "" | "running" | "stopped" | "failed" | "restart_failed" | "missing" | "starting" | "stopping" | "paused";
+  lastEvent: string;
+  lastMessage: string;
+  changedAt: string | null;
+};
+
+export type ServerActionName = "features.install" | "features.remove";
+
+export type ServerAction = {
+  id: number;
+  deviceId: string;
+  action: ServerActionName;
+  names: string[];
+  managementTools: boolean;
+  restart: boolean;
+  state: "queued" | "running" | "completed" | "failed";
+  message: string;
+  restartNeeded: boolean;
+  requestedBy: string;
+  createdAt: string;
+  finishedAt: string | null;
+};
+
+export type DeviceServer = {
+  reported: boolean;
+  collectedAt: string | null;
+  receivedAt: string | null;
+  report: ServerReport | null;
+  watched: WatchedService[];
+  actions: ServerAction[];
+};
+
+export type ServerFilter = "" | "reboot" | "services" | "unreported";
+
+export type ServerRow = {
+  deviceId: string;
+  hostname: string;
+  groupId: number;
+  groupName: string;
+  osName: string;
+  osVersion: string;
+  osBuild: string;
+  domain: string;
+  lastSeenAt: string | null;
+  bootTime: string | null;
+  collectedAt: string | null;
+  roles: string[];
+  features: number;
+  pendingReboot: boolean;
+  watched: number;
+  servicesDown: number;
 };

@@ -18,6 +18,12 @@ published as `X.Y.Z-test.N` before a release.
   becomes configurations and a profile that agents enforce and repair; the
   overview shows compliance per policy and device. See
   docs/endpoint-management.md.
+- Windows Server module: a Servers page and a Server tab for every Windows
+  Server with its roles and features, a pending restart and watched services.
+  Install or remove roles and features from the web interface (with
+  management tools, optional restart); the agent watches services every
+  minute, starts stopped ones again and the new alert rule *Watched service
+  down* reports the ones that stay down. See docs/windows-server.md.
 - Module bar at the top: a tab per module that is on, with a menu of its
   pages and a start page that explains the process step by step with a link
   to each step. The menu on the left keeps dashboard, devices, groups,

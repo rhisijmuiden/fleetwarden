@@ -50,6 +50,7 @@ import { DeviceAssetCard } from "../assets/DeviceAsset";
 import { DeviceManageTab } from "../manage/Manage";
 import { DeviceSecurityTab } from "../security/DeviceSecurity";
 import { DeviceBIOSTab } from "../devicemgmt/DeviceBIOS";
+import { DeviceServerTab } from "../servers/DeviceServer";
 import { DeviceVulnsTab } from "../vulnerabilities/DeviceVulns";
 import { TicketBanner } from "../selfservice/Tickets";
 import { patchModules, useModules, type ModuleKey } from "../../modules";
@@ -72,6 +73,7 @@ type Tab =
   | "configurations"
   | "security"
   | "bios"
+  | "server"
   | "notes";
 // The module behind a tab; tabs without one are always there.
 const tabModules: Partial<Record<Tab, ModuleKey | ModuleKey[]>> = {
@@ -82,6 +84,7 @@ const tabModules: Partial<Record<Tab, ModuleKey | ModuleKey[]>> = {
   configurations: "configurations",
   security: "security",
   bios: "devicemgmt",
+  server: "windows-server",
 };
 const deviceTabs: Tab[] = [
   "overview",
@@ -93,6 +96,7 @@ const deviceTabs: Tab[] = [
   "configurations",
   "security",
   "bios",
+  "server",
   "notes",
 ];
 
@@ -134,6 +138,7 @@ export function DeviceDetail() {
   if (error && !device) return <Alert tone="danger">{error}</Alert>;
   if (!device) return <Spinner />;
   const hw = device.hardware;
+  const isServer = device.platform === "windows" && device.kind === "server";
 
   return (
     <div className="space-y-6">
@@ -247,7 +252,7 @@ export function DeviceDetail() {
         role="tablist"
       >
         {deviceTabs
-          .filter((k) => (k !== "manage" || can("remote.manage")) && on(tabModules[k]))
+          .filter((k) => (k !== "manage" || can("remote.manage")) && (k !== "server" || isServer) && on(tabModules[k]))
           .map((k) => (
             <button
               key={k}
@@ -444,6 +449,7 @@ export function DeviceDetail() {
       {tab === "configurations" && <DeviceConfigsTab device={device} />}
       {tab === "security" && <DeviceSecurityTab device={device} />}
       {tab === "bios" && <DeviceBIOSTab device={device} />}
+      {tab === "server" && isServer && on("windows-server") && <DeviceServerTab device={device} />}
       {tab === "notes" && (
         <NotesTab device={device} editable={manage} onSaved={load} />
       )}
