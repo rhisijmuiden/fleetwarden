@@ -39,7 +39,7 @@ func TestWUATakeoverSettings(t *testing.T) {
 	}
 	if !muRegistered(t) {
 		t.Errorf("Microsoft Update not registered")
-	} else if src := wuaSource(); src != "microsoft-update" && src != "wsus" {
+	} else if src := wuaSource(true); src != "microsoft-update" && src != "wsus" {
 		t.Errorf("source = %q", src)
 	}
 

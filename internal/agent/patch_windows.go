@@ -217,13 +217,17 @@ func describeUpdate(u *ole.IDispatch) agentproto.PatchUpdate {
 }
 
 func (wuaBackend) Scan(ctx context.Context) (agentproto.PatchScanResult, error) {
-	res := agentproto.PatchScanResult{Source: wuaSource(), Updates: []agentproto.PatchUpdate{}}
+	res := agentproto.PatchScanResult{Source: wuaSource(false), Updates: []agentproto.PatchUpdate{}}
 	err := withCOM(ctx, func() error {
 		session, err := newWUASession()
 		if err != nil {
 			return err
 		}
 		defer session.Release()
+		if sm, err := createDispatch("Microsoft.Update.ServiceManager"); err == nil {
+			res.Source = wuaSource(microsoftUpdateRegistered(sm))
+			sm.Release()
+		}
 		ups, err := search(session)
 		if err != nil {
 			return err
@@ -633,16 +637,14 @@ func mdmUpdatePolicies() bool {
 }
 
 // wuaSource reports where Windows gets updates: a WSUS server, Microsoft
-// Update (Windows and other Microsoft products) or Windows Update.
-func wuaSource() string {
+// Update (Windows and other Microsoft products, registered by FleetWarden or
+// anyone else) or Windows Update.
+func wuaSource(microsoftUpdate bool) string {
 	if src := wsusSource(); src != "" {
 		return src
 	}
-	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, fwStateKey, registry.QUERY_VALUE); err == nil {
-		defer k.Close()
-		if v, _, err := k.GetIntegerValue(fwMUAddedValue); err == nil && v == 1 {
-			return "microsoft-update"
-		}
+	if microsoftUpdate {
+		return "microsoft-update"
 	}
 	return "windows-update"
 }
