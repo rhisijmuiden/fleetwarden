@@ -7,6 +7,11 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Device management: BIOS settings per device group (per vendor), with which
+  devices differ, **Apply settings** per device and optional automatic repair
+  (at most once a day per device). BIOS updates now install on locked Dell and
+  HP devices with the password FleetWarden keeps. Linux devices are managed
+  through /sys/class/firmware-attributes (Dell, Lenovo, HP kernel drivers).
 - OS deployment: Windows Server roles and features from the profile are
   installed through the Windows Server module after the new server's first
   inventory.

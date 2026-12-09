@@ -236,13 +236,17 @@ func installVendor(ctx context.Context, job agentproto.DriverInstall, file strin
 	var note string
 	switch job.Installer {
 	case agentproto.InstallerDell:
-		code, out, err := runExit(ctx, file, "/s", "/l="+filepath.Join(work, "dup.log"))
+		args := []string{"/s", "/l=" + filepath.Join(work, "dup.log")}
+		if job.BIOSPassword != "" {
+			args = append(args, "/p="+job.BIOSPassword)
+		}
+		code, out, err := runExit(ctx, file, args...)
 		if err != nil {
-			return false, "", err
+			return false, "", errors.New(scrubSecrets(err.Error(), job.BIOSPassword))
 		}
 		reboot, note, err = dellOutcome(code)
 		if err != nil {
-			return false, "", fmt.Errorf("%w %s", err, lastLine(out))
+			return false, "", fmt.Errorf("%w %s", err, scrubSecrets(lastLine(out), job.BIOSPassword))
 		}
 	case agentproto.InstallerExe:
 		code, out, err := runExit(ctx, file, agentproto.SplitCommand(job.Command)...)
@@ -270,12 +274,31 @@ func installVendor(ctx context.Context, job agentproto.DriverInstall, file strin
 		if !fileExists(exe) {
 			return false, "", fmt.Errorf("the package has no %s", filepath.Base(exe))
 		}
+		if job.Installer == agentproto.InstallerHP && job.BIOSPassword != "" && isHPFlashTool(exe) {
+			// The HP flash tool takes the password as an encrypted file,
+			// made with the HpqPswd tool the SoftPaq carries.
+			tool := findHPPasswordTool(dir)
+			if tool == "" {
+				return false, "", errors.New("the BIOS has a password and the HP package has no HpqPswd tool to pass it")
+			}
+			pwFile := filepath.Join(work, "pwd.bin")
+			code, out, err := runExitIn(ctx, filepath.Dir(tool), tool, "/s", "/p"+job.BIOSPassword, "/f"+pwFile)
+			if err != nil || code != 0 || !fileExists(pwFile) {
+				msg := fmt.Sprintf("HpqPswd exit code %d", code)
+				if err != nil {
+					msg = err.Error()
+				}
+				return false, "", fmt.Errorf("make the HP password file: %s %s", scrubSecrets(msg, job.BIOSPassword),
+					scrubSecrets(lastLine(out), job.BIOSPassword))
+			}
+			cargs = append(cargs, "-p"+pwFile)
+		}
 		code, out, err := runExitIn(ctx, dir, exe, cargs...)
 		if err != nil {
 			return false, "", err
 		}
 		if reboot, note, err = exitOutcome(code, job.ExitCodes); err != nil {
-			return false, "", fmt.Errorf("%w %s", err, lastLine(out))
+			return false, "", fmt.Errorf("%w %s", err, scrubSecrets(lastLine(out), job.BIOSPassword))
 		}
 	}
 	return reboot || firmware, note, nil

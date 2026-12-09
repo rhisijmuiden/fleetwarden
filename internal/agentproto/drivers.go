@@ -119,6 +119,9 @@ type DriverInstall struct {
 	// ExitCodes are the exit codes that mean success (besides the usual
 	// restart codes); empty means 0.
 	ExitCodes []int `json:"exitCodes,omitempty"`
+	// BIOSPassword is the BIOS administrator password FleetWarden set, for
+	// a Dell or HP BIOS update on a locked device. Never logged or kept.
+	BIOSPassword string `json:"biosPassword,omitempty"`
 }
 
 // DriverResultID is the result ID of a repository update in a patch job.

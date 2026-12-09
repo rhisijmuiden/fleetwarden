@@ -148,12 +148,14 @@ export const areas: Area[] = [
     pages: [
       { to: "/device-management", label: "bios.tabs.overview" },
       { to: "/device-management?tab=policies", label: "bios.tabs.policies" },
+      { to: "/device-management?tab=settings", label: "bios.tabs.settings" },
       { to: "/device-management?tab=passwords", label: "bios.tabs.passwords", perm: "bios.passwords" },
     ],
     steps: [
       { id: "report", to: "/device-management", label: "" },
       { id: "policy", to: "/device-management?tab=policies", label: "", perm: "bios.manage" },
       { id: "takeover", to: "/device-management?filter=locked", label: "", perm: "bios.manage" },
+      { id: "settings", to: "/device-management?tab=settings", label: "", perm: "bios.manage" },
       { id: "passwords", to: "/device-management?tab=passwords", label: "", perm: "bios.passwords" },
     ],
   },

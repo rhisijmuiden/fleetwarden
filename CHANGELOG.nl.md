@@ -7,6 +7,12 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Apparaatbeheer: BIOS-instellingen per apparaatgroep (per merk), met welke
+  apparaten afwijken, **Instellingen toepassen** per apparaat en optioneel
+  automatisch herstel (hooguit één keer per dag per apparaat). BIOS-updates
+  installeren nu ook op vergrendelde Dell- en HP-apparaten met het wachtwoord
+  dat FleetWarden bewaart. Linux-apparaten worden beheerd via
+  /sys/class/firmware-attributes (kerneldrivers van Dell, Lenovo en HP).
 - OS-installatie: Windows Server-rollen en -onderdelen uit het profiel
   worden na de eerste inventarisatie van de nieuwe server via de Windows
   Server-module geïnstalleerd.

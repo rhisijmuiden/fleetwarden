@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package agent
 
@@ -8,8 +8,7 @@ import (
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 )
 
-// Linux reads and changes the BIOS through /sys/class/firmware-attributes
-// in a later step; until then there is no management interface here.
+// Other platforms have no BIOS management interface.
 func collectBIOS(ctx context.Context) (agentproto.BIOSReport, error) {
 	return agentproto.BIOSReport{Settings: []agentproto.BIOSSetting{}}, nil
 }
