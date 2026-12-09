@@ -5,6 +5,8 @@ package reports
 import (
 	"bytes"
 	"encoding/csv"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -88,15 +90,33 @@ func CSV(lang string, header []string, rows [][]string) []byte {
 }
 
 // sanitizeCSV stops spreadsheet formulas in values that come from devices
-// (a program named "=HYPERLINK(...)").
+// (a program named "=HYPERLINK(...)" or "-1+cmd|' /C calc'!A0"). Plain
+// numbers, negative ones included, are left as they are.
 func sanitizeCSV(r []string) []string {
 	out := make([]string, len(r))
 	for i, v := range r {
-		if v != "" && (v[0] == '=' || v[0] == '+' || v[0] == '@' || v[0] == '\t' || v[0] == '\r' ||
-			(v[0] == '-' && len(v) > 1 && (v[1] < '0' || v[1] > '9'))) {
+		if csvFormula(v) {
 			v = "'" + v
 		}
 		out[i] = v
 	}
 	return out
+}
+
+func csvFormula(v string) bool {
+	if v == "" {
+		return false
+	}
+	switch v[0] {
+	case '=', '+', '@', '\t', '\r', '\n':
+		return true
+	case '-':
+		_, err := strconv.ParseFloat(v, 64)
+		return err != nil
+	case ' ':
+		// Spreadsheets skip leading spaces before a formula.
+		t := strings.TrimLeft(v, " ")
+		return t != "" && strings.ContainsRune("=+-@", rune(t[0])) && csvFormula(t)
+	}
+	return false
 }

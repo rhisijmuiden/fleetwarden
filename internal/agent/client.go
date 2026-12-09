@@ -169,6 +169,11 @@ func (a *Agent) Enroll(ctx context.Context) error {
 		Arch: runtime.GOARCH, AgentVersion: version.Version, Group: cfg.Group,
 		Proof: ed25519.Sign(key, agentproto.EnrollProof(cfg.Token, pub)),
 	}
+	if cfg.PriorDeviceID != "" && len(cfg.PriorKey) == ed25519.SeedSize {
+		prior := ed25519.NewKeyFromSeed(cfg.PriorKey)
+		req.PriorDeviceID = cfg.PriorDeviceID
+		req.PriorProof = ed25519.Sign(prior, agentproto.ReEnrollProof(cfg.Token, cfg.PriorDeviceID, pub))
+	}
 	body, _ := json.Marshal(req)
 	hreq, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.Server+agentproto.PathEnroll, bytes.NewReader(body))
 	if err != nil {
@@ -197,6 +202,7 @@ func (a *Agent) Enroll(ctx context.Context) error {
 	}
 	cfg.DeviceID, cfg.PrivateKey, cfg.ServerPublicKey = out.DeviceID, key.Seed(), out.ServerPublicKey
 	cfg.Token, cfg.Group = "", ""
+	cfg.PriorDeviceID, cfg.PriorKey = "", nil
 	if err := SaveConfig(a.ConfigPath, cfg); err != nil {
 		return err
 	}
@@ -209,6 +215,11 @@ func (a *Agent) Enroll(ctx context.Context) error {
 // the device.
 func (a *Agent) Run(ctx context.Context) error {
 	a.init()
+	if a.StateDir == "" {
+		if err := hardenStateDir(a.stateDir()); err != nil {
+			a.Log.Warn("could not secure the agent state folder", "err", err)
+		}
+	}
 	backoff := newBackoff()
 	for {
 		err := a.Enroll(ctx)

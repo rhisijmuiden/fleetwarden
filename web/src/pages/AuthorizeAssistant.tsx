@@ -68,6 +68,11 @@ export function AuthorizeAssistant() {
           </div>
           <h1 className="text-xl font-semibold tracking-tight">{c ? t("mcp.consentTitle", { client: c.clientName, product: branding.productName }) : t("mcp.consentLoading")}</h1>
           {c && <p className="text-sm text-muted">{t("mcp.consentSubtitle", { client: c.clientName, user: me?.displayName || me?.username, host: c.redirectHost })}</p>}
+          {c && (
+            <p className="text-xs text-muted">
+              {t("mcp.consentUnverified")} <span className="break-all font-mono text-fg">{c.redirectUri}</span>
+            </p>
+          )}
         </div>
         <div className="space-y-5 px-6 py-5">
           {error && <Alert tone="danger">{error}</Alert>}

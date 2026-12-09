@@ -72,7 +72,10 @@ type Server struct {
 	updates  *updates.Checker
 	ipFails  *auth.Limiter
 	usrFails *auth.Limiter
-	now      func() time.Time
+	// totpFails counts wrong second-factor codes per user ID. A password
+	// login never resets it, only an accepted code does.
+	totpFails *auth.Limiter
+	now       func() time.Time
 
 	agentKey   ed25519.PrivateKey
 	hub        *agentHub
@@ -145,11 +148,12 @@ func New(cfg config.Server, d Deps) *Server {
 		agentKey: d.AgentKey, hub: newAgentHub(), agentFails: auth.NewLimiter(30, 15*time.Minute),
 		bgCtx: bgCtx, bgCancel: bgCancel,
 		cfg: cfg, db: d.DB, st: d.Store, box: d.Secrets, log: d.Log, mailer: d.Mailer, sso: d.SSO, updates: d.Updates, backupOpts: d.Backup,
-		ipFails:  auth.NewLimiter(20, 15*time.Minute),
-		usrFails: auth.NewLimiter(8, 15*time.Minute),
-		mcpFails: auth.NewLimiter(30, 15*time.Minute),
-		mcpRegs:  auth.NewLimiter(20, time.Hour),
-		now:      time.Now,
+		ipFails:   auth.NewLimiter(20, 15*time.Minute),
+		usrFails:  auth.NewLimiter(8, 15*time.Minute),
+		totpFails: auth.NewLimiter(5, 15*time.Minute),
+		mcpFails:  auth.NewLimiter(30, 15*time.Minute),
+		mcpRegs:   auth.NewLimiter(20, time.Hour),
+		now:       time.Now,
 	}
 	if s.st != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

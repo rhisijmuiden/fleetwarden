@@ -8,7 +8,6 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"os"
 	"path"
@@ -170,7 +169,7 @@ func (b *sftpBackend) Get(_ context.Context, name string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	return io.ReadAll(f)
+	return readObject(name, f)
 }
 
 func (b *sftpBackend) List(_ context.Context, dir string) ([]Entry, error) {

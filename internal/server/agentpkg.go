@@ -267,7 +267,7 @@ type enrollConfig struct {
 // tokenFromQuery validates the ?t= enrollment token of a public download.
 func (s *Server) tokenFromQuery(w http.ResponseWriter, r *http.Request) (store.EnrollmentToken, string, bool) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) {
+	if s.agentFails.Blocked(limiterIPKey(ip)) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return store.EnrollmentToken{}, "", false
 	}
@@ -278,7 +278,7 @@ func (s *Server) tokenFromQuery(w http.ResponseWriter, r *http.Request) (store.E
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return t, "", false
 		}
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		http.Error(w, "invalid, expired or revoked enrollment token", http.StatusUnauthorized)
 		return t, "", false
 	}

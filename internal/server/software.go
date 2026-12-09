@@ -205,19 +205,19 @@ func cleanOutput(v string, max int) string {
 
 func (s *Server) handleSoftwareFile(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) {
+	if s.agentFails.Blocked(limiterIPKey(ip)) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return
 	}
 	id, ts, sig, err := agentproto.ParseRequestAuth(r.Header.Get(agentproto.HeaderAuth))
 	if err != nil {
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		http.Error(w, "signature required", http.StatusUnauthorized)
 		return
 	}
 	dev, err := s.st.DeviceByID(r.Context(), id)
 	if err != nil || !agentproto.VerifyRequest(dev.PublicKey, dev.ID, r.Method, r.URL.Path, ts, sig, s.now(), 5*time.Minute) {
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
 		return
 	}
@@ -469,6 +469,9 @@ func (s *Server) validPackage(ctx context.Context, p *store.SoftwarePackage) str
 		p.WingetID, p.FileSHA256, p.FileName, p.FileSize, p.InstallerKind, p.AnyHash, p.ProductCode = "", "", "", 0, agentproto.KindApt, false, ""
 		if !aptNameRE.MatchString(p.AptPackage) || p.AptPackage == "fleetwarden-agent" || p.AptPackage == "fleetwarden-server" {
 			return "invalid_apt_package"
+		}
+		if _, ok := agentproto.AptArgs(p.InstallArgs); !ok {
+			return "invalid_apt_args"
 		}
 		if p.DetectName == "" {
 			p.DetectName = p.AptPackage
@@ -768,6 +771,10 @@ func (s *Server) handleCreateDeployment(w http.ResponseWriter, r *http.Request) 
 			apiError(w, http.StatusBadRequest, "invalid_apt_package")
 			return
 		}
+		if _, ok := agentproto.AptArgs(d.UninstallArgs); d.Platform == "linux" && !ok {
+			apiError(w, http.StatusBadRequest, "invalid_apt_args")
+			return
+		}
 		if strings.HasPrefix(strings.ToLower(d.UninstallName), "fleetwarden agent") {
 			apiError(w, http.StatusBadRequest, "cannot_uninstall_agent")
 			return
@@ -915,7 +922,7 @@ func (s *Server) handleCancelDeployment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	u, _ := currentUser(r)
-	if err := s.st.CancelDeployment(r.Context(), d.ID, u.Username); err != nil {
+	if err := s.st.CancelDeployment(r.Context(), d.ID, u.Username, s.scope(r)); err != nil {
 		s.internalError(w, r, err)
 		return
 	}

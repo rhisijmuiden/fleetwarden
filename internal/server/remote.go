@@ -570,7 +570,7 @@ func (s *Server) handleRemoteViewer(w http.ResponseWriter, r *http.Request) {
 // with the device key and names the agent's session key.
 func (s *Server) handleRemoteAgent(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) {
+	if s.agentFails.Blocked(limiterIPKey(ip)) {
 		s.log.Warn("remote session: agent address blocked after too many failed agent requests", "session", r.PathValue("sid"), "ip", ip)
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return
@@ -592,7 +592,7 @@ func (s *Server) handleRemoteAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	dev, err := s.st.DeviceByID(r.Context(), devID)
 	if err != nil || !agentproto.VerifyRequest(dev.PublicKey, dev.ID, r.Method, r.URL.Path, ts, sig, s.now(), 5*time.Minute) {
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		s.log.Warn("remote session: agent signature refused", "session", rs.ID, "device", devID, "ip", ip,
 			"clockOffset", time.Unix(ts, 0).Sub(s.now()).Round(time.Second))
 		apiError(w, http.StatusUnauthorized, "bad_signature")

@@ -2357,4 +2357,4 @@ export type McpToken = {
 
 export type McpTokenCreated = McpToken & { secret: string };
 
-export type McpConsent = { clientName: string; redirectHost: string; requested: McpLevel; maxLevel: McpLevel };
+export type McpConsent = { clientName: string; redirectHost: string; redirectUri: string; requested: McpLevel; maxLevel: McpLevel };

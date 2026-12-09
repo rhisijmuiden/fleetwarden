@@ -707,6 +707,11 @@ func (s *Server) sealKey(w http.ResponseWriter, r *http.Request, key string) (st
 }
 
 func (s *Server) handleCreateLicense(w http.ResponseWriter, r *http.Request) {
+	// Licences and their keys are shared by the whole fleet, so only users
+	// who see every group may change them or reveal a key.
+	if !s.rulesAllowed(w, r) {
+		return
+	}
 	var req licenseReq
 	if !decode(w, r, &req) {
 		return
@@ -739,6 +744,11 @@ func (s *Server) handleCreateLicense(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUpdateLicense(w http.ResponseWriter, r *http.Request) {
+	// Licences and their keys are shared by the whole fleet, so only users
+	// who see every group may change them or reveal a key.
+	if !s.rulesAllowed(w, r) {
+		return
+	}
 	cur, ok := s.licenseFromPath(w, r)
 	if !ok {
 		return
@@ -778,6 +788,11 @@ func (s *Server) handleUpdateLicense(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteLicense(w http.ResponseWriter, r *http.Request) {
+	// Licences and their keys are shared by the whole fleet, so only users
+	// who see every group may change them or reveal a key.
+	if !s.rulesAllowed(w, r) {
+		return
+	}
 	cur, ok := s.licenseFromPath(w, r)
 	if !ok {
 		return
@@ -804,6 +819,11 @@ func (s *Server) handleLicenseDevices(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRevealLicenseKey(w http.ResponseWriter, r *http.Request) {
+	// Licences and their keys are shared by the whole fleet, so only users
+	// who see every group may change them or reveal a key.
+	if !s.rulesAllowed(w, r) {
+		return
+	}
 	l, ok := s.licenseFromPath(w, r)
 	if !ok {
 		return
@@ -822,6 +842,11 @@ func (s *Server) handleRevealLicenseKey(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) handlePreviewLicense(w http.ResponseWriter, r *http.Request) {
+	// Licences and their keys are shared by the whole fleet, so only users
+	// who see every group may change them or reveal a key.
+	if !s.rulesAllowed(w, r) {
+		return
+	}
 	var req struct {
 		MatchName      string `json:"matchName"`
 		MatchPublisher string `json:"matchPublisher"`

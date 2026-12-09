@@ -29,6 +29,12 @@ type Config struct {
 	// and secure gateways), sent by the server. The agent tries them in
 	// order, then Server.
 	Endpoints []string `json:"endpoints,omitempty"`
+
+	// PriorDeviceID and PriorKey keep the previous enrollment during a forced
+	// re-enrollment, so the agent can prove to the server that it is the same
+	// device. They are cleared once the new enrollment succeeds.
+	PriorDeviceID string `json:"priorDeviceId,omitempty"`
+	PriorKey      []byte `json:"priorKey,omitempty"` // Ed25519 seed
 }
 
 // maxEndpoints bounds the list the server may send.

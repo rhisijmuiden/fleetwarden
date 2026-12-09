@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"path"
 	"regexp"
@@ -32,6 +33,23 @@ type Entry struct {
 	Name string
 	Dir  bool
 	Size int64
+}
+
+// MaxObjectSize caps what Get reads from a location. Chunks are at most a
+// few MiB and manifests of very large backups some tens of MiB; the cap stops
+// a hostile or broken location from exhausting the server's memory.
+const MaxObjectSize = 256 << 20
+
+// readObject reads r up to MaxObjectSize.
+func readObject(name string, r io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, MaxObjectSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxObjectSize {
+		return nil, fmt.Errorf("%s: object larger than %d bytes", name, MaxObjectSize)
+	}
+	return data, nil
 }
 
 // ErrNotExist is returned for missing objects.

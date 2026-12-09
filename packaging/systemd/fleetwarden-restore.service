@@ -10,3 +10,17 @@ Type=oneshot
 ExecStart=/usr/bin/fleetwarden-server restore-apply
 TimeoutStartSec=2h
 PrivateTmp=true
+# Defence in depth for a root unit that reads a file written by the service
+# user. runuser drops privileges with setuid(), which NoNewPrivileges allows.
+NoNewPrivileges=true
+RestrictSUIDSGID=true
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native

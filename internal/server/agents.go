@@ -259,7 +259,7 @@ func validPlatform(p string) bool { return p == "windows" || p == "linux" }
 
 func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) {
+	if s.agentFails.Blocked(limiterIPKey(ip)) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
@@ -281,7 +281,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, r, err)
 			return
 		}
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		s.auditAs(r, nil, "agent", "device.enroll", req.Hostname, false, map[string]any{"reason": "invalid_token", "platform": req.Platform})
 		apiError(w, http.StatusUnauthorized, "invalid_token")
 		return
@@ -306,11 +306,13 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		Platform: req.Platform, Arch: cleanText(req.Arch, 20), AgentVersion: cleanText(req.AgentVersion, 50), RemoteIP: ip,
 	}
 	action := "device.enroll"
-	prev, err := store.Device{}, store.ErrNotFound
-	if d.MachineID != "" {
-		prev, err = s.st.DeviceByMachine(r.Context(), d.MachineID)
+	prev, reuse, proven := s.enrollTarget(r.Context(), req, d.Platform, groupID, tok)
+	if reuse && !proven && prev.GroupID != groupID && cleanText(req.Group, 100) == "" {
+		// Reinstalled with the token it was enrolled with, after an admin
+		// moved it: keep the group the admin chose.
+		d.GroupID, groupName = prev.GroupID, prev.GroupName
 	}
-	if err == nil && prev.Platform == d.Platform {
+	if reuse {
 		// The same machine enrolls again (agent reinstalled): keep its history.
 		d.ID, action = prev.ID, "device.reenroll"
 		s.hub.send(prev.ID, agentproto.TypeRemove, nil) // an old agent with the previous key must stop
@@ -330,6 +332,35 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		s.integrationEnrolled(r.Context(), d, groupName)
 	}
 	writeJSON(w, http.StatusOK, agentproto.EnrollResponse{DeviceID: d.ID, ServerPublicKey: s.agentPublicKey(), GroupName: groupName})
+}
+
+// enrollTarget decides whether an enrollment takes over an existing device
+// record. The machine ID alone is no proof (any local user can read it, and
+// enrollment tokens are widely shared), so:
+//   - a request signed with the existing device's current key (PriorProof)
+//     reuses that record;
+//   - without that proof the newest record of the same machine is only reused
+//     when it is offline and it is in the token's group or was enrolled with
+//     this very token (an admin may have moved it since);
+//   - otherwise (including while that device is online, e.g. a cloned image
+//     sharing its machine ID) a new device record is created and the old one
+//     is left alone.
+func (s *Server) enrollTarget(ctx context.Context, req agentproto.EnrollRequest, platform string, groupID int64, tok store.EnrollmentToken) (prev store.Device, reuse, proven bool) {
+	if req.PriorDeviceID != "" && len(req.PriorProof) == ed25519.SignatureSize {
+		if p, err := s.st.DeviceByID(ctx, req.PriorDeviceID); err == nil && p.Platform == platform &&
+			len(p.PublicKey) == ed25519.PublicKeySize &&
+			ed25519.Verify(p.PublicKey, agentproto.ReEnrollProof(req.Token, p.ID, req.PublicKey), req.PriorProof) {
+			return p, true, true
+		}
+	}
+	if req.MachineID == "" {
+		return store.Device{}, false, false
+	}
+	p, err := s.st.DeviceByMachineForToken(ctx, req.MachineID, platform, groupID, tok.ID)
+	if err != nil || s.hub.online(p.ID) {
+		return store.Device{}, false, false
+	}
+	return p, true, false
 }
 
 // tokenMayPlaceIn reports whether a device enrolling with tok may pick group
@@ -365,7 +396,7 @@ func newUUID() string {
 // messages both ways.
 func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) {
+	if s.agentFails.Blocked(limiterIPKey(ip)) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
@@ -404,7 +435,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	dev, err := s.st.DeviceByID(ctx, a.DeviceID)
 	if errors.Is(err, store.ErrNotFound) {
 		s.log.Info("unknown device tried to connect", "device", a.DeviceID, "version", a.AgentVersion, "ip", ip)
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		ws.Close(4404, "unknown device") //nolint:errcheck
 		return
 	}
@@ -414,7 +445,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := agentproto.NewSession(nonce, s.agentKey, ed25519.PublicKey(dev.PublicKey), agentproto.ToAgent)
 	if err := sess.Open(first); err != nil {
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		ws.Close(4401, "bad signature") //nolint:errcheck
 		return
 	}

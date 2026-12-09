@@ -112,7 +112,12 @@
                   Execute="deferred" Impersonate="no" Return="ignore" />
 
     <InstallExecuteSequence>
-      <Custom Action="ConfigureAgent" After="InstallFiles" Condition="SERVER AND TOKEN AND NOT REMOVE" />
+      <!-- Only on a first install or a major upgrade (the new product is not
+           Installed yet). A repair or maintenance run can be started by a
+           standard user with their own SERVER/TOKEN on the command line; the
+           Secure properties would then re-point the SYSTEM agent. Admins
+           re-enroll with "fleetwarden-agent configure" instead. -->
+      <Custom Action="ConfigureAgent" After="InstallFiles" Condition="SERVER AND TOKEN AND NOT Installed AND NOT REMOVE" />
       <Custom Action="ForgetAgent" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 

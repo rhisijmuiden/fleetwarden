@@ -457,19 +457,19 @@ func (s *Server) deviceDriverJobs(ctx context.Context, deviceID string, pol *sto
 
 func (s *Server) handleRepositoryFile(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) {
+	if s.agentFails.Blocked(limiterIPKey(ip)) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return
 	}
 	id, ts, sig, err := agentproto.ParseRequestAuth(r.Header.Get(agentproto.HeaderAuth))
 	if err != nil {
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		http.Error(w, "signature required", http.StatusUnauthorized)
 		return
 	}
 	dev, err := s.st.DeviceByID(r.Context(), id)
 	if err != nil || !agentproto.VerifyRequest(dev.PublicKey, dev.ID, r.Method, r.URL.Path, ts, sig, s.now(), 5*time.Minute) {
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
 		return
 	}

@@ -30,15 +30,183 @@ func programData() string {
 
 func defaultConfigPath() string { return filepath.Join(programData(), "FleetWarden", "agent.json") }
 
-// restrictDir limits the folder to SYSTEM and Administrators (ProgramData is
-// readable by all users by default, and the folder holds the device key).
+// Security descriptors for the agent's private folders: owned by SYSTEM, a
+// protected DACL (no inherited ACEs) with full control for SYSTEM and
+// Administrators only. Folders pass the ACEs on to new children.
+const privateDirSDDL = "O:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+
+// restrictDir limits the folder and everything in it to SYSTEM and
+// Administrators. ProgramData is writable by all users, so a standard user
+// could have created the folder (or files in it) before the agent was
+// installed and still own it, or have left explicit ACEs behind. When the
+// folder is not already private, reparse points (junctions, symlinks) below it
+// are removed instead of followed, and the owner and DACL of the folder and
+// of every entry below it are reset in one pass (TreeSetNamedSecurityInfo):
+// children keep only the ACEs they inherit from the folder.
 func restrictDir(dir string) error {
-	cmd := exec.Command("icacls", dir, "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("icacls: %v: %s", err, strings.TrimSpace(string(out)))
+	if isReparsePoint(dir) {
+		if err := os.Remove(dir); err != nil {
+			return fmt.Errorf("remove reparse point %s: %w", dir, err)
+		}
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+	}
+	if isPrivate(dir) {
+		// Once private, no standard user can have added anything below it.
+		return nil
+	}
+	restore := enablePrivileges("SeTakeOwnershipPrivilege", "SeRestorePrivilege")
+	defer restore()
+	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || path == dir {
+			return nil //nolint:nilerr // best effort for children
+		}
+		if d.Type()&(os.ModeSymlink|os.ModeIrregular) != 0 || isReparsePoint(path) {
+			_ = os.Remove(path)
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+		}
+		return nil
+	})
+	return setPrivateTree(dir)
+}
+
+// isPrivate reports whether dir is owned by SYSTEM and its DACL (explicit
+// or inherited from an already private parent) grants full control to SYSTEM
+// and Administrators only.
+func isPrivate(dir string) bool {
+	sd, err := windows.GetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT,
+		windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return false
+	}
+	owner, _, err := sd.Owner()
+	if err != nil || owner == nil || !owner.IsWellKnown(windows.WinLocalSystemSid) {
+		return false
+	}
+	return privateDACL(sd.String())
+}
+
+// privateDACL checks the DACL part of an SDDL string, ignoring the
+// protected/auto-inherited flags and the inherited (ID) ACE flag.
+func privateDACL(sddl string) bool {
+	i := strings.Index(sddl, "D:")
+	if i < 0 {
+		return false
+	}
+	d := sddl[i+2:]
+	if j := strings.Index(d, "S:"); j >= 0 {
+		d = d[:j]
+	}
+	if j := strings.IndexByte(d, '('); j >= 0 {
+		d = d[j:]
+	} else {
+		return false
+	}
+	d = strings.ReplaceAll(d, ";OICIID;", ";OICI;")
+	return d == "(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)" || d == "(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)"
+}
+
+var procTreeSetNamedSecurityInfo = windows.NewLazySystemDLL("advapi32.dll").NewProc("TreeSetNamedSecurityInfoW")
+
+const (
+	treeSecInfoReset    = 2 // TREE_SEC_INFO_RESET
+	progressInvokeNever = 1 // ProgressInvokeNever
+)
+
+// setPrivateTree sets owner and the protected DACL on dir and resets every
+// entry below it (owner, and a DACL with only the inherited ACEs). The owner
+// is set first so we gain implicit WRITE_DAC even when a planted DACL
+// denies us.
+func setPrivateTree(dir string) error {
+	sd, err := windows.SecurityDescriptorFromString(privateDirSDDL)
+	if err != nil {
+		return err
+	}
+	owner, _, err := sd.Owner()
+	if err != nil {
+		return err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	name, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return err
+	}
+	tree := func(info windows.SECURITY_INFORMATION, o *windows.SID, acl *windows.ACL) error {
+		r, _, _ := procTreeSetNamedSecurityInfo.Call(uintptr(unsafe.Pointer(name)), uintptr(windows.SE_FILE_OBJECT),
+			uintptr(info), uintptr(unsafe.Pointer(o)), 0, uintptr(unsafe.Pointer(acl)), 0,
+			treeSecInfoReset, 0, progressInvokeNever, 0)
+		if r != 0 {
+			return windows.Errno(r)
+		}
+		return nil
+	}
+	if err := tree(windows.OWNER_SECURITY_INFORMATION, owner, nil); err != nil {
+		return fmt.Errorf("set owner of %s: %w", dir, err)
+	}
+	if err := tree(windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, dacl); err != nil {
+		return fmt.Errorf("set permissions of %s: %w", dir, err)
 	}
 	return nil
+}
+
+// hardenStateDir secures the agent's state folder at every start.
+func hardenStateDir(dir string) error {
+	if _, err := os.Lstat(dir); err != nil {
+		return nil //nolint:nilerr // not created yet: SaveConfig secures it
+	}
+	return restrictDir(dir)
+}
+
+func isReparsePoint(path string) bool {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return false
+	}
+	if fi.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+		return true
+	}
+	if a, ok := fi.Sys().(*syscall.Win32FileAttributeData); ok {
+		return a.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0
+	}
+	return false
+}
+
+// enablePrivileges turns on privileges the service token holds but has
+// disabled by default, and returns a function that puts them back as they
+// were (an enabled SeRestorePrivilege would let every later file open of the
+// process bypass ACLs). Errors are ignored: without the privileges the ACL
+// calls fail and report the problem themselves.
+func enablePrivileges(names ...string) (restore func()) {
+	var tok windows.Token
+	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_ADJUST_PRIVILEGES|windows.TOKEN_QUERY, &tok); err != nil {
+		return func() {}
+	}
+	var prev []windows.Tokenprivileges
+	for _, n := range names {
+		var luid windows.LUID
+		if err := windows.LookupPrivilegeValue(nil, windows.StringToUTF16Ptr(n), &luid); err != nil {
+			continue
+		}
+		tp := windows.Tokenprivileges{PrivilegeCount: 1}
+		tp.Privileges[0] = windows.LUIDAndAttributes{Luid: luid, Attributes: windows.SE_PRIVILEGE_ENABLED}
+		var old windows.Tokenprivileges
+		var retLen uint32
+		if windows.AdjustTokenPrivileges(tok, false, &tp, uint32(unsafe.Sizeof(old)), &old, &retLen) == nil && old.PrivilegeCount > 0 {
+			prev = append(prev, old)
+		}
+	}
+	return func() {
+		for i := len(prev) - 1; i >= 0; i-- {
+			_ = windows.AdjustTokenPrivileges(tok, false, &prev[i], 0, nil, nil)
+		}
+		tok.Close()
+	}
 }
 
 func machineID() string {

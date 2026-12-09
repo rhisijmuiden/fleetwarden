@@ -156,7 +156,8 @@ func cabextract(ctx context.Context, data []byte) ([]byte, error) {
 	var out, errOut bytes.Buffer
 	cmd := exec.CommandContext(ctx, bin, "-q", "-p", f.Name())
 	cmd.Stdout, cmd.Stderr = &limitedBuffer{buf: &out, limit: vendorCatalogLimit * 4}, &errOut
-	if err := cmd.Run(); err != nil && out.Len() == 0 {
+	// A partial catalog (cabextract failed or hit the size limit) is never used.
+	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("cabextract: %v: %s", err, lastLine(errOut.String()))
 	}
 	return out.Bytes(), nil

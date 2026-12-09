@@ -118,7 +118,7 @@ func (b *oneDriveBackend) call(ctx context.Context, method, u string, body []byt
 			sleepCtx(ctx, time.Duration(attempt+1)*2*time.Second)
 			continue
 		}
-		data, rerr := io.ReadAll(res.Body)
+		data, rerr := readObject("response", res.Body)
 		res.Body.Close()
 		if loc := res.Header.Get("Location"); res.StatusCode >= 300 && res.StatusCode < 400 && loc != "" && method == http.MethodGet && client != b.plain {
 			u, client, hdr = loc, b.plain, nil

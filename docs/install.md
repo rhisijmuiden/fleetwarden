@@ -125,11 +125,14 @@ The first start takes about a minute. When it is done the container's
 ```
   URL:       http://192.168.1.50:8080
   Username:  admin
-  Password:  xxxxx-xxxxx-xxxxx-xxxxx
+  Password:  log in as root and run: cat /var/lib/fleetwarden/initial-admin-password
 ```
 
-Open the URL, sign in and choose your own password; the password then
-disappears from the console. Afterwards put the container behind your
+The password itself is not printed on the console, because every local
+account can read it there. Log in as root (or run `pct exec <id> -- cat
+/var/lib/fleetwarden/initial-admin-password` on the Proxmox host), open the
+URL, sign in and choose your own password; the hint then disappears from the
+console. Afterwards put the container behind your
 reverse proxy ([reverse-proxy.md](reverse-proxy.md)) and add the proxy's IP
 under **Administration > Reverse proxy > Trusted proxies**.
 

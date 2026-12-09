@@ -273,3 +273,11 @@ func collectInventory(ctx context.Context) (agentproto.Inventory, error) {
 	inv.Software = sw
 	return inv, err
 }
+
+// hardenStateDir secures the agent's state folder at every start.
+func hardenStateDir(dir string) error {
+	if _, err := os.Lstat(dir); err != nil {
+		return nil //nolint:nilerr // not created yet
+	}
+	return restrictDir(dir)
+}

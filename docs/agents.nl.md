@@ -53,6 +53,15 @@ bijwerken is gewoon `msiexec /i fleetwarden-agent_X_x64.msi /qn`. Verwijderen
 wist de lokale inschrijving; het apparaat blijft in FleetWarden staan tot je het
 verwijdert. De wizard is voorlopig alleen in het Engels.
 
+`SERVER`, `TOKEN`, `GROUP` en `FORCEENROLL` gelden alleen bij een **nieuwe
+installatie** (of een major upgrade naar een nieuwere versie). Een reparatie,
+of dezelfde MSI-versie opnieuw draaien met andere waarden, verandert de
+inschrijving niet meer: anders kon een gewone gebruiker een reparatie starten
+en de SYSTEM-agent naar zijn eigen server laten wijzen. Een geïnstalleerde
+agent naar een andere server of token verhuizen: als administrator
+`"C:\Program Files\FleetWarden Agent\fleetwarden-agent.exe" configure --force
+--server URL --token TOKEN`, of verwijderen en opnieuw installeren.
+
 ## Enrollment-tokens
 
 Een token hoort bij één apparaatgroep. Het kan verlopen en is in te trekken
@@ -78,6 +87,13 @@ staat de poging in het auditlog). Op de serverconsole maak je ook een token aan 
   [reverse-proxy.md](reverse-proxy.md) voor de proxy-instellingen.
 - Verwijder je een apparaat in de webinterface, dan vergeet een verbonden
   agent zijn inschrijving en stopt hij.
+- Opnieuw inschrijven neemt een bestaand apparaat niet over op alleen de
+  machine-ID (die kan elke lokale gebruiker lezen). Het bestaande apparaat
+  (met zijn geschiedenis) wordt hergebruikt als de agent bewijst dat hij de
+  huidige sleutel van het apparaat heeft (`configure --force` doet dat), of als
+  het apparaat offline is en in de groep van het token zit of met hetzelfde
+  token is ingeschreven. Anders, ook als het bestaande apparaat online is
+  (bijvoorbeeld een gekloonde image), komt er een nieuw apparaat bij.
 
 ## Apparaatgroepen en rollen
 

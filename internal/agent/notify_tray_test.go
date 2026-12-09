@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -291,5 +292,72 @@ func TestTrayHubChat(t *testing.T) {
 	_ = b.conn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
 	if b.r.Scan() {
 		t.Errorf("ended chat sent to a new tray: %s", b.r.Text())
+	}
+}
+
+// A remote-control prompt goes only to the console session's tray, and an
+// answer from another session (an RDP user) is ignored.
+func TestTrayHubRemoteConsentOnlyFromConsole(t *testing.T) {
+	addr := filepath.Join(t.TempDir(), "tray.sock")
+	l, err := net.Listen("unix", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	h := newTrayHub(nil)
+	h.joinWait, h.grace = 2*time.Second, 100*time.Millisecond
+	var next atomic.Uint32
+	h.session = func(net.Conn) uint32 { return next.Add(1) } // first tray: session 1, second: 2
+	h.user = func(net.Conn) string { return "CORP\\user" }
+	h.console = func() uint32 { return 1 }
+	go h.Serve(ctx, l)
+
+	console := dialTray(t, addr)
+	waitClients(t, h, 1)
+	rdp := dialTray(t, addr)
+	waitClients(t, h, 2)
+
+	p := Prompt{ID: "remote-x", Kind: PromptRemote, CountdownSeconds: 1}
+	got := make(chan Answer, 1)
+	go func() {
+		ans, _ := h.Ask(context.Background(), p)
+		got <- ans
+	}()
+	if m := console.next(); m.Type != "prompt" || m.Prompt.ID != "remote-x" {
+		t.Fatalf("console tray got %+v", m)
+	}
+	rdp.send(trayMsg{Type: "answer", ID: "remote-x", Allow: true})
+	ans := <-got
+	if ans.Answered || ans.Allow {
+		t.Errorf("answer from another session counted: %+v", ans)
+	}
+
+	go func() {
+		ans, _ := h.Ask(context.Background(), Prompt{ID: "remote-y", Kind: PromptRemote, CountdownSeconds: 5})
+		got <- ans
+	}()
+	for m := console.next(); m.Type != "prompt" || m.Prompt.ID != "remote-y"; m = console.next() {
+	}
+	console.send(trayMsg{Type: "answer", ID: "remote-y", Allow: true})
+	if ans := <-got; !ans.Answered || !ans.Allow || ans.User != "CORP\\user" {
+		t.Errorf("console answer: %+v", ans)
+	}
+}
+
+// With users signed in only over RDP (nobody at the console), a remote-control
+// prompt returns ErrNoUser at once instead of waiting for a console tray.
+func TestTrayHubRemoteConsentNobodyAtConsole(t *testing.T) {
+	h := newTrayHub(nil)
+	h.joinWait = 5 * time.Second
+	h.sessions = func() []uint32 { return []uint32{2} }
+	h.console = func() uint32 { return 1 }
+	start := time.Now()
+	_, err := h.Ask(context.Background(), Prompt{ID: "remote-z", Kind: PromptRemote, CountdownSeconds: 1})
+	if !errors.Is(err, ErrNoUser) {
+		t.Fatalf("err = %v, want ErrNoUser", err)
+	}
+	if time.Since(start) > time.Second {
+		t.Errorf("waited %v", time.Since(start))
 	}
 }

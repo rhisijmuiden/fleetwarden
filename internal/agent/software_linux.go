@@ -108,15 +108,11 @@ func (b *aptSoftware) Uninstall(ctx context.Context, u agentproto.Uninstall) (Ru
 	return res, true, nil
 }
 
-// extraAptArgs allows only apt options (no extra package names).
+// extraAptArgs keeps only allow-listed apt options (no extra package names,
+// no -o/-c options that could run commands as root).
 func extraAptArgs(s string) []string {
-	var out []string
-	for _, f := range strings.Fields(s) {
-		if strings.HasPrefix(f, "-") {
-			out = append(out, f)
-		}
-	}
-	return out
+	args, _ := agentproto.AptArgs(s)
+	return args
 }
 
 func runResult(out []byte, err error) RunResult {

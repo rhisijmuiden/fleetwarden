@@ -122,7 +122,7 @@ func distIdentity(id int64) string { return distproto.IDPrefix + strconv.FormatI
 // distFromRequest checks a request signed by a distribution server.
 func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.DistributionServer, bool) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) {
+	if s.agentFails.Blocked(limiterIPKey(ip)) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return store.DistributionServer{}, false
 	}
@@ -138,7 +138,7 @@ func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.
 		}
 	}
 	if err != nil {
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
 		return d, false
 	}
@@ -148,7 +148,7 @@ func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.
 // handleDistEnroll uses a one-time token from the web interface.
 func (s *Server) handleDistEnroll(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) {
+	if s.agentFails.Blocked(limiterIPKey(ip)) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return
 	}
@@ -174,7 +174,7 @@ func (s *Server) handleDistEnroll(w http.ResponseWriter, r *http.Request) {
 		PublicKey: req.PublicKey, Hostname: cleanText(req.Hostname, 100), Version: cleanText(req.Version, 50), CertSHA256: cert, URL: u,
 	})
 	if errors.Is(err, store.ErrNotFound) {
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(limiterIPKey(ip))
 		s.auditAs(r, nil, "distribution", "distribution.enroll", cleanText(req.Hostname, 100), false, map[string]any{"error": "invalid_token"})
 		apiError(w, http.StatusUnauthorized, "invalid_token")
 		return

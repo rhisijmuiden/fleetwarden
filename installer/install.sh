@@ -83,11 +83,16 @@ if [[ -z "$DEB" ]]; then
     # GitHub does not list releases newest first (v0.1.0-test.8 sorts above
     # v0.1.0-test.30), so pick the most recently published one ourselves.
     filter="$filter | sort_by(.published_at) | last"
-    url=$(curl -fsSL "$api?per_page=100" | jq -r "$filter | .assets[]? | select(.name | test(\"^fleetwarden-server_.*_amd64\\\\.deb$\")) | .browser_download_url" | head -n1)
+    url=$(curl -fsSL --proto '=https' "$api?per_page=100" | jq -r "$filter | .assets[]? | select(.name | test(\"^fleetwarden-server_.*_amd64\\\\.deb$\")) | .browser_download_url" | head -n1)
     [[ -n "$url" && "$url" != "null" ]] || die "No ${CHANNEL} release with a server package found."
     DEB="$(mktemp -d)/$(basename "$url")"
     log "Downloading $(basename "$url")"
-    curl -fsSL -o "$DEB" "$url"
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$DEB" "$url"
+    # Check the package against the SHA256SUMS of the same release.
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$(dirname "$DEB")/SHA256SUMS" "$(dirname "$url")/SHA256SUMS" ||
+        die "Could not download SHA256SUMS for $(basename "$url")."
+    (cd "$(dirname "$DEB")" && grep -E "  $(basename "$DEB")\$" SHA256SUMS | sha256sum -c --status) ||
+        die "Checksum mismatch for $(basename "$DEB")."
 fi
 [[ -f "$DEB" ]] || die "Package not found: $DEB"
 

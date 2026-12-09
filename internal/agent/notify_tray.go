@@ -83,6 +83,11 @@ type trayHub struct {
 	// user returns the account (DOMAIN\name) of a connected tray; nil
 	// leaves it empty.
 	user func(c net.Conn) string
+	// console returns the session shown on the physical console. When set,
+	// a remote-control prompt goes only to the tray in that session and only
+	// its answer counts: another signed-in user (RDP, fast user switching)
+	// must not be able to allow control of somebody else's screen.
+	console func() uint32
 	// joinWait is how long Ask waits for a launched tray to connect.
 	joinWait time.Duration
 	// grace is the extra time a tray gets after the countdown to answer.
@@ -92,7 +97,7 @@ type trayHub struct {
 	clients  map[*trayClient]struct{}
 	joined   chan struct{} // closed when a tray says hello
 	current  *Prompt
-	answers  chan trayMsg
+	answers  chan trayAnswer
 	closed   chan trayMsg
 	launched map[uint32]time.Time
 	// remote holds the running remote sessions with a banner.
@@ -108,6 +113,11 @@ type remoteBanner struct {
 	stop   func()
 }
 
+type trayAnswer struct {
+	m trayMsg
+	c *trayClient
+}
+
 type trayClient struct {
 	conn    net.Conn
 	session uint32
@@ -120,7 +130,7 @@ func newTrayHub(log *slog.Logger) *trayHub {
 	return &trayHub{
 		log: log, joinWait: 30 * time.Second, grace: 15 * time.Second,
 		clients: map[*trayClient]struct{}{}, joined: make(chan struct{}),
-		answers: make(chan trayMsg, 16), closed: make(chan trayMsg, 16), launched: map[uint32]time.Time{}, remote: map[string]remoteBanner{},
+		answers: make(chan trayAnswer, 16), closed: make(chan trayMsg, 16), launched: map[uint32]time.Time{}, remote: map[string]remoteBanner{},
 	}
 }
 
@@ -208,7 +218,7 @@ func (h *trayHub) handle(conn net.Conn) {
 		case "answer":
 			if registered {
 				select {
-				case h.answers <- m:
+				case h.answers <- trayAnswer{m, c}:
 				default:
 				}
 			}
@@ -334,20 +344,66 @@ func (h *trayHub) launchMissing() (users int) {
 // ahead.
 func (h *trayHub) Ask(ctx context.Context, p Prompt) (Answer, error) {
 	users := h.launchMissing()
-	clients, joined := h.snapshot()
-	if len(clients) == 0 {
-		if h.sessions != nil && users == 0 {
+	consoleOnly := p.Kind == PromptRemote && h.console != nil
+	var console uint32
+	if consoleOnly {
+		console = h.console()
+	}
+	filter := func(all []*trayClient) []*trayClient {
+		if !consoleOnly {
+			return all
+		}
+		out := all[:0]
+		for _, c := range all {
+			if c.session == console {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+	targets := func() []*trayClient {
+		all, _ := h.snapshot()
+		return filter(all)
+	}
+	if consoleOnly && h.sessions != nil {
+		// Remote control views the console. With nobody signed in there
+		// (only RDP users, or the logon screen) there is nobody to ask.
+		signedIn := false
+		for _, s := range h.sessions() {
+			if s == console {
+				signedIn = true
+				break
+			}
+		}
+		if !signedIn {
+			return Answer{}, ErrNoUser
+		}
+	}
+	if len(targets()) == 0 {
+		all, _ := h.snapshot()
+		if len(all) == 0 && h.sessions != nil && users == 0 {
 			return Answer{}, ErrNoUser
 		}
 		t := time.NewTimer(h.joinWait)
-		select {
-		case <-joined:
-			t.Stop()
-		case <-t.C:
+	wait:
+		for {
+			// One snapshot for both, so a hello in between is not missed.
+			all, joined := h.snapshot()
+			if len(filter(all)) > 0 {
+				break
+			}
+			select {
+			case <-joined:
+			case <-t.C:
+				break wait
+			case <-ctx.Done():
+				t.Stop()
+				return Answer{}, ctx.Err()
+			}
+		}
+		t.Stop()
+		if len(targets()) == 0 {
 			return Answer{}, ErrNoTray
-		case <-ctx.Done():
-			t.Stop()
-			return Answer{}, ctx.Err()
 		}
 	}
 
@@ -363,8 +419,9 @@ drain: // stale answers of an earlier prompt
 	}
 	h.mu.Unlock()
 	defer h.closePrompt(p.ID)
-	clients, _ = h.snapshot()
-	for _, c := range clients {
+	asked := map[*trayClient]bool{}
+	for _, c := range targets() {
+		asked[c] = true
 		if err := c.send(trayMsg{Type: "prompt", Prompt: &p}); err != nil {
 			_ = c.conn.Close()
 		}
@@ -374,10 +431,17 @@ drain: // stale answers of an earlier prompt
 	defer t.Stop()
 	for {
 		select {
-		case m := <-h.answers:
-			if m.ID == p.ID {
-				return Answer{Postpone: m.Postpone && p.CanPostpone, Answered: true, Allow: m.Allow}, nil
+		case a := <-h.answers:
+			if a.m.ID != p.ID {
+				continue
 			}
+			if consoleOnly && (a.c.session != console || !asked[a.c]) {
+				if h.log != nil {
+					h.log.Warn("ignored a remote-control answer from another session", "session", a.c.session, "user", a.c.user)
+				}
+				continue
+			}
+			return Answer{Postpone: a.m.Postpone && p.CanPostpone, Answered: true, Allow: a.m.Allow, User: a.c.user}, nil
 		case <-t.C:
 			return Answer{}, nil
 		case <-ctx.Done():
