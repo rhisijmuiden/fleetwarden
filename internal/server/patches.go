@@ -225,17 +225,17 @@ func (s *Server) patchTick(ctx context.Context) {
 		return
 	}
 	now := s.now()
-	branding := s.loadBranding(ctx)
+	env := s.patchEnv(ctx)
 	defaults := s.loadScanSettings(ctx)
 	scans, started := 0, 0
 	for _, d := range devs {
 		pol := devicePolicy(d, policies)
 		if !s.patchModuleOn(d.Platform) {
-			pol = nil // hands Windows Update back to Windows
+			pol = nil
 		}
 		intervals := defaults.effective(d.InventoryMinutes, d.PatchScanMinutes)
 		s.pushAgentConfig(d.ID, intervals)
-		s.pushPatchConfig(d.ID, pol, branding.ProductName, branding.PrimaryColor)
+		s.pushPatchConfig(d.ID, d.Platform, pol, env)
 		if d.OpenRun != nil {
 			if d.OpenRunUpdatedAt != nil && now.Sub(*d.OpenRunUpdatedAt) > patchRunStale {
 				_ = s.st.FailPatchRun(ctx, *d.OpenRun, "no answer from the agent")
@@ -252,7 +252,7 @@ func (s *Server) patchTick(ctx context.Context) {
 				scans++
 			}
 		}
-		if d.ScanAt == nil || started >= patchRunsPerTick {
+		if d.ScanAt == nil || started >= patchRunsPerTick || env.pause.active(now) {
 			continue
 		}
 		start, open := windowOpen(*pol, now)
@@ -290,13 +290,49 @@ func (s *Server) patchTick(ctx context.Context) {
 	}
 }
 
+// patchEnv is what every device's patch settings share.
+type patchEnv struct {
+	product, color string
+	wu             wuSettings
+	pause          patchPause
+}
+
+func (s *Server) patchEnv(ctx context.Context) patchEnv {
+	b := s.loadBranding(ctx)
+	return patchEnv{product: b.ProductName, color: b.Accent(), wu: s.loadWUSettings(ctx), pause: s.loadPatchPause(ctx)}
+}
+
 // pushPatchConfig sends the policy settings when they changed for the session.
-func (s *Server) pushPatchConfig(id string, pol *store.PatchPolicy, product, color string) {
-	cfg := agentproto.PatchConfig{ProductName: product, AccentColor: color}
+func (s *Server) pushPatchConfig(id, platform string, pol *store.PatchPolicy, env patchEnv) {
+	cfg := agentproto.PatchConfig{ProductName: env.product, AccentColor: env.color}
+	on := s.patchModuleOn(platform)
+	if !on {
+		pol = nil // hands Windows Update back to Windows
+	}
 	if pol != nil {
 		cfg.Managed, cfg.TakeOverWindowsUpdate, cfg.ManageDrivers = true, pol.TakeOver, pol.Drivers || pol.Firmware
+		if platform == "windows" {
+			env.wu.apply(&cfg)
+		}
+	}
+	if on && env.pause.active(s.now()) {
+		cfg.PausedUntil = env.pause.Until.UTC()
 	}
 	s.hub.sendChanged(id, "patch.config", agentproto.TypePatchConfig, cfg)
+}
+
+// pushAllPatchConfigs sends the patch settings to every online device, after
+// a change that affects all of them.
+func (s *Server) pushAllPatchConfigs(ctx context.Context) {
+	devs, err := s.st.PatchDevices(ctx, s.hub.onlineIDs())
+	if err != nil {
+		return
+	}
+	policies, _ := s.loadPolicies(ctx)
+	env := s.patchEnv(ctx)
+	for _, d := range devs {
+		s.pushPatchConfig(d.ID, d.Platform, devicePolicy(d, policies), env)
+	}
 }
 
 // patchOnConnect sends the patch settings right away and asks for a scan
@@ -312,18 +348,36 @@ func (s *Server) patchOnConnect(ctx context.Context, dev store.Device) {
 			pol = &p
 		}
 	}
-	b := s.loadBranding(ctx)
-	s.pushPatchConfig(dev.ID, pol, b.ProductName, b.PrimaryColor)
+	s.pushPatchConfig(dev.ID, dev.Platform, pol, s.patchEnv(ctx))
 }
 
 // startPatchRun sends a patch job with Windows or apt updates and
 // repository drivers. The run lists both (drivers as "driver:<id>").
 func (s *Server) startPatchRun(ctx context.Context, deviceID string, pol *store.PatchPolicy, updateIDs []string,
 	drivers []agentproto.DriverInstall, trigger, by string) (store.PatchRun, error) {
+	if s.loadPatchPause(ctx).active(s.now()) {
+		return store.PatchRun{}, errUpdatesPaused
+	}
 	p := defaultPatchPolicy()
 	var policyID *int64
 	if pol != nil {
 		p, policyID = *pol, &pol.ID
+	}
+	// Windows updates from the server cache.
+	var cached []agentproto.CachedFile
+	cacheOnly := false
+	if set := s.loadWUSettings(ctx); set.cacheOn() && len(updateIDs) > 0 && s.mods.On(modules.WindowsUpdate) {
+		if dev, err := s.st.DeviceByID(ctx, deviceID); err == nil && dev.Platform == "windows" {
+			wanted := len(updateIDs)
+			ids, files, err := s.wuJobFiles(ctx, set, updateIDs)
+			if err != nil {
+				return store.PatchRun{}, err
+			}
+			if len(ids) == 0 && wanted > 0 && len(drivers) == 0 {
+				return store.PatchRun{}, errWaitingForCache
+			}
+			updateIDs, cached, cacheOnly = ids, files, set.CacheOnly
+		}
 	}
 	all := slices.Clone(updateIDs)
 	for _, d := range drivers {
@@ -336,6 +390,7 @@ func (s *Server) startPatchRun(ctx context.Context, deviceID string, pol *store.
 	job := agentproto.PatchInstall{
 		RunID: run.ID, Updates: updateIDs, Reboot: p.Reboot, Notify: p.NotifyUsers, MaxPostpones: p.MaxPostpones,
 		PostponeMinutes: p.PostponeMinutes, CountdownSeconds: p.CountdownSeconds, Drivers: drivers,
+		Cache: cached, CacheOnly: cacheOnly,
 	}
 	if job.Updates == nil {
 		job.Updates = []string{}
@@ -344,7 +399,7 @@ func (s *Server) startPatchRun(ctx context.Context, deviceID string, pol *store.
 		_ = s.st.FailPatchRun(ctx, run.ID, "the device went offline")
 		return run, errDeviceOffline
 	}
-	s.log.Info("patch job started", "device", deviceID, "run", run.ID, "updates", len(updateIDs), "drivers", len(drivers), "trigger", trigger)
+	s.log.Info("patch job started", "device", deviceID, "run", run.ID, "updates", len(updateIDs), "drivers", len(drivers), "cached", len(cached), "trigger", trigger)
 	return run, nil
 }
 
@@ -388,8 +443,15 @@ func (s *Server) handlePatchScanMsg(ctx context.Context, c *agentConn, e *agentp
 		rows = append(rows, row)
 	}
 	if err := s.st.SaveScanResult(ctx, c.deviceID, store.ScanResult{Error: cleanText(res.Error, 1000), Source: cleanText(res.Source, 30),
-		Cluster: cleanText(res.Cluster, 100), RebootPending: res.RebootPending, Patches: rows}); err != nil {
+		Cluster: cleanText(res.Cluster, 100), RebootPending: res.RebootPending, Patches: rows, OSBuild: cleanText(res.OSBuild, 40),
+		OSVersion: cleanText(res.OSVersion, 20), Conflicts: validConflicts(res.Conflicts)}); err != nil {
 		return err
+	}
+	// Only Windows agents list update files (while the cache is on).
+	if s.mods.On(modules.WindowsUpdate) {
+		if err := s.saveWUFiles(ctx, ups); err != nil {
+			s.log.Warn("update cache: files", "err", err)
+		}
 	}
 	if !res.DriversScanned {
 		return nil
@@ -458,6 +520,7 @@ func (s *Server) patchRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/devices/{id}/patches", view(s.handleDevicePatches))
 	mux.Handle("POST /api/v1/devices/{id}/patches/scan", manage(s.handlePatchScanNow))
 	mux.Handle("POST /api/v1/devices/{id}/patches/install", manage(s.handlePatchInstallNow))
+	s.windowsUpdateRoutes(mux)
 }
 
 type policyView struct {
@@ -748,6 +811,10 @@ func (s *Server) handlePatchInstallNow(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusConflict, "device_offline")
 		return
 	}
+	if s.loadPatchPause(r.Context()).active(s.now()) {
+		apiError(w, http.StatusConflict, errUpdatesPaused.Error())
+		return
+	}
 	var pol *store.PatchPolicy
 	if g, err := s.st.GroupByID(r.Context(), d.GroupID); err == nil && g.PatchPolicy != nil {
 		if p, err := s.st.PatchPolicyByID(r.Context(), *g.PatchPolicy); err == nil {
@@ -799,6 +866,9 @@ func (s *Server) handlePatchInstallNow(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r)
 	run, err := s.startPatchRun(r.Context(), d.ID, pol, ids, nil, "manual", u.Username)
 	switch {
+	case errors.Is(err, errWaitingForCache):
+		apiError(w, http.StatusConflict, errWaitingForCache.Error())
+		return
 	case errors.Is(err, store.ErrConflict):
 		apiError(w, http.StatusConflict, "run_open")
 		return

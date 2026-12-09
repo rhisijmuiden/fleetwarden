@@ -254,7 +254,7 @@ func (s *Server) handleStartRemote(w http.ResponseWriter, r *http.Request) {
 	s.remote.put(rs)
 	if !s.hub.send(dev.ID, agentproto.TypeRemoteStart, agentproto.RemoteStart{
 		SessionID: rs.ID, Kind: rs.Kind, Operator: operator, Consent: rs.Consent, ConsentSeconds: remoteConsentSeconds, Unattended: unattended,
-		ServerKey: key.Public(), ProductName: b.ProductName, AccentColor: b.PrimaryColor,
+		ServerKey: key.Public(), ProductName: b.ProductName, AccentColor: b.Accent(),
 		Direct: rtc != nil, ICEServers: rtcServers(rtc),
 		Shell: req.Shell, Cols: min(max(req.Cols, 0), 1000), Rows: min(max(req.Rows, 0), 500),
 	}) {

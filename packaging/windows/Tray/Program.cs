@@ -478,8 +478,8 @@ namespace FleetWarden.Tray
                 using (var outer = Shield(32, 4, 8, 13, 30, 45.5f, 18.2f, 60, 56))
                 using (var inner = Shield(32, 10.5f, 14, 17.3f, 30, 42, 21.6f, 53.9f, 50))
                 using (var accentBrush = new SolidBrush(System.Drawing.Color.FromArgb(c.R, c.G, c.B)))
-                using (var innerBrush = new SolidBrush(System.Drawing.Color.FromArgb(0x2A, 0x14, 0x30)))
-                using (var dots = new SolidBrush(System.Drawing.Color.FromArgb(0xE9, 0x2E, 0x7F)))
+                using (var innerBrush = new SolidBrush(System.Drawing.Color.FromArgb(0x0A, 0x11, 0x22)))
+                using (var dots = new SolidBrush(System.Drawing.Color.FromArgb(0xB6, 0xF2, 0x3A)))
                 {
                     g.FillPath(accentBrush, outer);
                     g.FillPath(innerBrush, inner);

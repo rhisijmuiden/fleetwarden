@@ -27,8 +27,12 @@ management server ──once per file──▶ distribution server (branch) ─�
   offline, refuses, or does not have the file yet. A file an agent asked for
   is fetched first.
 
-What is not cached: Windows Update content (agents download it from
-Microsoft), apt packages for Linux and winget installers, which come from
+Windows Update files are distributed too when the Windows Update source is
+the **Server cache** (see [patching](patching.md#server-cache)); progress per
+distribution server shows under Updates > Server cache.
+
+What is not cached: Windows Update content when devices download it straight
+from Microsoft, apt packages for Linux and winget installers, which come from
 their vendors' download sites. Only files that live on the management server
 are distributed.
 

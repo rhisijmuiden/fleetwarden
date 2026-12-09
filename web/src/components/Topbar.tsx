@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ChevronDown, LogOut, Moon, Sun, UserRound } from "lucide-react";
 import { useAuth } from "../auth";
+import { ModuleBar } from "./ModuleBar";
 import { languages } from "../i18n";
 import type { Theme } from "../useTheme";
 
@@ -36,7 +37,8 @@ export function Topbar({ theme, onToggleTheme }: Props) {
     .join("");
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-end gap-2 border-b border-line bg-surface px-6">
+    <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line bg-topbar pr-6 pl-3">
+      <ModuleBar />
       <label className="sr-only" htmlFor="lang">
         {t("app.language")}
       </label>

@@ -68,7 +68,59 @@ type PatchConfig struct {
 	// Branding for the user pop-up (white label).
 	ProductName string `json:"productName"`
 	AccentColor string `json:"accentColor"`
+
+	// Windows Update takeover settings (Windows only, server-wide). They
+	// apply while Managed is true; PausedUntil applies to every device.
+	//
+	// MicrosoftUpdate also offers updates for other Microsoft products
+	// (Office MSI, .NET, SQL Server tools) through the Microsoft Update service.
+	MicrosoftUpdate bool `json:"microsoftUpdate,omitempty"`
+	// HideCheckForUpdates removes the user's access to Windows Update in
+	// Settings, so users cannot install or pause updates themselves.
+	HideCheckForUpdates bool `json:"hideCheckForUpdates,omitempty"`
+	// PinProduct and PinVersion keep Windows on one feature version (for
+	// example "Windows 11" and "24H2"); empty means no pin.
+	PinProduct string `json:"pinProduct,omitempty"`
+	PinVersion string `json:"pinVersion,omitempty"`
+	// OverrideConflicts points Windows back at Microsoft when a WSUS server
+	// is configured by policy, and clears policies that defer updates. The
+	// agent restores what it changed when the setting goes off.
+	OverrideConflicts bool `json:"overrideConflicts,omitempty"`
+	// PausedUntil is the emergency stop: no update installs until then.
+	PausedUntil time.Time `json:"pausedUntil,omitzero"`
+	// CacheUpdates asks the agent to list the download files of each
+	// missing update with its scans, so the server can cache them.
+	CacheUpdates bool `json:"cacheUpdates,omitempty"`
 }
+
+// PathWUCache serves Windows Update files from the server cache: + SHA-256.
+const PathWUCache = "/agent/v1/wucache/"
+
+// UpdateFile is one download file of a Windows update. Leaf is the ID of
+// the bundled update the file belongs to (cumulative updates are bundles);
+// empty when it belongs to the update itself.
+type UpdateFile struct {
+	URL  string `json:"url"`
+	Leaf string `json:"leaf,omitempty"`
+}
+
+// CachedFile is a file of an update that the server has cached; the agent
+// fetches it (PathWUCache + SHA256) and hands it to Windows Update.
+type CachedFile struct {
+	UpdateID string `json:"updateId"`
+	Leaf     string `json:"leaf,omitempty"`
+	Name     string `json:"name"`
+	SHA256   string `json:"sha256"`
+	Size     int64  `json:"size"`
+}
+
+// Conflicts the agent reports: something else also manages Windows Update.
+const (
+	ConflictWSUS     = "wsus"     // a WSUS server is set by Group Policy
+	ConflictIntune   = "intune"   // MDM (Intune) update policies apply
+	ConflictDeferral = "deferral" // Windows Update for Business deferral or pause policies
+	ConflictNoAuto   = "gpo-auto" // automatic install options set by Group Policy
+)
 
 // PatchUpdate is one missing update.
 type PatchUpdate struct {
@@ -84,6 +136,8 @@ type PatchUpdate struct {
 	NewVersion     string    `json:"newVersion,omitempty"`
 	// RebootRequired is true when the update is known to need a restart.
 	RebootRequired bool `json:"rebootRequired,omitempty"`
+	// Files are the download files, listed when PatchConfig.CacheUpdates is on.
+	Files []UpdateFile `json:"files,omitempty"`
 }
 
 // PatchScanResult answers a scan.
@@ -91,8 +145,13 @@ type PatchScanResult struct {
 	ScannedAt     time.Time     `json:"scannedAt"`
 	Updates       []PatchUpdate `json:"updates"`
 	RebootPending bool          `json:"rebootPending"`
-	// Source names the update source: windows-update, wsus, apt.
+	// Source names the update source: windows-update, microsoft-update, wsus, apt.
 	Source string `json:"source"`
+	// OSBuild is the Windows build (10.0.26100.2605) and OSVersion the
+	// feature version (24H2); Conflicts lists Conflict* codes.
+	OSBuild   string   `json:"osBuild,omitempty"`
+	OSVersion string   `json:"osVersion,omitempty"`
+	Conflicts []string `json:"conflicts,omitempty"`
 	// Cluster is the Proxmox VE cluster the node belongs to; the server
 	// patches one node of a cluster at a time.
 	Cluster string `json:"cluster,omitempty"`
@@ -120,6 +179,11 @@ type PatchInstall struct {
 	// Drivers are repository driver and firmware updates, installed after
 	// the Windows or apt updates.
 	Drivers []DriverInstall `json:"drivers,omitempty"`
+	// Cache lists the files of the updates that come from the server cache.
+	// With CacheOnly an update whose files cannot be fetched fails instead
+	// of being downloaded from Microsoft.
+	Cache     []CachedFile `json:"cache,omitempty"`
+	CacheOnly bool         `json:"cacheOnly,omitempty"`
 }
 
 // Patch job states reported in PatchStatus.

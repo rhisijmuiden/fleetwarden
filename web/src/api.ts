@@ -70,6 +70,7 @@ export type Branding = {
   primaryColor: string;
   primaryColorDark: string;
   sidebarColor: string;
+  style: string; // house style key: pulse or classic
   hasLogo: boolean;
   hasFavicon: boolean;
   revision: number;
@@ -553,6 +554,89 @@ export type PatchStats = {
   scanErrors: number;
   runsOpen: number;
   runsFailed: number;
+};
+
+export type WUConflict = "wsus" | "intune" | "deferral" | "gpo-auto";
+
+export type PatchDeviceRow = {
+  id: string;
+  hostname: string;
+  platform: Platform;
+  online: boolean;
+  groupId: number;
+  groupName: string;
+  policyId: number | null;
+  policyName: string;
+  scanAt: string | null;
+  scanError: string;
+  source: string;
+  osBuild: string;
+  osVersion: string;
+  conflicts: WUConflict[];
+  rebootPending: boolean;
+  critical: number;
+  security: number;
+  other: number;
+  runState: PatchState | "";
+  lastRunState: PatchState | "";
+  lastRunAt: string | null;
+};
+
+export type WUSettings = {
+  microsoftUpdate: boolean;
+  hideCheckForUpdates: boolean;
+  pinProduct: "" | "Windows 11" | "Windows 10";
+  pinVersion: string;
+  conflicts: "report" | "override";
+  source: "microsoft" | "cache";
+  cacheOnly: boolean;
+  cacheAheadHours: number;
+  cacheMaxGb: number;
+  cacheCleanupDays: number;
+  cacheBandwidthKbps: number;
+};
+
+export type WUCacheUpdate = {
+  updateId: string;
+  title: string;
+  kb: string;
+  category: string;
+  devices: number;
+  files: number;
+  ready: number;
+  failed: number;
+  pending: number;
+  bytes: number;
+  error: string;
+  neededAt: string | null;
+};
+
+export type WUCacheDist = {
+  id: number;
+  name: string;
+  online: boolean;
+  files: number;
+  pendingFiles: number;
+  pendingBytes: number;
+  lastSyncAt: string | null;
+  syncError: string;
+  inSync: boolean;
+};
+
+export type WUCacheView = {
+  enabled: boolean;
+  stats: { files: number; ready: number; queued: number; downloading: number; failed: number; bytes: number; bytesServed: number };
+  maxBytes: number;
+  updates: WUCacheUpdate[];
+  distributionServers: WUCacheDist[];
+};
+
+export type PatchPause = {
+  until: string | null;
+  at: string | null;
+  by: string;
+  reason: string;
+  active: boolean;
 };
 
 export type PatchSummary = {
@@ -1387,7 +1471,8 @@ export type AlertKind =
   | "threat"
   | "antivirus"
   | "firewall"
-  | "encryption";
+  | "encryption"
+  | "service";
 
 export const securityAlertKinds: AlertKind[] = [
   "threat",
@@ -1440,7 +1525,10 @@ export type ConfigType =
   | "desktop"
   | "power"
   | "admins"
-  | "firewall";
+  | "firewall"
+  | "devicecontrol"
+  | "workstation"
+  | "bitlocker";
 export type StartupMode = "" | "newtab" | "restore" | "urls";
 
 export type BrowserSettings = {
@@ -1535,7 +1623,50 @@ export type FirewallRule = {
   profiles?: FirewallProfile[];
 };
 export type FirewallSettings = { rules: FirewallRule[] };
+// Endpoint Management: device control and the look of the workstation.
+export type DeviceAccess = "" | "readonly" | "block" | "encrypted";
+export type StorageClass = "removableStorage" | "phones" | "optical";
+export type DeviceControlSettings = {
+  removableStorage?: DeviceAccess;
+  phones?: DeviceAccess;
+  optical?: DeviceAccess;
+  blockExecute?: boolean;
+  disableAutorun?: boolean;
+};
+export type DesktopIconKey = "thisPc" | "recycleBin" | "userFiles" | "network" | "controlPanel";
+export type WorkstationSettings = {
+  theme?: "" | "light" | "dark";
+  taskbarAlign?: "" | "left" | "center";
+  search?: "" | "hidden" | "icon" | "box";
+  hideTaskView?: boolean;
+  hideWidgets?: boolean;
+  disableCopilot?: boolean;
+  showExtensions?: boolean;
+  icons?: Partial<Record<DesktopIconKey, boolean>>;
+  shortcuts?: Shortcut[];
+};
+export type Shortcut = { name: string; target: string; arguments?: string; icon?: string };
+export type BitLockerSettings = {
+  encryptOs?: boolean;
+  encryptFixed?: boolean;
+  method?: "xts_aes128" | "xts_aes256";
+  usedSpaceOnly?: boolean;
+};
+export type SecurityBaselineSettings = {
+  defenderRealtime?: boolean;
+  puaProtection?: boolean;
+  cloudProtection?: boolean;
+  smartScreen?: boolean;
+  firewallOn?: boolean;
+  disableLlmnr?: boolean;
+  disableSmb1?: boolean;
+};
+export type WorkstationStep = DesktopSettings & { look: WorkstationSettings };
+
 export type ConfigSettings =
+  | DeviceControlSettings
+  | BitLockerSettings
+  | WorkstationSettings
   | BrowserSettings
   | RegistrySettings
   | ScriptSettings
@@ -1566,6 +1697,7 @@ export type Configuration = {
   applied: number;
   failed: number;
   repaired: number;
+  policyId: number | null; // made by an Endpoint Management policy
 };
 
 export type ConfigProfile = {
@@ -1580,6 +1712,7 @@ export type ConfigProfile = {
   createdAt: string;
   updatedAt: string;
   devices: number;
+  policyId: number | null;
 };
 
 export type ConfigList = {
@@ -1643,6 +1776,53 @@ export type DeviceConfigsView = {
   items: DeviceConfigState[];
   runs: ConfigRun[];
 };
+
+// ---- endpoint management ----
+
+export type PolicyStepKey = string;
+export type PolicyStep = { key: PolicyStepKey; module: string; platforms: Platform[]; available: boolean };
+export type AccessLevels = Record<string, Partial<Record<StorageClass, DeviceAccess[]>>>;
+
+export type EndpointPolicy = {
+  id: number;
+  name: string;
+  description: string;
+  platform: Platform;
+  template: string;
+  answers: Record<PolicyStepKey, unknown>; // empty for users who may not see settings
+  enabled: boolean;
+  groupIds: number[];
+  priority: number;
+  createdBy: string;
+  updatedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  profileId: number | null;
+  configIds: number[];
+  devices: number;
+  compliant: number;
+  failed: number;
+  repaired: number;
+};
+
+export type EndpointPolicyList = { items: EndpointPolicy[]; steps: PolicyStep[]; levels: AccessLevels };
+
+export type PolicyDeviceState = {
+  deviceId: string;
+  hostname: string;
+  groupId: number;
+  online: boolean;
+  state: "compliant" | "failed" | "pending" | "disabled";
+  applied: number;
+  total: number;
+  repaired: number;
+  message: string;
+  reportedAt: string | null;
+};
+
+export type EndpointPolicyView = { policy: EndpointPolicy; devices: PolicyDeviceState[]; steps: PolicyStep[]; levels: AccessLevels };
+
+export type PolicyPreviewItem = { key: string; step: PolicyStepKey; name: string; type: ConfigType; settings: unknown };
 
 // ---- drivers and firmware ----
 
@@ -2411,4 +2591,86 @@ export type McpConsent = {
   redirectHost: string;
   requested: McpLevel;
   maxLevel: McpLevel;
+};
+
+// ---- Windows Server ----
+
+export type ServerFeatureType = "role" | "role-service" | "feature";
+export type ServerFeatureState = "installed" | "available" | "removed" | "install-pending" | "uninstall-pending";
+
+export type ServerFeature = {
+  name: string;
+  displayName: string;
+  type: ServerFeatureType;
+  parent?: string;
+  depth: number;
+  state: ServerFeatureState;
+};
+
+export type PendingReason = "cbs" | "windows-update" | "file-rename" | "computer-rename";
+
+export type ServerReport = {
+  collectedAt: string;
+  features: ServerFeature[];
+  pendingReboot: boolean;
+  pendingReasons?: PendingReason[];
+  services: { name: string; displayName?: string; state: string; startType?: string }[];
+  errors?: string[];
+};
+
+export type WatchedService = {
+  name: string;
+  restart: boolean;
+  displayName: string;
+  state: "" | "running" | "stopped" | "failed" | "restart_failed" | "missing" | "starting" | "stopping" | "paused";
+  lastEvent: string;
+  lastMessage: string;
+  changedAt: string | null;
+};
+
+export type ServerActionName = "features.install" | "features.remove";
+
+export type ServerAction = {
+  id: number;
+  deviceId: string;
+  action: ServerActionName;
+  names: string[];
+  managementTools: boolean;
+  restart: boolean;
+  state: "queued" | "running" | "completed" | "failed";
+  message: string;
+  restartNeeded: boolean;
+  requestedBy: string;
+  createdAt: string;
+  finishedAt: string | null;
+};
+
+export type DeviceServer = {
+  reported: boolean;
+  collectedAt: string | null;
+  receivedAt: string | null;
+  report: ServerReport | null;
+  watched: WatchedService[];
+  actions: ServerAction[];
+};
+
+export type ServerFilter = "" | "reboot" | "services" | "unreported";
+
+export type ServerRow = {
+  deviceId: string;
+  hostname: string;
+  groupId: number;
+  groupName: string;
+  osName: string;
+  osVersion: string;
+  osBuild: string;
+  domain: string;
+  lastSeenAt: string | null;
+  bootTime: string | null;
+  collectedAt: string | null;
+  roles: string[];
+  features: number;
+  pendingReboot: boolean;
+  watched: number;
+  servicesDown: number;
 };

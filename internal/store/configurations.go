@@ -29,6 +29,9 @@ type Configuration struct {
 	UpdatedBy  string    `json:"updatedBy"`
 	CreatedAt  time.Time `json:"createdAt"`
 	UpdatedAt  time.Time `json:"updatedAt"`
+	// PolicyID is the Endpoint Management policy the configuration belongs
+	// to; such configurations change only through their policy.
+	PolicyID *int64 `json:"policyId"`
 	// Counts over the devices of the assigned groups, in the caller's scope.
 	Devices  int `json:"devices"`
 	Applied  int `json:"applied"`
@@ -38,7 +41,7 @@ type Configuration struct {
 
 const configCols = `c.id, c.name, c.description, c.type, c.platform, c.settings, c.enabled, c.group_ids,
 	COALESCE((SELECT array_agg(pi.profile_id ORDER BY pi.profile_id) FROM configuration_profile_items pi WHERE pi.configuration_id = c.id), '{}'),
-	c.priority, c.revision, c.created_by, c.updated_by, c.created_at, c.updated_at`
+	c.priority, c.revision, c.created_by, c.updated_by, c.created_at, c.updated_at, c.policy_id`
 
 // configCounts counts the target devices within a scope ($1 all, $2 groups).
 const configCounts = `,
@@ -53,7 +56,7 @@ const configCounts = `,
 func scanConfig(row pgx.Row, counts bool) (Configuration, error) {
 	var c Configuration
 	dst := []any{&c.ID, &c.Name, &c.Description, &c.Type, &c.Platform, &c.Settings, &c.Enabled, &c.GroupIDs, &c.ProfileIDs, &c.Priority, &c.Revision,
-		&c.CreatedBy, &c.UpdatedBy, &c.CreatedAt, &c.UpdatedAt}
+		&c.CreatedBy, &c.UpdatedBy, &c.CreatedAt, &c.UpdatedAt, &c.PolicyID}
 	if counts {
 		dst = append(dst, &c.Devices, &c.Applied, &c.Failed, &c.Repaired)
 	}

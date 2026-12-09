@@ -733,6 +733,9 @@ func (s *Server) handleDriverInstallNow(w http.ResponseWriter, r *http.Request) 
 	u, _ := currentUser(r)
 	run, err := s.startPatchRun(r.Context(), d.ID, pol, nil, jobs, "manual", u.Username)
 	switch {
+	case errors.Is(err, errUpdatesPaused):
+		apiError(w, http.StatusConflict, errUpdatesPaused.Error())
+		return
 	case errors.Is(err, store.ErrConflict):
 		apiError(w, http.StatusConflict, "run_open")
 		return

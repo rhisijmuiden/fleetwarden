@@ -7,6 +7,51 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Endpoint management (Management > Endpoint management): build policies with
+  a wizard from building blocks: device control (USB storage, phones and
+  CD/DVD allowed, read-only, blocked or BitLocker To Go only; mice and
+  keyboards are never touched; Windows and Linux), a security baseline
+  (Defender, SmartScreen, firewall, LLMNR and SMBv1 off), desktop and taskbar
+  (wallpaper, lock, theme, taskbar, search, Widgets, Copilot, desktop icons,
+  with a live preview), power, browser, network drives, printers and local
+  administrators. Blocks of modules that are off are not offered. A policy
+  becomes configurations and a profile that agents enforce and repair; the
+  overview shows compliance per policy and device. See
+  docs/endpoint-management.md.
+- Windows Server module: a Servers page and a Server tab for every Windows
+  Server with its roles and features, a pending restart and watched services.
+  Install or remove roles and features from the web interface (with
+  management tools, optional restart); the agent watches services every
+  minute, starts stopped ones again and the new alert rule *Watched service
+  down* reports the ones that stay down. See docs/windows-server.md.
+- Module bar at the top: a tab per module that is on, with a menu of its
+  pages and a start page that explains the process step by step with a link
+  to each step. The menu on the left keeps dashboard, devices, groups,
+  reports, alerts and administration.
+- New default house style **Pulse**: electric blue with a blue-cyan gradient,
+  a lime signal colour for live state, an ink-blue menu and one colour per
+  module. E-mails, PDF reports and the Windows tray pop-up use it too.
+- House style picker under Administration > Branding: Pulse (default) or
+  Classic (the original look), switchable without a rebuild. Your own name,
+  logo and colours still win. The IJmond360 style is removed; installations
+  that used it switch to Pulse.
+- The dashboard is now a control panel: fleet health score, key figures with
+  icons, "What do you want to do?" tiles that jump into each part of
+  FleetWarden, a list of what needs your attention with a button to act on it,
+  and the operating system mix.
+- Windows Update takeover: new Updates tabs *Devices* (version, build,
+  source, conflicts and missing critical/security/other updates per device,
+  with per-update approval status) and *Takeover settings* (also update other
+  Microsoft products via Microsoft Update, hide Windows Update from users,
+  keep devices on one Windows version, report or override WSUS and deferral
+  policies). An *Emergency stop* pauses every update install for 1-35 days.
+  See docs/patching.md.
+- Windows Update server cache: choose under Updates > Server cache whether
+  devices download updates from Microsoft or from the FleetWarden server. The
+  server fetches approved updates once (ahead of the maintenance window,
+  SHA-1 checked, size/age limits, bandwidth limit, retries), distribution
+  servers copy them, and the agent hands them to Windows with CopyToCache.
+  Optional "only from the cache" for sites with a slow connection.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,
@@ -24,6 +69,10 @@ published as `X.Y.Z-test.N` before a release.
   password per machine, product key and drivers. WinPE drivers go into the
   medium, Windows drivers are matched by manufacturer and model. The agent is
   installed during setup with a one-time token and enrolls in the right group.
+- Endpoint management: BitLocker block (Security module) encrypts the system
+  drive with the TPM and optionally the other internal drives, recovery keys
+  reach FleetWarden straight away, and never decrypts. Desktop and taskbar can
+  put web and program shortcuts on every user's desktop.
 - Two-factor authentication can be required for all local accounts
   (Administration > Authentication, off by default). Accounts without it must
   set it up at their next sign-in and cannot turn it off. While 2FA is off for

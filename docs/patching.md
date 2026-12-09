@@ -90,6 +90,79 @@ install updates will get in each other's way. FleetWarden uses the update
 source Windows is configured for (Microsoft Update or WSUS) and shows it on
 the device.
 
+### Takeover settings
+
+**Updates > Takeover settings** (Windows Update module) holds the settings for
+every Windows device in a group with a patch policy:
+
+| Setting | What the agent does |
+| --- | --- |
+| Also update other Microsoft products | Registers the Microsoft Update service, so Office (MSI), .NET, Visual C++ and SQL Server tool updates show up too. Removed again when switched off, if FleetWarden registered it. |
+| Hide Windows Update from users | Sets `SetDisableUXWUAccess`: users cannot check for, install or pause updates in Settings. |
+| Keep devices on one version | Sets `TargetReleaseVersion`, `ProductVersion` and `TargetReleaseVersionInfo` (for example Windows 11 24H2). Feature updates also need approval in the policy. |
+| Conflicts: report | Shows WSUS, Intune, deferral and Group Policy auto-install settings on the Devices tab. |
+| Conflicts: override | Sets `UseWUServer` to 0 and removes Windows Update for Business deferral and pause policies. Intune policies are only reported. |
+
+The agent remembers every value it replaces (in
+`HKLM\SOFTWARE\FleetWarden`, value `WindowsUpdateSettings`) and puts it back
+when a setting goes off, the policy is removed or the Windows Update module
+is switched off. It applies the settings again before each scan, because
+Group Policy may write its own values back.
+
+### Devices tab
+
+**Updates > Devices** lists every device with its Windows version and build,
+the update source, conflicts, the number of missing critical, security and
+other updates, the status and the last scan. Open a row to see each update
+and whether it is approved, approved from a date, waiting for approval or
+declined, and to scan again.
+
+### Emergency stop
+
+**Emergency stop** at the top of the Updates page stops every update install
+for 1 to 35 days (default 7), for example when a cumulative update causes
+trouble:
+
+- no update jobs start, not in the window, not by hand, not from
+  self-service or the vulnerability fixes; a job waiting for the user does
+  not install;
+- Windows' own updates are paused as well (the same pause as in Settings),
+  also on devices FleetWarden does not take over;
+- scans go on.
+
+**Resume updates** ends it early; it ends by itself at the chosen date.
+
+### Server cache
+
+By default every device downloads its update files from Microsoft. Under
+**Updates > Server cache** you can choose **Server cache** instead: the
+management server downloads each approved update once and devices (and
+distribution servers) get the files from there.
+
+- Devices report the download links of their missing updates with each scan.
+  The server only fetches files of approved updates, and only from Microsoft
+  download hosts; each file is checked against its SHA-1 from Microsoft.
+- **Fetch ahead** (0-72 hours, default 24) caches updates that become
+  approved within that time, so they are ready when the maintenance window
+  opens.
+- A failed download is retried 3 times, then marked failed; **Retry failed**
+  queues those again.
+- **Maximum size** (default 200 GB) and **Remove after** (default 30 days)
+  keep the cache in check; files a device still needs are never removed.
+  **Download limit** caps the bandwidth to Microsoft.
+- On the device, the agent downloads the files (from its distribution server
+  when it has one, otherwise from the management server), checks their
+  SHA-256 and hands them to Windows Update with `CopyToCache`; Windows then
+  installs as usual. Updates whose files are not (all) in the cache are
+  downloaded from Microsoft, unless **Only from the cache** is on: then they
+  wait and the job reports them as failed with "not in cache yet".
+- The cache lives in the data directory (`wucache`) and is not part of
+  backups.
+
+Some updates (for example parts of checkpoint cumulative updates) do not
+publish download links; those always come from Microsoft, or wait when
+**Only from the cache** is on.
+
 ## Debian, Ubuntu and Proxmox VE
 
 The agent runs `apt-get update` and simulates `apt-get dist-upgrade` to find

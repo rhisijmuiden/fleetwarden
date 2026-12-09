@@ -19,6 +19,7 @@ import { ForcePasswordChange } from "./pages/ForcePasswordChange";
 import { ForceTotpSetup } from "./pages/ForceTotpSetup";
 import { TotpBanner } from "./components/TotpBanner";
 import { Profile } from "./pages/Profile";
+import { ModuleHome } from "./pages/ModuleHome";
 import { AuthorizeAssistant } from "./pages/AuthorizeAssistant";
 import { Mcp } from "./pages/admin/Mcp";
 import { Users } from "./pages/admin/Users";
@@ -48,12 +49,15 @@ import { RemoteViewer } from "./pages/remote/Viewer";
 import { Reports } from "./pages/reports/Reports";
 import { Alerts } from "./pages/alerts/Alerts";
 import { Security } from "./pages/security/Security";
+import { Servers } from "./pages/servers/Servers";
 import {
   ConfigDetail,
   ConfigEditor,
   Configurations,
 } from "./pages/configurations/Configurations";
 import { ConfigProfiles, ProfileEditor } from "./pages/configurations/Profiles";
+import { EndpointPolicies, EndpointPolicyDetail } from "./pages/endpoint/Policies";
+import { PolicyWizard } from "./pages/endpoint/PolicyWizard";
 import { PowerPage } from "./pages/power/Power";
 import { SelfService } from "./pages/selfservice/SelfService";
 import { OSDeploy } from "./pages/osdeploy/OSDeploy";
@@ -117,6 +121,30 @@ const adminPages: {
     element: <DeploymentDetail />, module: "software"
   },
   {
+    path: "/endpoint-management",
+    perm: "devices.view",
+    element: <EndpointPolicies />,
+    module: "endpoint-management",
+  },
+  {
+    path: "/endpoint-management/new",
+    perm: "config.manage",
+    element: <PolicyWizard key="new" />,
+    module: "endpoint-management",
+  },
+  {
+    path: "/endpoint-management/:id",
+    perm: "devices.view",
+    element: <EndpointPolicyDetail />,
+    module: "endpoint-management",
+  },
+  {
+    path: "/endpoint-management/:id/edit",
+    perm: "config.manage",
+    element: <PolicyWizard key="edit" />,
+    module: "endpoint-management",
+  },
+  {
     path: "/configurations",
     perm: "devices.view",
     element: <Configurations />, module: "configurations"
@@ -158,6 +186,7 @@ const adminPages: {
   { path: "/reports", perm: "devices.view", element: <Reports /> },
   { path: "/alerts", perm: "devices.view", element: <Alerts /> },
   { path: "/security", perm: "devices.view", element: <Security />, module: "security" },
+  { path: "/servers", perm: "devices.view", element: <Servers />, module: "windows-server" },
   { path: "/admin/users", perm: "users.manage", element: <Users /> },
   {
     path: "/admin/authentication",
@@ -282,6 +311,7 @@ export function App() {
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/profile" element={<Profile />} />
+              <Route path="/start/:id" element={<ModuleHome />} />
               <Route
                 path="/authorize-assistant"
                 element={<AuthorizeAssistant />}

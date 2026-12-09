@@ -1,0 +1,116 @@
+/*
+ * FleetWarden "Pulse": the default FleetWarden house style.
+ * Generated from tokens.json; keep both in sync.
+ * Every colour is a CSS custom property so the white-label settings can
+ * override them at runtime without rebuilding the UI.
+ */
+/* Default style: applies without data-style and with data-style="pulse". */
+:root {
+  --fw-radius-sm: 6px;
+  --fw-radius-md: 10px;
+  --fw-radius-lg: 14px;
+  --fw-radius-xl: 20px;
+
+  --fw-font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  --fw-font-display: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  --fw-font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+
+  /* Brand */
+  --fw-brand-from: #2e5bff;
+  --fw-brand-to: #13c2e3;
+  --fw-gradient-brand: linear-gradient(135deg, var(--fw-brand-from), var(--fw-brand-to));
+
+  --fw-background: #f3f5fa;
+  --fw-surface: #ffffff;
+  --fw-surface-muted: #eef1f7;
+  --fw-border: #e2e7f0;
+  --fw-text: #0b1324;
+  --fw-text-muted: #5b6579;
+  --fw-primary: #2e5bff;
+  --fw-primary-hover: #1e45e6;
+  --fw-primary-contrast: #ffffff;
+  /* "Volt": energetic signal colour for live state and the active indicator. Always on dark or with dark text. */
+  --fw-accent: #b6f23a;
+  --fw-accent-contrast: #0b1324;
+  --fw-sidebar: #0a1122;
+  --fw-sidebar-text: #aeb8cc;
+  --fw-sidebar-active: #18233d;
+  --fw-topbar: rgb(255 255 255 / 0.82);
+  --fw-topbar-text: #3a4459;
+  --fw-topbar-active: #eef2ff;
+  --fw-topbar-indicator: var(--fw-primary);
+  --fw-success: #0f9f6e;
+  --fw-warning: #d97706;
+  --fw-danger: #e5364b;
+  --fw-info: #0b93d6;
+  --fw-shadow-card: 0 1px 2px rgb(11 19 36 / 0.04), 0 6px 24px -6px rgb(11 19 36 / 0.08);
+  --fw-shadow-pop: 0 12px 40px -8px rgb(11 19 36 / 0.22), 0 2px 6px rgb(11 19 36 / 0.06);
+
+  /* One tint per module: icons, start-page headers, charts. */
+  --fw-module-windows-update: #2e5bff;
+  --fw-module-software: #8b5cf6;
+  --fw-module-remote: #06b6d4;
+  --fw-module-security: #f43f5e;
+  --fw-module-configurations: #6366f1;
+  --fw-module-assets: #f59e0b;
+  --fw-module-manage: #14b8a6;
+  --fw-module-browsers: #0ea5e9;
+  --fw-module-power: #eab308;
+  --fw-module-selfservice: #ec4899;
+  --fw-module-osdeploy: #64748b;
+  --fw-module-mcp: #a855f7;
+  --fw-module-linux-updates: #f97316;
+  --fw-module-drivers: #78716c;
+  --fw-module-devicemgmt: #0891b2;
+  --fw-module-endpoint-management: #4f46e5;
+  --fw-module-macos: #6b7280;
+  --fw-module-windows-server: #0369a1;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --fw-background: #070b14;
+  --fw-surface: #0e1424;
+  --fw-surface-muted: #151d30;
+  --fw-border: #222c43;
+  --fw-text: #e9edf6;
+  --fw-text-muted: #8b95ad;
+  --fw-primary: #5b82ff;
+  --fw-primary-hover: #7c9bff;
+  --fw-primary-contrast: #ffffff;
+  --fw-accent: #c4f54a;
+  --fw-accent-contrast: #0b1324;
+  --fw-sidebar: #050811;
+  --fw-sidebar-text: #9aa5bd;
+  --fw-sidebar-active: #141d33;
+  --fw-topbar: rgb(10 15 28 / 0.8);
+  --fw-topbar-text: #b3bdd2;
+  --fw-topbar-active: #18213a;
+  --fw-topbar-indicator: var(--fw-accent);
+  --fw-success: #2bd492;
+  --fw-warning: #fbb03b;
+  --fw-danger: #ff5a6e;
+  --fw-info: #38bdf8;
+  --fw-shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 28px -8px rgb(0 0 0 / 0.6);
+  --fw-shadow-pop: 0 16px 48px -8px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.05);
+
+  --fw-module-windows-update: #5b82ff;
+  --fw-module-software: #a78bfa;
+  --fw-module-remote: #22d3ee;
+  --fw-module-security: #fb7185;
+  --fw-module-configurations: #818cf8;
+  --fw-module-assets: #fbbf24;
+  --fw-module-manage: #2dd4bf;
+  --fw-module-browsers: #38bdf8;
+  --fw-module-power: #facc15;
+  --fw-module-selfservice: #f472b6;
+  --fw-module-osdeploy: #94a3b8;
+  --fw-module-mcp: #c084fc;
+  --fw-module-linux-updates: #fb923c;
+  --fw-module-drivers: #a8a29e;
+  --fw-module-devicemgmt: #22d3ee;
+  --fw-module-endpoint-management: #818cf8;
+  --fw-module-macos: #9ca3af;
+  --fw-module-windows-server: #38bdf8;
+  color-scheme: dark;
+}
