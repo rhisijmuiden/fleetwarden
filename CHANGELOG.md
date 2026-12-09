@@ -15,6 +15,15 @@ published as `X.Y.Z-test.N` before a release.
   work stops and agents ignore its jobs; its data is kept. Profiles
   (*Everything*, *Remote control only*, *Patching and security*). After an
   upgrade everything is on. See docs/modules.md.
+- OS deployment (docs/osdeploy.md): install Windows 10/11 and Windows Server
+  from a FleetWarden boot medium (ISO or ZIP, also bootable over PXE with
+  iPXE/wimboot) that the server builds on Linux from your own Windows ISO.
+  Registered machines (MAC, serial or UUID) install unattended; other machines
+  get a wizard and wait for approval. Profiles for edition, language, time
+  zone, workgroup or domain join (OU), local administrator with a random
+  password per machine, product key and drivers. WinPE drivers go into the
+  medium, Windows drivers are matched by manufacturer and model. The agent is
+  installed during setup with a one-time token and enrolls in the right group.
 - Two-factor authentication can be required for all local accounts
   (Administration > Authentication, off by default). Accounts without it must
   set it up at their next sign-in and cannot turn it off. While 2FA is off for
