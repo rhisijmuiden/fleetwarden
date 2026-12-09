@@ -95,6 +95,7 @@ type Server struct {
 	drivers    driverRepo
 	vendors    vendorSync
 	vulns      vulnSync
+	osd        osdState
 	appOnce    sync.Once
 	app        http.Handler
 	trusted    atomic.Pointer[[]netip.Prefix] // FW_TRUSTED_PROXIES plus the web interface list
@@ -222,6 +223,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.proxyRoutes(mux)
 	s.integrationRoutes(mux)
 	s.mcpRoutes(mux)
+	s.osdeployRoutes(mux)
 
 	// Signed in. allowPending lets a user with a forced password change reach these.
 	mux.Handle("GET /api/v1/auth/me", s.authed("", allowPending, s.handleMe))

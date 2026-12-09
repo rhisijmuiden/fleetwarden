@@ -42,6 +42,9 @@ func (s *Server) RunWorkers(ctx context.Context) {
 	s.checkRepository(ctx)
 	s.vendorTick()
 	s.cleanTransfers()
+	if err := s.st.FailInterruptedOSDJobs(ctx); err != nil {
+		s.log.Warn("os deployment", "err", err)
+	}
 	s.bgWG.Add(1)
 	go s.agentReleaseLoop(s.bgCtx)
 	mailTick := time.NewTicker(15 * time.Second)
@@ -74,6 +77,7 @@ func (s *Server) RunWorkers(ctx context.Context) {
 			s.chatTick(ctx)
 			s.pruneTransfers()
 		case <-houseTick.C:
+			s.osdHousekeeping(ctx)
 			s.checkRepository(ctx)
 			s.vendorTick()
 			if err := s.st.PurgeSessions(ctx, sessionIdle); err != nil {
