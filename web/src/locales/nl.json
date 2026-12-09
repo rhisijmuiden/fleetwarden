@@ -499,7 +499,9 @@
     "not_a_server": "Dit apparaat is geen Windows Server.",
     "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
     "invalid_server_action": "Onbekende serveractie.",
-    "too_many_services": "Je kunt maximaal 50 services per server bewaken."
+    "too_many_services": "Je kunt maximaal 50 services per server bewaken.",
+    "invalid_device_kind": "Kies alle apparaten, werkplekken of servers.",
+    "step_wrong_kind": "Deze bouwsteen is niet voor dit soort apparaat"
   },
   "login": {
     "title": "Inloggen",
@@ -4710,7 +4712,8 @@
       "endpoint-management": "Endpointbeheer",
       "security": "Beveiliging",
       "browsers": "Browserbeheer",
-      "software": "Software"
+      "software": "Software",
+      "windows-server": "Windows Server"
     },
     "templates": {
       "deviceControl": {
@@ -4728,6 +4731,10 @@
       "blank": {
         "title": "Leeg beginnen",
         "text": "Kies de bouwstenen zelf."
+      },
+      "server": {
+        "title": "Windows Server-baseline",
+        "text": "Hardening en beveiligingsinstellingen voor je servers."
       }
     },
     "steps": {
@@ -4766,6 +4773,10 @@
       "bitlocker": {
         "title": "BitLocker",
         "text": "Versleutel de systeemschijf en de andere interne schijven; herstelsleutels worden in FleetWarden bewaard."
+      },
+      "serverHardening": {
+        "title": "Serverhardening",
+        "text": "Protocolinstellingen uit de beveiligingsbaselines van Microsoft voor Windows Server: SMB-ondertekening, alleen NTLMv2, geen oude TLS."
       }
     },
     "wizard": {
@@ -4799,7 +4810,9 @@
       "back": "Terug",
       "next": "Volgende",
       "create": "Policy aanmaken",
-      "saveChanges": "Wijzigingen opslaan"
+      "saveChanges": "Wijzigingen opslaan",
+      "kindLabel": "Soort apparaat",
+      "kindHint": "Een policy voor servers of werkplekken bereikt alleen die apparaten in zijn groepen. Sommige bouwstenen zijn alleen voor servers."
     },
     "dc": {
       "inputSafe": "Muizen, toetsenborden, headsets, webcams en dockingstations worden nooit geblokkeerd: alleen opslag wordt beperkt.",
@@ -4914,6 +4927,26 @@
       "method": "Versleuteling",
       "hint": "Iedere schijf krijgt een herstelwachtwoord. De agent stuurt dat direct naar FleetWarden; je vindt het onder Beveiliging. Versleutelen gebeurt op de achtergrond, gebruikers kunnen gewoon doorwerken.",
       "never": "FleetWarden ontsleutelt nooit een schijf. Haal je deze stap weg, dan wordt hij niet meer afgedwongen; schijven blijven versleuteld."
+    },
+    "sh": {
+      "smbSigning": "SMB-ondertekening verplicht",
+      "smbSigningHint": "Server en client ondertekenen elk SMB-pakket, zodat relay-aanvallen mislukken. Heel oude NAS-apparaten kunnen dan niet meer verbinden.",
+      "ntlmv2Only": "Alleen NTLMv2",
+      "ntlmv2OnlyHint": "Weigert LM en NTLMv1 en bewaart geen LM-hashes.",
+      "restrictAnonymous": "Geen anonieme toegang",
+      "restrictAnonymousHint": "Anonieme gebruikers kunnen geen accounts en shares opvragen.",
+      "legacyTlsOff": "SSL 3.0, TLS 1.0 en 1.1 uit",
+      "legacyTlsOffHint": "Alleen TLS 1.2 en nieuwer. Werkt na een herstart.",
+      "rdpNla": "Extern bureaublad alleen met NLA",
+      "rdpNlaHint": "Eerst aanmelden voordat een sessie start, via TLS met hoge versleuteling.",
+      "spoolerOff": "Print Spooler uit",
+      "spoolerOffHint": "Voor servers die geen printers delen, zoals domeincontrollers. Werkt na een herstart.",
+      "hint": "Probeer een hardeningpolicy eerst op één testserver: oude clients, printers of applicaties kunnen afhangen van wat hij uitzet."
+    },
+    "kinds": {
+      "all": "Alle apparaten",
+      "workstation": "Werkplekken",
+      "server": "Servers"
     }
   },
   "totpAdvice": {
@@ -5848,6 +5881,11 @@
           "title": "Services bewaken",
           "text": "Voeg de services toe die moeten blijven draaien, zoals DNS, NTDS of W3SVC. De agent start ze opnieuw als ze stoppen.",
           "action": "Services eruit"
+        },
+        "harden": {
+          "title": "Servers dichttimmeren",
+          "text": "Maak in Endpoint Management een policy voor servers met de Windows Server-baseline: SMB-ondertekening, alleen NTLMv2, geen oude TLS.",
+          "action": "Nieuwe serverpolicy"
         },
         "alerts": {
           "title": "Een melding krijgen",

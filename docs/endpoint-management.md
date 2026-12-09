@@ -14,8 +14,10 @@ making and changing policies `config.manage` (administrators).
 
 ## The wizard
 
-1. **Start**: Windows or Linux, and a starting point: *Device control*,
-   *Standard workstation*, *Security baseline* or *Start from scratch*.
+1. **Start**: Windows or Linux, the type of device (*All devices*,
+   *Workstations* or *Servers*) and a starting point: *Device control*,
+   *Standard workstation*, *Security baseline*, *Windows Server baseline* or
+   *Start from scratch*.
 2. **Building blocks**: what the policy manages. A block whose module is
    switched off cannot be chosen (for example the security baseline needs the
    Security module).
@@ -25,6 +27,12 @@ making and changing policies `config.manage` (administrators).
 
 Editing a policy opens the same wizard. The platform cannot change.
 
+A policy for *Workstations* or *Servers* only reaches devices of that kind in
+its groups (the kind the agent reports: Windows Server is a server, Windows
+10 and 11 are workstations). Its configurations carry the kind too, so a
+server policy on a mixed group leaves the workstations alone. Some blocks,
+such as server hardening, are only offered for server policies.
+
 ## Building blocks
 
 | Block | Module | Platforms | Makes |
@@ -32,6 +40,7 @@ Editing a policy opens the same wizard. The platform cannot change.
 | Device control | Endpoint management | Windows, Linux | `devicecontrol` |
 | Security baseline | Security | Windows | `registry` |
 | BitLocker | Security | Windows | `bitlocker` |
+| Server hardening (servers only) | Windows Server | Windows | `registry` |
 | Desktop and taskbar | Endpoint management | Windows | `desktop`, `workstation` |
 | Power | Endpoint management | Windows | `power` |
 | Browser | Browser management | Windows, Linux | `browser` |
@@ -108,6 +117,24 @@ web address, an `.lnk` for a program (full path, `%ProgramFiles%\...` works,
 with optional arguments and icon). The agent marks its shortcuts and only
 removes its own when they leave the policy; a changed shortcut is put back.
 
+### Server hardening
+
+Protocol settings from Microsoft's security baselines for Windows Server,
+written as registry values that the agent keeps in place:
+
+- **Require SMB signing** (server and client): `RequireSecuritySignature`.
+  Very old NAS devices may no longer connect.
+- **Only NTLMv2**: `LmCompatibilityLevel` 5 and no LM hashes.
+- **No anonymous access**: `RestrictAnonymous`, `RestrictAnonymousSAM`,
+  `RestrictNullSessAccess`.
+- **Turn off SSL 3.0, TLS 1.0 and 1.1** (SCHANNEL, server and client).
+  Takes effect after a restart.
+- **Remote Desktop only with NLA**, over TLS with high encryption.
+- **Turn off Print Spooler** (start type disabled) for servers that do not
+  share printers, such as domain controllers. Takes effect after a restart.
+
+Try a hardening policy on one test server first.
+
 ## Configurations of a policy
 
 The configurations of a policy are named `<policy> · <block>` and sit in a
@@ -126,7 +153,7 @@ configurations.
 | Method | Path | |
 | --- | --- | --- |
 | GET | `/api/v1/endpoint/policies` | policies, the steps with `available` per module, access levels |
-| POST | `/api/v1/endpoint/policies` | create: `name`, `platform`, `template`, `answers` (step -> answers), `groupIds`, `enabled`, `priority` |
+| POST | `/api/v1/endpoint/policies` | create: `name`, `platform`, `deviceKind` (`""`, `workstation`, `server`), `template`, `answers` (step -> answers), `groupIds`, `enabled`, `priority` |
 | POST | `/api/v1/endpoint/preview` | the configurations a policy would make, without saving |
 | GET | `/api/v1/endpoint/policies/{id}` | a policy with the state per device |
 | PUT | `/api/v1/endpoint/policies/{id}` | change |
@@ -134,12 +161,13 @@ configurations.
 | POST | `/api/v1/endpoint/policies/{id}/apply` | apply now on the online devices |
 
 Errors about one step carry the step in `detail`, for example
-`{"error": "invalid_wallpaper", "detail": "workstation"}`.
+`{"error": "invalid_wallpaper", "detail": "workstation"}`. A block that is
+not for the policy's type of device gives `step_wrong_kind`.
 
 ## Adding a building block (developers)
 
 Register a step in `internal/epm` (key, English label, module, platforms,
-order and a `Compile` function that returns configurations of existing
+optional device kinds, order and a `Compile` function that returns configurations of existing
 types) and add the same key to `web/src/pages/endpoint/steps.tsx` with its
 icon, defaults, form and summary, plus texts under `endpoint.steps.<key>` in
 both languages.

@@ -499,7 +499,9 @@
     "not_a_server": "This device is not a Windows Server.",
     "invalid_features": "Pick between 1 and 50 roles or features.",
     "invalid_server_action": "Unknown server action.",
-    "too_many_services": "You can watch up to 50 services per server."
+    "too_many_services": "You can watch up to 50 services per server.",
+    "invalid_device_kind": "Choose all devices, workstations or servers.",
+    "step_wrong_kind": "This building block is not for this type of device"
   },
   "login": {
     "title": "Sign in",
@@ -4710,7 +4712,8 @@
       "endpoint-management": "Endpoint management",
       "security": "Security",
       "browsers": "Browser management",
-      "software": "Software"
+      "software": "Software",
+      "windows-server": "Windows Server"
     },
     "templates": {
       "deviceControl": {
@@ -4728,6 +4731,10 @@
       "blank": {
         "title": "Start from scratch",
         "text": "Choose the building blocks yourself."
+      },
+      "server": {
+        "title": "Windows Server baseline",
+        "text": "Hardening and security settings for your servers."
       }
     },
     "steps": {
@@ -4766,6 +4773,10 @@
       "bitlocker": {
         "title": "BitLocker",
         "text": "Encrypt the system drive and the other internal drives; recovery keys are stored in FleetWarden."
+      },
+      "serverHardening": {
+        "title": "Server hardening",
+        "text": "Protocol settings from Microsoft's security baselines for Windows Server: SMB signing, NTLMv2 only, no old TLS."
       }
     },
     "wizard": {
@@ -4799,7 +4810,9 @@
       "back": "Back",
       "next": "Next",
       "create": "Create policy",
-      "saveChanges": "Save changes"
+      "saveChanges": "Save changes",
+      "kindLabel": "Device type",
+      "kindHint": "A policy for servers or workstations reaches only those devices in its groups. Some building blocks are only for servers."
     },
     "dc": {
       "inputSafe": "Mice, keyboards, headsets, webcams and docking stations are never blocked: only storage is limited.",
@@ -4914,6 +4927,26 @@
       "method": "Encryption",
       "hint": "Every drive gets a recovery password. The agent sends it straight to FleetWarden; you find it under Security. Encryption runs in the background, users can keep working.",
       "never": "FleetWarden never decrypts a drive. Removing this step stops enforcing it; drives stay encrypted."
+    },
+    "sh": {
+      "smbSigning": "Require SMB signing",
+      "smbSigningHint": "Server and client sign every SMB packet, so relay attacks fail. Very old NAS devices may no longer connect.",
+      "ntlmv2Only": "Only NTLMv2",
+      "ntlmv2OnlyHint": "Refuses LM and NTLMv1 and stores no LM hashes.",
+      "restrictAnonymous": "No anonymous access",
+      "restrictAnonymousHint": "Anonymous users cannot list accounts and shares.",
+      "legacyTlsOff": "Turn off SSL 3.0, TLS 1.0 and 1.1",
+      "legacyTlsOffHint": "Only TLS 1.2 and newer. Takes effect after a restart.",
+      "rdpNla": "Remote Desktop only with NLA",
+      "rdpNlaHint": "Sign in before a session starts, over TLS with high encryption.",
+      "spoolerOff": "Turn off Print Spooler",
+      "spoolerOffHint": "For servers that do not share printers, such as domain controllers. Takes effect after a restart.",
+      "hint": "Try a hardening policy on one test server first: old clients, printers or applications may depend on what it turns off."
+    },
+    "kinds": {
+      "all": "All devices",
+      "workstation": "Workstations",
+      "server": "Servers"
     }
   },
   "totpAdvice": {
@@ -5848,6 +5881,11 @@
           "title": "Watch services",
           "text": "Add the services that must keep running, such as DNS, NTDS or W3SVC. The agent starts them again when they stop.",
           "action": "Services down"
+        },
+        "harden": {
+          "title": "Harden your servers",
+          "text": "Build a policy for servers in Endpoint Management with the Windows Server baseline: SMB signing, NTLMv2 only, no old TLS.",
+          "action": "New server policy"
         },
         "alerts": {
           "title": "Get alerted",

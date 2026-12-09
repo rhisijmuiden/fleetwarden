@@ -10,6 +10,7 @@ import type {
   StorageClass,
   Platform,
   SecurityBaselineSettings,
+  ServerHardeningSettings,
   WorkstationSettings,
   WorkstationStep,
 } from "../../api";
@@ -108,6 +109,22 @@ export function SecurityBaselineForm({ value, onChange }: { value: SecurityBasel
         ))}
       </div>
       <Alert tone="info">{t("endpoint.sb.hint")}</Alert>
+    </div>
+  );
+}
+
+export const hardeningKeys: (keyof ServerHardeningSettings)[] = ["smbSigning", "ntlmv2Only", "restrictAnonymous", "legacyTlsOff", "rdpNla", "spoolerOff"];
+
+export function ServerHardeningForm({ value, onChange }: { value: ServerHardeningSettings; onChange: (v: ServerHardeningSettings) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        {hardeningKeys.map((k) => (
+          <Switch key={k} checked={!!value[k]} onChange={(v) => onChange({ ...value, [k]: v })} label={t(`endpoint.sh.${k}`)} description={t(`endpoint.sh.${k}Hint`)} />
+        ))}
+      </div>
+      <Alert tone="warning">{t("endpoint.sh.hint")}</Alert>
     </div>
   );
 }

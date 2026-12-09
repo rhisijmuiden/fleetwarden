@@ -11,21 +11,23 @@ import (
 // EndpointPolicy is an Endpoint Management policy: the answers of the
 // wizard per step. Its configurations and profile are made from them.
 type EndpointPolicy struct {
-	ID          int64                      `json:"id"`
-	Name        string                     `json:"name"`
-	Description string                     `json:"description"`
-	Platform    string                     `json:"platform"`
-	Template    string                     `json:"template"`
-	Answers     map[string]json.RawMessage `json:"answers"`
-	Enabled     bool                       `json:"enabled"`
-	GroupIDs    []int64                    `json:"groupIds"`
-	Priority    int                        `json:"priority"`
-	CreatedBy   string                     `json:"createdBy"`
-	UpdatedBy   string                     `json:"updatedBy"`
-	CreatedAt   time.Time                  `json:"createdAt"`
-	UpdatedAt   time.Time                  `json:"updatedAt"`
-	ProfileID   *int64                     `json:"profileId"`
-	ConfigIDs   []int64                    `json:"configIds"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Platform    string `json:"platform"`
+	// DeviceKind: "" every device, "workstation" or "server".
+	DeviceKind string                     `json:"deviceKind"`
+	Template   string                     `json:"template"`
+	Answers    map[string]json.RawMessage `json:"answers"`
+	Enabled    bool                       `json:"enabled"`
+	GroupIDs   []int64                    `json:"groupIds"`
+	Priority   int                        `json:"priority"`
+	CreatedBy  string                     `json:"createdBy"`
+	UpdatedBy  string                     `json:"updatedBy"`
+	CreatedAt  time.Time                  `json:"createdAt"`
+	UpdatedAt  time.Time                  `json:"updatedAt"`
+	ProfileID  *int64                     `json:"profileId"`
+	ConfigIDs  []int64                    `json:"configIds"`
 	// Counts over the target devices in the caller's scope: Compliant have
 	// every configuration of the policy applied in its current version,
 	// Failed have at least one that failed.
@@ -44,9 +46,9 @@ type PolicyConfig struct {
 }
 
 // epPolicyDevices are the target devices of policy p within the scope ($1, $2).
-const epPolicyDevices = `FROM devices d WHERE d.group_id = ANY(p.group_ids) AND d.platform = p.platform AND ($1 OR d.group_id = ANY($2))`
+const epPolicyDevices = `FROM devices d WHERE d.group_id = ANY(p.group_ids) AND d.platform = p.platform AND (p.device_kind = '' OR d.kind = p.device_kind) AND ($1 OR d.group_id = ANY($2))`
 
-const epPolicyCols = `p.id, p.name, p.description, p.platform, p.template, p.answers, p.enabled, p.group_ids, p.priority,
+const epPolicyCols = `p.id, p.name, p.description, p.platform, p.device_kind, p.template, p.answers, p.enabled, p.group_ids, p.priority,
 	p.created_by, p.updated_by, p.created_at, p.updated_at,
 	(SELECT cp.id FROM configuration_profiles cp WHERE cp.policy_id = p.id),
 	COALESCE((SELECT array_agg(c.id ORDER BY c.id) FROM configurations c WHERE c.policy_id = p.id), '{}'),
@@ -60,7 +62,7 @@ const epPolicyCols = `p.id, p.name, p.description, p.platform, p.template, p.ans
 
 func scanEPPolicy(row pgx.Row) (EndpointPolicy, error) {
 	var p EndpointPolicy
-	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.Platform, &p.Template, &p.Answers, &p.Enabled, &p.GroupIDs, &p.Priority,
+	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.Platform, &p.DeviceKind, &p.Template, &p.Answers, &p.Enabled, &p.GroupIDs, &p.Priority,
 		&p.CreatedBy, &p.UpdatedBy, &p.CreatedAt, &p.UpdatedAt, &p.ProfileID, &p.ConfigIDs, &p.Devices, &p.Compliant, &p.Failed, &p.Repaired)
 	p.GroupIDs, p.ConfigIDs = groupIDs(p.GroupIDs), groupIDs(p.ConfigIDs)
 	if p.Answers == nil {
@@ -100,15 +102,15 @@ func (s *Store) EndpointPolicyByID(ctx context.Context, id int64, sc Scope) (End
 func (s *Store) SaveEndpointPolicy(ctx context.Context, p EndpointPolicy, configs []PolicyConfig, user string) (EndpointPolicy, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if p.ID == 0 {
-			if err := tx.QueryRow(ctx, `INSERT INTO endpoint_policies (name, description, platform, template, answers, enabled, group_ids, priority, created_by, updated_by)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) RETURNING id`, p.Name, p.Description, p.Platform, p.Template, p.Answers, p.Enabled,
-				groupIDs(p.GroupIDs), p.Priority, user).Scan(&p.ID); err != nil {
+			if err := tx.QueryRow(ctx, `INSERT INTO endpoint_policies (name, description, platform, template, answers, enabled, group_ids, priority, created_by, updated_by, device_kind)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10) RETURNING id`, p.Name, p.Description, p.Platform, p.Template, p.Answers, p.Enabled,
+				groupIDs(p.GroupIDs), p.Priority, user, p.DeviceKind).Scan(&p.ID); err != nil {
 				return mapErr(err)
 			}
 		} else {
 			tag, err := tx.Exec(ctx, `UPDATE endpoint_policies SET name = $2, description = $3, template = $4, answers = $5, enabled = $6, group_ids = $7,
-				priority = $8, updated_by = $9, updated_at = now() WHERE id = $1`, p.ID, p.Name, p.Description, p.Template, p.Answers, p.Enabled,
-				groupIDs(p.GroupIDs), p.Priority, user)
+				priority = $8, updated_by = $9, device_kind = $10, updated_at = now() WHERE id = $1`, p.ID, p.Name, p.Description, p.Template, p.Answers, p.Enabled,
+				groupIDs(p.GroupIDs), p.Priority, user, p.DeviceKind)
 			if err != nil {
 				return mapErr(err)
 			}
@@ -134,13 +136,14 @@ func (s *Store) SaveEndpointPolicy(ctx context.Context, p EndpointPolicy, config
 			return err
 		}
 		for _, c := range configs {
-			if _, err := tx.Exec(ctx, `INSERT INTO configurations (name, description, type, platform, settings, enabled, priority, created_by, updated_by, policy_id, policy_key)
-				VALUES ($1, $2, $3, $4, $5, true, $6, $7, $7, $8, $9)
+			if _, err := tx.Exec(ctx, `INSERT INTO configurations (name, description, type, platform, settings, enabled, priority, created_by, updated_by, policy_id, policy_key, device_kind)
+				VALUES ($1, $2, $3, $4, $5, true, $6, $7, $7, $8, $9, $10)
 				ON CONFLICT (policy_id, policy_key) WHERE policy_id IS NOT NULL DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description,
+					device_kind = EXCLUDED.device_kind,
 					type = EXCLUDED.type, priority = EXCLUDED.priority, updated_by = EXCLUDED.updated_by, updated_at = now(), settings = EXCLUDED.settings,
 					revision = configurations.revision + CASE WHEN configurations.settings IS DISTINCT FROM EXCLUDED.settings
 						OR configurations.type IS DISTINCT FROM EXCLUDED.type THEN 1 ELSE 0 END`,
-				c.Name, p.Description, c.Type, p.Platform, c.Settings, p.Priority, user, p.ID, c.Key); err != nil {
+				c.Name, p.Description, c.Type, p.Platform, c.Settings, p.Priority, user, p.ID, c.Key, p.DeviceKind); err != nil {
 				return mapErr(err)
 			}
 		}
@@ -194,7 +197,7 @@ func (s *Store) EndpointPolicyDevices(ctx context.Context, id int64, sc Scope) (
 		COALESCE(string_agg(NULLIF(dc.message, ''), E'\n' ORDER BY c.id) FILTER (WHERE dc.state <> 'applied'), ''),
 		max(dc.reported_at)
 		FROM endpoint_policies p
-		JOIN devices d ON d.group_id = ANY(p.group_ids) AND d.platform = p.platform
+		JOIN devices d ON d.group_id = ANY(p.group_ids) AND d.platform = p.platform AND (p.device_kind = '' OR d.kind = p.device_kind)
 		LEFT JOIN configurations c ON c.policy_id = p.id
 		LEFT JOIN device_configurations dc ON dc.device_id = d.id AND dc.configuration_id = c.id
 		WHERE p.id = $1 AND ($2 OR d.group_id = ANY($3))
