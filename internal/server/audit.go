@@ -25,5 +25,5 @@ func auditSystem(action, target string, ok bool, details map[string]any) store.A
 }
 
 func mailBrandOf(b brandingSettings, g generalSettings) mail.Brand {
-	return mail.Brand{Product: b.ProductName, Color: b.PrimaryColor, URL: g.PublicURL}
+	return mail.Brand{Product: b.ProductName, Color: b.Accent(), URL: g.PublicURL}
 }

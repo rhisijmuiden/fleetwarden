@@ -7,6 +7,30 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Modulebalk bovenaan: een tab per module die aan staat, met een menu van de
+  pagina's en een startpagina die het proces stap voor stap uitlegt met een
+  link naar elke stap. Het menu links houdt dashboard, apparaten, groepen,
+  rapporten, meldingen en administratie.
+- Nieuwe standaardhuisstijl **Pulse**: elektrisch blauw met een blauw-cyaan
+  verloop, een limegroene signaalkleur voor alles wat live is, een
+  inktblauw menu en een eigen kleur per module. Ook e-mails, PDF-rapporten en
+  de Windows-traypopup gebruiken hem.
+- Keuze van de huisstijl onder Administratie > Huisstijl: Pulse (standaard)
+  of Classic (de oorspronkelijke look), te wisselen zonder nieuwe build. Je
+  eigen naam, logo en kleuren gaan nog steeds voor. De IJmond360-stijl is
+  verwijderd; installaties die hem gebruikten gaan over op Pulse.
+- Het dashboard is nu een controlepaneel: score voor de vlootgezondheid,
+  kerncijfers met iconen, tegels onder "Wat wil je doen?" die direct naar elk
+  onderdeel van FleetWarden springen, een lijst van wat om aandacht vraagt met
+  een knop om het op te pakken, en de verdeling van besturingssystemen.
+- Windows Update overnemen: nieuwe Updates-tabbladen *Apparaten* (versie,
+  build, bron, conflicten en ontbrekende kritieke/beveiligings-/overige
+  updates per apparaat, met goedkeuringsstatus per update) en
+  *Overname-instellingen* (ook andere Microsoft-producten bijwerken via
+  Microsoft Update, Windows Update verbergen voor gebruikers, apparaten op één
+  Windows-versie houden, WSUS- en uitstelbeleid melden of overrulen). Een
+  *Noodstop* pauzeert alle update-installaties voor 1-35 dagen. Zie
+  docs/patching.nl.md.
 - Apparaatbeheer (BIOS) voor zakelijke Dell-, HP- en Lenovo-apparaten, via de
   WMI-koppeling van de fabrikant: op slot zetten (BIOS-beheerderswachtwoord),
   wijzigen, open zetten en een met de hand gezet wachtwoord overnemen.

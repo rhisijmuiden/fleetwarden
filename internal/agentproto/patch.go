@@ -68,7 +68,35 @@ type PatchConfig struct {
 	// Branding for the user pop-up (white label).
 	ProductName string `json:"productName"`
 	AccentColor string `json:"accentColor"`
+
+	// Windows Update takeover settings (Windows only, server-wide). They
+	// apply while Managed is true; PausedUntil applies to every device.
+	//
+	// MicrosoftUpdate also offers updates for other Microsoft products
+	// (Office MSI, .NET, SQL Server tools) through the Microsoft Update service.
+	MicrosoftUpdate bool `json:"microsoftUpdate,omitempty"`
+	// HideCheckForUpdates removes the user's access to Windows Update in
+	// Settings, so users cannot install or pause updates themselves.
+	HideCheckForUpdates bool `json:"hideCheckForUpdates,omitempty"`
+	// PinProduct and PinVersion keep Windows on one feature version (for
+	// example "Windows 11" and "24H2"); empty means no pin.
+	PinProduct string `json:"pinProduct,omitempty"`
+	PinVersion string `json:"pinVersion,omitempty"`
+	// OverrideConflicts points Windows back at Microsoft when a WSUS server
+	// is configured by policy, and clears policies that defer updates. The
+	// agent restores what it changed when the setting goes off.
+	OverrideConflicts bool `json:"overrideConflicts,omitempty"`
+	// PausedUntil is the emergency stop: no update installs until then.
+	PausedUntil time.Time `json:"pausedUntil,omitzero"`
 }
+
+// Conflicts the agent reports: something else also manages Windows Update.
+const (
+	ConflictWSUS     = "wsus"     // a WSUS server is set by Group Policy
+	ConflictIntune   = "intune"   // MDM (Intune) update policies apply
+	ConflictDeferral = "deferral" // Windows Update for Business deferral or pause policies
+	ConflictNoAuto   = "gpo-auto" // automatic install options set by Group Policy
+)
 
 // PatchUpdate is one missing update.
 type PatchUpdate struct {
@@ -91,8 +119,13 @@ type PatchScanResult struct {
 	ScannedAt     time.Time     `json:"scannedAt"`
 	Updates       []PatchUpdate `json:"updates"`
 	RebootPending bool          `json:"rebootPending"`
-	// Source names the update source: windows-update, wsus, apt.
+	// Source names the update source: windows-update, microsoft-update, wsus, apt.
 	Source string `json:"source"`
+	// OSBuild is the Windows build (10.0.26100.2605) and OSVersion the
+	// feature version (24H2); Conflicts lists Conflict* codes.
+	OSBuild   string   `json:"osBuild,omitempty"`
+	OSVersion string   `json:"osVersion,omitempty"`
+	Conflicts []string `json:"conflicts,omitempty"`
 	// Cluster is the Proxmox VE cluster the node belongs to; the server
 	// patches one node of a cluster at a time.
 	Cluster string `json:"cluster,omitempty"`

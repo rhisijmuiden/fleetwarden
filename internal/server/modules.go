@@ -57,6 +57,7 @@ func coreRule(prefix string) moduleRule { return rule(prefix) }
 // module framework. The first matching rule wins.
 var moduleRules = []moduleRule{
 	// Patch management serves both Windows Update and Linux updates.
+	rule("/api/v1/patches/windows", modules.WindowsUpdate),
 	rule("/api/v1/patches", modules.WindowsUpdate, modules.LinuxUpdates),
 	rule("/api/v1/devices/*/patches", modules.WindowsUpdate, modules.LinuxUpdates),
 	// The installed software is inventory: always on.
@@ -265,14 +266,8 @@ func (s *Server) modulesChanged(ctx context.Context, changed map[string]any) {
 	if err != nil {
 		return
 	}
-	policies, _ := s.loadPolicies(ctx)
-	b := s.loadBranding(ctx)
 	for _, d := range devs {
 		s.pushAgentConfig(d.ID, defaults.effective(d.InventoryMinutes, d.PatchScanMinutes))
-		pol := devicePolicy(d, policies)
-		if !s.patchModuleOn(d.Platform) {
-			pol = nil
-		}
-		s.pushPatchConfig(d.ID, pol, b.ProductName, b.PrimaryColor)
 	}
+	s.pushAllPatchConfigs(ctx)
 }
