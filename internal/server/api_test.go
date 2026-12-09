@@ -340,6 +340,46 @@ func TestTOTP(t *testing.T) {
 	}
 }
 
+func TestRequireTOTP(t *testing.T) {
+	e := newEnv(t)
+	admin, pw := e.signedInAdmin()
+	var me meResp
+	if admin.do("GET", "/api/v1/auth/me", nil, &me); me.TOTPRequired {
+		t.Fatal("2FA must be optional on a fresh installation")
+	}
+	var view authSettingsView
+	if code := admin.do("GET", "/api/v1/settings/authentication", nil, &view); code != 200 || view.RequireTOTP || view.LocalWithoutTOTP != 1 {
+		t.Fatalf("defaults: %d %+v", code, view)
+	}
+	view.RequireTOTP = true
+	if code := admin.do("PUT", "/api/v1/settings/authentication", view, &view); code != 200 || !view.RequireTOTP {
+		t.Fatalf("enable requirement: %d %+v", code, view)
+	}
+	// Without TOTP the admin can only reach the enrolment.
+	var ae apiErr
+	if code := admin.do("GET", "/api/v1/users", nil, &ae); code != 403 || ae.Error != "totp_setup_required" {
+		t.Errorf("API without TOTP: %d %v", code, ae)
+	}
+	if admin.do("GET", "/api/v1/auth/me", nil, &me); !me.TOTPRequired {
+		t.Error("me does not report the requirement")
+	}
+	var setup map[string]string
+	if code := admin.do("POST", "/api/v1/me/totp/setup", nil, &setup); code != 200 {
+		t.Fatalf("setup: %d", code)
+	}
+	code0, _ := auth.TOTPCode(setup["secret"], time.Now().Unix()/30)
+	if code := admin.do("POST", "/api/v1/me/totp/enable", map[string]string{"code": code0}, &me); code != 200 || me.TOTPRequired {
+		t.Fatalf("enable: %d %+v", code, me)
+	}
+	if code := admin.do("GET", "/api/v1/users", nil, nil); code != 200 {
+		t.Errorf("API after enrolment: %d", code)
+	}
+	// While required, TOTP cannot be switched off.
+	if code := admin.do("POST", "/api/v1/me/totp/disable", map[string]string{"password": pw}, &ae); code != 403 || ae.Error != "totp_required" {
+		t.Errorf("disable while required: %d %v", code, ae)
+	}
+}
+
 func TestBreakGlassNetwork(t *testing.T) {
 	e := newEnv(t)
 	admin, pw := e.signedInAdmin()
