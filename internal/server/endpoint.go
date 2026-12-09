@@ -16,9 +16,9 @@ import (
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
 )
 
-// moduleOn reports whether a module is switched on.
-// TODO(modules): use s.mods.On once the module framework is on test.
-func (s *Server) moduleOn(string) bool { return true }
+// moduleOn reports whether a module is switched on: steps of modules that
+// are off are not offered and cannot be saved.
+func (s *Server) moduleOn(key string) bool { return s.mods.On(key) }
 
 func (s *Server) endpointRoutes(mux *http.ServeMux) {
 	view := func(h http.HandlerFunc) http.Handler { return s.authed(auth.PermDevicesView, 0, h) }

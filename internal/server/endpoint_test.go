@@ -160,4 +160,26 @@ func TestEndpointPolicies(t *testing.T) {
 		_, err := os.Stat(udev)
 		return os.IsNotExist(err)
 	})
+
+	// Modules: with Security off its steps are not offered or accepted;
+	// with Endpoint Management off the API is gone.
+	if code := admin.do("PUT", "/api/v1/modules", map[string]any{"modules": map[string]bool{"security": false}}, nil); code != 200 && code != 204 {
+		t.Fatalf("security off: %d", code)
+	}
+	var offList epPolicyList
+	admin.do("GET", "/api/v1/endpoint/policies", nil, &offList)
+	for _, st := range offList.Steps {
+		if st.Available == (st.Module == "security") {
+			t.Errorf("step %s with security off: %+v", st.Key, st)
+		}
+	}
+	var er2 struct{ Error, Detail string }
+	sec := map[string]any{"name": "Sec", "platform": "windows", "answers": map[string]any{"securityBaseline": map[string]any{"firewallOn": true}}}
+	if code := admin.do("POST", "/api/v1/endpoint/policies", sec, &er2); code != 400 || er2.Detail != "securityBaseline" {
+		t.Errorf("security step with the module off: %d %+v", code, er2)
+	}
+	admin.do("PUT", "/api/v1/modules", map[string]any{"modules": map[string]bool{"security": true, "endpoint-management": false}}, nil)
+	if code := admin.do("GET", "/api/v1/endpoint/policies", nil, &er2); code != 404 || er2.Error != "module_disabled" {
+		t.Errorf("module off: %d %+v", code, er2)
+	}
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -435,15 +436,13 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		DeviceID: dev.ID, HeartbeatSeconds: int(agentHeartbeat / time.Second), InventoryMinutes: intervals.InventoryMinutes,
 		InventoryRequired: inventoryDue(dev.InventoryAt, s.now(), intervals.InventoryMinutes), SelfService: true,
 	})
-	// The welcome carries the interval, so the scheduler need not resend it.
-	if raw, err := json.Marshal(agentproto.AgentConfig{InventoryMinutes: intervals.InventoryMinutes}); err == nil {
-		c.sent = map[string]string{agentConfigKey: string(raw)}
-	}
 	if err := writeEnvelope(ctx, ws, welcome); err != nil {
 		return
 	}
 	s.hub.add(c)
 	defer s.hub.remove(c)
+	// The interval and the modules that are on.
+	s.pushAgentConfig(dev.ID, intervals)
 	s.sendEndpoints(dev.ID, s.agentEndpoints(ctx))
 	go s.sendDistribution(ctx, dev.ID)
 	agentVersion := cleanText(a.AgentVersion, 50)
@@ -457,10 +456,18 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 
 	go s.agentWriter(ctx, c)
 	go s.patchOnConnect(ctx, dev)
-	go s.softwareOnConnect(ctx, dev.ID)
-	go s.configOnConnect(ctx, dev.ID)
-	go s.securityOnConnect(ctx, dev.ID)
-	go s.powerOnConnect(ctx, dev.ID)
+	if s.mods.On(modules.Software) {
+		go s.softwareOnConnect(ctx, dev.ID)
+	}
+	if s.mods.On(modules.Configurations) {
+		go s.configOnConnect(ctx, dev.ID)
+	}
+	if s.mods.On(modules.Security) {
+		go s.securityOnConnect(ctx, dev.ID)
+	}
+	if s.mods.On(modules.Power) {
+		go s.powerOnConnect(ctx, dev.ID)
+	}
 	for {
 		e, err := readEnvelope(ctx, ws)
 		if err != nil {
