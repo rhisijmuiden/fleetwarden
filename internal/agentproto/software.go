@@ -40,11 +40,15 @@ const (
 	KindBurn     = "burn"
 	KindApt      = "apt"
 	KindDeb      = "deb"
+	// KindZIP is an archive: the agent unpacks it and runs Command in it.
+	KindZIP = "zip"
+	// KindScript is a PowerShell script (Installer.Script) without a file.
+	KindScript = "script"
 )
 
 // InstallerKinds lists the kinds per platform.
 var InstallerKinds = map[string][]string{
-	"windows": {KindMSI, KindEXE, KindInno, KindNullsoft, KindBurn},
+	"windows": {KindMSI, KindEXE, KindInno, KindNullsoft, KindBurn, KindZIP, KindScript},
 	"linux":   {KindApt, KindDeb},
 }
 
@@ -90,6 +94,63 @@ type Installer struct {
 	// for a needed restart) that mean the install worked.
 	SuccessCodes []int `json:"successCodes,omitempty"`
 	RebootCodes  []int `json:"rebootCodes,omitempty"`
+	// Command is the command line run inside the unpacked folder of a zip
+	// (setup.exe /S, or a .ps1/.cmd file with its arguments).
+	Command string `json:"command,omitempty"`
+	// Script is the PowerShell script of KindScript.
+	Script string `json:"script,omitempty"`
+}
+
+// Detection rule types. All rules of a Detect must match for the program
+// to count as installed.
+const (
+	RuleProgram  = "program"  // Apps & features: Name (start of the display name) and optional Version
+	RuleFile     = "file"     // Path exists; with Version: its file version compared with Op
+	RuleRegistry = "registry" // Key (HKLM\...) exists; with Value: that value exists, or equals/compares Data
+	RuleMSI      = "msi"      // ProductCode installed; with Version: its version compared with Op
+	RuleScript   = "script"   // PowerShell Script exits 0 (installed)
+)
+
+// Comparison operators of detection rules (with a Version or Data).
+const (
+	OpEqual   = "eq"
+	OpAtLeast = "ge"
+	OpExists  = "" // only check that it is there
+)
+
+// DetectRule is one condition of a Detect.
+type DetectRule struct {
+	Type        string `json:"type"`
+	Name        string `json:"name,omitempty"`
+	Path        string `json:"path,omitempty"`
+	Key         string `json:"key,omitempty"`
+	Value       string `json:"value,omitempty"`
+	Data        string `json:"data,omitempty"`
+	ProductCode string `json:"productCode,omitempty"`
+	Version     string `json:"version,omitempty"`
+	Op          string `json:"op,omitempty"`
+	Script      string `json:"script,omitempty"`
+}
+
+// Requirements must hold on the device; otherwise the job is skipped as
+// not applicable.
+type Requirements struct {
+	// Arch lists the allowed architectures (amd64, arm64, 386); empty: any.
+	Arch []string `json:"arch,omitempty"`
+	// MinOSBuild is the lowest Windows build number (19045, 22631, ...).
+	MinOSBuild int `json:"minOsBuild,omitempty"`
+	// MinFreeMB is the free space needed on the system drive.
+	MinFreeMB int `json:"minFreeMb,omitempty"`
+}
+
+// SoftwarePart is a package the job installs first (a dependency).
+type SoftwarePart struct {
+	Name           string    `json:"name"`
+	Installer      Installer `json:"installer"`
+	Detect         *Detect   `json:"detect,omitempty"`
+	PreScript      string    `json:"preScript,omitempty"`
+	PostScript     string    `json:"postScript,omitempty"`
+	TimeoutMinutes int       `json:"timeoutMinutes,omitempty"`
 }
 
 // Detect identifies an installed program, to skip an install that is not
@@ -107,6 +168,8 @@ type Detect struct {
 	Exact bool `json:"exact,omitempty"`
 	// MachineOnly ignores installs for a single user.
 	MachineOnly bool `json:"machineOnly,omitempty"`
+	// Rules replace Name/ProductCode when set: all must match.
+	Rules []DetectRule `json:"rules,omitempty"`
 }
 
 // Uninstall names a program from the inventory.
@@ -117,6 +180,11 @@ type Uninstall struct {
 	Args string `json:"args,omitempty"`
 	// Purge also removes configuration files (apt purge).
 	Purge bool `json:"purge,omitempty"`
+	// Prefix matches display names that start with Name (for replaced
+	// packages, whose names carry a version).
+	Prefix bool `json:"prefix,omitempty"`
+	// ProductCode removes this MSI product.
+	ProductCode string `json:"productCode,omitempty"`
 }
 
 // SoftwareJob asks the agent to install or uninstall.
@@ -132,6 +200,16 @@ type SoftwareJob struct {
 	// Browsers and Prompt are set for ActionBrowsers.
 	Browsers []BrowserUpdate `json:"browsers,omitempty"`
 	Prompt   *UserPrompt     `json:"prompt,omitempty"`
+	// PreScript and PostScript are PowerShell scripts run before and after
+	// the installer; a non-zero exit fails the job.
+	PreScript  string `json:"preScript,omitempty"`
+	PostScript string `json:"postScript,omitempty"`
+	// Requirements, when not met, skip the job.
+	Requirements *Requirements `json:"requirements,omitempty"`
+	// Dependencies are installed first, in order, when missing.
+	Dependencies []SoftwarePart `json:"dependencies,omitempty"`
+	// Replaces are removed before the install when present.
+	Replaces []Uninstall `json:"replaces,omitempty"`
 }
 
 // BrowserUpdate is one browser to bring to Version.

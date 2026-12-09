@@ -43,6 +43,7 @@ import { Drivers } from "./pages/drivers/Drivers";
 import { Vulnerabilities } from "./pages/vulnerabilities/Vulnerabilities";
 import { VulnDetail } from "./pages/vulnerabilities/VulnDetail";
 import { Software } from "./pages/software/Software";
+import { PackageBuilder } from "./pages/software/Builder";
 import { DeploymentDetail, Deployments } from "./pages/software/Deployments";
 import { Remote } from "./pages/remote/Remote";
 import { RemoteViewer } from "./pages/remote/Viewer";
@@ -115,6 +116,7 @@ const adminPages: {
     element: <VulnDetail />, module: "security"
   },
   { path: "/software", perm: "devices.view", element: <Software />, module: "software" },
+  { path: "/software/packages/:id", perm: "software.manage", element: <PackageBuilder />, module: "software" },
   { path: "/deployments", perm: "devices.view", element: <Deployments />, module: "software" },
   {
     path: "/deployments/:id",

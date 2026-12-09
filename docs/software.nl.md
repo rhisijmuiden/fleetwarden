@@ -45,6 +45,55 @@ voor dat bestand kunnen ze downloaden. Ze zitten in de back-up (volledig en
 incrementeel), dus een herstel zet ze terug; de winget-catalogus niet, die
 wordt opnieuw gedownload.
 
+## Sjablonen
+
+Software > Bibliotheek > **Pakket toevoegen** opent de pakketbouwer. De eerste
+stap toont de sjablonengalerij: geteste recepten voor veelgebruikte
+programma's (Chrome, Firefox ESR, 7-Zip, Adobe Reader, Zoom, Teams, FortiClient
+VPN, Notepad++, VLC, Visual C++ runtime, .NET Desktop 8, Temurin JRE, Git,
+PuTTY, WinSCP, VS Code, KeePassXC, Greenshot, LibreOffice, PowerToys). Een
+sjabloon bevat de bron van het installatieprogramma, stille opties,
+detectieregels, verwijdergegevens en instelbare opties (bijvoorbeeld de taal
+van Firefox of het SSO-domein van Zoom). Ingebouwde sjablonen komen mee met
+FleetWarden-updates.
+
+- **Gebruiken** vult de bouwer vanuit het sjabloon met de gekozen opties.
+- **Opslaan als sjabloon** in de bouwer bewaart een eigen sjabloon. Een kopie
+  van een ingebouwd sjabloon laat het origineel staan en krijgt `-own` achter
+  de sleutel.
+- **Exporteren** downloadt je eigen sjablonen als JSON
+  (`fleetwarden-software-templates`, versie 1); **Importeren** leest zo'n
+  bestand in. Maximaal 500 eigen sjablonen.
+
+## De pakketbouwer
+
+De bouwer is een stapsgewijze pagina op `/software/packages/new` (of
+`/software/packages/<id>` om te bewerken):
+
+1. **Bron**: winget, een upload (MSI, EXE, ZIP), een download-URL (HTTPS,
+   alleen openbare adressen) of een PowerShell-script.
+2. **Bestanden**: bij een ZIP de opdracht die in de uitgepakte map draait
+   (`setup.cmd`, `install.ps1`, `setup.msi /qn`, ...). Paden buiten de map
+   worden geweigerd.
+3. **Installeren**: stille argumenten, scripts voor en na (PowerShell),
+   succescodes en codes die "herstart nodig" betekenen.
+4. **Detectie**: regels die *allemaal* moeten kloppen: geïnstalleerd programma
+   (naam en eventueel minimale versie), bestand (eventueel bestandsversie),
+   registerwaarde, MSI-productcode of een script dat met 0 eindigt. De agent
+   controleert de regels vóór het installeren (al geïnstalleerd = overgeslagen)
+   en erna (klopt de controle niet, dan mislukt de taak).
+5. **Vereisten**: architectuur (x64, x86, arm64), minimale Windows-build en
+   vrije schijfruimte. Apparaten die er niet aan voldoen melden "niet van
+   toepassing".
+6. **Afhankelijkheden en vervangt**: afhankelijkheden installeren eerst, op
+   volgorde, en worden overgeslagen als hun eigen detectie al klopt. Kringen
+   worden geweigerd. Een pakket kan oudere pakketten vervangen, eventueel door
+   ze eerst te verwijderen. **Apparaten met een oudere versie bijwerken** in de bibliotheek rolt het
+   nieuwe pakket uit naar alle apparaten die nog een vervangen pakket hebben.
+   Een pakket waarvan een ander pakket afhangt of dat vervangen wordt, kan niet
+   worden verwijderd.
+7. **Selfservice**: bied het pakket aan in de catalogus van de tray-app.
+
 ## Uitrollen
 
 Kies **Uitrollen** naast een pakket en kies groepen, apparaten of allebei:

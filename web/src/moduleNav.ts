@@ -64,9 +64,10 @@ export const areas: Area[] = [
       { to: "/deployments", label: "nav.deployments" },
       { to: "/software?tab=installed", label: "software.tabs.installed" },
       { to: "/software?tab=browsers", label: "software.tabs.browsers" },
+      { to: "/software/packages/new", label: "software.builder.navNew", perm: "software.manage" },
     ],
     steps: [
-      { id: "add", to: "/software", label: "", perm: "software.manage" },
+      { id: "add", to: "/software/packages/new", label: "", perm: "software.manage" },
       { id: "deploy", to: "/software", label: "", perm: "software.deploy" },
       { id: "follow", to: "/deployments", label: "" },
       { id: "catalog", to: "/selfservice?tab=catalog", label: "", module: "selfservice" },
