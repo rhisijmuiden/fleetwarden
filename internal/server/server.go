@@ -94,6 +94,7 @@ type Server struct {
 	gateways   gatewayManager
 	dist       distState
 	drivers    driverRepo
+	wuc        wuCacheState
 	vendors    vendorSync
 	vulns      vulnSync
 	osd        osdState

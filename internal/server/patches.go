@@ -363,6 +363,22 @@ func (s *Server) startPatchRun(ctx context.Context, deviceID string, pol *store.
 	if pol != nil {
 		p, policyID = *pol, &pol.ID
 	}
+	// Windows updates from the server cache.
+	var cached []agentproto.CachedFile
+	cacheOnly := false
+	if set := s.loadWUSettings(ctx); set.cacheOn() && len(updateIDs) > 0 && s.mods.On(modules.WindowsUpdate) {
+		if dev, err := s.st.DeviceByID(ctx, deviceID); err == nil && dev.Platform == "windows" {
+			wanted := len(updateIDs)
+			ids, files, err := s.wuJobFiles(ctx, set, updateIDs)
+			if err != nil {
+				return store.PatchRun{}, err
+			}
+			if len(ids) == 0 && wanted > 0 && len(drivers) == 0 {
+				return store.PatchRun{}, errWaitingForCache
+			}
+			updateIDs, cached, cacheOnly = ids, files, set.CacheOnly
+		}
+	}
 	all := slices.Clone(updateIDs)
 	for _, d := range drivers {
 		all = append(all, d.ID)
@@ -374,6 +390,7 @@ func (s *Server) startPatchRun(ctx context.Context, deviceID string, pol *store.
 	job := agentproto.PatchInstall{
 		RunID: run.ID, Updates: updateIDs, Reboot: p.Reboot, Notify: p.NotifyUsers, MaxPostpones: p.MaxPostpones,
 		PostponeMinutes: p.PostponeMinutes, CountdownSeconds: p.CountdownSeconds, Drivers: drivers,
+		Cache: cached, CacheOnly: cacheOnly,
 	}
 	if job.Updates == nil {
 		job.Updates = []string{}
@@ -382,7 +399,7 @@ func (s *Server) startPatchRun(ctx context.Context, deviceID string, pol *store.
 		_ = s.st.FailPatchRun(ctx, run.ID, "the device went offline")
 		return run, errDeviceOffline
 	}
-	s.log.Info("patch job started", "device", deviceID, "run", run.ID, "updates", len(updateIDs), "drivers", len(drivers), "trigger", trigger)
+	s.log.Info("patch job started", "device", deviceID, "run", run.ID, "updates", len(updateIDs), "drivers", len(drivers), "cached", len(cached), "trigger", trigger)
 	return run, nil
 }
 
@@ -429,6 +446,12 @@ func (s *Server) handlePatchScanMsg(ctx context.Context, c *agentConn, e *agentp
 		Cluster: cleanText(res.Cluster, 100), RebootPending: res.RebootPending, Patches: rows, OSBuild: cleanText(res.OSBuild, 40),
 		OSVersion: cleanText(res.OSVersion, 20), Conflicts: validConflicts(res.Conflicts)}); err != nil {
 		return err
+	}
+	// Only Windows agents list update files (while the cache is on).
+	if s.mods.On(modules.WindowsUpdate) {
+		if err := s.saveWUFiles(ctx, ups); err != nil {
+			s.log.Warn("update cache: files", "err", err)
+		}
 	}
 	if !res.DriversScanned {
 		return nil
@@ -843,6 +866,9 @@ func (s *Server) handlePatchInstallNow(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r)
 	run, err := s.startPatchRun(r.Context(), d.ID, pol, ids, nil, "manual", u.Username)
 	switch {
+	case errors.Is(err, errWaitingForCache):
+		apiError(w, http.StatusConflict, errWaitingForCache.Error())
+		return
 	case errors.Is(err, store.ErrConflict):
 		apiError(w, http.StatusConflict, "run_open")
 		return
