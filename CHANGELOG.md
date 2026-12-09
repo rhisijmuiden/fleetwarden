@@ -28,6 +28,13 @@ published as `X.Y.Z-test.N` before a release.
   icons, "What do you want to do?" tiles that jump into each part of
   FleetWarden, a list of what needs your attention with a button to act on it,
   and the operating system mix.
+- Windows Update takeover: new Updates tabs *Devices* (version, build,
+  source, conflicts and missing critical/security/other updates per device,
+  with per-update approval status) and *Takeover settings* (also update other
+  Microsoft products via Microsoft Update, hide Windows Update from users,
+  keep devices on one Windows version, report or override WSUS and deferral
+  policies). An *Emergency stop* pauses every update install for 1-35 days.
+  See docs/patching.md.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,

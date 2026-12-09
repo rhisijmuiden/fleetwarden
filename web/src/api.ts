@@ -556,6 +556,48 @@ export type PatchStats = {
   runsFailed: number;
 };
 
+export type WUConflict = "wsus" | "intune" | "deferral" | "gpo-auto";
+
+export type PatchDeviceRow = {
+  id: string;
+  hostname: string;
+  platform: Platform;
+  online: boolean;
+  groupId: number;
+  groupName: string;
+  policyId: number | null;
+  policyName: string;
+  scanAt: string | null;
+  scanError: string;
+  source: string;
+  osBuild: string;
+  osVersion: string;
+  conflicts: WUConflict[];
+  rebootPending: boolean;
+  critical: number;
+  security: number;
+  other: number;
+  runState: PatchState | "";
+  lastRunState: PatchState | "";
+  lastRunAt: string | null;
+};
+
+export type WUSettings = {
+  microsoftUpdate: boolean;
+  hideCheckForUpdates: boolean;
+  pinProduct: "" | "Windows 11" | "Windows 10";
+  pinVersion: string;
+  conflicts: "report" | "override";
+};
+
+export type PatchPause = {
+  until: string | null;
+  at: string | null;
+  by: string;
+  reason: string;
+  active: boolean;
+};
+
 export type PatchSummary = {
   stats: PatchStats;
   runs: PatchRun[];

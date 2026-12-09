@@ -475,7 +475,10 @@
     "not_a_server": "Dit apparaat is geen Windows Server.",
     "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
     "invalid_server_action": "Onbekende serveractie.",
-    "too_many_services": "Je kunt maximaal 50 services per server bewaken."
+    "too_many_services": "Je kunt maximaal 50 services per server bewaken.",
+    "updates_paused": "Updates staan op een noodstop. Hervat de updates eerst.",
+    "invalid_pin_version": "Vul een functieversie in, zoals 24H2.",
+    "invalid_days": "Kies tussen 1 en 35 dagen."
   },
   "login": {
     "title": "Inloggen",
@@ -1407,8 +1410,10 @@
     "subtitle": "Ontbrekende updates, goedkeuringen en onderhoudsvensters voor Windows, Debian en Proxmox.",
     "tabs": {
       "overview": "Overzicht",
+      "devices": "Apparaten",
       "updates": "Updates",
-      "policies": "Beleid"
+      "policies": "Beleid",
+      "settings": "Overname-instellingen"
     },
     "noPolicyTitle": "Nog geen patchbeleid",
     "noPolicyText": "Apparaten worden pas gepatcht als hun groep een patchbeleid heeft.",
@@ -1562,7 +1567,8 @@
     "sources": {
       "windows-update": "Windows Update",
       "wsus": "WSUS",
-      "apt": "apt"
+      "apt": "apt",
+      "microsoft-update": "Microsoft Update"
     },
     "cluster": "Proxmox-cluster {{name}}",
     "currentJob": "Huidige taak",
@@ -3149,7 +3155,8 @@
       "no_fix": "Nog geen oplossing beschikbaar",
       "no_permission": "Je mag geen software uitrollen",
       "catalog_not_loaded": "De winget-catalogus is nog niet geladen",
-      "failed": "Kon niet worden gestart"
+      "failed": "Kon niet worden gestart",
+      "paused": "Updates staan op een noodstop"
     },
     "kev": "Misbruikt",
     "kevHint": "In de catalogus Known Exploited Vulnerabilities van CISA",
@@ -5681,6 +5688,120 @@
         "recovered": "Draait weer",
         "missing": "Niet geïnstalleerd"
       }
+    }
+  },
+  "wu": {
+    "pause": {
+      "button": "Noodstop",
+      "title": "Alle update-installaties stoppen",
+      "text": "Gebruik dit als een update problemen geeft. Er gaat niets verloren: goedkeuringen, beleid en scans blijven zoals ze zijn.",
+      "effects": {
+        "jobs": "Er starten geen nieuwe updatetaken, niet in het onderhoudsvenster en niet met de hand. Taken die wachten installeren niet.",
+        "windows": "De eigen updates van Windows worden ook gepauzeerd, ook op apparaten die FleetWarden niet overneemt.",
+        "scans": "Scans gaan door, zodat je blijft zien wat er ontbreekt."
+      },
+      "days": "Pauzeren voor",
+      "dayOption_one": "{{count}} dag",
+      "dayOption_other": "{{count}} dagen",
+      "reason": "Reden",
+      "reasonHint": "Zichtbaar voor andere beheerders, bijvoorbeeld het KB-nummer dat problemen geeft.",
+      "confirm_one": "Stoppen voor {{count}} dag",
+      "confirm_other": "Stoppen voor {{count}} dagen",
+      "activeTitle": "Noodstop: er worden geen updates geïnstalleerd tot {{date}}",
+      "activeText": "Gestart door {{by}} op {{at}}.",
+      "resume": "Updates hervatten"
+    },
+    "devices": {
+      "search": "Apparaten zoeken",
+      "allPlatforms": "Alle platforms",
+      "filter": {
+        "all": "Alle",
+        "missing": "Ontbrekende updates",
+        "upToDate": "Bijgewerkt",
+        "conflict": "Conflicten"
+      },
+      "empty": "Geen apparaten gevonden.",
+      "device": "Apparaat",
+      "build": "Versie en build",
+      "source": "Bron",
+      "missing": "Ontbreekt",
+      "status": "Status",
+      "lastScan": "Laatste scan",
+      "noPolicy": "geen patchbeleid",
+      "critical": "Kritiek",
+      "securityCount": "Beveiliging en cumulatief",
+      "other": "Overig",
+      "state": {
+        "running": "Taak bezig",
+        "scanError": "Scan mislukt",
+        "notScanned": "Nog niet gescand",
+        "reboot": "Herstart nodig",
+        "missing": "Updates ontbreken",
+        "upToDate": "Bijgewerkt"
+      },
+      "policyLine": "Patchbeleid: {{name}}",
+      "noPolicyLine": "Geen patchbeleid: updates worden getoond maar niet automatisch geïnstalleerd.",
+      "scanNow": "Nu scannen",
+      "none": "Er ontbreekt niets.",
+      "notScannedYet": "Dit apparaat is nog niet gescand.",
+      "kb": {
+        "approved": "Goedgekeurd",
+        "scheduled": "Goedgekeurd vanaf {{date}}",
+        "waiting": "Wacht op goedkeuring",
+        "declined": "Afgewezen"
+      }
+    },
+    "source": {
+      "windows-update": "Windows Update",
+      "microsoft-update": "Microsoft Update",
+      "wsus": "WSUS",
+      "apt": "apt",
+      "fake": "Test"
+    },
+    "conflict": {
+      "wsus": {
+        "label": "WSUS",
+        "text": "Er is een WSUS-server ingesteld via Groepsbeleid. Windows vraagt updates aan WSUS, niet aan Microsoft."
+      },
+      "intune": {
+        "label": "Intune",
+        "text": "Intune (MDM) stelt Windows Update-beleid in op dit apparaat."
+      },
+      "deferral": {
+        "label": "Uitstel",
+        "text": "Windows Update for Business-beleid stelt updates uit of pauzeert ze."
+      },
+      "gpo-auto": {
+        "label": "Groepsbeleid",
+        "text": "Groepsbeleid stelt automatische installatie in, waardoor updates buiten FleetWarden om kunnen worden geïnstalleerd."
+      }
+    },
+    "settings": {
+      "scope": "Deze instellingen gelden voor Windows-apparaten in een groep met een patchbeleid. Of de eigen automatische installaties van Windows uit gaan, stel je per beleid in.",
+      "policiesLink": "Naar het beleid",
+      "takeoverTitle": "Overname",
+      "takeoverText": "Hoe ver FleetWarden Windows Update uit handen van Windows en de gebruiker neemt.",
+      "microsoftUpdate": "Ook andere Microsoft-producten bijwerken",
+      "microsoftUpdateHint": "Registreert Microsoft Update, zodat ook updates voor Office (MSI), .NET, Visual C++ en SQL Server-tools verschijnen en worden geïnstalleerd.",
+      "hide": "Windows Update verbergen voor gebruikers",
+      "hideHint": "Gebruikers kunnen in Instellingen niet meer zoeken naar updates, installeren of pauzeren. FleetWarden beslist.",
+      "pinTitle": "Windows-versie",
+      "pinText": "Houd apparaten op één functieversie. Nieuwere versies worden pas aangeboden als je hier de versie wijzigt; functie-updates hebben daarnaast goedkeuring in het beleid nodig.",
+      "pin": "Apparaten op één versie houden",
+      "pinHint": "Zet het beleid voor de doelversie op de apparaten.",
+      "product": "Product",
+      "version": "Versie",
+      "versionHint": "Bijvoorbeeld 24H2. Apparaten op een oudere versie kunnen bijwerken tot deze.",
+      "conflictsTitle": "Conflicten",
+      "conflictsText": "Wat FleetWarden doet als WSUS, Intune of uitstelbeleid ook Windows Update beheren.",
+      "conflicts": {
+        "report": "Melden",
+        "reportHint": "Toon het conflict op het tabblad Apparaten en laat de instellingen met rust.",
+        "override": "Overrulen",
+        "overrideHint": "Wijs Windows weer naar Microsoft en verwijder uitstelbeleid. Wordt teruggezet als je terugschakelt."
+      },
+      "intuneNote": "Intune-beleid kan niet vanaf het apparaat worden overruled; dat wordt altijd alleen gemeld.",
+      "saved": "Opgeslagen. Apparaten krijgen de instellingen binnen een minuut."
     }
   }
 }
