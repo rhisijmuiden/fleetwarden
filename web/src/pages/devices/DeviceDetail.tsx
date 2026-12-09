@@ -51,6 +51,7 @@ import { DeviceManageTab } from "../manage/Manage";
 import { DeviceSecurityTab } from "../security/DeviceSecurity";
 import { DeviceVulnsTab } from "../vulnerabilities/DeviceVulns";
 import { TicketBanner } from "../selfservice/Tickets";
+import { patchModules, useModules, type ModuleKey } from "../../modules";
 import { ChatButton, ChatPanel } from "./Chat";
 import {
   KindIcon,
@@ -70,6 +71,15 @@ type Tab =
   | "configurations"
   | "security"
   | "notes";
+// The module behind a tab; tabs without one are always there.
+const tabModules: Partial<Record<Tab, ModuleKey | ModuleKey[]>> = {
+  manage: "manage",
+  updates: patchModules,
+  vulnerabilities: "security",
+  drivers: "drivers",
+  configurations: "configurations",
+  security: "security",
+};
 const deviceTabs: Tab[] = [
   "overview",
   "manage",
@@ -86,6 +96,7 @@ export function DeviceDetail() {
   const { id = "" } = useParams();
   const { t, i18n } = useTranslation();
   const { can } = useAuth();
+  const { on } = useModules();
   const navigate = useNavigate();
   const errorText = useErrorText();
   const [device, setDevice] = useState<Device | null>(null);
@@ -161,19 +172,19 @@ export function DeviceDetail() {
         </div>
         {(manage || can("remote.control") || can("power.control") || can("selfservice.handle")) && (
           <div className="flex flex-wrap gap-2">
-            {can("remote.control") && device.platform !== "linux" && (
+            {can("remote.control") && on("remote") && device.platform !== "linux" && (
               <RemoteButton device={device} />
             )}
-            {can("remote.control") && (
+            {can("remote.control") && on("remote") && (
               <TerminalButton
                 device={device}
                 variant={device.platform === "linux" ? "primary" : "secondary"}
               />
             )}
-            {device.platform === "windows" && (
+            {device.platform === "windows" && on("remote") && (
               <ChatButton onOpen={() => setChat((c) => c ?? {})} />
             )}
-            {can("power.control") && (
+            {can("power.control") && on("power") && (
               <PowerButtons
                 device={device}
                 onDone={(m) => {
@@ -232,7 +243,7 @@ export function DeviceDetail() {
         role="tablist"
       >
         {deviceTabs
-          .filter((k) => k !== "manage" || can("remote.manage"))
+          .filter((k) => (k !== "manage" || can("remote.manage")) && on(tabModules[k]))
           .map((k) => (
             <button
               key={k}
@@ -348,7 +359,7 @@ export function DeviceDetail() {
               ]}
             />
           </Card>
-          <DeviceAssetCard device={device} />
+          {on("assets") && <DeviceAssetCard device={device} />}
           <Card title={t("devices.storage")}>
             <div className="space-y-4">
               {(hw?.volumes ?? []).map((v) => {
@@ -421,7 +432,7 @@ export function DeviceDetail() {
           </Card>
         </div>
       )}
-      {tab === "manage" && <DeviceManageTab device={device} />}
+      {tab === "manage" && on("manage") && <DeviceManageTab device={device} />}
       {tab === "software" && <SoftwareTab device={device} />}
       {tab === "updates" && <DevicePatchesTab device={device} />}
       {tab === "vulnerabilities" && <DeviceVulnsTab device={device} />}
@@ -490,7 +501,9 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 function SoftwareTab({ device }: { device: Device }) {
   const { t, i18n } = useTranslation();
   const { can } = useAuth();
-  const deploy = can("software.deploy");
+  const { on } = useModules();
+  const swOn = on("software");
+  const deploy = can("software.deploy") && swOn;
   const id = device.id;
   const [list, setList] = useState<SoftwareRow[] | null>(null);
   const [jobs, setJobs] = useState<SoftwareJob[]>([]);
@@ -504,6 +517,7 @@ function SoftwareTab({ device }: { device: Device }) {
       .catch(() => setList([]));
   }, [id]);
   useEffect(() => {
+    if (!swOn) return;
     const load = () =>
       get<SoftwareJob[]>(`/devices/${id}/software-jobs`)
         .then(setJobs)
@@ -511,7 +525,7 @@ function SoftwareTab({ device }: { device: Device }) {
     load();
     const tm = setInterval(load, 10000);
     return () => clearInterval(tm);
-  }, [id]);
+  }, [id, swOn]);
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
     return (list ?? []).filter(

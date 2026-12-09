@@ -45,41 +45,44 @@ import { ConfigProfiles, ProfileEditor } from "./pages/configurations/Profiles";
 import { PowerPage } from "./pages/power/Power";
 import { SelfService } from "./pages/selfservice/SelfService";
 import { navigation } from "./nav";
+import { Modules } from "./pages/admin/Modules";
+import { patchModules, useModules, type ModuleKey } from "./modules";
 import { useTheme } from "./useTheme";
 import type { Permission } from "./api";
 
 // xterm.js is only loaded for the terminal tab.
 const TerminalViewer = lazy(() => import("./pages/remote/Terminal").then((m) => ({ default: m.TerminalViewer })));
 
-const adminPages: { path: string; perm: Permission; element: React.ReactNode }[] = [
+const adminPages: { path: string; perm: Permission; element: React.ReactNode; module?: ModuleKey | ModuleKey[] }[] = [
+  { path: "/admin/modules", perm: "settings.manage", element: <Modules /> },
   { path: "/admin/integrations", perm: "settings.manage", element: <Integrations /> },
-  { path: "/admin/mcp", perm: "settings.manage", element: <Mcp /> },
+  { path: "/admin/mcp", perm: "settings.manage", element: <Mcp />, module: "mcp" },
   { path: "/admin/integrations/new", perm: "settings.manage", element: <IntegrationEditor /> },
   { path: "/admin/integrations/:id", perm: "settings.manage", element: <IntegrationEditor /> },
   { path: "/devices", perm: "devices.view", element: <Devices /> },
   { path: "/devices/:id", perm: "devices.view", element: <DeviceDetail /> },
   { path: "/groups", perm: "devices.view", element: <Groups /> },
-  { path: "/asset-management", perm: "devices.view", element: <Assets /> },
-  { path: "/patches", perm: "devices.view", element: <Patches /> },
-  { path: "/drivers", perm: "devices.view", element: <Drivers /> },
-  { path: "/vulnerabilities", perm: "devices.view", element: <Vulnerabilities /> },
-  { path: "/vulnerabilities/:cve", perm: "devices.view", element: <VulnDetail /> },
-  { path: "/software", perm: "devices.view", element: <Software /> },
-  { path: "/deployments", perm: "devices.view", element: <Deployments /> },
-  { path: "/deployments/:id", perm: "devices.view", element: <DeploymentDetail /> },
-  { path: "/configurations", perm: "devices.view", element: <Configurations /> },
-  { path: "/configurations/new", perm: "config.manage", element: <ConfigEditor /> },
-  { path: "/configurations/profiles", perm: "devices.view", element: <ConfigProfiles /> },
-  { path: "/configurations/profiles/new", perm: "config.manage", element: <ProfileEditor key="new" /> },
-  { path: "/configurations/profiles/:id", perm: "devices.view", element: <ProfileEditor /> },
-  { path: "/configurations/:id", perm: "devices.view", element: <ConfigDetail /> },
-  { path: "/configurations/:id/edit", perm: "config.manage", element: <ConfigEditor key="edit" /> },
-  { path: "/power", perm: "devices.view", element: <PowerPage /> },
-  { path: "/remote", perm: "remote.control", element: <Remote /> },
-  { path: "/selfservice", perm: "devices.view", element: <SelfService /> },
+  { path: "/asset-management", perm: "devices.view", element: <Assets />, module: "assets" },
+  { path: "/patches", perm: "devices.view", element: <Patches />, module: patchModules },
+  { path: "/drivers", perm: "devices.view", element: <Drivers />, module: "drivers" },
+  { path: "/vulnerabilities", perm: "devices.view", element: <Vulnerabilities />, module: "security" },
+  { path: "/vulnerabilities/:cve", perm: "devices.view", element: <VulnDetail />, module: "security" },
+  { path: "/software", perm: "devices.view", element: <Software />, module: "software" },
+  { path: "/deployments", perm: "devices.view", element: <Deployments />, module: "software" },
+  { path: "/deployments/:id", perm: "devices.view", element: <DeploymentDetail />, module: "software" },
+  { path: "/configurations", perm: "devices.view", element: <Configurations />, module: "configurations" },
+  { path: "/configurations/new", perm: "config.manage", element: <ConfigEditor />, module: "configurations" },
+  { path: "/configurations/profiles", perm: "devices.view", element: <ConfigProfiles />, module: "configurations" },
+  { path: "/configurations/profiles/new", perm: "config.manage", element: <ProfileEditor key="new" />, module: "configurations" },
+  { path: "/configurations/profiles/:id", perm: "devices.view", element: <ProfileEditor />, module: "configurations" },
+  { path: "/configurations/:id", perm: "devices.view", element: <ConfigDetail />, module: "configurations" },
+  { path: "/configurations/:id/edit", perm: "config.manage", element: <ConfigEditor key="edit" />, module: "configurations" },
+  { path: "/power", perm: "devices.view", element: <PowerPage />, module: "power" },
+  { path: "/remote", perm: "remote.control", element: <Remote />, module: "remote" },
+  { path: "/selfservice", perm: "devices.view", element: <SelfService />, module: "selfservice" },
   { path: "/reports", perm: "devices.view", element: <Reports /> },
   { path: "/alerts", perm: "devices.view", element: <Alerts /> },
-  { path: "/security", perm: "devices.view", element: <Security /> },
+  { path: "/security", perm: "devices.view", element: <Security />, module: "security" },
   { path: "/admin/users", perm: "users.manage", element: <Users /> },
   { path: "/admin/authentication", perm: "settings.manage", element: <Authentication /> },
   { path: "/admin/mail", perm: "settings.manage", element: <Mail /> },
@@ -95,6 +98,7 @@ const adminPages: { path: string; perm: Permission; element: React.ReactNode }[]
 
 export function App() {
   const { me, loading, can } = useAuth();
+  const { on, loaded } = useModules();
   const location = useLocation();
   const { t } = useTranslation();
   const { theme, toggle } = useTheme();
@@ -115,21 +119,21 @@ export function App() {
     if (to && to !== location.pathname + location.search) navigate(to, { replace: true });
   }, [loading, me]);
 
-  if (loading) return <Spinner />;
+  if (loading || (me && !me.mustChangePassword && !loaded)) return <Spinner />;
   if (!me) {
     return location.pathname === "/login" ? <Login /> : <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
   if (me.mustChangePassword) return <ForcePasswordChange />;
   if (location.pathname === "/login") return <Navigate to="/" replace />;
   // The remote control viewer and the terminal fill their own tab, without the menu.
-  if (location.pathname.startsWith("/remote/connect/") && can("remote.control")) {
+  if (location.pathname.startsWith("/remote/connect/") && can("remote.control") && on("remote")) {
     return (
       <Routes>
         <Route path="/remote/connect/:deviceId" element={<RemoteViewer />} />
       </Routes>
     );
   }
-  if (location.pathname.startsWith("/remote/terminal/") && can("remote.terminal")) {
+  if (location.pathname.startsWith("/remote/terminal/") && can("remote.terminal") && on("remote")) {
     return (
       <Routes>
         <Route
@@ -144,7 +148,7 @@ export function App() {
     );
   }
 
-  const planned = navigation.flatMap((g) => g.items).filter((i) => i.phase !== undefined && (!i.perm || can(i.perm)));
+  const planned = navigation.flatMap((g) => g.items).filter((i) => i.phase !== undefined && (!i.perm || can(i.perm)) && on(i.module));
   return (
     <div className="flex h-full">
       <a
@@ -163,7 +167,7 @@ export function App() {
               <Route path="/profile" element={<Profile />} />
               <Route path="/authorize-assistant" element={<AuthorizeAssistant />} />
               {adminPages
-                .filter((p) => can(p.perm))
+                .filter((p) => can(p.perm) && on(p.module))
                 .map((p) => (
                   <Route key={p.path} path={p.path} element={p.element} />
                 ))}

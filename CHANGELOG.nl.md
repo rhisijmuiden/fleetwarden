@@ -7,6 +7,14 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Modules: zet onderdelen van FleetWarden aan of uit onder Administratie >
+  Modules (Windows Update, Linux-updates, software-uitrol, overname op
+  afstand, beheer zonder overname, configuraties, drivers, beveiliging,
+  energiebeheer, assets, self-service, AI-assistenten). Een module die uit
+  staat verdwijnt uit het menu en de apparaatpagina's, de API antwoordt 404,
+  achtergrondwerk stopt en agents negeren de taken ervan; de gegevens blijven
+  bewaard. Profielen (*Alles*, *Alleen overname*, *Patchen en beveiliging*).
+  Na een upgrade staat alles aan. Zie docs/modules.nl.md.
 - MCP-server voor AI-assistenten zoals Claude (`/mcp`, standaard uit):
   37 tools om apparaten, updates, kwetsbaarheden, beveiliging, meldingen,
   software en assets op te zoeken en te beheren. Assistenten handelen als een
