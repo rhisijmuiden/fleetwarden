@@ -414,6 +414,8 @@
     "invalid_token_expiry": "De geldigheid mag maximaal 365 dagen zijn.",
     "unknown_client": "Deze assistent is niet (meer) geregistreerd. Verwijder de connector in de assistent en voeg hem opnieuw toe.",
     "mcp_oauth_disabled": "Aanmelden van assistenten via OAuth staat uit. Gebruik een persoonlijk token.",
+    "totp_setup_required": "Stel eerst tweestapsverificatie in.",
+    "totp_required": "Je beheerder verplicht tweestapsverificatie; je kunt het niet uitzetten.",
     "already_locked": "Het BIOS heeft al een wachtwoord. Wijzig het of neem het over.",
     "first_password_manual": "Dit apparaat staat niet toe dat het eerste BIOS-wachtwoord vanuit Windows wordt ingesteld. Stel het in via de BIOS-setup en neem het daarna over.",
     "no_password": "FleetWarden heeft geen BIOS-wachtwoord voor dit apparaat. Neem het eerst over.",
@@ -589,7 +591,14 @@
     "groupId": "Object-ID van de groep",
     "appRole": "Waarde van de app-rol",
     "noMappings": "Nog geen koppelingen. Zonder koppeling kan niemand met Microsoft inloggen.",
-    "mappingsNote": "Past iemand bij meerdere koppelingen, dan geldt de rol met de meeste rechten. Gebruikers in meer dan 200 groepen: gebruik app-rollen."
+    "mappingsNote": "Past iemand bij meerdere koppelingen, dan geldt de rol met de meeste rechten. Gebruikers in meer dan 200 groepen: gebruik app-rollen.",
+    "totpTitle": "Tweestapsverificatie",
+    "totpSubtitle": "Voor lokale accounts. Microsoft Entra ID-accounts gebruiken de MFA van je tenant.",
+    "requireTotp": "Tweestapsverificatie verplichten",
+    "requireTotpHint": "Lokale accounts zonder authenticator-app moeten er bij hun volgende aanmelding een instellen, en kunnen het daarna niet meer uitzetten.",
+    "requireTotpAdvice": "Tweestapsverificatie is nu optioneel. We raden sterk aan om het te verplichten zodra de eerste inrichting klaar is.",
+    "requireTotpPending_one": "{{count}} lokaal account heeft nog geen tweestapsverificatie en moet het bij de volgende aanmelding instellen.",
+    "requireTotpPending_other": "{{count}} lokale accounts hebben nog geen tweestapsverificatie en moeten het bij de volgende aanmelding instellen."
   },
   "mail": {
     "title": "Mailserver",
@@ -4546,6 +4555,19 @@
       "service_action": "Start, stopt of herstart een service of wijzigt het opstarttype. Vraagt bevestiging met de hostnaam.",
       "kill_process": "Beëindigt een proces. Vraagt bevestiging met de hostnaam."
     }
+  },
+  "totpAdvice": {
+    "title": "Tweestapsverificatie staat uit",
+    "firstLogin": "We raden sterk aan om het nu aan te zetten. Met alleen een wachtwoord heeft iedereen die het raadt of steelt de controle over alle beheerde apparaten.",
+    "later": "Je kunt dit ook later doen onder Profiel. Tot die tijd zie je op elke pagina een herinnering.",
+    "banner": "Je account is alleen beveiligd met een wachtwoord. Zet tweestapsverificatie aan met een authenticator-app; dat duurt ongeveer een minuut.",
+    "bannerAdmin": "Je beheerdersaccount kan alle beheerde apparaten bedienen en is alleen beveiligd met een wachtwoord. Zet tweestapsverificatie aan met een authenticator-app; dat duurt ongeveer een minuut.",
+    "setUpNow": "Nu instellen",
+    "remindLater": "Later herinneren"
+  },
+  "totpRequired": {
+    "title": "Tweestapsverificatie instellen",
+    "subtitle": "Je beheerder verplicht tweestapsverificatie. Stel het in met een authenticator-app om verder te gaan."
   },
   "bios": {
     "title": "Apparaatbeheer",
