@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
+  AppWindow,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -32,13 +33,15 @@ import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Spinner, 
 import { UploadPart, WingetPart } from "./PackageForm";
 import { TemplateGallery, packageCategories, useText } from "./Templates";
 import { SourceBadge } from "./util";
+import { OfficeStep, defaultOffice } from "./M365";
 
 type Draft = Partial<SoftwarePackage> & { source: PackageSource };
-type Step = "source" | "files" | "install" | "detect" | "requirements" | "links" | "selfservice";
+type Step = "source" | "files" | "office" | "install" | "detect" | "requirements" | "links" | "selfservice";
 
 const stepIcons: Record<Step, ReactNode> = {
   source: <Sparkles className="size-4" />,
   files: <FileUp className="size-4" />,
+  office: <AppWindow className="size-4" />,
   install: <Terminal className="size-4" />,
   detect: <ScanSearch className="size-4" />,
   requirements: <Cpu className="size-4" />,
@@ -49,7 +52,21 @@ const stepIcons: Record<Step, ReactNode> = {
 const textarea =
   "w-full rounded-md border border-line bg-surface px-3 py-2 font-mono text-xs leading-relaxed text-fg outline-none placeholder:text-muted/70 focus-visible:ring-2 focus-visible:ring-primary";
 
-const empty = (source: PackageSource): Draft => ({
+const empty = (source: PackageSource): Draft => (source === "m365" ? emptyOffice() : emptyOf(source));
+
+const emptyOffice = (): Draft => ({
+  ...emptyOf("m365"),
+  name: "Microsoft 365 Apps for enterprise",
+  publisher: "Microsoft",
+  category: "office",
+  installerKind: "odt",
+  anyHash: true,
+  timeoutMinutes: 120,
+  requirements: { minFreeMb: 10240 },
+  office: { ...defaultOffice, products: [...defaultOffice.products], languages: [...defaultOffice.languages], excludeApps: [...defaultOffice.excludeApps] },
+});
+
+const emptyOf = (source: PackageSource): Draft => ({
   source,
   name: "",
   publisher: "",
@@ -127,8 +144,8 @@ export function PackageBuilder() {
   const set = (p: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...p } : d));
   const windows = (draft?.platform ?? "windows") === "windows";
   const steps: Step[] = useMemo(() => {
-    const all: Step[] = ["source", "files", "install"];
-    if (draft?.source !== "apt") all.push("detect");
+    const all: Step[] = ["source", draft?.source === "m365" ? "office" : "files", "install"];
+    if (draft?.source !== "apt" && draft?.source !== "m365") all.push("detect");
     if (windows) all.push("requirements");
     all.push("links");
     if (!editing && windows && on("selfservice") && can("selfservice.manage")) all.push("selfservice");
@@ -143,6 +160,7 @@ export function PackageBuilder() {
     (draft.source !== "apt" || !!draft.aptPackage) &&
     (draft.source !== "url" || !!draft.downloadUrl) &&
     (draft.source !== "script" || !!draft.script?.trim()) &&
+    (draft.source !== "m365" || (draft.office?.products.length ?? 0) > 0) &&
     (draft.installerKind !== "zip" || !!draft.installCommand?.trim());
 
   const save = async () => {
@@ -193,6 +211,7 @@ export function PackageBuilder() {
         detectRules: draft.detectRules,
         requirements: draft.requirements ?? {},
         timeoutMinutes: draft.timeoutMinutes,
+        office: draft.source === "m365" ? draft.office : undefined,
       });
       setNotice(t("software.builder.templateSaved", { name: draft.name }));
     } catch (e) {
@@ -206,7 +225,7 @@ export function PackageBuilder() {
   const startWith = (d: Draft, tpl?: SoftwareTemplate) => {
     setDraft(d);
     setTemplate(tpl ?? null);
-    setStep(d.source === "upload" || d.source === "winget" || !tpl ? "files" : "install");
+    setStep(d.source === "m365" ? "office" : d.source === "upload" || d.source === "winget" || !tpl ? "files" : "install");
   };
 
   return (
@@ -259,6 +278,7 @@ export function PackageBuilder() {
           <Card title={t(`software.builder.step.${step}`)} description={t(`software.builder.stepHint.${step}`)}>
             {step === "source" && <SourceStep editing={editing} draft={draft} onPick={(s) => startWith(empty(s))} onTemplate={(p, tpl) => startWith({ ...empty(p.source), ...p }, tpl)} />}
             {draft && step === "files" && <FilesStep draft={draft} set={set} view={view} editing={editing} />}
+            {draft && step === "office" && draft.office && <OfficeStep office={draft.office} onChange={(office) => set({ office })} />}
             {draft && step === "install" && <InstallStep draft={draft} set={set} view={view} />}
             {draft && step === "detect" && <DetectStep draft={draft} set={set} />}
             {draft && step === "requirements" && <RequirementsStep draft={draft} set={set} />}
@@ -338,6 +358,7 @@ function SourceStep({
     { s: "template", icon: <Sparkles className="size-5" /> },
     { s: "winget", icon: <Globe className="size-5" /> },
     { s: "upload", icon: <FileUp className="size-5" /> },
+    { s: "m365", icon: <AppWindow className="size-5" /> },
     { s: "url", icon: <Link2 className="size-5" /> },
     { s: "script", icon: <FileCode className="size-5" /> },
     { s: "apt", icon: <Terminal className="size-5" /> },
@@ -423,7 +444,7 @@ function FilesStep({ draft, set, view, editing }: { draft: Draft; set: (p: Parti
 
 function InstallStep({ draft, set, view }: { draft: Draft; set: (p: Partial<Draft>) => void; view: PackagesView }) {
   const { t } = useTranslation();
-  const kinds = (view.kinds[draft.platform ?? "windows"] ?? []).filter((k) => k !== "apt" && k !== "script") as InstallerKind[];
+  const kinds = (view.kinds[draft.platform ?? "windows"] ?? []).filter((k) => k !== "apt" && k !== "script" && k !== "odt") as InstallerKind[];
   const kind = draft.installerKind || "";
   const windows = draft.platform !== "linux";
   const defaultArgs = kind ? view.defaultArgs[kind] : "";
@@ -467,7 +488,7 @@ function InstallStep({ draft, set, view }: { draft: Draft; set: (p: Partial<Draf
             )}
           </Field>
         )}
-        {draft.source !== "winget" && draft.source !== "script" && (
+        {draft.source !== "winget" && draft.source !== "script" && draft.source !== "m365" && (
           <Field label={t("software.form.fileVersion")} hint={t("software.form.fileVersionHint")}>
             {(id) => <Input id={id} value={draft.version ?? ""} onChange={(e) => set({ version: e.target.value })} placeholder="1.0.0" />}
           </Field>
@@ -476,7 +497,7 @@ function InstallStep({ draft, set, view }: { draft: Draft; set: (p: Partial<Draf
       <Field label={t("software.builder.description")}>
         {(id) => <textarea id={id} rows={2} value={draft.description ?? ""} onChange={(e) => set({ description: e.target.value })} className={textarea.replace("font-mono text-xs", "text-sm")} />}
       </Field>
-      {kind === "zip" ? (
+      {draft.source === "m365" ? null : kind === "zip" ? (
         <Field label={t("software.builder.command")} hint={t("software.builder.commandHint")}>
           {(id) => <Input id={id} value={draft.installCommand ?? ""} onChange={(e) => set({ installCommand: e.target.value })} placeholder="setup.exe /S" className="font-mono" />}
         </Field>
@@ -498,7 +519,7 @@ function InstallStep({ draft, set, view }: { draft: Draft; set: (p: Partial<Draf
         </div>
       )}
       <div className="grid gap-4 md:grid-cols-3">
-        {windows && (
+        {windows && draft.source !== "m365" && (
           <>
             <Field label={t("software.builder.successCodes")} hint={t("software.builder.successCodesHint")}>
               {(id) => <CodesInput id={id} value={draft.successCodes} onChange={(v) => set({ successCodes: v })} placeholder="1638" />}
@@ -512,7 +533,7 @@ function InstallStep({ draft, set, view }: { draft: Draft; set: (p: Partial<Draf
           {(id) => <Input id={id} type="number" min={5} max={600} value={draft.timeoutMinutes ?? 60} onChange={(e) => set({ timeoutMinutes: Number(e.target.value) || 60 })} />}
         </Field>
       </div>
-      {windows && (
+      {windows && draft.source !== "m365" && (
         <Field label={t("software.builder.uninstallArgs")} hint={t("software.builder.uninstallArgsHint")}>
           {(id) => <Input id={id} value={draft.uninstallArgs ?? ""} onChange={(e) => set({ uninstallArgs: e.target.value })} className="font-mono" />}
         </Field>
@@ -595,13 +616,14 @@ function DetectStep({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => 
 
 function RuleFields({ rule, set }: { rule: DetectRule; set: (p: Partial<DetectRule>) => void }) {
   const { t } = useTranslation();
-  const op = (withExists: boolean) => (
+  const op = (withExists: boolean, withHas = false) => (
     <Field label={t("software.builder.op")}>
       {(id) => (
         <Select id={id} value={rule.op ?? ""} onChange={(e) => set({ op: e.target.value as DetectOp })}>
           {withExists && <option value="">{t("software.builder.ops.exists")}</option>}
           <option value="ge">{t("software.builder.ops.ge")}</option>
           <option value="eq">{t("software.builder.ops.eq")}</option>
+          {withHas && <option value="has">{t("software.builder.ops.has")}</option>}
         </Select>
       )}
     </Field>
@@ -635,7 +657,7 @@ function RuleFields({ rule, set }: { rule: DetectRule; set: (p: Partial<DetectRu
             {(id) => <Input id={id} value={rule.key ?? ""} onChange={(e) => set({ key: e.target.value })} placeholder="HKLM\SOFTWARE\Vendor\App" className="font-mono" />}
           </Field>
           <Field label={t("software.builder.regValue")}>{(id) => <Input id={id} value={rule.value ?? ""} onChange={(e) => set({ value: e.target.value })} className="font-mono" />}</Field>
-          {op(true)}
+          {op(true, true)}
           {rule.op ? (
             <Field label={t("software.builder.regData")}>{(id) => <Input id={id} value={rule.data ?? ""} onChange={(e) => set({ data: e.target.value })} className="font-mono" />}</Field>
           ) : null}

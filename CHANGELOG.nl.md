@@ -17,6 +17,20 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   krijgt 30 minuten vooraf een waarschuwing en de laatste 5 minuten een
   aftelling die in beeld blijft, en kan altijd meteen herstarten. Alles in te
   stellen per beleid. Zie docs/patching.nl.md.
+- Softwaresets (Software > Sets): bundel pakketten zoals "Standaard
+  werkplek", koppel ze aan groepen, en apparaten die erbij komen krijgen de
+  hele set op volgorde, met per set hoe compleet hij is. De bibliotheek toont
+  welke pakketten open CVE's oplossen ("Fix uitrollen"), en Kwetsbaarheden > Bronnen en
+  instellingen kan CVE's in programma's automatisch oplossen vanaf een
+  gekozen ernst of bij misbruikte (KEV) CVE's. Zie docs/software.nl.md en
+  docs/vulnerabilities.nl.md.
+- Microsoft 365 Apps (Software > Bibliotheek > Pakket toevoegen > Microsoft
+  365 Apps): installeren vanaf het Office CDN van Microsoft met de Office
+  Deployment Tool (handtekening gecontroleerd door de agent), met producten
+  (ook Visio en Project), apps, kanaal, talen, gedeelde computeractivering en
+  verwijderen van MSI-Office. Updates door Microsoft op het kanaal, of
+  gecontroleerd door FleetWarden: een vastgezette build of de nieuwste build
+  na een wachttijd. Vier nieuwe sjablonen. Zie docs/software.nl.md.
 - OS-installatie: Windows Server-rollen en -onderdelen uit het profiel
   worden na de eerste inventarisatie van de nieuwe server via de Windows
   Server-module geïnstalleerd.

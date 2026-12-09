@@ -800,7 +800,7 @@ function Sources({ onChanged }: { onChanged: () => void }) {
       .catch((e) => setError(errorText(e)))
       .finally(() => setBusy(""));
   };
-  const set = (k: keyof VulnSettings, v: boolean | number) =>
+  const set = (k: keyof VulnSettings, v: boolean | number | string) =>
     setForm({ ...form, [k]: v });
   return (
     <div className="space-y-6">
@@ -900,6 +900,49 @@ function Sources({ onChanged }: { onChanged: () => void }) {
               />
             )}
           </Field>
+          <div
+            className={`space-y-3 rounded-md border border-line p-4 ${form.enabled ? "" : "pointer-events-none opacity-50"}`}
+          >
+            <Switch
+              checked={!!form.autoFix}
+              onChange={(v) => set("autoFix", v)}
+              label={t("vulns.autoFix")}
+              description={t("vulns.autoFixHint")}
+            />
+            {form.autoFix && (
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field
+                  label={t("vulns.autoFixSeverity")}
+                  hint={t("vulns.autoFixSeverityHint")}
+                >
+                  {(id) => (
+                    <Select
+                      id={id}
+                      value={form.autoFixSeverity || "critical"}
+                      onChange={(e) =>
+                        set(
+                          "autoFixSeverity",
+                          e.target.value as VulnSettings["autoFixSeverity"],
+                        )
+                      }
+                    >
+                      {(["critical", "high", "medium"] as const).map((s) => (
+                        <option key={s} value={s}>
+                          {t(`vulns.autoFixLevel.${s}`)}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+                <Switch
+                  checked={!!form.autoFixKev}
+                  onChange={(v) => set("autoFixKev", v)}
+                  label={t("vulns.autoFixKev")}
+                  description={t("vulns.autoFixKevHint")}
+                />
+              </div>
+            )}
+          </div>
           {manage && (
             <div className="flex items-center gap-3">
               <Button loading={busy === "save"} onClick={save}>

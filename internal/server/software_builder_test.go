@@ -163,7 +163,7 @@ func TestBuiltinTemplates(t *testing.T) {
 			t.Errorf("%s: %v", tp.Key, err)
 			continue
 		}
-		if p.Name == "" || p.TemplateKey != tp.Key || (p.Source == store.SourceWinget && p.WingetID == "") || (p.DetectName == "" && len(p.DetectRules) == 0) {
+		if p.Name == "" || p.TemplateKey != tp.Key || (p.Source == store.SourceWinget && p.WingetID == "") || (p.DetectName == "" && len(p.DetectRules) == 0 && p.Office == nil) {
 			t.Errorf("%s: %+v", tp.Key, p)
 		}
 		if strings.Contains(p.InstallArgs+p.WingetID+p.DownloadURL, "{") {

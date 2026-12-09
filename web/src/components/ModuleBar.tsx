@@ -76,15 +76,17 @@ export function ModuleBar() {
 
   return (
     <nav ref={wrap} aria-label={t("areas.barLabel")} className="relative flex min-w-0 flex-1 items-stretch">
-      {/* Hidden copy to measure the tabs. */}
-      <div ref={measure} aria-hidden className="pointer-events-none invisible absolute flex">
-        {visible.map((a) => (
-          <span key={a.id} className={tabBase}>
-            <a.icon className="size-4" />
-            {t(`areas.${a.id}.label`)}
-            <ChevronDown className="size-3.5" />
-          </span>
-        ))}
+      {/* Hidden copy to measure the tabs, clipped so it never widens the page. */}
+      <div aria-hidden className="pointer-events-none invisible absolute inset-0 overflow-hidden">
+        <div ref={measure} className="absolute flex w-max">
+          {visible.map((a) => (
+            <span key={a.id} className={tabBase}>
+              <a.icon className="size-4" />
+              {t(`areas.${a.id}.label`)}
+              <ChevronDown className="size-3.5" />
+            </span>
+          ))}
+        </div>
       </div>
       {shown.map((a) => {
         const active = isActive(a, location.pathname);

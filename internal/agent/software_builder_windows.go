@@ -6,9 +6,12 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -23,6 +26,23 @@ func init() { powershellExe = powershellPath() }
 
 func powershellPath() string {
 	return filepath.Join(os.Getenv("SystemRoot"), `System32\WindowsPowerShell\v1.0\powershell.exe`)
+}
+
+// windowsPowerShellEnv is the environment without PSModulePath. When the
+// agent is started from PowerShell 7 that variable lists PowerShell 7's own
+// modules first, and Windows PowerShell 5.1 then fails to load built-in
+// modules such as Microsoft.PowerShell.Security; without it 5.1 uses its
+// default module path.
+func windowsPowerShellEnv() []string {
+	env := os.Environ()
+	out := env[:0:0]
+	for _, kv := range env {
+		if len(kv) > len("PSModulePath=") && strings.EqualFold(kv[:len("PSModulePath=")], "PSModulePath=") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
 }
 
 func (winSoftware) RunScript(ctx context.Context, script, dir, name string) (RunResult, error) {
@@ -235,4 +255,23 @@ func nativeArch() string {
 		return "386"
 	}
 	return "amd64"
+}
+
+// verifyMicrosoftSignature checks that file carries a valid Authenticode
+// signature of Microsoft Corporation (the Office Deployment Tool).
+func verifyMicrosoftSignature(ctx context.Context, file string) error {
+	const script = `$s = Get-AuthenticodeSignature -LiteralPath $env:FW_SIGNED_FILE
+if ($s.Status -ne 'Valid') { Write-Output $s.Status; exit 2 }
+if ($s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { Write-Output $s.SignerCertificate.Subject; exit 3 }
+exit 0`
+	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(cctx, powershellPath(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script)
+	cmd.Env = append(windowsPowerShellEnv(), "FW_SIGNED_FILE="+file)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("the Office Deployment Tool is not signed by Microsoft (%s)", strings.TrimSpace(string(out)))
+	}
+	return nil
 }

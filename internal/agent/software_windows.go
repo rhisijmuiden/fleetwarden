@@ -97,6 +97,15 @@ func (winSoftware) Install(ctx context.Context, in agentproto.Installer, file st
 		exe, cl, err = zipCommand(in.Command, unpacked, powershellPath(), msiexecPath(), filepath.Join(os.Getenv("SystemRoot"), `System32\cmd.exe`))
 		logFile = ""
 	} else {
+		if in.Kind == agentproto.KindODT {
+			if err := verifyMicrosoftSignature(ctx, file); err != nil {
+				return RunResult{}, err
+			}
+			if err := os.WriteFile(odtConfigPath(file), []byte(in.Config), 0o600); err != nil {
+				return RunResult{}, err
+			}
+			logFile = ""
+		}
 		exe, cl, err = installCommand(in, file, logFile, msiexecPath())
 	}
 	if err != nil {

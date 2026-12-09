@@ -49,7 +49,7 @@ func TestWUACopyToCache(t *testing.T) {
 		return resp.ContentLength
 	}
 	already := downloadedIDs(t, ctx)
-	bestID, bestSize := "", int64(-1)
+	bestID, bestSize, bestDef := "", int64(-1), false
 	withFiles := 0
 	for _, u := range res.Updates {
 		if len(u.Files) == 0 || already[strings.ToLower(u.ID)] {
@@ -66,8 +66,13 @@ func TestWUACopyToCache(t *testing.T) {
 			total += n
 		}
 		t.Logf("%s %q: %d files, %d bytes", u.ID, u.Title, len(u.Files), total)
-		if total > 0 && total <= maxTotal && (bestSize < 0 || total < bestSize) {
-			bestID, bestSize = u.ID, total
+		// Defender definition updates are replaced several times a day, so
+		// one can be superseded while the test runs: take them only when
+		// nothing else fits.
+		def := definitionUpdate(u.Title)
+		better := bestSize < 0 || (bestDef && !def) || (def == bestDef && total < bestSize)
+		if total > 0 && total <= maxTotal && better {
+			bestID, bestSize, bestDef = u.ID, total, def
 		}
 	}
 	if withFiles == 0 {
@@ -99,9 +104,25 @@ func TestWUACopyToCache(t *testing.T) {
 	if err := errs[bestID]; err != nil {
 		t.Fatalf("CopyToCache: %v", err)
 	}
-	if !downloadedIDs(t, ctx)[strings.ToLower(bestID)] {
-		t.Fatalf("update %s is not downloaded after CopyToCache", bestID)
+	for try := 0; ; try++ {
+		if downloadedIDs(t, ctx)[strings.ToLower(bestID)] {
+			return
+		}
+		if try == 3 {
+			break
+		}
+		time.Sleep(10 * time.Second) // the search can lag behind the cache
 	}
+	if bestDef {
+		t.Skipf("definition update %s was not reported as downloaded; Microsoft replaces these several times a day", bestID)
+	}
+	t.Fatalf("update %s is not downloaded after CopyToCache", bestID)
+}
+
+// definitionUpdate reports whether a title is a Defender definition update.
+func definitionUpdate(title string) bool {
+	t := strings.ToLower(title)
+	return strings.Contains(t, "security intelligence") || strings.Contains(t, "definition update") || strings.Contains(t, "kb2267602")
 }
 
 func download(t *testing.T, ctx context.Context, client *http.Client, url, p string) string {

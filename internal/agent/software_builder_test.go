@@ -294,3 +294,19 @@ func TestLeadingVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestCompareFoundContains(t *testing.T) {
+	ids := "O365ProPlusRetail,VisioProRetail"
+	if !compareFound(true, ids, agentproto.OpContains, "visioproretail") {
+		t.Error("contains Visio")
+	}
+	if compareFound(true, ids, agentproto.OpContains, "ProjectProRetail") || compareFound(true, ids, agentproto.OpContains, "O365") {
+		t.Error("partial or missing item matched")
+	}
+	if msg := checkInstaller(&agentproto.Installer{Kind: agentproto.KindODT, URL: "https://evil.example/setup.exe", AnyHash: true, Config: "<Configuration/>"}); msg == "" {
+		t.Error("ODT from another host accepted")
+	}
+	if msg := checkInstaller(&agentproto.Installer{Kind: agentproto.KindODT, URL: agentproto.ODTURL, AnyHash: true, Config: "<Configuration/>"}); msg != "" {
+		t.Errorf("ODT refused: %s", msg)
+	}
+}
