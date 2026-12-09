@@ -28,7 +28,19 @@ const (
 	ModuleSecurity = "security"
 	ModuleBrowsers = "browsers"
 	ModuleSoftware = "software"
+	ModuleServer   = "windows-server"
 )
+
+// Device kinds a policy can target. An empty kind targets every device.
+const (
+	KindWorkstation = "workstation"
+	KindServer      = "server"
+)
+
+// ValidKind reports whether a policy can target kind.
+func ValidKind(kind string) bool {
+	return kind == "" || kind == KindWorkstation || kind == KindServer
+}
 
 // Output is one configuration a step makes.
 type Output struct {
@@ -50,6 +62,9 @@ type Step struct {
 	Labels    map[string]string
 	Module    string
 	Platforms []string
+	// Kinds limits the step to policies that target these device kinds;
+	// empty offers it to every policy.
+	Kinds []string
 	// Order sets where the step's configurations apply: lower first.
 	Order int
 	// Compile turns the answers of the step into configurations. It
@@ -129,8 +144,9 @@ func (e *StepError) Error() string { return e.Step + ": " + e.Err.Error() }
 func (e *StepError) Unwrap() error { return e.Err }
 
 // Compile turns the answers of a policy (step key -> answers) into
-// configurations. moduleOn tells whether a module is switched on.
-func Compile(platform string, answers map[string]json.RawMessage, moduleOn func(string) bool) ([]Compiled, error) {
+// configurations for a platform and a device kind ("" for every kind).
+// moduleOn tells whether a module is switched on.
+func Compile(platform, kind string, answers map[string]json.RawMessage, moduleOn func(string) bool) ([]Compiled, error) {
 	var out []Compiled
 	keys := make([]string, 0, len(answers))
 	for k := range answers {
@@ -144,6 +160,9 @@ func Compile(platform string, answers map[string]json.RawMessage, moduleOn func(
 		}
 		if !slices.Contains(s.Platforms, platform) {
 			return nil, &StepError{k, fmt.Errorf("%w: not available on %s", ErrInvalid, platform)}
+		}
+		if len(s.Kinds) > 0 && !slices.Contains(s.Kinds, kind) {
+			return nil, &StepError{k, ErrWrongKind}
 		}
 		if moduleOn != nil && !moduleOn(s.Module) {
 			return nil, &StepError{k, ErrModuleOff}
@@ -167,6 +186,9 @@ func Compile(platform string, answers map[string]json.RawMessage, moduleOn func(
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Order < out[j].Order })
 	return out, nil
 }
+
+// ErrWrongKind: the step is not for the device kind the policy targets.
+var ErrWrongKind = fmt.Errorf("%w: not for this kind of device", ErrInvalid)
 
 // ErrModuleOff: the step's module is switched off.
 var ErrModuleOff = errors.New("the module of this step is switched off")

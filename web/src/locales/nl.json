@@ -46,8 +46,9 @@
     "distribution": "Distributieservers",
     "integrations": "Koppelingen",
     "mcp": "AI-assistenten (MCP)",
-    "endpointManagement": "Endpointbeheer",
+    "deviceManagement": "Apparaatbeheer",
     "osdeploy": "OS-installatie",
+    "endpointManagement": "Endpointbeheer",
     "servers": "Servers"
   },
   "dashboard": {
@@ -208,7 +209,6 @@
     "mail_send_failed": "De testmail kon niet worden verstuurd.",
     "name_too_long": "De naam mag maximaal 40 tekens hebben.",
     "invalid_color": "Gebruik een kleur zoals #2E5BFF.",
-    "invalid_style": "Kies een van de huisstijlen.",
     "file_too_large": "Het bestand is groter dan 512 KB.",
     "unsupported_image": "Gebruik een PNG-, SVG-, JPEG-, WebP- of ICO-afbeelding.",
     "invalid_channel": "Onbekend updatekanaal.",
@@ -471,6 +471,23 @@
     "invalid_token_expiry": "De geldigheid mag maximaal 365 dagen zijn.",
     "unknown_client": "Deze assistent is niet (meer) geregistreerd. Verwijder de connector in de assistent en voeg hem opnieuw toe.",
     "mcp_oauth_disabled": "Aanmelden van assistenten via OAuth staat uit. Gebruik een persoonlijk token.",
+    "totp_setup_required": "Stel eerst tweestapsverificatie in.",
+    "totp_required": "Je beheerder verplicht tweestapsverificatie; je kunt het niet uitzetten.",
+    "already_locked": "Het BIOS heeft al een wachtwoord. Wijzig het of neem het over.",
+    "first_password_manual": "Dit apparaat staat niet toe dat het eerste BIOS-wachtwoord vanuit Windows wordt ingesteld. Stel het in via de BIOS-setup en neem het daarna over.",
+    "no_password": "FleetWarden heeft geen BIOS-wachtwoord voor dit apparaat. Neem het eerst over.",
+    "shared_current": "Het apparaat heeft het groepswachtwoord al. Wijzig het groepswachtwoord om het te veranderen.",
+    "invalid_bios_password": "Gebruik 4 tot 32 tekens: letters, cijfers en ! # $ % * + - . = ? @ _",
+    "shared_password_required": "Vul een groepswachtwoord in voor dit beleid.",
+    "invalid_mode": "Onbekend beleid.",
+    "invalid_rotate_days": "Gebruik 0 tot 3650 dagen.",
+    "invalid_bios_action": "Onbekende BIOS-actie.",
+    "state_unknown": "FleetWarden weet nog niet of dit BIOS een wachtwoord heeft. Lees het BIOS eerst.",
+    "shared_password_short": "Een groepswachtwoord heeft minstens 8 tekens nodig.",
+    "invalid_style": "Kies een van de huisstijlen.",
+    "updates_paused": "Updates staan op een noodstop. Hervat de updates eerst.",
+    "invalid_pin_version": "Vul een functieversie in, zoals 24H2.",
+    "invalid_days": "Kies tussen 1 en 35 dagen.",
     "managed_by_policy": "Dit hoort bij een Endpoint Management-policy. Pas het aan via de policy.",
     "no_steps": "Kies minstens één bouwsteen.",
     "invalid_step": "Er klopt iets niet in deze stap",
@@ -480,22 +497,21 @@
     "invalid_taskbar": "Onbekende taakbalkpositie.",
     "invalid_search": "Onbekende instelling voor het zoekvak.",
     "platform_cannot_change": "Het platform van een policy kan niet veranderen.",
-    "totp_setup_required": "Stel eerst tweestapsverificatie in.",
-    "totp_required": "Je beheerder verplicht tweestapsverificatie; je kunt het niet uitzetten.",
-    "updates_paused": "Updates staan op een noodstop. Hervat de updates eerst.",
-    "invalid_pin_version": "Vul een functieversie in, zoals 24H2.",
-    "invalid_days": "Kies tussen 1 en 35 dagen.",
+    "waiting_for_cache": "De goedgekeurde updates staan nog niet in de servercache. Ze worden geïnstalleerd zodra de bestanden klaar zijn.",
+    "invalid_cache_ahead": "Kies tussen 0 en 72 uur.",
+    "invalid_cache_size": "Kies minstens 10 GB.",
+    "invalid_cache_cleanup": "Kies 1 dag of meer.",
+    "invalid_cache_bandwidth": "Vul 0 (geen limiet) of een positief getal in.",
     "too_many_shortcuts": "Maximaal 30 snelkoppelingen op het bureaublad.",
     "invalid_shortcut_name": "De naam van een snelkoppeling mag niet leeg zijn en geen \\ / : * ? \" < > | bevatten.",
     "invalid_shortcut_target": "Een snelkoppeling opent een http(s)-adres of een volledig pad, zoals C:\\Program Files\\App\\app.exe of %ProgramFiles%\\App\\app.exe.",
     "duplicate_shortcut": "Twee snelkoppelingen hebben dezelfde naam.",
     "invalid_bitlocker_method": "Onbekende versleutelingsmethode.",
     "bitlocker_needs_os": "Om de andere schijven te versleutelen moet de systeemschijf ook versleuteld worden.",
-    "waiting_for_cache": "De goedgekeurde updates staan nog niet in de servercache. Ze worden geïnstalleerd zodra de bestanden klaar zijn.",
-    "invalid_cache_ahead": "Kies tussen 0 en 72 uur.",
-    "invalid_cache_size": "Kies minstens 10 GB.",
-    "invalid_cache_cleanup": "Kies 1 dag of meer.",
-    "invalid_cache_bandwidth": "Vul 0 (geen limiet) of een positief getal in.",
+    "not_a_server": "Dit apparaat is geen Windows Server.",
+    "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
+    "invalid_server_action": "Onbekende serveractie.",
+    "too_many_services": "Je kunt maximaal 50 services per server bewaken.",
     "invalid_download_url": "Vul een https-downloadlink in.",
     "invalid_script": "Het script is leeg of te lang (maximaal 64 KB).",
     "invalid_command": "Vul de opdracht in die in het archief moet draaien.",
@@ -526,7 +542,9 @@
     "invalid_set": "Een set heeft 1 tot 50 pakketten en hooguit 100 groepen.",
     "set_exists": "Er bestaat al een set met deze naam.",
     "managed_by_set": "Deze uitrol hoort bij een softwareset; wijzig de set.",
-    "nothing_to_fix": "Dit pakket lost nu geen open CVE's op."
+    "nothing_to_fix": "Dit pakket lost nu geen open CVE's op.",
+    "invalid_device_kind": "Kies alle apparaten, werkplekken of servers.",
+    "step_wrong_kind": "Deze bouwsteen is niet voor dit soort apparaat"
   },
   "login": {
     "title": "Inloggen",
@@ -1179,6 +1197,7 @@
       "vulnerabilities": "Kwetsbaarheden",
       "manage": "Beheer",
       "security": "Beveiliging",
+      "bios": "BIOS",
       "server": "Server"
     },
     "system": "Systeem",
@@ -1458,11 +1477,11 @@
     "subtitle": "Ontbrekende updates, goedkeuringen en onderhoudsvensters voor Windows, Debian en Proxmox.",
     "tabs": {
       "overview": "Overzicht",
-      "devices": "Apparaten",
       "updates": "Updates",
       "policies": "Beleid",
-      "cache": "Servercache",
-      "settings": "Overname-instellingen"
+      "devices": "Apparaten",
+      "settings": "Overname-instellingen",
+      "cache": "Servercache"
     },
     "noPolicyTitle": "Nog geen patchbeleid",
     "noPolicyText": "Apparaten worden pas gepatcht als hun groep een patchbeleid heeft.",
@@ -4950,268 +4969,6 @@
       "kill_process": "Beëindigt een proces. Vraagt bevestiging met de hostnaam."
     }
   },
-  "endpoint": {
-    "title": "Endpointbeheer",
-    "subtitle": "Policies die je met een wizard bouwt: apparaatbeheer, een standaardwerkplek en een beveiligingsbasis. FleetWarden zet elke policy om in configuraties en houdt die op elk apparaat in stand.",
-    "new": "Nieuwe policy",
-    "search": "Policies zoeken",
-    "disabled": "Uit",
-    "noGroups": "Geen groepen",
-    "noGroupsHint": "Zonder groepen bereikt de policy nog geen apparaten.",
-    "noDevices": "Geen apparaten in de groepen",
-    "compliantOf": "{{compliant}} van {{devices}} in orde",
-    "appliedOf": "{{applied}} van {{total}} instellingen toegepast",
-    "stepsHidden": "{{count}} configuraties",
-    "emptyTitle": "Bouw je eerste policy",
-    "emptyText": "Kies een startpunt. De wizard loopt elke instelling met je door en laat zien wat hij maakt voordat er iets naar een apparaat gaat.",
-    "stats": {
-      "policies": "Policies",
-      "targets": "Doelapparaten",
-      "compliant": "In orde",
-      "failed": "Met fouten",
-      "repaired": "Hersteld",
-      "assignments": "Apparaattoewijzingen"
-    },
-    "cols": {
-      "name": "Policy",
-      "steps": "Bouwstenen",
-      "groups": "Groepen",
-      "compliance": "Naleving",
-      "changed": "Gewijzigd",
-      "device": "Apparaat",
-      "state": "Status",
-      "reported": "Laatste melding"
-    },
-    "states": {
-      "compliant": "In orde",
-      "failed": "Mislukt",
-      "pending": "Wacht",
-      "disabled": "Uit"
-    },
-    "applyNow": "Nu toepassen",
-    "applySent": "Verstuurd naar {{count}} apparaten.",
-    "editWizard": "Wijzigen in wizard",
-    "contents": "Wat deze policy doet",
-    "devices": "Apparaten",
-    "madeOf": "Bestaat uit {{count}} configuraties in een eigen profiel.",
-    "openProfile": "Profiel openen",
-    "openPolicy": "Policy openen",
-    "policyBadge": "Policy",
-    "managedConfig": "Deze configuratie hoort bij een Endpoint Management-policy. Pas haar aan via de policy.",
-    "managedProfile": "Dit profiel hoort bij een Endpoint Management-policy en verandert mee.",
-    "repairedTitle": "Op {{count}} apparaten zijn instellingen buiten FleetWarden om gewijzigd",
-    "deleteTitle": "Policy verwijderen",
-    "deleteText": "\"{{name}}\" verwijderen? De configuraties en het profiel gaan mee, en apparaten halen de instellingen weg bij hun volgende controle.",
-    "modules": {
-      "endpoint-management": "Endpointbeheer",
-      "security": "Beveiliging",
-      "browsers": "Browserbeheer",
-      "software": "Software"
-    },
-    "templates": {
-      "deviceControl": {
-        "title": "Apparaatbeheer",
-        "text": "USB-sticks, telefoons en cd/dvd blokkeren of beperken. Muis en toetsenbord blijven werken."
-      },
-      "workstation": {
-        "title": "Standaardwerkplek",
-        "text": "Hoe elke werkplek eruitziet en werkt: bureaublad, taakbalk, USB, beveiliging en energie. Voeg naar wens browser, schijven en printers toe."
-      },
-      "security": {
-        "title": "Beveiligingsbasis",
-        "text": "Defender, SmartScreen, firewall en oude protocollen uit, BitLocker en USB-beheer."
-      },
-      "blank": {
-        "title": "Leeg beginnen",
-        "text": "Kies de bouwstenen zelf."
-      }
-    },
-    "steps": {
-      "deviceControl": {
-        "title": "Apparaatbeheer",
-        "text": "Wat gebruikers met USB-opslag, telefoons en cd/dvd mogen."
-      },
-      "securityBaseline": {
-        "title": "Beveiligingsbasis",
-        "text": "Windows-beveiliging als policy, zodat gebruikers die niet uit kunnen zetten."
-      },
-      "workstation": {
-        "title": "Bureaublad en taakbalk",
-        "text": "Achtergrond, schermvergrendeling, thema, taakbalk en bureaubladiconen."
-      },
-      "power": {
-        "title": "Energie",
-        "text": "Wanneer scherm, slaapstand en sluimerstand ingaan."
-      },
-      "browser": {
-        "title": "Browser",
-        "text": "Startpagina, startknop, wachtwoordbeheer en extensies."
-      },
-      "drives": {
-        "title": "Netwerkschijven",
-        "text": "Schijfletters die elke gebruiker bij het aanmelden krijgt."
-      },
-      "printers": {
-        "title": "Printers",
-        "text": "Gedeelde en netwerkprinters, met een standaardprinter."
-      },
-      "admins": {
-        "title": "Lokale beheerders",
-        "text": "Accounts en groepen in de lokale groep Administrators."
-      },
-      "bitlocker": {
-        "title": "BitLocker",
-        "text": "Versleutel de systeemschijf en de andere interne schijven; herstelsleutels worden in FleetWarden bewaard."
-      }
-    },
-    "wizard": {
-      "title": "Nieuwe policy",
-      "editTitle": "{{name}} wijzigen",
-      "subtitle": "Beantwoord een paar vragen; FleetWarden doet de rest.",
-      "progress": "Stappen van de wizard",
-      "start": "Start",
-      "startHint": "Kies het platform en een startpunt.",
-      "blocks": "Bouwstenen",
-      "blocksHint": "Kies wat deze policy regelt. Bouwstenen van modules die uit staan kun je niet kiezen.",
-      "assign": "Naam en groepen",
-      "assignHint": "Geef de policy een naam en kies de apparaatgroepen waarvoor hij geldt.",
-      "review": "Controleren",
-      "reviewHint": "Controleer de samenvatting. Na opslaan gaat de policy binnen een minuut naar de apparaten.",
-      "template": "Startpunt",
-      "platformLabel": "Platform",
-      "platformHint": {
-        "windows": "Windows 10 en 11 werkplekken en servers",
-        "linux": "Debian, Ubuntu en andere Linux-systemen"
-      },
-      "moduleOff": "Module {{module}} staat uit",
-      "noSteps": "Geen bouwstenen beschikbaar.",
-      "name": "Naam",
-      "description": "Omschrijving (optioneel)",
-      "enabled": "Policy staat aan",
-      "enabledHint": "Uit bewaart de policy maar haalt de instellingen van de apparaten.",
-      "groups": "Apparaatgroepen",
-      "willCreate": "FleetWarden maakt deze configuraties",
-      "nothingYet": "Nog niets ingesteld",
-      "back": "Terug",
-      "next": "Volgende",
-      "create": "Policy aanmaken",
-      "saveChanges": "Wijzigingen opslaan"
-    },
-    "dc": {
-      "inputSafe": "Muizen, toetsenborden, headsets, webcams en dockingstations worden nooit geblokkeerd: alleen opslag wordt beperkt.",
-      "kinds": {
-        "removableStorage": "USB-sticks en externe schijven",
-        "phones": "Telefoons, tablets en camera's",
-        "optical": "Cd, dvd en Blu-ray"
-      },
-      "kindHints": {
-        "removableStorage": "Ook geheugenkaarten in USB-kaartlezers.",
-        "phones": "Apparaten die als draagbaar apparaat verbinden (MTP/PTP). Opladen blijft werken.",
-        "optical": "Interne en externe stations."
-      },
-      "levels": {
-        "none": "Toegestaan",
-        "readonly": "Alleen-lezen",
-        "block": "Geblokkeerd",
-        "encrypted": "Alleen BitLocker"
-      },
-      "encryptedHint": "Gebruikers kunnen elke USB-stick lezen, maar alleen schrijven naar sticks met BitLocker To Go. Ze kunnen een stick zelf versleutelen via Verkenner (rechtsklik, BitLocker inschakelen).",
-      "blockHintWin": "Ook het USB-opslagstuurprogramma gaat uit. Een stick die al in de pc zit blijft werken tot hij eruit gaat of de pc herstart.",
-      "blockHintLinux": "De kernelmodules usb-storage, uas en (voor cd/dvd) sr_mod worden uitgeschakeld. Een apparaat in gebruik blijft werken tot het eruit gaat of het systeem herstart.",
-      "blockExecute": "Programma's op USB-opslag blokkeren",
-      "blockExecuteHint": "Programma's op verwisselbare schijven kunnen niet starten.",
-      "autorun": "Automatisch afspelen uit",
-      "autorunHint": "Er start niets vanzelf als een schijf of stick erin gaat."
-    },
-    "sb": {
-      "defenderRealtime": "Realtimebeveiliging van Defender altijd aan",
-      "defenderRealtimeHint": "Gebruikers en malware kunnen haar niet uitzetten.",
-      "puaProtection": "Mogelijk ongewenste apps blokkeren",
-      "puaProtectionHint": "Adware, bundelsoftware en cryptominers.",
-      "cloudProtection": "Cloudbeveiliging",
-      "cloudProtectionHint": "Nieuwe dreigingen sneller herkend; veilige voorbeelden worden automatisch verstuurd.",
-      "smartScreen": "SmartScreen voor apps en bestanden",
-      "smartScreenHint": "Waarschuwt voordat onbekende downloads starten.",
-      "firewallOn": "Firewall aan op elk netwerk",
-      "firewallOnHint": "Domein-, privé- en openbaar profiel.",
-      "disableLlmnr": "LLMNR uitzetten",
-      "disableLlmnrHint": "Een oude naamopzoeking die aanvallers misbruiken om wachtwoorden te stelen.",
-      "disableSmb1": "SMBv1-delen uitzetten",
-      "disableSmb1Hint": "Het protocol dat WannaCry gebruikte. Werkt na een herstart.",
-      "hint": "BitLocker voor de systeemschijf komt als eigen bouwsteen."
-    },
-    "ws": {
-      "wallpaperTitle": "Achtergrond en schermvergrendeling",
-      "lookTitle": "Uiterlijk en taakbalk",
-      "iconsTitle": "Bureaubladiconen",
-      "theme": "Thema",
-      "taskbar": "Taakbalk",
-      "search": "Zoeken op de taakbalk",
-      "themes": {
-        "none": "Keuze gebruiker",
-        "light": "Licht",
-        "dark": "Donker"
-      },
-      "align": {
-        "none": "Keuze gebruiker",
-        "left": "Links",
-        "center": "Midden"
-      },
-      "searchModes": {
-        "none": "Keuze gebruiker",
-        "hidden": "Verborgen",
-        "icon": "Pictogram",
-        "box": "Zoekvak"
-      },
-      "tri": {
-        "none": "Keuze gebruiker",
-        "show": "Tonen",
-        "hide": "Verbergen"
-      },
-      "hideWidgets": "Widgets verbergen",
-      "disableCopilot": "Copilot uitzetten",
-      "disableCopilotHint": "Verwijdert ook de Copilot-app waar Windows dat toestaat.",
-      "hideTaskView": "Knop Taakweergave verbergen",
-      "showExtensions": "Bestandsextensies tonen",
-      "icons": {
-        "thisPc": "Deze pc",
-        "recycleBin": "Prullenbak",
-        "userFiles": "Bestanden van gebruiker",
-        "network": "Netwerk",
-        "controlPanel": "Configuratiescherm"
-      },
-      "previewCaption": "Voorbeeld van het bureaublad",
-      "hint": "Thema, taakbalk en iconen worden teruggezet als een gebruiker ze wijzigt. Taakbalkwijzigingen zie je bij de volgende aanmelding.",
-      "sumWallpaper": "Bedrijfsachtergrond",
-      "sumLock": "Vergrendelen na {{count}} min",
-      "sumTaskbar": "Taakbalk {{align}}",
-      "shortcutsTitle": "Snelkoppelingen op het bureaublad",
-      "shortcutsText": "Snelkoppelingen op het bureaublad van iedere gebruiker: een webadres of een programma. Snelkoppelingen die uit de policy gaan, worden weer verwijderd.",
-      "shortcutName": "Naam",
-      "shortcutNamePlaceholder": "Intranet",
-      "shortcutTarget": "Webadres of programma",
-      "shortcutArgs": "Parameters (optioneel)",
-      "shortcutIcon": "Pictogram (optioneel)",
-      "shortcutIconPlaceholder": "Pictogram: C:\\pad\\app.exe,0",
-      "shortcutAdd": "Snelkoppeling toevoegen",
-      "sumShortcuts_one": "{{count}} snelkoppeling op het bureaublad",
-      "sumShortcuts_other": "{{count}} snelkoppelingen op het bureaublad"
-    },
-    "sum": {
-      "settings": "{{count}} instellingen"
-    },
-    "bl": {
-      "encryptOs": "Systeemschijf versleutelen",
-      "encryptOsHint": "Met de TPM, zodat gebruikers bij het opstarten niets merken. Pc's zonder gebruiksklare TPM melden een fout.",
-      "encryptFixed": "Andere interne schijven versleutelen",
-      "encryptFixedHint": "Dataschijven zoals D: worden automatisch ontgrendeld zodra Windows gestart is.",
-      "usedSpaceOnly": "Alleen gebruikte ruimte versleutelen",
-      "usedSpaceOnlyHint": "Veel sneller. Veilig op nieuwe pc's; op gebruikte pc's blijven verwijderde bestanden in de vrije ruimte leesbaar tot ze overschreven zijn.",
-      "method": "Versleuteling",
-      "hint": "Iedere schijf krijgt een herstelwachtwoord. De agent stuurt dat direct naar FleetWarden; je vindt het onder Beveiliging. Versleutelen gebeurt op de achtergrond, gebruikers kunnen gewoon doorwerken.",
-      "never": "FleetWarden ontsleutelt nooit een schijf. Haal je deze stap weg, dan wordt hij niet meer afgedwongen; schijven blijven versleuteld."
-    }
-  },
   "totpAdvice": {
     "title": "Tweestapsverificatie staat uit",
     "firstLogin": "We raden sterk aan om het nu aan te zetten. Met alleen een wachtwoord heeft iedereen die het raadt of steelt de controle over alle beheerde apparaten.",
@@ -5324,6 +5081,223 @@
       "mcp": "AI-assistenten verliezen direct hun toegang; tokens blijven bewaard.",
       "macos": "Macs worden niet meer beheerd.",
       "windows-server": "Serverbeheer stopt."
+    }
+  },
+  "bios": {
+    "title": "Apparaatbeheer",
+    "subtitle": "BIOS-wachtwoorden en -instellingen van zakelijke Dell-, HP- en Lenovo-apparaten, via de beheerkoppeling die de fabrikant in de firmware inbouwt.",
+    "tabs": {
+      "overview": "Overzicht",
+      "policies": "Wachtwoordbeleid",
+      "passwords": "Wachtwoorden"
+    },
+    "tiles": {
+      "manageable": "Beheerbaar",
+      "manageableSub": "BIOS is vanuit Windows te beheren",
+      "known": "Op slot",
+      "knownSub": "wachtwoord bewaard in FleetWarden",
+      "open": "Open",
+      "openSub": "geen BIOS-wachtwoord",
+      "unknown": "Onbekend wachtwoord",
+      "unknownSub": "op slot, wachtwoord niet in FleetWarden",
+      "unsupported": "Niet ondersteund",
+      "unsupportedSub": "ander merk, ouder model of VM"
+    },
+    "filters": {
+      "manageable": "Beheerbare apparaten",
+      "open": "Apparaten zonder BIOS-wachtwoord",
+      "known": "Apparaten op slot",
+      "unknown": "Apparaten met een onbekend BIOS-wachtwoord",
+      "unsupported": "Apparaten zonder BIOS-beheer",
+      "unreported": "Apparaten die nog niets meldden",
+      "failed": "Apparaten waarvan de laatste wijziging mislukte"
+    },
+    "allDevices": "Alle apparaten",
+    "allDevicesHint": "Klik op een tegel om te filteren. Open een apparaat om het op slot te zetten, het wachtwoord te wijzigen of te tonen.",
+    "search": "Zoek op naam, serienummer of model",
+    "noneMatch": "Geen apparaten gevonden.",
+    "noDevices": "Nog geen apparaten.",
+    "notReported": "Niet gemeld",
+    "state": {
+      "unreported": "Niet gemeld",
+      "unsupported": "Niet ondersteund",
+      "open": "Open",
+      "known": "Op slot",
+      "unknown": "Onbekend wachtwoord"
+    },
+    "mode": {
+      "none": "Niet beheerd",
+      "unique": "Uniek per apparaat",
+      "shared": "Gedeeld groepswachtwoord",
+      "open": "Open (geen wachtwoord)"
+    },
+    "source": {
+      "unique": "Uniek wachtwoord",
+      "shared": "Groepswachtwoord",
+      "entered": "Ingevoerd door een beheerder"
+    },
+    "passwordState": {
+      "active": "In gebruik",
+      "pending": "Wordt ingesteld",
+      "retired": "Vervangen",
+      "failed": "Geweigerd"
+    },
+    "interface": {
+      "dell-wmi": "Dell BIOS WMI",
+      "hp-wmi": "HP BIOS WMI",
+      "lenovo-wmi": "Lenovo BIOS WMI",
+      "none": "Geen"
+    },
+    "actions": {
+      "lock": "Op slot zetten",
+      "rotate": "Wachtwoord wijzigen",
+      "unlock": "Open zetten",
+      "takeover": "Wachtwoord overnemen"
+    },
+    "actionState": {
+      "queued": "Wacht op apparaat",
+      "running": "Bezig",
+      "completed": "Klaar",
+      "failed": "Mislukt",
+      "unknown": "Uitkomst onbekend"
+    },
+    "code": {
+      "access_denied": "Het BIOS weigerde het huidige wachtwoord.",
+      "not_supported": "Het BIOS staat deze wijziging vanuit Windows niet toe.",
+      "first_password": "Lenovo: stel het eerste supervisorwachtwoord in de BIOS-setup in en neem het daarna over.",
+      "busy": "Start het apparaat eerst opnieuw om eerdere BIOS-wijzigingen toe te passen.",
+      "no_interface": "Het apparaat heeft geen BIOS-beheerkoppeling.",
+      "invalid_password": "Het BIOS accepteerde het wachtwoord niet.",
+      "expired": "Het apparaat maakte binnen 7 dagen geen verbinding."
+    },
+    "col": {
+      "state": "BIOS-wachtwoord",
+      "interface": "Beheer",
+      "admin": "Beheerderswachtwoord",
+      "powerOn": "Opstartwachtwoord",
+      "policy": "Groepsbeleid",
+      "bios": "BIOS-versie",
+      "model": "Model",
+      "lastAction": "Laatste wijziging",
+      "reported": "Gemeld"
+    },
+    "device": {
+      "title": "BIOS",
+      "collected": "Gelezen {{when}}",
+      "never": "Nog niet gelezen",
+      "neverHint": "De agent leest het BIOS bij elke inventarisatie. Oudere agents melden het niet.",
+      "refresh": "Nu lezen",
+      "refreshRequested": "Het apparaat leest het BIOS opnieuw; dit duurt enkele seconden.",
+      "set": "Ingesteld",
+      "notSet": "Niet ingesteld",
+      "partial": "Sommige onderdelen konden niet worden gelezen",
+      "unsupportedHint": "Op dit {{vendor}}-apparaat is geen BIOS-beheerkoppeling gevonden. Ondersteund: zakelijke Dell-modellen vanaf 2018, zakelijke HP-modellen en Lenovo ThinkPad, ThinkCentre en ThinkStation. Virtuele machines hebben er geen.",
+      "unknownTitle": "FleetWarden kent dit BIOS-wachtwoord niet",
+      "unknownHint": "Iemand heeft het in de BIOS-setup ingesteld, of het stond er al voordat FleetWarden het apparaat beheerde. Kies Wachtwoord overnemen en vul het huidige wachtwoord eenmalig in; FleetWarden vervangt het dan door een wachtwoord dat het zelf beheert.",
+      "lenovoTitle": "Lenovo: eerste wachtwoord met de hand",
+      "lenovoHint": "Lenovo staat niet toe dat het eerste supervisorwachtwoord vanuit Windows wordt ingesteld. Stel er een in via de BIOS-setup (F1 bij het opstarten) en kies daarna Wachtwoord overnemen op deze pagina.",
+      "history": "Wachtwoordwijzigingen",
+      "byPolicy": "Groepsbeleid",
+      "policy": "groepsbeleid",
+      "started": "{{action}} is gestart.",
+      "queued": "{{action}} wacht tot het apparaat verbinding maakt.",
+      "claimed": "Het apparaat heeft het groepswachtwoord al; het is opgeslagen als het wachtwoord in gebruik."
+    },
+    "dialog": {
+      "lock": {
+        "title": "BIOS van {{host}} op slot zetten",
+        "text": "FleetWarden stelt een BIOS-beheerderswachtwoord in. Voor het wijzigen van BIOS-instellingen of de opstartvolgorde is dit wachtwoord dan nodig."
+      },
+      "rotate": {
+        "title": "BIOS-wachtwoord van {{host}} wijzigen",
+        "text": "FleetWarden vervangt het huidige BIOS-beheerderswachtwoord. Het oude blijft te vinden onder Wachtwoorden."
+      },
+      "unlock": {
+        "title": "BIOS van {{host}} open zetten",
+        "text": "FleetWarden verwijdert het BIOS-beheerderswachtwoord. Iedereen bij het apparaat kan dan BIOS-instellingen wijzigen.",
+        "policyWarning": "Het beleid van {{group}} zet bij de volgende controle weer een wachtwoord. Zet het beleid op Open om het open te houden."
+      },
+      "takeover": {
+        "title": "BIOS-wachtwoord van {{host}} overnemen",
+        "text": "Vul het BIOS-beheerderswachtwoord in dat nu op het apparaat staat. FleetWarden gebruikt het eenmalig om het te vervangen door een wachtwoord dat het zelf beheert.",
+        "current": "Huidig BIOS-wachtwoord",
+        "currentHint": "4 tot 32 tekens: letters, cijfers en ! # $ % * + - . = ? @ _"
+      },
+      "target": {
+        "unique": "Het nieuwe wachtwoord is een uniek, willekeurig wachtwoord voor dit apparaat.",
+        "shared": "Het nieuwe wachtwoord is het gedeelde wachtwoord van {{group}}."
+      },
+      "offline": "Het apparaat is offline. De wijziging wacht tot het verbinding maakt.",
+      "show": "Wachtwoord tonen",
+      "hide": "Wachtwoord verbergen"
+    },
+    "reveal": {
+      "title": "BIOS-wachtwoord van {{host}}",
+      "show": "Wachtwoord tonen",
+      "password": "Wachtwoord",
+      "auditHint": "Het tonen van een BIOS-wachtwoord wordt met je naam en de reden in het auditlogboek gezet.",
+      "reason": "Reden",
+      "reasonHint": "Bijvoorbeeld het ticketnummer of wat de technicus moet doen.",
+      "pendingHint": "FleetWarden stuurde dit wachtwoord naar het apparaat maar kreeg geen antwoord. Probeer het als het wachtwoord in gebruik niet werkt.",
+      "retiredHint": "Dit wachtwoord is op {{when}} vervangen. Het werkt alleen als het BIOS naar een eerdere stand is teruggezet.",
+      "afterUseTitle": "Wijzig het na gebruik",
+      "afterUse": "Als de technicus klaar is, kies dan Wachtwoord wijzigen zodat dit wachtwoord niet meer werkt."
+    },
+    "passwords": {
+      "title": "Bewaarde BIOS-wachtwoorden",
+      "hint": "Wachtwoorden die FleetWarden instelde of kreeg, versleuteld met de serversleutel.",
+      "search": "Zoek op naam of serienummer",
+      "none": "Geen wachtwoorden bewaard.",
+      "showOld": "Toon vervangen en geweigerde",
+      "state": "Status",
+      "source": "Soort",
+      "since": "Sinds",
+      "lastShown": "Laatst getoond",
+      "show": "Tonen",
+      "deleted": "apparaat verwijderd",
+      "deviceTitle": "Bewaarde wachtwoorden",
+      "deviceHint": "Het wachtwoord in gebruik en eerdere. Tonen wordt in het auditlogboek gezet.",
+      "revealedBy": "getoond door {{who}} {{when}}",
+      "sealedNote": "Wachtwoorden zijn versleuteld met de geheime sleutel van de server en worden nooit door een agent teruggestuurd."
+    },
+    "policies": {
+      "title": "Wachtwoordbeleid per apparaatgroep",
+      "hint": "FleetWarden controleert elke minuut en wijzigt het BIOS-wachtwoord van online apparaten die niet aan het beleid van hun groep voldoen.",
+      "devices_one": "{{count}} apparaat",
+      "devices_other": "{{count}} apparaten",
+      "rotateEvery_one": "elke dag gewijzigd",
+      "rotateEvery_other": "elke {{count}} dagen gewijzigd",
+      "noRotate": "nooit automatisch gewijzigd",
+      "sharedVersion": "wachtwoordversie {{count}}",
+      "updated": "gewijzigd door {{who}}, {{when}}",
+      "saved": "Beleid van {{group}} opgeslagen."
+    },
+    "policy": {
+      "title": "BIOS-wachtwoordbeleid van {{group}}",
+      "mode": "Beleid",
+      "sharedHint": "8 tot 32 tekens. Oudere Lenovo-modellen accepteren maximaal 12 letters en cijfers.",
+      "rotateDays": "Wijzig het wachtwoord elke … dagen",
+      "rotateDaysHint": "0 betekent nooit; FleetWarden wijzigt het dan alleen met de hand.",
+      "shared": "Groepswachtwoord",
+      "newShared": "Nieuw groepswachtwoord",
+      "newSharedHint": "Laat leeg om het huidige wachtwoord te houden. Een nieuw wachtwoord wordt op elk apparaat ingesteld.",
+      "sharedInvalid": "Gebruik 8 tot 32 tekens: letters, cijfers en ! # $ % * + - . = ? @ _",
+      "lenovoNote": "Lenovo-apparaten zonder BIOS-wachtwoord worden overgeslagen: Lenovo staat het eerste supervisorwachtwoord alleen in de BIOS-setup toe. Stel het daar in en kies daarna Wachtwoord overnemen.",
+      "openWarning": "Apparaten in deze groep verliezen hun BIOS-wachtwoord. Iedereen bij het apparaat kan dan BIOS-instellingen en de opstartvolgorde wijzigen.",
+      "noneModeHint": "FleetWarden laat het BIOS-wachtwoord met rust. Je kunt apparaten nog steeds een voor een op slot of open zetten.",
+      "uniqueModeHint": "Elk apparaat krijgt een eigen willekeurig wachtwoord van 12 tekens. Zoals LAPS, maar dan voor het BIOS.",
+      "sharedModeHint": "Alle apparaten in de groep krijgen hetzelfde wachtwoord, dat technici uit hun hoofd kunnen kennen.",
+      "openModeHint": "FleetWarden verwijdert de BIOS-wachtwoorden die het kent van de apparaten in deze groep."
+    },
+    "settings": {
+      "title_one": "BIOS-instellingen ({{count}})",
+      "title_other": "BIOS-instellingen ({{count}})",
+      "hint": "Zoals de beheerkoppeling ze meldt.",
+      "search": "Zoek instelling of waarde",
+      "name": "Instelling",
+      "value": "Waarde",
+      "options": "Mogelijke waarden",
+      "readOnly": "alleen-lezen"
     }
   },
   "osd": {
@@ -6100,6 +6074,34 @@
         }
       }
     },
+    "devicemgmt": {
+      "label": "Apparaatbeheer",
+      "title": "Apparaatbeheer (BIOS)",
+      "tagline": "BIOS-wachtwoorden onder controle, stap voor stap",
+      "intro": "Zet Dell-, HP- en Lenovo-zakelijke apparaten op slot met een BIOS-beheerderswachtwoord. FleetWarden bewaart de wachtwoorden versleuteld en kan ze per apparaat of per groep wijzigen of verwijderen.",
+      "steps": {
+        "report": {
+          "title": "Bekijk wat apparaten melden",
+          "text": "Agents melden de interface van de fabrikant, of er een BIOS-wachtwoord is en de BIOS-instellingen.",
+          "action": "Overzicht openen"
+        },
+        "policy": {
+          "title": "Kies per groep een wachtwoordbeleid",
+          "text": "Niet beheerd, uniek per apparaat, één gedeeld groepswachtwoord, of open.",
+          "action": "Wachtwoordbeleid"
+        },
+        "takeover": {
+          "title": "Neem met de hand ingestelde wachtwoorden over",
+          "text": "Vul het huidige wachtwoord in van apparaten die er al een hebben, zodat FleetWarden het kan beheren.",
+          "action": "Vergrendelde apparaten"
+        },
+        "passwords": {
+          "title": "Zoek een wachtwoord op",
+          "text": "Het tonen van een opgeslagen wachtwoord komt in het auditlog.",
+          "action": "Wachtwoorden"
+        }
+      }
+    },
     "endpoint": {
       "label": "Endpoint",
       "title": "Endpointbeheer",
@@ -6149,6 +6151,11 @@
           "title": "Een melding krijgen",
           "text": "De regel Watched service down mailt je als een service eruit blijft liggen.",
           "action": "Meldingsregels"
+        },
+        "harden": {
+          "title": "Servers dichttimmeren",
+          "text": "Maak in Endpoint Management een policy voor servers met de Windows Server-baseline: SMB-ondertekening, alleen NTLMv2, geen oude TLS.",
+          "action": "Nieuwe serverpolicy"
         }
       }
     }
@@ -6329,6 +6336,299 @@
         "last": "Gesynchroniseerd {{when}}",
         "never": "Nog niet gesynchroniseerd"
       }
+    }
+  },
+  "endpoint": {
+    "title": "Endpointbeheer",
+    "subtitle": "Policies die je met een wizard bouwt: apparaatbeheer, een standaardwerkplek en een beveiligingsbasis. FleetWarden zet elke policy om in configuraties en houdt die op elk apparaat in stand.",
+    "new": "Nieuwe policy",
+    "search": "Policies zoeken",
+    "disabled": "Uit",
+    "noGroups": "Geen groepen",
+    "noGroupsHint": "Zonder groepen bereikt de policy nog geen apparaten.",
+    "noDevices": "Geen apparaten in de groepen",
+    "compliantOf": "{{compliant}} van {{devices}} in orde",
+    "appliedOf": "{{applied}} van {{total}} instellingen toegepast",
+    "stepsHidden": "{{count}} configuraties",
+    "emptyTitle": "Bouw je eerste policy",
+    "emptyText": "Kies een startpunt. De wizard loopt elke instelling met je door en laat zien wat hij maakt voordat er iets naar een apparaat gaat.",
+    "stats": {
+      "policies": "Policies",
+      "targets": "Doelapparaten",
+      "compliant": "In orde",
+      "failed": "Met fouten",
+      "repaired": "Hersteld",
+      "assignments": "Apparaattoewijzingen"
+    },
+    "cols": {
+      "name": "Policy",
+      "steps": "Bouwstenen",
+      "groups": "Groepen",
+      "compliance": "Naleving",
+      "changed": "Gewijzigd",
+      "device": "Apparaat",
+      "state": "Status",
+      "reported": "Laatste melding"
+    },
+    "states": {
+      "compliant": "In orde",
+      "failed": "Mislukt",
+      "pending": "Wacht",
+      "disabled": "Uit"
+    },
+    "applyNow": "Nu toepassen",
+    "applySent": "Verstuurd naar {{count}} apparaten.",
+    "editWizard": "Wijzigen in wizard",
+    "contents": "Wat deze policy doet",
+    "devices": "Apparaten",
+    "madeOf": "Bestaat uit {{count}} configuraties in een eigen profiel.",
+    "openProfile": "Profiel openen",
+    "openPolicy": "Policy openen",
+    "policyBadge": "Policy",
+    "managedConfig": "Deze configuratie hoort bij een Endpoint Management-policy. Pas haar aan via de policy.",
+    "managedProfile": "Dit profiel hoort bij een Endpoint Management-policy en verandert mee.",
+    "repairedTitle": "Op {{count}} apparaten zijn instellingen buiten FleetWarden om gewijzigd",
+    "deleteTitle": "Policy verwijderen",
+    "deleteText": "\"{{name}}\" verwijderen? De configuraties en het profiel gaan mee, en apparaten halen de instellingen weg bij hun volgende controle.",
+    "modules": {
+      "endpoint-management": "Endpointbeheer",
+      "security": "Beveiliging",
+      "browsers": "Browserbeheer",
+      "software": "Software",
+      "windows-server": "Windows Server"
+    },
+    "templates": {
+      "deviceControl": {
+        "title": "Apparaatbeheer",
+        "text": "USB-sticks, telefoons en cd/dvd blokkeren of beperken. Muis en toetsenbord blijven werken."
+      },
+      "workstation": {
+        "title": "Standaardwerkplek",
+        "text": "Hoe elke werkplek eruitziet en werkt: bureaublad, taakbalk, USB, beveiliging en energie. Voeg naar wens browser, schijven en printers toe."
+      },
+      "security": {
+        "title": "Beveiligingsbasis",
+        "text": "Defender, SmartScreen, firewall en oude protocollen uit, BitLocker en USB-beheer."
+      },
+      "blank": {
+        "title": "Leeg beginnen",
+        "text": "Kies de bouwstenen zelf."
+      },
+      "server": {
+        "title": "Windows Server-baseline",
+        "text": "Hardening en beveiligingsinstellingen voor je servers."
+      }
+    },
+    "steps": {
+      "deviceControl": {
+        "title": "Apparaatbeheer",
+        "text": "Wat gebruikers met USB-opslag, telefoons en cd/dvd mogen."
+      },
+      "securityBaseline": {
+        "title": "Beveiligingsbasis",
+        "text": "Windows-beveiliging als policy, zodat gebruikers die niet uit kunnen zetten."
+      },
+      "workstation": {
+        "title": "Bureaublad en taakbalk",
+        "text": "Achtergrond, schermvergrendeling, thema, taakbalk en bureaubladiconen."
+      },
+      "power": {
+        "title": "Energie",
+        "text": "Wanneer scherm, slaapstand en sluimerstand ingaan."
+      },
+      "browser": {
+        "title": "Browser",
+        "text": "Startpagina, startknop, wachtwoordbeheer en extensies."
+      },
+      "drives": {
+        "title": "Netwerkschijven",
+        "text": "Schijfletters die elke gebruiker bij het aanmelden krijgt."
+      },
+      "printers": {
+        "title": "Printers",
+        "text": "Gedeelde en netwerkprinters, met een standaardprinter."
+      },
+      "admins": {
+        "title": "Lokale beheerders",
+        "text": "Accounts en groepen in de lokale groep Administrators."
+      },
+      "bitlocker": {
+        "title": "BitLocker",
+        "text": "Versleutel de systeemschijf en de andere interne schijven; herstelsleutels worden in FleetWarden bewaard."
+      },
+      "serverHardening": {
+        "title": "Serverhardening",
+        "text": "Protocolinstellingen uit de beveiligingsbaselines van Microsoft voor Windows Server: SMB-ondertekening, alleen NTLMv2, geen oude TLS."
+      }
+    },
+    "wizard": {
+      "title": "Nieuwe policy",
+      "editTitle": "{{name}} wijzigen",
+      "subtitle": "Beantwoord een paar vragen; FleetWarden doet de rest.",
+      "progress": "Stappen van de wizard",
+      "start": "Start",
+      "startHint": "Kies het platform en een startpunt.",
+      "blocks": "Bouwstenen",
+      "blocksHint": "Kies wat deze policy regelt. Bouwstenen van modules die uit staan kun je niet kiezen.",
+      "assign": "Naam en groepen",
+      "assignHint": "Geef de policy een naam en kies de apparaatgroepen waarvoor hij geldt.",
+      "review": "Controleren",
+      "reviewHint": "Controleer de samenvatting. Na opslaan gaat de policy binnen een minuut naar de apparaten.",
+      "template": "Startpunt",
+      "platformLabel": "Platform",
+      "platformHint": {
+        "windows": "Windows 10 en 11 werkplekken en servers",
+        "linux": "Debian, Ubuntu en andere Linux-systemen"
+      },
+      "moduleOff": "Module {{module}} staat uit",
+      "noSteps": "Geen bouwstenen beschikbaar.",
+      "name": "Naam",
+      "description": "Omschrijving (optioneel)",
+      "enabled": "Policy staat aan",
+      "enabledHint": "Uit bewaart de policy maar haalt de instellingen van de apparaten.",
+      "groups": "Apparaatgroepen",
+      "willCreate": "FleetWarden maakt deze configuraties",
+      "nothingYet": "Nog niets ingesteld",
+      "back": "Terug",
+      "next": "Volgende",
+      "create": "Policy aanmaken",
+      "saveChanges": "Wijzigingen opslaan",
+      "kindLabel": "Soort apparaat",
+      "kindHint": "Een policy voor servers of werkplekken bereikt alleen die apparaten in zijn groepen. Sommige bouwstenen zijn alleen voor servers."
+    },
+    "dc": {
+      "inputSafe": "Muizen, toetsenborden, headsets, webcams en dockingstations worden nooit geblokkeerd: alleen opslag wordt beperkt.",
+      "kinds": {
+        "removableStorage": "USB-sticks en externe schijven",
+        "phones": "Telefoons, tablets en camera's",
+        "optical": "Cd, dvd en Blu-ray"
+      },
+      "kindHints": {
+        "removableStorage": "Ook geheugenkaarten in USB-kaartlezers.",
+        "phones": "Apparaten die als draagbaar apparaat verbinden (MTP/PTP). Opladen blijft werken.",
+        "optical": "Interne en externe stations."
+      },
+      "levels": {
+        "none": "Toegestaan",
+        "readonly": "Alleen-lezen",
+        "block": "Geblokkeerd",
+        "encrypted": "Alleen BitLocker"
+      },
+      "encryptedHint": "Gebruikers kunnen elke USB-stick lezen, maar alleen schrijven naar sticks met BitLocker To Go. Ze kunnen een stick zelf versleutelen via Verkenner (rechtsklik, BitLocker inschakelen).",
+      "blockHintWin": "Ook het USB-opslagstuurprogramma gaat uit. Een stick die al in de pc zit blijft werken tot hij eruit gaat of de pc herstart.",
+      "blockHintLinux": "De kernelmodules usb-storage, uas en (voor cd/dvd) sr_mod worden uitgeschakeld. Een apparaat in gebruik blijft werken tot het eruit gaat of het systeem herstart.",
+      "blockExecute": "Programma's op USB-opslag blokkeren",
+      "blockExecuteHint": "Programma's op verwisselbare schijven kunnen niet starten.",
+      "autorun": "Automatisch afspelen uit",
+      "autorunHint": "Er start niets vanzelf als een schijf of stick erin gaat."
+    },
+    "sb": {
+      "defenderRealtime": "Realtimebeveiliging van Defender altijd aan",
+      "defenderRealtimeHint": "Gebruikers en malware kunnen haar niet uitzetten.",
+      "puaProtection": "Mogelijk ongewenste apps blokkeren",
+      "puaProtectionHint": "Adware, bundelsoftware en cryptominers.",
+      "cloudProtection": "Cloudbeveiliging",
+      "cloudProtectionHint": "Nieuwe dreigingen sneller herkend; veilige voorbeelden worden automatisch verstuurd.",
+      "smartScreen": "SmartScreen voor apps en bestanden",
+      "smartScreenHint": "Waarschuwt voordat onbekende downloads starten.",
+      "firewallOn": "Firewall aan op elk netwerk",
+      "firewallOnHint": "Domein-, privé- en openbaar profiel.",
+      "disableLlmnr": "LLMNR uitzetten",
+      "disableLlmnrHint": "Een oude naamopzoeking die aanvallers misbruiken om wachtwoorden te stelen.",
+      "disableSmb1": "SMBv1-delen uitzetten",
+      "disableSmb1Hint": "Het protocol dat WannaCry gebruikte. Werkt na een herstart.",
+      "hint": "BitLocker voor de systeemschijf komt als eigen bouwsteen."
+    },
+    "ws": {
+      "wallpaperTitle": "Achtergrond en schermvergrendeling",
+      "lookTitle": "Uiterlijk en taakbalk",
+      "iconsTitle": "Bureaubladiconen",
+      "theme": "Thema",
+      "taskbar": "Taakbalk",
+      "search": "Zoeken op de taakbalk",
+      "themes": {
+        "none": "Keuze gebruiker",
+        "light": "Licht",
+        "dark": "Donker"
+      },
+      "align": {
+        "none": "Keuze gebruiker",
+        "left": "Links",
+        "center": "Midden"
+      },
+      "searchModes": {
+        "none": "Keuze gebruiker",
+        "hidden": "Verborgen",
+        "icon": "Pictogram",
+        "box": "Zoekvak"
+      },
+      "tri": {
+        "none": "Keuze gebruiker",
+        "show": "Tonen",
+        "hide": "Verbergen"
+      },
+      "hideWidgets": "Widgets verbergen",
+      "disableCopilot": "Copilot uitzetten",
+      "disableCopilotHint": "Verwijdert ook de Copilot-app waar Windows dat toestaat.",
+      "hideTaskView": "Knop Taakweergave verbergen",
+      "showExtensions": "Bestandsextensies tonen",
+      "icons": {
+        "thisPc": "Deze pc",
+        "recycleBin": "Prullenbak",
+        "userFiles": "Bestanden van gebruiker",
+        "network": "Netwerk",
+        "controlPanel": "Configuratiescherm"
+      },
+      "previewCaption": "Voorbeeld van het bureaublad",
+      "hint": "Thema, taakbalk en iconen worden teruggezet als een gebruiker ze wijzigt. Taakbalkwijzigingen zie je bij de volgende aanmelding.",
+      "sumWallpaper": "Bedrijfsachtergrond",
+      "sumLock": "Vergrendelen na {{count}} min",
+      "sumTaskbar": "Taakbalk {{align}}",
+      "shortcutsTitle": "Snelkoppelingen op het bureaublad",
+      "shortcutsText": "Snelkoppelingen op het bureaublad van iedere gebruiker: een webadres of een programma. Snelkoppelingen die uit de policy gaan, worden weer verwijderd.",
+      "shortcutName": "Naam",
+      "shortcutNamePlaceholder": "Intranet",
+      "shortcutTarget": "Webadres of programma",
+      "shortcutArgs": "Parameters (optioneel)",
+      "shortcutIcon": "Pictogram (optioneel)",
+      "shortcutIconPlaceholder": "Pictogram: C:\\pad\\app.exe,0",
+      "shortcutAdd": "Snelkoppeling toevoegen",
+      "sumShortcuts_one": "{{count}} snelkoppeling op het bureaublad",
+      "sumShortcuts_other": "{{count}} snelkoppelingen op het bureaublad"
+    },
+    "sum": {
+      "settings": "{{count}} instellingen"
+    },
+    "bl": {
+      "encryptOs": "Systeemschijf versleutelen",
+      "encryptOsHint": "Met de TPM, zodat gebruikers bij het opstarten niets merken. Pc's zonder gebruiksklare TPM melden een fout.",
+      "encryptFixed": "Andere interne schijven versleutelen",
+      "encryptFixedHint": "Dataschijven zoals D: worden automatisch ontgrendeld zodra Windows gestart is.",
+      "usedSpaceOnly": "Alleen gebruikte ruimte versleutelen",
+      "usedSpaceOnlyHint": "Veel sneller. Veilig op nieuwe pc's; op gebruikte pc's blijven verwijderde bestanden in de vrije ruimte leesbaar tot ze overschreven zijn.",
+      "method": "Versleuteling",
+      "hint": "Iedere schijf krijgt een herstelwachtwoord. De agent stuurt dat direct naar FleetWarden; je vindt het onder Beveiliging. Versleutelen gebeurt op de achtergrond, gebruikers kunnen gewoon doorwerken.",
+      "never": "FleetWarden ontsleutelt nooit een schijf. Haal je deze stap weg, dan wordt hij niet meer afgedwongen; schijven blijven versleuteld."
+    },
+    "sh": {
+      "smbSigning": "SMB-ondertekening verplicht",
+      "smbSigningHint": "Server en client ondertekenen elk SMB-pakket, zodat relay-aanvallen mislukken. Heel oude NAS-apparaten kunnen dan niet meer verbinden.",
+      "ntlmv2Only": "Alleen NTLMv2",
+      "ntlmv2OnlyHint": "Weigert LM en NTLMv1 en bewaart geen LM-hashes.",
+      "restrictAnonymous": "Geen anonieme toegang",
+      "restrictAnonymousHint": "Anonieme gebruikers kunnen geen accounts en shares opvragen.",
+      "legacyTlsOff": "SSL 3.0, TLS 1.0 en 1.1 uit",
+      "legacyTlsOffHint": "Alleen TLS 1.2 en nieuwer. Werkt na een herstart.",
+      "rdpNla": "Extern bureaublad alleen met NLA",
+      "rdpNlaHint": "Eerst aanmelden voordat een sessie start, via TLS met hoge versleuteling.",
+      "spoolerOff": "Print Spooler uit",
+      "spoolerOffHint": "Voor servers die geen printers delen, zoals domeincontrollers. Werkt na een herstart.",
+      "hint": "Probeer een hardeningpolicy eerst op één testserver: oude clients, printers of applicaties kunnen afhangen van wat hij uitzet."
+    },
+    "kinds": {
+      "all": "Alle apparaten",
+      "workstation": "Werkplekken",
+      "server": "Servers"
     }
   },
   "servers": {

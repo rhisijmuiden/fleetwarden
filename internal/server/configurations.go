@@ -64,21 +64,22 @@ func (s *Server) pushConfigPolicies(ctx context.Context, ids []string) {
 	}
 	cache := map[string]agentproto.ConfigPolicy{}
 	for _, t := range targets {
-		key := t.Platform + "/" + strconv.FormatInt(t.GroupID, 10)
+		key := t.Platform + "/" + t.Kind + "/" + strconv.FormatInt(t.GroupID, 10)
 		p, ok := cache[key]
 		if !ok {
-			p = configPolicyFor(configs, t.GroupID, t.Platform)
+			p = configPolicyFor(configs, t.GroupID, t.Platform, t.Kind)
 			cache[key] = p
 		}
 		s.hub.sendChanged(t.DeviceID, configPolicyKey, agentproto.TypeConfigPolicy, p)
 	}
 }
 
-// configPolicyFor builds the policy of the devices of a group on a platform.
-func configPolicyFor(configs []store.Configuration, groupID int64, platform string) agentproto.ConfigPolicy {
+// configPolicyFor builds the policy of the devices of a group on a platform
+// and of one kind (workstation, server, hypervisor).
+func configPolicyFor(configs []store.Configuration, groupID int64, platform, kind string) agentproto.ConfigPolicy {
 	p := agentproto.ConfigPolicy{Items: []agentproto.ConfigItem{}, ReapplyMinutes: agentproto.DefaultReapplyMinutes}
 	for _, c := range configs {
-		if c.Platform != platform || !slices.Contains(c.GroupIDs, groupID) {
+		if c.Platform != platform || !slices.Contains(c.GroupIDs, groupID) || (c.DeviceKind != "" && c.DeviceKind != kind) {
 			continue
 		}
 		it, err := configItem(c)

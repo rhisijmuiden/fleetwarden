@@ -32,6 +32,12 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   MSI-code, script; alle moeten kloppen), vereisten (architectuur,
   Windows-build, vrije schijfruimte), afhankelijkheden en vervangt met "Apparaten
   met een oudere versie bijwerken". Zie docs/software.nl.md.
+- Serverpolicies: policies in Endpointbeheer kunnen gelden voor alle
+  apparaten, alleen werkplekken of alleen servers, en hun configuraties
+  bereiken alleen apparaten van dat soort. Nieuwe bouwsteen
+  *Serverhardening* (module Windows Server; SMB-ondertekening, alleen NTLMv2,
+  geen anonieme toegang, SSL 3.0 en TLS 1.0/1.1 uit, Extern bureaublad met
+  NLA, Print Spooler uit) en het startpunt *Windows Server-baseline*.
 - Endpointbeheer (Beheer > Endpointbeheer): bouw policies met een wizard uit
   bouwstenen: apparaatbeheer (USB-opslag, telefoons en cd/dvd toegestaan,
   alleen-lezen, geblokkeerd of alleen met BitLocker To Go; muis en toetsenbord
@@ -81,6 +87,15 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   herhaalpogingen), distributieservers kopiëren ze en de agent geeft ze met
   CopyToCache aan Windows. Optioneel "alleen uit de cache" voor locaties met
   een trage verbinding.
+- Apparaatbeheer (BIOS) voor zakelijke Dell-, HP- en Lenovo-apparaten, via de
+  WMI-koppeling van de fabrikant: op slot zetten (BIOS-beheerderswachtwoord),
+  wijzigen, open zetten en een met de hand gezet wachtwoord overnemen.
+  Wachtwoordbeleid per apparaatgroep: niet beheerd, uniek per apparaat
+  (eventueel elke N dagen gewijzigd), één gedeeld groepswachtwoord of open.
+  Wachtwoorden worden versleuteld bewaard, tonen wordt gelogd (recht
+  bios.passwords); wijzigen vraagt bios.manage. BIOS-instellingen zijn per
+  apparaat te zien. Lenovo kan geen eerste wachtwoord vanuit Windows zetten.
+  Zie docs/device-management.nl.md.
 - Modules: zet onderdelen van FleetWarden aan of uit onder Administratie >
   Modules (Windows Update, Linux-updates, software-uitrol, overname op
   afstand, beheer zonder overname, configuraties, drivers, beveiliging,

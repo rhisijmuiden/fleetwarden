@@ -37,15 +37,23 @@ type epStepView struct {
 	Key       string   `json:"key"`
 	Module    string   `json:"module"`
 	Platforms []string `json:"platforms"`
+	Kinds     []string `json:"kinds"`     // device kinds it is for; empty: every kind
 	Available bool     `json:"available"` // its module is on
 }
 
 func (s *Server) epStepViews() []epStepView {
 	out := []epStepView{}
 	for _, st := range epm.Steps() {
-		out = append(out, epStepView{Key: st.Key, Module: st.Module, Platforms: st.Platforms, Available: s.moduleOn(st.Module)})
+		out = append(out, epStepView{Key: st.Key, Module: st.Module, Platforms: st.Platforms, Kinds: kinds(st.Kinds), Available: s.moduleOn(st.Module)})
 	}
 	return out
+}
+
+func kinds(v []string) []string {
+	if v == nil {
+		return []string{}
+	}
+	return v
 }
 
 type epPolicyList struct {
@@ -79,6 +87,7 @@ type epPolicyReq struct {
 	Name        string                     `json:"name"`
 	Description string                     `json:"description"`
 	Platform    string                     `json:"platform"`
+	DeviceKind  *string                    `json:"deviceKind"`
 	Template    string                     `json:"template"`
 	Answers     map[string]json.RawMessage `json:"answers"`
 	Enabled     *bool                      `json:"enabled"`
@@ -108,6 +117,9 @@ func (s *Server) epCompilePolicy(w http.ResponseWriter, p *store.EndpointPolicy)
 	case !validPlatform(p.Platform):
 		apiError(w, http.StatusBadRequest, "invalid_platform")
 		return nil, nil, false
+	case !epm.ValidKind(p.DeviceKind):
+		apiError(w, http.StatusBadRequest, "invalid_device_kind")
+		return nil, nil, false
 	case p.Priority < 0 || p.Priority > 1000:
 		apiError(w, http.StatusBadRequest, "invalid_priority")
 		return nil, nil, false
@@ -115,12 +127,15 @@ func (s *Server) epCompilePolicy(w http.ResponseWriter, p *store.EndpointPolicy)
 		apiError(w, http.StatusBadRequest, "no_steps")
 		return nil, nil, false
 	}
-	compiled, err := epm.Compile(p.Platform, p.Answers, s.moduleOn)
+	compiled, err := epm.Compile(p.Platform, p.DeviceKind, p.Answers, s.moduleOn)
 	var se *epm.StepError
 	if errors.As(err, &se) {
 		code := "invalid_step"
-		if errors.Is(err, epm.ErrModuleOff) {
+		switch {
+		case errors.Is(err, epm.ErrModuleOff):
 			code = "module_disabled"
+		case errors.Is(err, epm.ErrWrongKind):
+			code = "step_wrong_kind"
 		}
 		apiErrorDetail(w, http.StatusBadRequest, code, se.Step)
 		return nil, nil, false
@@ -155,6 +170,9 @@ func (s *Server) epCompilePolicy(w http.ResponseWriter, p *store.EndpointPolicy)
 
 func (s *Server) epPolicyFromReq(w http.ResponseWriter, r *http.Request, req epPolicyReq, p *store.EndpointPolicy) bool {
 	p.Name, p.Description, p.Template, p.Answers = req.Name, req.Description, req.Template, req.Answers
+	if req.DeviceKind != nil {
+		p.DeviceKind = *req.DeviceKind
+	}
 	if req.Enabled != nil {
 		p.Enabled = *req.Enabled
 	}
@@ -204,7 +222,7 @@ func (s *Server) epSavePolicy(w http.ResponseWriter, r *http.Request, p store.En
 		steps = append(steps, k)
 	}
 	slices.Sort(steps)
-	s.audit(r, action, p.Name, true, map[string]any{"id": p.ID, "platform": p.Platform, "steps": steps, "groups": p.GroupIDs, "enabled": p.Enabled})
+	s.audit(r, action, p.Name, true, map[string]any{"id": p.ID, "platform": p.Platform, "deviceKind": p.DeviceKind, "steps": steps, "groups": p.GroupIDs, "enabled": p.Enabled})
 	s.pushConfigsSoon()
 	writeJSON(w, status, p)
 }
