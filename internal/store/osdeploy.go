@@ -675,7 +675,8 @@ func (s *Store) SetOSDProgress(ctx context.Context, id string, p osdproto.Progre
 func (s *Store) CompleteOSDByToken(ctx context.Context, tokenID int64, deviceID string) (OSDDeployment, error) {
 	var id string
 	err := s.pool.QueryRow(ctx, `UPDATE osd_deployments SET state = 'completed', device_id = $2::uuid, step = 'done', percent = 100,
-		message = '', error = '', updated_at = now(), finished_at = now()
+		message = '', error = '', updated_at = now(), finished_at = now(),
+		features_pending = COALESCE((SELECT server_features FROM osd_profiles WHERE id = osd_deployments.profile_id), '{}')
 		WHERE token_id = $1 AND state IN ('approved', 'installing', 'rebooting', 'failed') RETURNING id`, tokenID, deviceID).Scan(&id)
 	if err != nil {
 		return OSDDeployment{}, mapErr(err)
@@ -685,6 +686,27 @@ func (s *Store) CompleteOSDByToken(ctx context.Context, tokenID int64, deviceID 
 		return OSDDeployment{}, err
 	}
 	return s.OSDDeploymentByID(ctx, id)
+}
+
+// PendingOSDFeatures returns the Windows Server roles and features that a
+// completed deployment still has to hand to the device; ErrNotFound if none.
+func (s *Store) PendingOSDFeatures(ctx context.Context, deviceID string) (string, []string, error) {
+	var id string
+	var names []string
+	err := s.pool.QueryRow(ctx, `SELECT id, features_pending FROM osd_deployments
+		WHERE device_id = $1::uuid AND cardinality(features_pending) > 0
+		ORDER BY finished_at DESC NULLS LAST LIMIT 1`, deviceID).Scan(&id, &names)
+	if err != nil {
+		return "", nil, mapErr(err)
+	}
+	return id, names, nil
+}
+
+// ClearOSDFeatures marks a deployment's roles and features as handed over
+// (or given up), with a message for the deployment list.
+func (s *Store) ClearOSDFeatures(ctx context.Context, id, message string) error {
+	return execOne(ctx, s, `UPDATE osd_deployments SET features_pending = '{}', message = $2, updated_at = now()
+		WHERE id = $1`, id, message)
 }
 
 // ExpireOSDDeployments ends deployments nobody touched for a while: waiting
@@ -697,6 +719,12 @@ func (s *Store) ExpireOSDDeployments(ctx context.Context, now time.Time) (int64,
 		   OR (state IN ('approved', 'installing', 'rebooting') AND updated_at < $1 - interval '7 days')
 		RETURNING token_id)
 		UPDATE enrollment_tokens SET revoked_at = $1 WHERE revoked_at IS NULL AND id IN (SELECT token_id FROM ended)`, now)
+	if err == nil {
+		// A server that never sent an inventory does not get its roles later.
+		_, err = s.pool.Exec(ctx, `UPDATE osd_deployments SET features_pending = '{}',
+			message = 'server roles not installed: no inventory within 7 days'
+			WHERE cardinality(features_pending) > 0 AND finished_at < $1 - interval '7 days'`, now)
+	}
 	if err != nil {
 		return 0, err
 	}

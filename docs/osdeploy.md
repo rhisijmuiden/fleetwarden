@@ -54,7 +54,7 @@ The client on the medium updates itself: when the server ships a newer client, t
 
 ## Profiles
 
-- **Windows image and edition.** Windows Server editions are marked. For them the built-in Administrator gets the same password as the local administrator. Roles and features listed in the profile are installed by the Windows Server module once the agent enrolled.
+- **Windows image and edition.** Windows Server editions are marked. For them the built-in Administrator gets the same password as the local administrator. Roles and features listed in the profile are installed by the Windows Server module (with management tools) after the new server's first inventory; the deployment shows "server roles and features queued". This needs the Windows Server module on; if no inventory arrives within 7 days the roles are dropped and the deployment says so.
 - **Host name template**, filled in for the wizard: `{serial}`, `{mac}` (last six hex digits), `{model}`, `{rand}` (four characters), for example `LT-{serial}`. Names are cut to 15 characters.
 - **Domain join.** FQDN, optional OU (`OU=Laptops,DC=corp,DC=example,DC=com`) and a join account (`CORP\joiner` or `joiner@corp.example.com`). **Use an account that may only create computer objects in that OU.** The password travels to the machine in `unattend.xml`. Windows wipes it during setup, and FleetWarden deletes the answer file afterwards.
 - **Local administrator.** *Random per machine* (recommended): every machine gets its own password, which you can show under *Deployments* (needs the *security.keys* permission, like BitLocker keys). Or one *fixed* password.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -275,4 +276,70 @@ func TestOSDeployChunkedUploadAndCSV(t *testing.T) {
 func mustJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
+}
+
+func TestOSDeployServerRolesAfterInventory(t *testing.T) {
+	e := newEnv(t)
+	admin, _ := e.signedInAdmin()
+	src, _, key := osdSetup(t, e, admin)
+	group := int64(1)
+	var prof store.OSDProfile
+	if code := admin.do("POST", "/api/v1/osdeploy/profiles", osdProfileReq{Name: "Domain controllers", SourceID: src.ID, ImageIndex: 2,
+		GroupID: &group, JoinType: "workgroup", AdminPasswordMode: "random", InWizard: true,
+		ServerFeatures: []string{"AD-Domain-Services", "DNS", "dns"}}, &prof); code != 200 {
+		t.Fatalf("profile: %d", code)
+	}
+	if len(prof.ServerFeatures) != 2 {
+		t.Fatalf("features not deduplicated: %v", prof.ServerFeatures)
+	}
+	if code := admin.do("POST", "/api/v1/osdeploy/profiles", osdProfileReq{Name: "Bad", SourceID: src.ID, ImageIndex: 2,
+		GroupID: &group, JoinType: "workgroup", AdminPasswordMode: "random", ServerFeatures: []string{"AD Domain; rm"}}, nil); code != 400 {
+		t.Fatalf("bad feature: %d", code)
+	}
+	if code := admin.do("POST", "/api/v1/osdeploy/registrations", osdRegReq{MAC: "de:ad:be:ef:00:02", Hostname: "srv-dc01", ProfileID: prof.ID}, nil); code != 200 {
+		t.Fatalf("registration: %d", code)
+	}
+	var hello osdproto.HelloResponse
+	osdCall(t, e, "POST", osdproto.PathHello, "", osdproto.HelloRequest{BootKey: key,
+		Hardware: osdproto.Hardware{MACs: []string{"de:ad:be:ef:00:02"}, Firmware: "uefi", Disks: []osdproto.Disk{{Number: 0, SizeBytes: 256 << 30}}}}, &hello)
+	if hello.Plan == nil {
+		t.Fatalf("hello: %+v", hello)
+	}
+	token := hello.Plan.InstallScript[strings.Index(hello.Plan.InstallScript, "TOKEN=")+6:]
+	token = token[:strings.IndexAny(token, "\r\n ")]
+	enrollRaw(t, e, token, "SRV-DC01", "")
+	ctx := context.Background()
+	d, err := e.st.OSDDeploymentByID(ctx, hello.DeploymentID)
+	if err != nil || d.DeviceID == nil {
+		t.Fatalf("deployment: %+v %v", d, err)
+	}
+	dev := *d.DeviceID
+
+	// Before the first inventory the device is not known as a server: the
+	// roles wait.
+	e.srv.osdPostInstall(ctx, dev)
+	if _, names, err := e.st.PendingOSDFeatures(ctx, dev); err != nil || len(names) != 2 {
+		t.Fatalf("pending before inventory: %v %v", names, err)
+	}
+	if open, _ := e.st.OpenServerActions(ctx, dev); len(open) != 0 {
+		t.Fatalf("queued too early: %+v", open)
+	}
+
+	// After it, they go to the Windows Server module once.
+	makeServer(t, dev)
+	e.srv.osdPostInstall(ctx, dev)
+	open, err := e.st.OpenServerActions(ctx, dev)
+	if err != nil || len(open) != 1 || len(open[0].Names) != 2 || open[0].RequestedBy != "system" {
+		t.Fatalf("server actions: %+v %v", open, err)
+	}
+	if _, _, err := e.st.PendingOSDFeatures(ctx, dev); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("still pending: %v", err)
+	}
+	e.srv.osdPostInstall(ctx, dev)
+	if open, _ := e.st.OpenServerActions(ctx, dev); len(open) != 1 {
+		t.Fatalf("queued twice: %d", len(open))
+	}
+	if d, _ := e.st.OSDDeploymentByID(ctx, hello.DeploymentID); d.Message != "server roles and features queued" {
+		t.Fatalf("message: %q", d.Message)
+	}
 }
