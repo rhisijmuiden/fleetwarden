@@ -223,6 +223,9 @@ type ScanResult struct {
 	Cluster       string
 	RebootPending bool
 	Patches       []PatchRow
+	OSBuild       string
+	OSVersion     string
+	Conflicts     []string
 }
 
 // SaveScanResult replaces the missing updates of a device. A failed scan
@@ -253,9 +256,14 @@ func (s *Store) SaveScanResult(ctx context.Context, id string, r ScanResult) err
 			return err
 		}
 	}
+	if r.Conflicts == nil {
+		r.Conflicts = []string{}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE devices SET patch_scan_at = now(), patch_scan_requested_at = NULL, patch_scan_error = $2,
-		patch_source = $3, patch_cluster = $4, patch_reboot_pending = $5, vuln_dirty = true WHERE id::text = $1`,
-		id, r.Error, r.Source, r.Cluster, r.RebootPending); err != nil {
+		patch_source = $3, patch_cluster = $4, patch_reboot_pending = $5, vuln_dirty = true,
+		patch_os_build = CASE WHEN $6 = '' THEN patch_os_build ELSE $6 END,
+		patch_os_version = CASE WHEN $6 = '' THEN patch_os_version ELSE $7 END, patch_conflicts = $8 WHERE id::text = $1`,
+		id, r.Error, r.Source, r.Cluster, r.RebootPending, r.OSBuild, r.OSVersion, r.Conflicts); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -579,4 +587,82 @@ func (s *Store) PatchDecisions(ctx context.Context) (map[string]string, error) {
 		out[id] = d
 	}
 	return out, rows.Err()
+}
+
+// PatchDeviceRow is one device on the Updates > Devices tab.
+type PatchDeviceRow struct {
+	ID            string     `json:"id"`
+	Hostname      string     `json:"hostname"`
+	Platform      string     `json:"platform"`
+	Online        bool       `json:"online"` // filled in by the server
+	GroupID       int64      `json:"groupId"`
+	GroupName     string     `json:"groupName"`
+	PolicyID      *int64     `json:"policyId"`
+	PolicyName    string     `json:"policyName"`
+	ScanAt        *time.Time `json:"scanAt"`
+	ScanError     string     `json:"scanError"`
+	Source        string     `json:"source"`
+	OSBuild       string     `json:"osBuild"`
+	OSVersion     string     `json:"osVersion"`
+	Conflicts     []string   `json:"conflicts"`
+	RebootPending bool       `json:"rebootPending"`
+	Critical      int        `json:"critical"` // critical updates and security updates rated Critical
+	Security      int        `json:"security"` // other security and cumulative updates
+	Other         int        `json:"other"`
+	RunState      string     `json:"runState"` // state of the open patch job, if any
+	LastRunState  string     `json:"lastRunState"`
+	LastRunAt     *time.Time `json:"lastRunAt"`
+}
+
+// PatchDeviceQuery filters the device list.
+type PatchDeviceQuery struct {
+	Scope     Scope
+	Platforms []string // empty: every platform
+	Search    string
+}
+
+// ListPatchDevices returns the update status per device within a scope.
+func (s *Store) ListPatchDevices(ctx context.Context, q PatchDeviceQuery) ([]PatchDeviceRow, error) {
+	if q.Platforms == nil {
+		q.Platforms = []string{}
+	}
+	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.platform, false,
+		g.id, g.name, pp.id, COALESCE(pp.name, ''), d.patch_scan_at, d.patch_scan_error, d.patch_source, d.patch_os_build,
+		d.patch_os_version, d.patch_conflicts, d.patch_reboot_pending,
+		count(p.update_id) FILTER (WHERE p.category = 'critical' OR (p.category = 'security' AND p.severity = 'Critical'))::int,
+		count(p.update_id) FILTER (WHERE p.category IN ('security', 'cumulative') AND p.severity IS DISTINCT FROM 'Critical')::int,
+		count(p.update_id) FILTER (WHERE p.category NOT IN ('critical', 'security', 'cumulative'))::int,
+		COALESCE(o.state, ''), COALESCE(l.state, ''), l.finished_at
+		FROM devices d JOIN device_groups g ON g.id = d.group_id LEFT JOIN patch_policies pp ON pp.id = g.patch_policy_id
+		LEFT JOIN device_patches p ON p.device_id = d.id
+		LEFT JOIN LATERAL (SELECT r.state FROM patch_runs r WHERE r.device_id = d.id AND r.finished_at IS NULL
+			ORDER BY r.id DESC LIMIT 1) o ON true
+		LEFT JOIN LATERAL (SELECT r.state, r.finished_at FROM patch_runs r WHERE r.device_id = d.id AND r.finished_at IS NOT NULL
+			ORDER BY r.finished_at DESC LIMIT 1) l ON true
+		WHERE ($1 OR d.group_id = ANY($2)) AND (cardinality($3::text[]) = 0 OR d.platform = ANY($3))
+			AND ($4 = '' OR d.hostname ILIKE $4)
+		GROUP BY d.id, g.id, pp.id, o.state, l.state, l.finished_at
+		ORDER BY lower(d.hostname) LIMIT 5000`, q.Scope.All, q.Scope.groups(), q.Platforms, likePattern(q.Search))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []PatchDeviceRow{}
+	for rows.Next() {
+		var d PatchDeviceRow
+		if err := rows.Scan(&d.ID, &d.Hostname, &d.Platform, &d.Online, &d.GroupID, &d.GroupName, &d.PolicyID, &d.PolicyName,
+			&d.ScanAt, &d.ScanError, &d.Source, &d.OSBuild, &d.OSVersion, &d.Conflicts, &d.RebootPending, &d.Critical, &d.Security,
+			&d.Other, &d.RunState, &d.LastRunState, &d.LastRunAt); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+func likePattern(s string) string {
+	if s == "" {
+		return ""
+	}
+	return "%" + likeEscape(s) + "%"
 }

@@ -8,17 +8,23 @@ import { Alert, Badge, Button, Card, Input, Modal, PageHeader, Select, Spinner, 
 import { PlatformBadge, timeAgo } from "../devices/util";
 import { PolicyForm } from "./PolicyForm";
 import { CategoryBadge, RunState, formatInZone, windowText } from "./util";
+import { PatchDevicesTab, PauseBanner, TakeoverSettingsTab, usePatchPause } from "./WindowsUpdate";
+import { useModules } from "../../modules";
 
-type Tab = "overview" | "updates" | "policies";
-const tabs: Tab[] = ["overview", "updates", "policies"];
+type Tab = "overview" | "devices" | "updates" | "policies" | "settings";
 
 export function Patches() {
   const { t } = useTranslation();
+  const { on } = useModules();
+  const { pause, reload: reloadPause } = usePatchPause();
   const [params, setParams] = useSearchParams();
+  // Takeover settings only exist for Windows Update.
+  const tabs: Tab[] = on("windows-update") ? ["overview", "devices", "updates", "policies", "settings"] : ["overview", "devices", "updates", "policies"];
   const tab = (tabs.includes(params.get("tab") as Tab) ? params.get("tab") : "overview") as Tab;
   return (
     <div className="space-y-6">
-      <PageHeader title={t("patches.title")} description={t("patches.subtitle")} />
+      <PageHeader title={t("patches.title")} description={t("patches.subtitle")} actions={<PauseBanner pause={pause} reload={reloadPause} button />} />
+      <PauseBanner pause={pause} reload={reloadPause} />
       <div className="flex gap-1 border-b border-line" role="tablist">
         {tabs.map((k) => (
           <button
@@ -33,8 +39,10 @@ export function Patches() {
         ))}
       </div>
       {tab === "overview" && <Overview />}
+      {tab === "devices" && <PatchDevicesTab />}
       {tab === "updates" && <Updates />}
       {tab === "policies" && <Policies />}
+      {tab === "settings" && <TakeoverSettingsTab />}
     </div>
   );
 }
@@ -141,7 +149,10 @@ export function RunsTable({ runs, lang, showDevice }: { runs: PatchSummary["runs
                 )}
               </td>
               <td className="px-3 py-2 whitespace-nowrap text-muted">
-                {t("patches.resultText", { installed: r.installed, total: r.updates.length })}
+                {t("patches.resultText", {
+                  installed: r.installed,
+                  total: r.updates.length,
+                })}
                 {r.failed > 0 && <span className="text-danger"> · {t("patches.failedCount", { count: r.failed })}</span>}
                 {r.postpones > 0 && <span> · {t("patches.postponedCount", { count: r.postpones })}</span>}
                 {r.rebootRequired && <span> · {t("patches.rebootNeeded")}</span>}
@@ -377,7 +388,14 @@ function Policies() {
                     </td>
                     <td className="px-3 py-3">
                       {t(`patches.reboot.${p.reboot}`)}
-                      {p.notifyUsers && <div className="text-xs text-muted">{t("patches.postponeSummary", { count: p.maxPostpones, minutes: p.postponeMinutes })}</div>}
+                      {p.notifyUsers && (
+                        <div className="text-xs text-muted">
+                          {t("patches.postponeSummary", {
+                            count: p.maxPostpones,
+                            minutes: p.postponeMinutes,
+                          })}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       {p.groups.length === 0 ? (
@@ -446,7 +464,13 @@ function Policies() {
           </>
         }
       >
-        <p className="text-sm">{deleting && t("patches.deletePolicyConfirm", { name: deleting.name, count: deleting.groups.length })}</p>
+        <p className="text-sm">
+          {deleting &&
+            t("patches.deletePolicyConfirm", {
+              name: deleting.name,
+              count: deleting.groups.length,
+            })}
+        </p>
       </Modal>
     </div>
   );
