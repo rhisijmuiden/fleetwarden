@@ -74,6 +74,7 @@ var moduleRules = []moduleRule{
 	rule("/api/v1/devices/*/manage", modules.Manage),
 	rule("/api/v1/transfers", modules.Manage),
 	rule(agentproto.PathTransfer, modules.Manage),
+	rule("/api/v1/endpoint", modules.EndpointManagement),
 	rule("/api/v1/configurations", modules.Configurations),
 	rule("/api/v1/config-profiles", modules.Configurations),
 	rule("/api/v1/devices/*/configurations", modules.Configurations),

@@ -36,13 +36,16 @@ const (
 	ConfigPower    = "power"    // screen and sleep timeouts (Windows)
 	ConfigAdmins   = "admins"   // members of the local Administrators group (Windows)
 	ConfigFirewall = "firewall" // Windows Firewall rules
+	// Endpoint Management policies.
+	ConfigDeviceControl = "devicecontrol" // USB storage, phones and CD/DVD (Windows, Linux)
+	ConfigWorkstation   = "workstation"   // look of the desktop, taskbar and Explorer (Windows)
 )
 
 // ConfigTypes lists the types per platform.
 var ConfigTypes = map[string][]string{
 	"windows": {ConfigBrowser, ConfigRegistry, ConfigScript, ConfigDrives, ConfigPrinters,
-		ConfigDesktop, ConfigPower, ConfigAdmins, ConfigFirewall},
-	"linux": {ConfigBrowser, ConfigScript},
+		ConfigDesktop, ConfigPower, ConfigAdmins, ConfigFirewall, ConfigDeviceControl, ConfigWorkstation},
+	"linux": {ConfigBrowser, ConfigScript, ConfigDeviceControl},
 }
 
 // ValidConfigType reports whether a configuration type exists on a platform.
@@ -92,6 +95,9 @@ type ConfigItem struct {
 	Power    *PowerSettings    `json:"power,omitempty"`
 	Admins   *AdminSettings    `json:"admins,omitempty"`
 	Firewall *FirewallSettings `json:"firewall,omitempty"`
+
+	DeviceControl *DeviceControlSettings `json:"deviceControl,omitempty"`
+	Workstation   *WorkstationSettings   `json:"workstation,omitempty"`
 }
 
 // Browser keys.
@@ -334,6 +340,86 @@ const FirewallGroup = "FleetWarden"
 // the agent added are removed again when they are no longer configured.
 type FirewallSettings struct {
 	Rules []FirewallRule `json:"rules"`
+}
+
+// Device access levels of a device control configuration.
+const (
+	AccessAllow    = ""         // not managed: the device works as usual
+	AccessReadOnly = "readonly" // files can be read but not written
+	AccessBlock    = "block"    // the device cannot be used
+	// AccessEncrypted (removable storage on Windows only): writing needs a
+	// drive protected by BitLocker To Go; other drives are read-only.
+	AccessEncrypted = "encrypted"
+)
+
+// DeviceControlSettings limits removable devices. Only storage classes are
+// touched: mice, keyboards, headsets, webcams and other USB devices keep
+// working. Empty fields are not managed.
+type DeviceControlSettings struct {
+	// RemovableStorage covers USB sticks, external disks and memory cards.
+	RemovableStorage string `json:"removableStorage,omitempty"`
+	// Phones covers phones, tablets and cameras that connect as portable
+	// devices (MTP/PTP; Windows only).
+	Phones string `json:"phones,omitempty"`
+	// Optical covers CD, DVD and Blu-ray drives.
+	Optical string `json:"optical,omitempty"`
+	// BlockExecute stops programs from running from removable storage
+	// (Windows).
+	BlockExecute bool `json:"blockExecute,omitempty"`
+	// DisableAutorun turns off AutoPlay and autorun for every drive
+	// (Windows).
+	DisableAutorun bool `json:"disableAutorun,omitempty"`
+}
+
+// DeviceAccessLevels lists the valid levels per device kind and platform.
+var DeviceAccessLevels = map[string]map[string][]string{
+	"windows": {
+		"removableStorage": {AccessAllow, AccessReadOnly, AccessBlock, AccessEncrypted},
+		"phones":           {AccessAllow, AccessReadOnly, AccessBlock},
+		"optical":          {AccessAllow, AccessReadOnly, AccessBlock},
+	},
+	"linux": {
+		"removableStorage": {AccessAllow, AccessReadOnly, AccessBlock},
+		"optical":          {AccessAllow, AccessBlock},
+	},
+}
+
+// Workstation choices.
+const (
+	ThemeLight = "light"
+	ThemeDark  = "dark"
+
+	TaskbarLeft   = "left"
+	TaskbarCenter = "center"
+
+	SearchHidden = "hidden"
+	SearchIcon   = "icon"
+	SearchBox    = "box"
+)
+
+// DesktopIcons shows (true) or hides (false) the standard desktop icons;
+// nil leaves an icon to the user.
+type DesktopIcons struct {
+	ThisPC       *bool `json:"thisPc,omitempty"`
+	RecycleBin   *bool `json:"recycleBin,omitempty"`
+	UserFiles    *bool `json:"userFiles,omitempty"`
+	Network      *bool `json:"network,omitempty"`
+	ControlPanel *bool `json:"controlPanel,omitempty"`
+}
+
+// WorkstationSettings sets how the Windows desktop looks for every user.
+// Empty fields are not managed. Most of them are user preferences that the
+// agent puts back when they change; taskbar changes show after the next
+// sign-in.
+type WorkstationSettings struct {
+	Theme          string       `json:"theme,omitempty"`
+	TaskbarAlign   string       `json:"taskbarAlign,omitempty"`
+	Search         string       `json:"search,omitempty"`
+	HideTaskView   bool         `json:"hideTaskView,omitempty"`
+	HideWidgets    bool         `json:"hideWidgets,omitempty"`
+	DisableCopilot bool         `json:"disableCopilot,omitempty"`
+	ShowExtensions bool         `json:"showExtensions,omitempty"`
+	Icons          DesktopIcons `json:"icons,omitzero"`
 }
 
 // Configuration states in a report.

@@ -56,7 +56,7 @@ var All = []Def{
 	{Key: Remote},
 	{Key: Manage},
 	{Key: Configurations},
-	{Key: EndpointManagement, Planned: true},
+	{Key: EndpointManagement},
 	{Key: Browsers, Planned: true},
 	{Key: Drivers},
 	{Key: DeviceMgmt},

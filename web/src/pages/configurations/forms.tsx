@@ -62,6 +62,10 @@ export function defaultSettings(type: ConfigType, platform: Platform): ConfigSet
       return { members: [] } satisfies AdminSettings;
     case "firewall":
       return { rules: [newRule()] } satisfies FirewallSettings;
+    case "devicecontrol":
+      return { removableStorage: "block" };
+    case "workstation":
+      return { theme: "light" };
   }
 }
 
