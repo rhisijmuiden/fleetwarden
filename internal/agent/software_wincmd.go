@@ -59,8 +59,66 @@ func installCommand(in agentproto.Installer, file, logFile, msiexec string) (str
 			args += " /log " + quoteArg(logFile)
 		}
 		return file, quoteArg(file) + " " + args, nil
+	case agentproto.KindScript:
+		return powershellExe, scriptCommandLine(powershellExe, file, ""), nil
 	}
 	return "", "", fmt.Errorf("installer kind %q is not supported on Windows", in.Kind)
+}
+
+// powershellExe is Windows PowerShell; set by software_builder_windows.go.
+var powershellExe = `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
+
+// scriptCommandLine runs a .ps1 file unattended.
+func scriptCommandLine(ps, file, args string) string {
+	cl := quoteArg(ps) + " -NoProfile -NonInteractive -ExecutionPolicy Bypass -File " + quoteArg(file)
+	if args = strings.TrimSpace(args); args != "" {
+		cl += " " + args
+	}
+	return cl
+}
+
+// zipCommand turns the command of an archive package into a program and
+// command line. The first word names a file in the unpacked folder dir:
+// .ps1 runs in PowerShell, .cmd/.bat in cmd.exe, .msi with msiexec, the
+// rest as a program.
+func zipCommand(command, dir, ps, msiexec, cmdexe string) (string, string, error) {
+	command = strings.TrimSpace(command)
+	var first, rest string
+	if strings.HasPrefix(command, `"`) {
+		end := strings.Index(command[1:], `"`)
+		if end < 0 {
+			return "", "", fmt.Errorf("unbalanced quotes in the command")
+		}
+		first, rest = command[1:end+1], strings.TrimSpace(command[end+2:])
+	} else {
+		first, rest, _ = strings.Cut(command, " ")
+		rest = strings.TrimSpace(rest)
+	}
+	first = strings.ReplaceAll(first, "/", `\`)
+	if first == "" || strings.Contains(first, ":") || strings.HasPrefix(first, `\`) {
+		return "", "", fmt.Errorf("the command must name a file inside the archive")
+	}
+	for _, part := range strings.Split(first, `\`) {
+		if part == ".." {
+			return "", "", fmt.Errorf("the command must name a file inside the archive")
+		}
+	}
+	file := strings.TrimRight(dir, `\`) + `\` + first
+	with := func(cl string) string {
+		if rest != "" {
+			return cl + " " + rest
+		}
+		return cl
+	}
+	switch ext := strings.ToLower(first[strings.LastIndex(first, ".")+1:]); ext {
+	case "ps1":
+		return ps, scriptCommandLine(ps, file, rest), nil
+	case "cmd", "bat":
+		return cmdexe, quoteArg(cmdexe) + ` /d /c "` + with(quoteArg(file)) + `"`, nil
+	case "msi":
+		return msiexec, with(quoteArg(msiexec) + " /i " + quoteArg(file) + " " + agentproto.DefaultSilentArgs[agentproto.KindMSI]), nil
+	}
+	return file, with(quoteArg(file)), nil
 }
 
 // Installer families recognised in an uninstaller program.
@@ -247,11 +305,20 @@ func findInstalled(entries []arpEntry, d agentproto.Detect) (bool, string) {
 	return true, best
 }
 
-// uninstallTargets returns the programs with exactly this name (and version).
+// uninstallTargets returns the programs with exactly this name (or that
+// start with it, with Prefix), or this MSI product code, and version.
 func uninstallTargets(entries []arpEntry, u agentproto.Uninstall) []arpEntry {
 	var out []arpEntry
+	name := strings.ToLower(strings.TrimSpace(u.Name))
 	for _, e := range entries {
-		if strings.EqualFold(strings.TrimSpace(e.DisplayName), strings.TrimSpace(u.Name)) && (u.Version == "" || e.DisplayVersion == u.Version) {
+		if u.Version != "" && e.DisplayVersion != u.Version {
+			continue
+		}
+		n := strings.ToLower(strings.TrimSpace(e.DisplayName))
+		switch {
+		case u.ProductCode != "" && strings.EqualFold(e.Key, u.ProductCode),
+			name != "" && n == name,
+			name != "" && u.Prefix && strings.HasPrefix(n, name):
 			out = append(out, e)
 		}
 	}

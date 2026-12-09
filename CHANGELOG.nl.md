@@ -7,6 +7,14 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Softwaresjablonen en pakketbouwer (Software > Bibliotheek > Pakket
+  toevoegen): 20 ingebouwde geteste sjablonen met instelbare opties, eigen
+  sjablonen met importeren/exporteren, en een stapsgewijze bouwer voor winget-,
+  upload- (MSI/EXE/ZIP), download-URL- en scriptpakketten met scripts voor en
+  na, succes- en herstartcodes, detectieregels (programma, bestand, register,
+  MSI-code, script; alle moeten kloppen), vereisten (architectuur,
+  Windows-build, vrije schijfruimte), afhankelijkheden en vervangt met "Apparaten
+  met een oudere versie bijwerken". Zie docs/software.nl.md.
 - Endpointbeheer (Beheer > Endpointbeheer): bouw policies met een wizard uit
   bouwstenen: apparaatbeheer (USB-opslag, telefoons en cd/dvd toegestaan,
   alleen-lezen, geblokkeerd of alleen met BitLocker To Go; muis en toetsenbord

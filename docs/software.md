@@ -41,6 +41,51 @@ and only devices with an open job for that file can download them. They are
 part of the backup (full and incremental), so a restore brings them back;
 the winget catalog is not, it is downloaded again.
 
+## Templates
+
+Software > Library > **Add package** opens the package builder. Its first step
+offers the template gallery: tested recipes for common applications (Chrome,
+Firefox ESR, 7-Zip, Adobe Reader, Zoom, Teams, FortiClient VPN, Notepad++,
+VLC, Visual C++ runtime, .NET Desktop 8, Temurin JRE, Git, PuTTY, WinSCP,
+VS Code, KeePassXC, Greenshot, LibreOffice, PowerToys). A template holds the
+installer source, silent options, detection rules, uninstall details and
+options you can set (for example the Firefox language or the Zoom SSO
+domain). Built-in templates ship with FleetWarden updates.
+
+- **Use** fills the builder from the template with the options you chose.
+- **Save as template** in the builder stores your own template. Saving a copy
+  of a built-in template keeps the original and adds `-own` to the key.
+- **Export** downloads your own templates as JSON
+  (`fleetwarden-software-templates`, version 1); **Import** reads such a file.
+  At most 500 own templates.
+
+## The package builder
+
+The builder is a step-by-step page at `/software/packages/new` (or
+`/software/packages/<id>` to edit):
+
+1. **Source**: winget, an upload (MSI, EXE, ZIP), a download URL (HTTPS, public
+   addresses only) or a PowerShell script.
+2. **Files**: for a ZIP, the command to run inside the unpacked folder
+   (`setup.cmd`, `install.ps1`, `setup.msi /qn`, ...). Paths outside the folder
+   are rejected.
+3. **Install**: silent arguments, pre and post scripts (PowerShell), success
+   codes and codes that mean "restart needed".
+4. **Detection**: rules that must *all* match: installed program (name and
+   optional minimum version), file (optional file version), registry value,
+   MSI product code, or a script that exits 0. The agent checks the rules
+   before installing (already installed means skipped) and after installing
+   (a failed check fails the job).
+5. **Requirements**: architecture (x64, x86, arm64), minimum Windows build and
+   free disk space. Devices that do not meet them report "not applicable".
+6. **Dependencies and supersedes**: dependencies install first, in order, and
+   are skipped when their own detection already matches. Cycles are refused.
+   A package can supersede older packages, optionally uninstalling them first.
+   **Update devices with an older version** in the library deploys the new package to all devices that
+   still have a superseded package. A package that another package depends on
+   or supersedes cannot be deleted.
+7. **Self-service**: offer the package in the tray app catalog.
+
 ## Deploying
 
 Choose **Deploy** next to a package and pick groups, devices or both:
