@@ -7,6 +7,9 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- OS-installatie: Windows Server-rollen en -onderdelen uit het profiel
+  worden na de eerste inventarisatie van de nieuwe server via de Windows
+  Server-module geïnstalleerd.
 - Softwaresjablonen en pakketbouwer (Software > Bibliotheek > Pakket
   toevoegen): 20 ingebouwde geteste sjablonen met instelbare opties, eigen
   sjablonen met importeren/exporteren, en een stapsgewijze bouwer voor winget-,
