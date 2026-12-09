@@ -1,0 +1,452 @@
+[
+  {
+    "key": "google-chrome",
+    "name": "Google Chrome",
+    "publisher": "Google",
+    "category": "browser",
+    "description": {
+      "en": "Chrome Enterprise (MSI) for all users. Keep it current with Software > Browsers.",
+      "nl": "Chrome Enterprise (MSI) voor alle gebruikers. Houd hem bij met Software > Browsers."
+    },
+    "source": "winget",
+    "wingetId": "Google.Chrome",
+    "detectName": "Google Chrome",
+    "notes": {
+      "en": "Chrome updates itself unless a browser policy turns that off.",
+      "nl": "Chrome werkt zichzelf bij, tenzij een browserbeleid dat uitzet."
+    },
+    "requirements": {}
+  },
+  {
+    "key": "firefox-esr",
+    "name": "Mozilla Firefox ESR",
+    "publisher": "Mozilla",
+    "category": "browser",
+    "description": {
+      "en": "Firefox Extended Support Release for all users, in English or Dutch.",
+      "nl": "Firefox Extended Support Release voor alle gebruikers, in het Engels of Nederlands."
+    },
+    "source": "winget",
+    "wingetId": "Mozilla.Firefox.ESR{language}",
+    "installArgs": "/S /PreventRebootRequired=true",
+    "detectName": "Mozilla Firefox ESR",
+    "options": [
+      {
+        "key": "language",
+        "type": "select",
+        "label": {
+          "en": "Language",
+          "nl": "Taal"
+        },
+        "default": "",
+        "choices": [
+          {
+            "value": "",
+            "label": {
+              "en": "English (US)",
+              "nl": "Engels (VS)"
+            }
+          },
+          {
+            "value": ".nl",
+            "label": {
+              "en": "Dutch",
+              "nl": "Nederlands"
+            }
+          }
+        ]
+      },
+      {
+        "key": "noDesktopShortcut",
+        "type": "bool",
+        "label": {
+          "en": "No desktop shortcut",
+          "nl": "Geen snelkoppeling op het bureaublad"
+        },
+        "default": "true",
+        "args": "/DesktopShortcut=false"
+      },
+      {
+        "key": "noMaintenanceService",
+        "type": "bool",
+        "label": {
+          "en": "No Mozilla Maintenance Service",
+          "nl": "Geen Mozilla Maintenance Service"
+        },
+        "default": "true",
+        "args": "/MaintenanceService=false",
+        "hint": {
+          "en": "Firefox then only updates through FleetWarden.",
+          "nl": "Firefox wordt dan alleen via FleetWarden bijgewerkt."
+        }
+      }
+    ],
+    "requirements": {}
+  },
+  {
+    "key": "7zip",
+    "name": "7-Zip",
+    "publisher": "Igor Pavlov",
+    "category": "utility",
+    "description": {
+      "en": "File archiver for 7z, zip and many other formats.",
+      "nl": "Archiefprogramma voor 7z, zip en veel andere formaten."
+    },
+    "source": "winget",
+    "wingetId": "7zip.7zip",
+    "detectName": "7-Zip",
+    "requirements": {}
+  },
+  {
+    "key": "adobe-reader",
+    "name": "Adobe Acrobat Reader (64-bit)",
+    "publisher": "Adobe",
+    "category": "office",
+    "description": {
+      "en": "PDF reader, all languages (MUI), licence accepted for users.",
+      "nl": "PDF-lezer, alle talen (MUI), licentie geaccepteerd voor gebruikers."
+    },
+    "source": "winget",
+    "wingetId": "Adobe.Acrobat.Reader.64-bit",
+    "installArgs": "-sfx_nu /sAll /rs /msi EULA_ACCEPT=YES",
+    "detectName": "Adobe Acrobat",
+    "timeoutMinutes": 90,
+    "options": [
+      {
+        "key": "noShortcut",
+        "type": "bool",
+        "label": {
+          "en": "No desktop shortcut",
+          "nl": "Geen snelkoppeling op het bureaublad"
+        },
+        "default": "true",
+        "args": "DISABLEDESKTOPSHORTCUT=1"
+      }
+    ],
+    "requirements": {}
+  },
+  {
+    "key": "zoom",
+    "name": "Zoom Workplace",
+    "publisher": "Zoom",
+    "category": "communication",
+    "description": {
+      "en": "Zoom meetings and chat (MSI for all users).",
+      "nl": "Zoom-vergaderingen en chat (MSI voor alle gebruikers)."
+    },
+    "source": "winget",
+    "wingetId": "Zoom.Zoom",
+    "installArgs": "ALLUSERS=1",
+    "detectName": "Zoom Workplace",
+    "options": [
+      {
+        "key": "autoUpdate",
+        "type": "bool",
+        "label": {
+          "en": "Zoom updates itself",
+          "nl": "Zoom werkt zichzelf bij"
+        },
+        "default": "false",
+        "args": "ZoomAutoUpdate=true"
+      },
+      {
+        "key": "noShortcut",
+        "type": "bool",
+        "label": {
+          "en": "No desktop shortcut",
+          "nl": "Geen snelkoppeling op het bureaublad"
+        },
+        "default": "true",
+        "args": "zNoDesktopShortCut=true"
+      },
+      {
+        "key": "sso",
+        "type": "text",
+        "label": {
+          "en": "Single sign-on domain",
+          "nl": "Domein voor eenmalige aanmelding"
+        },
+        "default": "",
+        "args": "zSSOHost={sso}",
+        "hint": {
+          "en": "For example company.zoom.us. Leave empty when you do not use SSO.",
+          "nl": "Bijvoorbeeld bedrijf.zoom.us. Laat leeg als je geen SSO gebruikt."
+        }
+      }
+    ],
+    "requirements": {}
+  },
+  {
+    "key": "microsoft-teams",
+    "name": "Microsoft Teams (new)",
+    "publisher": "Microsoft",
+    "category": "communication",
+    "description": {
+      "en": "The new Teams for every user of the device, through Microsoft's Teams bootstrapper.",
+      "nl": "De nieuwe Teams voor elke gebruiker van het apparaat, via de Teams-bootstrapper van Microsoft."
+    },
+    "source": "url",
+    "downloadUrl": "https://go.microsoft.com/fwlink/?linkid=2243204&clcid=0x409",
+    "fileName": "teamsbootstrapper.exe",
+    "installerKind": "exe",
+    "installArgs": "-p",
+    "detectRules": [
+      {
+        "type": "script",
+        "script": "if (Get-AppxProvisionedPackage -Online | Where-Object DisplayName -eq 'MSTeams') { exit 0 } else { exit 1 }"
+      }
+    ],
+    "uninstallArgs": "-x",
+    "timeoutMinutes": 30,
+    "notes": {
+      "en": "Teams is an app package, not a program under Apps & features; a script rule detects it.",
+      "nl": "Teams is een app-pakket en geen programma onder Apps en onderdelen; een scriptregel herkent het."
+    },
+    "requirements": {}
+  },
+  {
+    "key": "forticlient-vpn",
+    "name": "FortiClient VPN",
+    "publisher": "Fortinet",
+    "category": "security",
+    "description": {
+      "en": "The free FortiClient VPN client from your own MSI.",
+      "nl": "De gratis FortiClient VPN-client uit je eigen MSI."
+    },
+    "source": "upload",
+    "installerKind": "msi",
+    "installArgs": "REBOOT=ReallySuppress",
+    "detectName": "FortiClient VPN",
+    "notes": {
+      "en": "Fortinet only offers an online installer publicly. Download the offline MSI from support.fortinet.com (or extract it from the online installer) and upload it in the next step.",
+      "nl": "Fortinet biedt publiek alleen een online-installatieprogramma. Download de offline-MSI van support.fortinet.com (of haal hem uit het online-installatieprogramma) en upload hem in de volgende stap."
+    },
+    "requirements": {}
+  },
+  {
+    "key": "notepad-plus-plus",
+    "name": "Notepad++",
+    "publisher": "Notepad++ Team",
+    "category": "development",
+    "description": {
+      "en": "Text and source code editor.",
+      "nl": "Tekst- en broncode-editor."
+    },
+    "source": "winget",
+    "wingetId": "Notepad++.Notepad++",
+    "detectName": "Notepad++",
+    "requirements": {}
+  },
+  {
+    "key": "vlc",
+    "name": "VLC media player",
+    "publisher": "VideoLAN",
+    "category": "media",
+    "description": {
+      "en": "Plays almost every audio and video format.",
+      "nl": "Speelt bijna elk audio- en videoformaat af."
+    },
+    "source": "winget",
+    "wingetId": "VideoLAN.VLC",
+    "detectName": "VLC media player",
+    "requirements": {}
+  },
+  {
+    "key": "vcredist-x64",
+    "name": "Visual C++ Redistributable 2015-2022 (x64)",
+    "publisher": "Microsoft",
+    "category": "runtime",
+    "description": {
+      "en": "Runtime that many programs need. Useful as a dependency of other packages.",
+      "nl": "Runtime die veel programma's nodig hebben. Handig als afhankelijkheid van andere pakketten."
+    },
+    "source": "winget",
+    "wingetId": "Microsoft.VCRedist.2015+.x64",
+    "installArgs": "/install /quiet /norestart",
+    "successCodes": [
+      1638
+    ],
+    "detectRules": [
+      {
+        "type": "registry",
+        "key": "HKLM\\SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64",
+        "value": "Installed",
+        "op": "eq",
+        "data": "1"
+      }
+    ],
+    "notes": {
+      "en": "Exit code 1638 (a newer version is installed) counts as success.",
+      "nl": "Afsluitcode 1638 (er staat al een nieuwere versie) telt als geslaagd."
+    },
+    "requirements": {}
+  },
+  {
+    "key": "dotnet-desktop-8",
+    "name": ".NET Desktop Runtime 8",
+    "publisher": "Microsoft",
+    "category": "runtime",
+    "description": {
+      "en": "Runtime for Windows desktop apps built on .NET 8.",
+      "nl": "Runtime voor Windows-desktopapps op .NET 8."
+    },
+    "source": "winget",
+    "wingetId": "Microsoft.DotNet.DesktopRuntime.8",
+    "detectName": "Microsoft Windows Desktop Runtime - 8.",
+    "requirements": {}
+  },
+  {
+    "key": "temurin-jre-21",
+    "name": "Java Runtime 21 (Eclipse Temurin)",
+    "publisher": "Eclipse Adoptium",
+    "category": "runtime",
+    "description": {
+      "en": "Free Java 21 runtime, with JAVA_HOME and .jar files linked.",
+      "nl": "Gratis Java 21-runtime, met JAVA_HOME en gekoppelde .jar-bestanden."
+    },
+    "source": "winget",
+    "wingetId": "EclipseAdoptium.Temurin.21.JRE",
+    "installArgs": "ALLUSERS=1 ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome",
+    "detectName": "Eclipse Temurin JRE with Hotspot 21",
+    "requirements": {}
+  },
+  {
+    "key": "git",
+    "name": "Git for Windows",
+    "publisher": "The Git Development Community",
+    "category": "development",
+    "description": {
+      "en": "Git with Git Bash for all users.",
+      "nl": "Git met Git Bash voor alle gebruikers."
+    },
+    "source": "winget",
+    "wingetId": "Git.Git",
+    "detectName": "Git",
+    "requirements": {}
+  },
+  {
+    "key": "putty",
+    "name": "PuTTY",
+    "publisher": "Simon Tatham",
+    "category": "development",
+    "description": {
+      "en": "SSH and telnet client.",
+      "nl": "SSH- en telnetclient."
+    },
+    "source": "winget",
+    "wingetId": "PuTTY.PuTTY",
+    "detectName": "PuTTY",
+    "requirements": {}
+  },
+  {
+    "key": "winscp",
+    "name": "WinSCP",
+    "publisher": "Martin Prikryl",
+    "category": "development",
+    "description": {
+      "en": "SFTP, SCP and FTP client.",
+      "nl": "SFTP-, SCP- en FTP-client."
+    },
+    "source": "winget",
+    "wingetId": "WinSCP.WinSCP",
+    "detectName": "WinSCP",
+    "requirements": {}
+  },
+  {
+    "key": "vscode",
+    "name": "Visual Studio Code",
+    "publisher": "Microsoft",
+    "category": "development",
+    "description": {
+      "en": "Code editor for all users, added to the PATH and the Explorer menu.",
+      "nl": "Code-editor voor alle gebruikers, toegevoegd aan PATH en het Verkenner-menu."
+    },
+    "source": "winget",
+    "wingetId": "Microsoft.VisualStudioCode",
+    "detectName": "Microsoft Visual Studio Code",
+    "installArgs": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /ALLUSERS /mergetasks=!runcode,addcontextmenufiles,addcontextmenufolders,associatewithfiles,addtopath",
+    "requirements": {}
+  },
+  {
+    "key": "keepassxc",
+    "name": "KeePassXC",
+    "publisher": "KeePassXC Team",
+    "category": "security",
+    "description": {
+      "en": "Offline password manager.",
+      "nl": "Offline wachtwoordbeheerder."
+    },
+    "source": "winget",
+    "wingetId": "KeePassXCTeam.KeePassXC",
+    "detectName": "KeePassXC",
+    "requirements": {}
+  },
+  {
+    "key": "greenshot",
+    "name": "Greenshot",
+    "publisher": "Greenshot",
+    "category": "utility",
+    "description": {
+      "en": "Screenshot tool.",
+      "nl": "Programma voor schermafbeeldingen."
+    },
+    "source": "winget",
+    "wingetId": "Greenshot.Greenshot",
+    "detectName": "Greenshot",
+    "requirements": {}
+  },
+  {
+    "key": "libreoffice",
+    "name": "LibreOffice",
+    "publisher": "The Document Foundation",
+    "category": "office",
+    "description": {
+      "en": "Free office suite (Writer, Calc, Impress).",
+      "nl": "Gratis kantoorpakket (Writer, Calc, Impress)."
+    },
+    "source": "winget",
+    "wingetId": "TheDocumentFoundation.LibreOffice",
+    "installArgs": "ALLUSERS=1 RebootYesNo=No",
+    "detectName": "LibreOffice",
+    "timeoutMinutes": 90,
+    "options": [
+      {
+        "key": "msoTypes",
+        "type": "bool",
+        "label": {
+          "en": "Open Microsoft Office files with LibreOffice",
+          "nl": "Microsoft Office-bestanden met LibreOffice openen"
+        },
+        "default": "false",
+        "args": "REGISTER_ALL_MSO_TYPES=1"
+      },
+      {
+        "key": "noUpdateCheck",
+        "type": "bool",
+        "label": {
+          "en": "No update check",
+          "nl": "Geen updatecontrole"
+        },
+        "default": "true",
+        "args": "ISCHECKFORPRODUCTUPDATES=0"
+      }
+    ],
+    "requirements": {}
+  },
+  {
+    "key": "powertoys",
+    "name": "Microsoft PowerToys",
+    "publisher": "Microsoft",
+    "category": "utility",
+    "description": {
+      "en": "Windows utilities for power users.",
+      "nl": "Windows-hulpmiddelen voor gevorderde gebruikers."
+    },
+    "source": "winget",
+    "wingetId": "Microsoft.PowerToys",
+    "detectName": "PowerToys",
+    "requirements": {
+      "minOsBuild": 19041
+    }
+  }
+]

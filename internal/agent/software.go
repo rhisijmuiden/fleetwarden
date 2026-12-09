@@ -109,37 +109,12 @@ var (
 func checkSoftwareJob(job agentproto.SoftwareJob) string {
 	switch job.Action {
 	case agentproto.ActionInstall:
-		in := job.Installer
-		if in == nil || in.Kind == "" {
-			return "the job has no installer"
+		if msg := checkInstaller(job.Installer); msg != "" {
+			return msg
 		}
-		switch in.Kind {
-		case agentproto.KindApt:
-			if !aptNameRE.MatchString(in.Package) {
-				return "invalid package name"
-			}
-			return ""
-		}
-		if (in.URL == "") == (in.File == "") {
-			return "the installer needs either a download URL or a server file"
-		}
-		if in.URL != "" {
-			u, err := url.Parse(in.URL)
-			if err != nil || u.Scheme != "https" || u.Host == "" {
-				return "the download URL must use https"
-			}
-			if !sha256RE.MatchString(in.SHA256) && !in.AnyHash {
-				return "the installer has no SHA-256"
-			}
-		}
-		if in.File != "" && (!sha256RE.MatchString(in.File) || !strings.EqualFold(in.File, in.SHA256)) {
-			return "invalid server file"
-		}
-		if in.FileName != "" && !fileNameRE.MatchString(in.FileName) {
-			return "invalid installer file name"
-		}
+		return checkBuilderParts(job)
 	case agentproto.ActionUninstall:
-		if job.Uninstall == nil || strings.TrimSpace(job.Uninstall.Name) == "" {
+		if job.Uninstall == nil || (strings.TrimSpace(job.Uninstall.Name) == "" && job.Uninstall.ProductCode == "") {
 			return "the job does not name a program"
 		}
 	case agentproto.ActionBrowsers:
@@ -232,49 +207,53 @@ func (a *Agent) doSoftwareJob(ctx context.Context, r *softwareRun, dir string, m
 		return agentproto.SoftwareCompleted, ""
 	}
 
-	in := *job.Installer
-	hasDetect := job.Detect != nil && (job.Detect.Name != "" || job.Detect.ProductCode != "")
-	if hasDetect {
-		if ok, v, err := be.Find(ctx, *job.Detect); err == nil && ok && (job.Detect.Version == "" || (v != "" && compareVersions(v, job.Detect.Version) >= 0)) {
+	if _, ok := be.(SoftwareExtras); !ok && usesBuilder(job) {
+		return agentproto.SoftwareFailed, errBuilderUnsupported.Error()
+	}
+	if job.Requirements != nil {
+		if why := be.(SoftwareExtras).Unmet(*job.Requirements); why != "" {
+			return agentproto.SoftwareSkipped, "not applicable: " + why
+		}
+	}
+	if hasDetect(job.Detect) {
+		if ok, v, err := detectInstalled(ctx, be, *job.Detect); err == nil && ok && (job.Detect.Version == "" || len(job.Detect.Rules) > 0 || (v != "" && compareVersions(v, job.Detect.Version) >= 0)) {
 			r.st.Version = v
 			return agentproto.SoftwareSkipped, "already installed" + versionSuffix(v)
 		}
 	}
-	file := ""
-	if in.Kind != agentproto.KindApt {
-		r.report(agentproto.SoftwareDownloading, "")
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return agentproto.SoftwareFailed, err.Error()
-		}
-		_ = restrictDir(dir)
-		file = filepath.Join(dir, installerFileName(in))
-		var err error
-		if in.File != "" {
-			err = a.downloadSigned(ctx, agentproto.PathSoftware+strings.ToLower(in.File), in.File, in.Size, file)
-		} else {
-			err = a.downloadPublic(ctx, in, file)
-		}
+	for _, u := range job.Replaces {
+		r.report(agentproto.SoftwareUninstalling, "replaces: "+u.Name)
+		a.installMu.Lock()
+		cctx, cancel := runCtx()
+		res, _, err := be.Uninstall(cctx, u)
+		cancel()
+		a.installMu.Unlock()
+		r.apply(res)
 		if err != nil {
-			return agentproto.SoftwareFailed, "download: " + err.Error()
+			return agentproto.SoftwareFailed, "remove " + u.Name + ": " + err.Error()
 		}
 	}
-	r.report(agentproto.SoftwareInstalling, "")
-	a.installMu.Lock()
-	cctx, cancel := runCtx()
-	res, err := be.Install(cctx, in, file)
-	cancel()
-	a.installMu.Unlock()
-	r.apply(res)
+	for i, d := range job.Dependencies {
+		if ok, _, err := detectInstalled(ctx, be, *d.Detect); err == nil && ok {
+			continue
+		}
+		m := d.TimeoutMinutes
+		if m <= 0 {
+			m = minutes
+		}
+		msg, err := a.runInstallStep(ctx, r, be, filepath.Join(dir, fmt.Sprintf("dep%d", i)), installStep{name: d.Name, in: d.Installer, detect: d.Detect,
+			pre: d.PreScript, post: d.PostScript, minutes: m, dependency: true})
+		if err != nil {
+			return agentproto.SoftwareFailed, "dependency " + d.Name + ": " + err.Error()
+		}
+		if msg != "" {
+			return agentproto.SoftwareFailed, "dependency " + d.Name + ": " + msg
+		}
+	}
+	msg, err := a.runInstallStep(ctx, r, be, dir, installStep{name: job.Name, in: *job.Installer, detect: job.Detect, pre: job.PreScript,
+		post: job.PostScript, minutes: minutes})
 	if err != nil {
 		return agentproto.SoftwareFailed, err.Error()
-	}
-	msg := ""
-	if hasDetect {
-		if ok, v, err := be.Find(ctx, *job.Detect); err == nil && ok {
-			r.st.Version = v
-		} else if err == nil {
-			msg = "installed, but the program does not show up under its expected name"
-		}
 	}
 	return agentproto.SoftwareCompleted, msg
 }
