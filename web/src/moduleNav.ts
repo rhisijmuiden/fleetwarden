@@ -2,7 +2,7 @@
 // page (/start/<id>) that explains the process step by step, and the pages
 // of the module. Texts are under "areas.<id>" in the translations.
 import type { LucideIcon } from "lucide-react";
-import { Cpu, HardDriveDownload, LifeBuoy, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
+import { Cpu, HardDriveDownload, LifeBuoy, MonitorCog, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
 import type { Permission } from "./api";
 import { patchModules, type ModuleKey } from "./modules";
 
@@ -103,6 +103,19 @@ export const areas: Area[] = [
       { id: "profile", to: "/configurations/profiles", label: "" },
       { id: "assign", to: "/configurations/profiles", label: "", perm: "config.manage" },
       { id: "follow", to: "/configurations", label: "" },
+    ],
+  },
+  {
+    id: "endpoint",
+    modules: ["endpoint-management"],
+    icon: MonitorCog,
+    perm: "devices.view",
+    tint: "endpoint-management",
+    pages: [{ to: "/endpoint-management", label: "areas.endpoint.policies" }],
+    steps: [
+      { id: "create", to: "/endpoint-management/new", label: "", perm: "config.manage" },
+      { id: "assign", to: "/groups", label: "" },
+      { id: "follow", to: "/endpoint-management", label: "" },
     ],
   },
   {
@@ -227,6 +240,7 @@ export function areaPaths(a: Area): string[] {
     software: ["/software", "/deployments"],
     remote: ["/remote"],
     configurations: ["/configurations"],
+    endpoint: ["/endpoint-management"],
     drivers: ["/drivers"],
     osdeploy: ["/os-deployment"],
     security: ["/security", "/vulnerabilities"],

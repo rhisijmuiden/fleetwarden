@@ -1483,7 +1483,9 @@ export type ConfigType =
   | "desktop"
   | "power"
   | "admins"
-  | "firewall";
+  | "firewall"
+  | "devicecontrol"
+  | "workstation";
 export type StartupMode = "" | "newtab" | "restore" | "urls";
 
 export type BrowserSettings = {
@@ -1578,7 +1580,41 @@ export type FirewallRule = {
   profiles?: FirewallProfile[];
 };
 export type FirewallSettings = { rules: FirewallRule[] };
+// Endpoint Management: device control and the look of the workstation.
+export type DeviceAccess = "" | "readonly" | "block" | "encrypted";
+export type StorageClass = "removableStorage" | "phones" | "optical";
+export type DeviceControlSettings = {
+  removableStorage?: DeviceAccess;
+  phones?: DeviceAccess;
+  optical?: DeviceAccess;
+  blockExecute?: boolean;
+  disableAutorun?: boolean;
+};
+export type DesktopIconKey = "thisPc" | "recycleBin" | "userFiles" | "network" | "controlPanel";
+export type WorkstationSettings = {
+  theme?: "" | "light" | "dark";
+  taskbarAlign?: "" | "left" | "center";
+  search?: "" | "hidden" | "icon" | "box";
+  hideTaskView?: boolean;
+  hideWidgets?: boolean;
+  disableCopilot?: boolean;
+  showExtensions?: boolean;
+  icons?: Partial<Record<DesktopIconKey, boolean>>;
+};
+export type SecurityBaselineSettings = {
+  defenderRealtime?: boolean;
+  puaProtection?: boolean;
+  cloudProtection?: boolean;
+  smartScreen?: boolean;
+  firewallOn?: boolean;
+  disableLlmnr?: boolean;
+  disableSmb1?: boolean;
+};
+export type WorkstationStep = DesktopSettings & { look: WorkstationSettings };
+
 export type ConfigSettings =
+  | DeviceControlSettings
+  | WorkstationSettings
   | BrowserSettings
   | RegistrySettings
   | ScriptSettings
@@ -1609,6 +1645,7 @@ export type Configuration = {
   applied: number;
   failed: number;
   repaired: number;
+  policyId: number | null; // made by an Endpoint Management policy
 };
 
 export type ConfigProfile = {
@@ -1623,6 +1660,7 @@ export type ConfigProfile = {
   createdAt: string;
   updatedAt: string;
   devices: number;
+  policyId: number | null;
 };
 
 export type ConfigList = {
@@ -1686,6 +1724,53 @@ export type DeviceConfigsView = {
   items: DeviceConfigState[];
   runs: ConfigRun[];
 };
+
+// ---- endpoint management ----
+
+export type PolicyStepKey = string;
+export type PolicyStep = { key: PolicyStepKey; module: string; platforms: Platform[]; available: boolean };
+export type AccessLevels = Record<string, Partial<Record<StorageClass, DeviceAccess[]>>>;
+
+export type EndpointPolicy = {
+  id: number;
+  name: string;
+  description: string;
+  platform: Platform;
+  template: string;
+  answers: Record<PolicyStepKey, unknown>; // empty for users who may not see settings
+  enabled: boolean;
+  groupIds: number[];
+  priority: number;
+  createdBy: string;
+  updatedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  profileId: number | null;
+  configIds: number[];
+  devices: number;
+  compliant: number;
+  failed: number;
+  repaired: number;
+};
+
+export type EndpointPolicyList = { items: EndpointPolicy[]; steps: PolicyStep[]; levels: AccessLevels };
+
+export type PolicyDeviceState = {
+  deviceId: string;
+  hostname: string;
+  groupId: number;
+  online: boolean;
+  state: "compliant" | "failed" | "pending" | "disabled";
+  applied: number;
+  total: number;
+  repaired: number;
+  message: string;
+  reportedAt: string | null;
+};
+
+export type EndpointPolicyView = { policy: EndpointPolicy; devices: PolicyDeviceState[]; steps: PolicyStep[]; levels: AccessLevels };
+
+export type PolicyPreviewItem = { key: string; step: PolicyStepKey; name: string; type: ConfigType; settings: unknown };
 
 // ---- drivers and firmware ----
 

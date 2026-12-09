@@ -7,6 +7,17 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Endpoint management (Management > Endpoint management): build policies with
+  a wizard from building blocks: device control (USB storage, phones and
+  CD/DVD allowed, read-only, blocked or BitLocker To Go only; mice and
+  keyboards are never touched; Windows and Linux), a security baseline
+  (Defender, SmartScreen, firewall, LLMNR and SMBv1 off), desktop and taskbar
+  (wallpaper, lock, theme, taskbar, search, Widgets, Copilot, desktop icons,
+  with a live preview), power, browser, network drives, printers and local
+  administrators. Blocks of modules that are off are not offered. A policy
+  becomes configurations and a profile that agents enforce and repair; the
+  overview shows compliance per policy and device. See
+  docs/endpoint-management.md.
 - Module bar at the top: a tab per module that is on, with a menu of its
   pages and a start page that explains the process step by step with a link
   to each step. The menu on the left keeps dashboard, devices, groups,
