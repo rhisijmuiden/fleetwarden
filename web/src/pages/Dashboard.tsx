@@ -24,6 +24,7 @@ import {
 import { get, type ComplianceReport, type DeviceStats, type VulnSummary, type Vulnerability } from "../api";
 import { KEVBadge, SeverityBadge } from "./vulnerabilities/util";
 import { useAuth } from "../auth";
+import { patchModules, useModules, type ModuleKey } from "../modules";
 
 type Tone = "primary" | "success" | "warning" | "danger" | "info" | "muted";
 
@@ -86,12 +87,14 @@ function greeting(hour: number) {
 export function Dashboard() {
   const { t, i18n } = useTranslation();
   const { can, me } = useAuth();
+  const { on } = useModules();
+  const securityOn = on("security");
   const [stats, setStats] = useState<DeviceStats | null>(null);
   const [comp, setComp] = useState<ComplianceReport | null>(null);
   const [alerts, setAlerts] = useState<number | null>(null);
   const [vulns, setVulns] = useState<{ sum: VulnSummary; top: Vulnerability[] } | null>(null);
   useEffect(() => {
-    if (!can("devices.view")) return;
+    if (!can("devices.view") || !securityOn) return;
     const load = () =>
       Promise.all([get<VulnSummary>("/vulnerabilities/summary"), get<Vulnerability[]>("/vulnerabilities?limit=5")])
         .then(([sum, top]) => setVulns({ sum, top }))
@@ -99,7 +102,7 @@ export function Dashboard() {
     load();
     const id = setInterval(load, 300000);
     return () => clearInterval(id);
-  }, []);
+  }, [securityOn]);
   useEffect(() => {
     if (!can("devices.view")) return;
     const load = () =>
@@ -144,19 +147,19 @@ export function Dashboard() {
 
   type Need = { tone: Tone; icon: LucideIcon; text: string; action: string; to: string; primary?: boolean };
   const needs: Need[] = [];
-  if (vulns?.sum.kev) needs.push({ tone: "danger", icon: Flame, text: t("dashboard.needKev", { count: vulns.sum.kev }), action: t("dashboard.fix"), to: "/vulnerabilities", primary: true });
-  if (comp?.patches) needs.push({ tone: "warning", icon: ShieldAlert, text: t("dashboard.needPatches", { count: comp.patches }), action: t("dashboard.review"), to: "/patches" });
+  if (securityOn && vulns?.sum.kev) needs.push({ tone: "danger", icon: Flame, text: t("dashboard.needKev", { count: vulns.sum.kev }), action: t("dashboard.fix"), to: "/vulnerabilities", primary: true });
+  if (on(patchModules) && comp?.patches) needs.push({ tone: "warning", icon: ShieldAlert, text: t("dashboard.needPatches", { count: comp.patches }), action: t("dashboard.review"), to: "/patches" });
   if (alerts) needs.push({ tone: "warning", icon: BellRing, text: t("dashboard.needAlerts", { count: alerts }), action: t("dashboard.review"), to: "/alerts" });
   if (offline) needs.push({ tone: "muted", icon: WifiOff, text: t("dashboard.needOffline", { count: offline }), action: t("dashboard.review"), to: "/devices?status=offline" });
 
   const actions = [
-    { icon: RefreshCw, module: "windows-update", title: t("dashboard.actPatch"), desc: comp?.patches ? t("dashboard.actPatchDesc", { count: comp.patches }) : t("dashboard.actPatchOk"), to: "/patches" },
+    { icon: RefreshCw, module: "windows-update", title: t("dashboard.actPatch"), desc: comp?.patches ? t("dashboard.actPatchDesc", { count: comp.patches }) : t("dashboard.actPatchOk"), to: "/patches", module2: patchModules },
     { icon: Package, module: "software", title: t("dashboard.actSoftware"), desc: t("dashboard.actSoftwareDesc"), to: "/software" },
     { icon: MonitorPlay, module: "remote", title: t("dashboard.actRemote"), desc: t("dashboard.actRemoteDesc"), to: "/remote", perm: "remote.control" },
     { icon: ShieldAlert, module: "security", title: t("dashboard.actVulns"), desc: vulns ? t("dashboard.actVulnsDesc", { count: vulns.sum.cves, kev: vulns.sum.kev }) : t("dashboard.actVulnsNone"), to: "/vulnerabilities" },
     { icon: SlidersHorizontal, module: "configurations", title: t("dashboard.actConfig"), desc: t("dashboard.actConfigDesc"), to: "/configurations" },
     { icon: Boxes, module: "assets", title: t("dashboard.actAssets"), desc: t("dashboard.actAssetsDesc"), to: "/asset-management" },
-  ].filter((a) => !a.perm || can(a.perm as Parameters<typeof can>[0]));
+  ].filter((a) => (!a.perm || can(a.perm as Parameters<typeof can>[0])) && on(("module2" in a ? a.module2 : a.module) as ModuleKey | ModuleKey[]));
 
   return (
     <div className="space-y-5">
@@ -208,7 +211,7 @@ export function Dashboard() {
         <Kpi icon={Monitor} tone="primary" label={t("dashboard.devices")} value={nf.format(total)} sub={platforms.map(([p, n]) => `${nf.format(n)} ${t(`dashboard.platform.${p}`, { defaultValue: p })}`).join(" · ")} to="/devices" />
         <Kpi icon={Wifi} tone="success" label={t("dashboard.online")} value={nf.format(stats?.online ?? 0)} sub={total ? t("dashboard.ofFleet", { pct: Math.round(((stats?.online ?? 0) / total) * 100) }) : undefined} to="/devices?status=online" />
         <Kpi icon={ShieldCheck} tone={score === null ? "muted" : score >= 90 ? "success" : score >= 70 ? "warning" : "danger"} label={t("dashboard.compliance")} value={score === null ? "–" : `${score}%`} sub={comp ? t("dashboard.compliantOf", { count: comp.compliant, total: comp.devices }) : undefined} to="/reports" />
-        <Kpi icon={Bug} tone={vulns?.sum.kev ? "danger" : "info"} label={t("dashboard.openCves")} value={vulns ? nf.format(vulns.sum.cves) : "–"} sub={vulns ? t("dashboard.exploited", { count: vulns.sum.kev }) : undefined} to="/vulnerabilities" />
+        {securityOn && <Kpi icon={Bug} tone={vulns?.sum.kev ? "danger" : "info"} label={t("dashboard.openCves")} value={vulns ? nf.format(vulns.sum.cves) : "–"} sub={vulns ? t("dashboard.exploited", { count: vulns.sum.kev }) : undefined} to="/vulnerabilities"  />}
         <Kpi icon={ShieldAlert} tone={comp?.patches ? "warning" : "success"} label={t("dashboard.missingPatches")} value={comp?.patches ?? "–"} sub={t("dashboard.securityDevices")} to="/reports?tab=patches" />
         <Kpi icon={BellRing} tone={alerts ? "danger" : "success"} label={t("dashboard.openAlerts")} value={alerts ?? "–"} sub={alerts === 0 ? t("dashboard.noAlerts") : undefined} to="/alerts" />
       </div>
@@ -232,7 +235,7 @@ export function Dashboard() {
             <p className="mt-0.5 text-sm text-muted">{t("dashboard.actionsHint")}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {actions.map((a) => (
-                <Action key={a.to} {...a} />
+                <Action key={a.to} icon={a.icon} module={a.module} title={a.title} desc={a.desc} to={a.to} />
               ))}
             </div>
           </section>
@@ -282,7 +285,7 @@ export function Dashboard() {
         </div>
       )}
 
-      {vulns && vulns.top.length > 0 && (
+      {securityOn && vulns && vulns.top.length > 0 && (
         <section className="rounded-lg border border-line bg-surface shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
             <div className="flex items-center gap-2">

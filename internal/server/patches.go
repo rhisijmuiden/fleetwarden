@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"net/http"
 	"os"
 	"slices"
@@ -229,6 +230,9 @@ func (s *Server) patchTick(ctx context.Context) {
 	scans, started := 0, 0
 	for _, d := range devs {
 		pol := devicePolicy(d, policies)
+		if !s.patchModuleOn(d.Platform) {
+			pol = nil // hands Windows Update back to Windows
+		}
 		intervals := defaults.effective(d.InventoryMinutes, d.PatchScanMinutes)
 		s.pushAgentConfig(d.ID, intervals)
 		s.pushPatchConfig(d.ID, pol, branding.ProductName, branding.Accent())
@@ -266,9 +270,11 @@ func (s *Server) patchTick(ctx context.Context) {
 			}
 		}
 		sort.Strings(approved)
-		drivers, err := s.deviceDriverJobs(ctx, d.ID, pol, nil)
-		if err != nil {
-			continue
+		var drivers []agentproto.DriverInstall
+		if s.mods.On(modules.Drivers) {
+			if drivers, err = s.deviceDriverJobs(ctx, d.ID, pol, nil); err != nil {
+				continue
+			}
 		}
 		if len(approved) == 0 && len(drivers) == 0 && !(d.RebootPending && pol.Reboot != agentproto.RebootNever) {
 			continue
@@ -301,7 +307,7 @@ func (s *Server) patchOnConnect(ctx context.Context, dev store.Device) {
 		return
 	}
 	var pol *store.PatchPolicy
-	if g.PatchPolicy != nil {
+	if g.PatchPolicy != nil && s.patchModuleOn(dev.Platform) {
 		if p, err := s.st.PatchPolicyByID(ctx, *g.PatchPolicy); err == nil && p.Enabled {
 			pol = &p
 		}

@@ -6,6 +6,7 @@ import { get } from "../api";
 import { useAuth } from "../auth";
 import { useBranding } from "../branding";
 import { navigation } from "../nav";
+import { useModules } from "../modules";
 
 type Props = { collapsed: boolean; onToggle: () => void; onInfo: () => void };
 
@@ -53,11 +54,12 @@ function useSelfServiceCount(enabled: boolean) {
 export function Sidebar({ collapsed, onToggle, onInfo }: Props) {
   const { t } = useTranslation();
   const { can } = useAuth();
+  const { on } = useModules();
   const { branding, logoUrl } = useBranding();
   const openAlerts = useOpenAlerts(can("devices.view"));
-  const selfService = useSelfServiceCount(can("devices.view"));
+  const selfService = useSelfServiceCount(can("devices.view") && on("selfservice"));
   const groups = navigation
-    .map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(i.perm)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => (!i.perm || can(i.perm)) && on(i.module)) }))
     .filter((g) => g.items.length > 0);
   const itemBase =
     "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary";

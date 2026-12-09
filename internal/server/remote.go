@@ -74,6 +74,25 @@ func (h *remoteHub) put(r *remoteSession) {
 	h.mu.Unlock()
 }
 
+// all returns every open session.
+func (h *remoteHub) all() []*remoteSession {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([]*remoteSession, 0, len(h.sessions))
+	for _, rs := range h.sessions {
+		out = append(out, rs)
+	}
+	return out
+}
+
+// endAllRemoteSessions ends every open remote session, for example when
+// the remote control module is switched off.
+func (s *Server) endAllRemoteSessions(ctx context.Context) {
+	for _, rs := range s.remote.all() {
+		s.endRemote(rs, agentproto.RemoteStateEnded, "module_disabled")
+	}
+}
+
 func (h *remoteHub) drop(id string) {
 	h.mu.Lock()
 	delete(h.sessions, id)
