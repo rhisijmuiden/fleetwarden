@@ -7,6 +7,15 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- What the user sees (patch policy): a progress screen while updates install
+  (window or full screen with the current update, percentage, phase, time
+  left and whether a restart follows; full screen can be locked for feature
+  updates, updates that need a restart or every job), short notifications
+  when FleetWarden installs or removes software, and a new restart policy
+  "Let the user choose, restart by the deadline": the user picks a time up
+  to a maximum (default 12 hours), gets a warning 30 minutes before and a
+  countdown that stays on screen for the last 5 minutes, and can always
+  restart now. All configurable per policy. See docs/patching.md.
 - Device management: BIOS settings per device group (per vendor), with which
   devices differ, **Apply settings** per device and optional automatic repair
   (at most once a day per device). BIOS updates now install on locked Dell and

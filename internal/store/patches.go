@@ -47,9 +47,24 @@ type PatchPolicy struct {
 	WakeForWindow    bool                `json:"wakeForWindow"` // wake devices that are off when the window opens
 	ShutdownAfter    bool                `json:"shutdownAfter"` // shut down the devices that were woken once they are done
 	ScanHours        int                 `json:"scanHours"`
+	UserScreen       UserScreen          `json:"userScreen"`
 	CreatedAt        time.Time           `json:"createdAt"`
 	UpdatedAt        time.Time           `json:"updatedAt"`
 	Groups           []GroupRef          `json:"groups"`
+}
+
+// UserScreen is what the logged-on user sees: activity notifications,
+// the progress screen while updates install and the restart deadline.
+type UserScreen struct {
+	NotifyActivity bool   `json:"notifyActivity"`
+	Screen         string `json:"screen"` // off, window, fullscreen (agentproto.Screen*)
+	Lock           string `json:"lock"`   // never, feature, reboot, always (agentproto.Lock*)
+	// The "deadline" reboot policy: restart at the latest RestartMaxHours
+	// after the install; warn RestartWarnMinutes before the restart and keep
+	// a countdown on screen for the last RestartFinalMinutes.
+	RestartMaxHours     int `json:"restartMaxHours"`
+	RestartWarnMinutes  int `json:"restartWarnMinutes"`
+	RestartFinalMinutes int `json:"restartFinalMinutes"`
 }
 
 // GroupRef names a device group.
@@ -60,16 +75,17 @@ type GroupRef struct {
 
 const policyCols = `p.id, p.name, p.description, p.enabled, p.window_days, p.window_start, p.window_minutes, p.time_zone,
 	p.approvals, p.reboot, p.notify_users, p.max_postpones, p.postpone_minutes, p.countdown_seconds, p.take_over,
-	p.scan_hours, p.drivers, p.firmware, p.wake_for_window, p.shutdown_after, p.created_at, p.updated_at,
+	p.scan_hours, p.drivers, p.firmware, p.wake_for_window, p.shutdown_after, p.user_screen, p.created_at, p.updated_at,
 	COALESCE((SELECT json_agg(json_build_object('id', g.id, 'name', g.name) ORDER BY lower(g.name))
 		FROM device_groups g WHERE g.patch_policy_id = p.id), '[]')`
 
 func scanPolicy(row pgx.Row) (PatchPolicy, error) {
 	var p PatchPolicy
 	var days, start, mins, postpones, postponeMins, countdown, scan int16
-	var approvals, groups []byte
+	var approvals, groups, screen []byte
 	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.Enabled, &days, &start, &mins, &p.TimeZone, &approvals, &p.Reboot,
-		&p.NotifyUsers, &postpones, &postponeMins, &countdown, &p.TakeOver, &scan, &p.Drivers, &p.Firmware, &p.WakeForWindow, &p.ShutdownAfter, &p.CreatedAt, &p.UpdatedAt, &groups)
+		&p.NotifyUsers, &postpones, &postponeMins, &countdown, &p.TakeOver, &scan, &p.Drivers, &p.Firmware, &p.WakeForWindow, &p.ShutdownAfter, &screen,
+		&p.CreatedAt, &p.UpdatedAt, &groups)
 	if err != nil {
 		return p, mapErr(err)
 	}
@@ -79,6 +95,7 @@ func scanPolicy(row pgx.Row) (PatchPolicy, error) {
 	_ = json.Unmarshal(approvals, &p.Approvals)
 	p.Groups = []GroupRef{}
 	_ = json.Unmarshal(groups, &p.Groups)
+	_ = json.Unmarshal(screen, &p.UserScreen)
 	return p, nil
 }
 
@@ -107,9 +124,10 @@ func (s *Store) PatchPolicyByID(ctx context.Context, id int64) (PatchPolicy, err
 
 func policyArgs(p PatchPolicy) []any {
 	approvals, _ := json.Marshal(p.Approvals)
+	screen, _ := json.Marshal(p.UserScreen)
 	return []any{p.Name, p.Description, p.Enabled, int16(p.WindowDays), int16(p.WindowStart), int16(p.WindowMinutes), p.TimeZone,
 		approvals, p.Reboot, p.NotifyUsers, int16(p.MaxPostpones), int16(p.PostponeMinutes), int16(p.CountdownSeconds), p.TakeOver,
-		int16(p.ScanHours), p.Drivers, p.Firmware, p.WakeForWindow, p.ShutdownAfter}
+		int16(p.ScanHours), p.Drivers, p.Firmware, p.WakeForWindow, p.ShutdownAfter, screen}
 }
 
 // CreatePatchPolicy inserts a policy.
@@ -117,8 +135,8 @@ func (s *Store) CreatePatchPolicy(ctx context.Context, p PatchPolicy) (PatchPoli
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO patch_policies (name, description, enabled, window_days, window_start, window_minutes,
 		time_zone, approvals, reboot, notify_users, max_postpones, postpone_minutes, countdown_seconds, take_over, scan_hours,
-		drivers, firmware, wake_for_window, shutdown_after) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-		$18, $19) RETURNING id`, policyArgs(p)...).Scan(&id)
+		drivers, firmware, wake_for_window, shutdown_after, user_screen) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+		$18, $19, $20) RETURNING id`, policyArgs(p)...).Scan(&id)
 	if err != nil {
 		return p, mapErr(err)
 	}
@@ -130,7 +148,7 @@ func (s *Store) UpdatePatchPolicy(ctx context.Context, p PatchPolicy) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE patch_policies SET name = $2, description = $3, enabled = $4, window_days = $5,
 		window_start = $6, window_minutes = $7, time_zone = $8, approvals = $9, reboot = $10, notify_users = $11,
 		max_postpones = $12, postpone_minutes = $13, countdown_seconds = $14, take_over = $15, scan_hours = $16,
-		drivers = $17, firmware = $18, wake_for_window = $19, shutdown_after = $20, updated_at = now() WHERE id = $1`, append([]any{p.ID}, policyArgs(p)...)...)
+		drivers = $17, firmware = $18, wake_for_window = $19, shutdown_after = $20, user_screen = $21, updated_at = now() WHERE id = $1`, append([]any{p.ID}, policyArgs(p)...)...)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
@@ -332,6 +350,9 @@ type PatchRun struct {
 	RebootRequired bool            `json:"rebootRequired"`
 	Postpones      int             `json:"postpones"`
 	PostponedUntil *time.Time      `json:"postponedUntil"`
+	Progress       int             `json:"progress"`
+	RestartAt      *time.Time      `json:"restartAt"`
+	RestartBy      *time.Time      `json:"restartBy"`
 	RequestedBy    string          `json:"requestedBy"`
 	StartedAt      time.Time       `json:"startedAt"`
 	UpdatedAt      time.Time       `json:"updatedAt"`
@@ -339,12 +360,12 @@ type PatchRun struct {
 }
 
 const patchRunCols = `r.id, r.device_id::text, d.hostname, r.policy_id, r.trigger, r.state, r.message, r.updates, r.results, r.installed,
-	r.failed, r.reboot_required, r.postpones, r.postponed_until, r.requested_by, r.started_at, r.updated_at, r.finished_at`
+	r.failed, r.reboot_required, r.postpones, r.postponed_until, r.progress, r.restart_at, r.restart_by, r.requested_by, r.started_at, r.updated_at, r.finished_at`
 
 func scanPatchRun(row pgx.Row) (PatchRun, error) {
 	var r PatchRun
 	err := row.Scan(&r.ID, &r.DeviceID, &r.Hostname, &r.PolicyID, &r.Trigger, &r.State, &r.Message, &r.Updates, &r.Results,
-		&r.Installed, &r.Failed, &r.RebootRequired, &r.Postpones, &r.PostponedUntil, &r.RequestedBy, &r.StartedAt, &r.UpdatedAt, &r.FinishedAt)
+		&r.Installed, &r.Failed, &r.RebootRequired, &r.Postpones, &r.PostponedUntil, &r.Progress, &r.RestartAt, &r.RestartBy, &r.RequestedBy, &r.StartedAt, &r.UpdatedAt, &r.FinishedAt)
 	return r, mapErr(err)
 }
 
@@ -395,6 +416,9 @@ type PatchRunUpdate struct {
 	RebootRequired bool
 	Postpones      int
 	PostponedUntil *time.Time
+	Progress       int
+	RestartAt      *time.Time
+	RestartBy      *time.Time
 	Finished       bool
 }
 
@@ -409,9 +433,12 @@ func (s *Store) UpdatePatchRun(ctx context.Context, id int64, deviceID string, u
 		installed = CASE WHEN $5::jsonb = '[]'::jsonb THEN installed ELSE $6 END,
 		failed = CASE WHEN $5::jsonb = '[]'::jsonb THEN failed ELSE $7 END,
 		reboot_required = $8, postpones = GREATEST(postpones, $9), postponed_until = $10, updated_at = now(),
-		finished_at = CASE WHEN $11 THEN now() END
+		finished_at = CASE WHEN $11 THEN now() END,
+		progress = CASE WHEN $11 AND $3 = 'completed' THEN 100 WHEN $12::smallint > 0 THEN $12::smallint ELSE progress END,
+		restart_at = COALESCE($13, restart_at), restart_by = COALESCE($14, restart_by)
 		WHERE id = $1 AND device_id::text = $2 AND finished_at IS NULL`,
-		id, deviceID, u.State, u.Message, u.Results, u.Installed, u.Failed, u.RebootRequired, u.Postpones, u.PostponedUntil, u.Finished)
+		id, deviceID, u.State, u.Message, u.Results, u.Installed, u.Failed, u.RebootRequired, u.Postpones, u.PostponedUntil, u.Finished,
+		int16(min(max(u.Progress, 0), 100)), u.RestartAt, u.RestartBy)
 	if err != nil {
 		return err
 	}

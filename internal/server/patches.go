@@ -50,9 +50,14 @@ func defaultApprovals() map[string]store.Approval {
 func defaultPatchPolicy() store.PatchPolicy {
 	return store.PatchPolicy{
 		Enabled: true, WindowDays: 127, WindowStart: 20 * 60, WindowMinutes: 240, Approvals: defaultApprovals(),
-		Reboot: agentproto.RebootPrompt, NotifyUsers: true, MaxPostpones: 3, PostponeMinutes: 60, CountdownSeconds: 300,
-		TakeOver: true, ScanHours: 6, Drivers: true,
+		Reboot: agentproto.RebootDeadline, NotifyUsers: true, MaxPostpones: 3, PostponeMinutes: 60, CountdownSeconds: 300,
+		TakeOver: true, ScanHours: 6, Drivers: true, UserScreen: defaultUserScreen(),
 	}
+}
+
+func defaultUserScreen() store.UserScreen {
+	return store.UserScreen{NotifyActivity: true, Screen: agentproto.ScreenWindow, Lock: agentproto.LockFeature,
+		RestartMaxHours: 12, RestartWarnMinutes: 30, RestartFinalMinutes: 5}
 }
 
 func approvalRule(p store.PatchPolicy, category string) store.Approval {
@@ -155,8 +160,10 @@ func validPolicy(p *store.PatchPolicy) string {
 		return "invalid_name"
 	case p.WindowDays < 0 || p.WindowDays > 127 || p.WindowStart < 0 || p.WindowStart > 1439 || p.WindowMinutes < 30 || p.WindowMinutes > 1440:
 		return "invalid_patch_window"
-	case !agentproto.ValidReboot(p.Reboot):
+	case !agentproto.ValidReboot(p.Reboot) && p.Reboot != agentproto.RebootDeadline:
 		return "invalid_reboot"
+	case !validUserScreen(&p.UserScreen):
+		return "invalid_user_screen"
 	case p.MaxPostpones < 0 || p.MaxPostpones > 20 || p.PostponeMinutes < 5 || p.PostponeMinutes > 1440 ||
 		p.CountdownSeconds < 30 || p.CountdownSeconds > 3600:
 		return "invalid_notification"
@@ -311,6 +318,7 @@ func (s *Server) pushPatchConfig(id, platform string, pol *store.PatchPolicy, en
 	}
 	if pol != nil {
 		cfg.Managed, cfg.TakeOverWindowsUpdate, cfg.ManageDrivers = true, pol.TakeOver, pol.Drivers || pol.Firmware
+		cfg.NotifyActivity = pol.UserScreen.NotifyActivity
 		if platform == "windows" {
 			env.wu.apply(&cfg)
 		}
@@ -397,6 +405,7 @@ func (s *Server) startPatchRun(ctx context.Context, deviceID string, pol *store.
 	if job.Updates == nil {
 		job.Updates = []string{}
 	}
+	s.userScreenJob(ctx, &job, p, deviceID, drivers)
 	if !s.hub.send(deviceID, agentproto.TypePatchInstall, job) {
 		_ = s.st.FailPatchRun(ctx, run.ID, "the device went offline")
 		return run, errDeviceOffline
@@ -489,9 +498,15 @@ func (s *Server) handlePatchStatusMsg(ctx context.Context, c *agentConn, e *agen
 		}
 		u.Results, _ = json.Marshal(results)
 	}
-	if pu := st.PostponedUntil; !pu.IsZero() && pu.After(s.now().Add(-time.Hour)) && pu.Before(s.now().Add(48*time.Hour)) {
-		u.PostponedUntil = &pu
+	near := func(t time.Time) *time.Time { // a sane time from the agent, or nil
+		if t.IsZero() || t.Before(s.now().Add(-time.Hour)) || t.After(s.now().Add(maxRestartDelay+time.Hour)) {
+			return nil
+		}
+		t = t.UTC()
+		return &t
 	}
+	u.PostponedUntil, u.RestartAt, u.RestartBy = near(st.PostponedUntil), near(st.RestartAt), near(st.RestartBy)
+	u.Progress = min(max(st.Percent, 0), 100)
 	err := s.st.UpdatePatchRun(ctx, st.RunID, c.deviceID, u)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil // a late report for a job that was closed already

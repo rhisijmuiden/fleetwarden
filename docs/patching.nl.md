@@ -57,6 +57,21 @@ en dezelfde herstartinstellingen als de andere updates, in dezelfde taak.
 
 ## Herstarten en de gebruiker
 
+- **Gebruiker kiest, herstart uiterlijk op de deadline** (standaard voor
+  nieuw beleid): na de installatie kiest de gebruiker wanneer de computer
+  herstart (over 1, 2, 4 of 8 uur, of zo laat mogelijk), of herstart meteen.
+  *Maximaal uitstellen* (1 tot 72 uur, standaard 12) is de deadline: daarna
+  herstart het apparaat hoe dan ook. *Waarschuwing* minuten voor de herstart
+  (standaard 30) verschijnt een melding die de gebruiker kan wegklikken of
+  kan gebruiken om uit te stellen (binnen de deadline). In de laatste
+  *Aftelling* minuten (standaard 5) blijft rechtsonder een aftelling staan
+  met alleen **Nu herstarten**. Het tray-menu biedt altijd **Nu herstarten**
+  en **Herstarttijd wijzigen**. Zonder aangemelde gebruiker, of als de
+  gebruiker zich afmeldt, herstart het apparaat meteen. De taak blijft open
+  tot de herstart en toont de geplande tijd; een herstart van de agent houdt
+  het plan vast. Agents ouder dan deze versie vragen met de oude
+  uitstel-pop-up.
+
 - **Gebruiker vragen, daarna herstarten**: de gebruiker mag de herstart
   uitstellen (maximaal *Aantal keer uitstellen*, telkens met *Uitstellen met*
   minuten); na de laatste keer herstart het apparaat toch.
@@ -77,6 +92,32 @@ naast de agent installeert. Die start bij het inloggen, en de agent start hem
 ook in open sessies zodra hij iets te vragen heeft. Er is geen extra runtime
 nodig (.NET Framework 4.7.2 zit in Windows 10 en 11) en hij praat alleen via
 een lokale named pipe met de agentservice.
+
+### Wat de gebruiker ziet
+
+Onder **Wat de gebruiker ziet** in het beleid (Windows, via de tray-app):
+
+- **Gebruiker melden wat FleetWarden doet**: een korte melding rechtsonder
+  als software via FleetWarden wordt geïnstalleerd of verwijderd, en als
+  updates zonder voortgangsscherm worden geïnstalleerd. Hij sluit vanzelf.
+- **Voortgangsscherm tijdens updates**: *Uit*, *Venster* (rechtsonder: de
+  huidige update, een balk met percentage, fase en resterende tijd, en of er
+  een herstart volgt) of *Volledig scherm* (hetzelfde, groot, met de stappen
+  voorbereiden, downloaden, installeren en klaar). De gebruiker kan het
+  volledige scherm verkleinen tot het venster en doorwerken.
+- **Volledig scherm op slot**: *Nooit*, *Bij functie-updates*
+  (Windows-upgrades), *Bij updates die een herstart nodig hebben* of *Bij
+  elke updatetaak*. Een scherm op slot bedekt alle beeldschermen, blijft
+  bovenop en kan niet worden gesloten tot de taak klaar is; het gaat van slot
+  als de taak klaar of mislukt is, of als de agent stopt. Het is een
+  mededeling, geen beveiliging: Ctrl+Alt+Del werkt nog.
+
+Het percentage komt van Windows Update zelf (voortgang van downloaden en
+installeren, elke seconde opgevraagd); tussen twee meldingen schuift de
+balk op met een schatting, en de resterende tijd wordt berekend uit de
+voortgang tot nu toe. De takengeschiedenis toont het percentage terwijl een
+taak loopt. Deze instellingen volgen het beleid van de groep van het
+apparaat; apparaten zonder patchbeleid krijgen geen activiteitsmeldingen.
 
 ## Windows Update
 
