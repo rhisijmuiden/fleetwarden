@@ -24,6 +24,7 @@
     "reports": "Rapporten",
     "alerts": "Meldingen",
     "administration": "Administratie",
+    "modules": "Modules",
     "users": "Gebruikers & rollen",
     "authentication": "Authenticatie",
     "mail": "Mailserver",
@@ -4571,6 +4572,7 @@
     "title": "Tweestapsverificatie instellen",
     "subtitle": "Je beheerder verplicht tweestapsverificatie. Stel het in met een authenticator-app om verder te gaan."
   },
+<<<<<<< HEAD
   "browsers": {
     "title": "Browsers",
     "subtitle": "Neem het beheer van Microsoft Edge en Google Chrome over: startpagina's, favorietenbalk, snelkoppelingen, cookies, extensies en elke andere Group Policy-instelling, per apparaatgroep.",
@@ -4768,5 +4770,107 @@
     },
     "deviceTitle": "Browserprofielen",
     "deviceHint": "Edge- en Chrome-profielen uit de module Browsers die dit apparaat bereiken."
+=======
+  "modules": {
+    "title": "Modules",
+    "subtitle": "Zet onderdelen van FleetWarden aan of uit. Een module die uit staat verdwijnt uit het menu, de API antwoordt 404 en agents stoppen het werk ervoor. De gegevens blijven bewaard, dus weer aanzetten brengt alles terug.",
+    "count": "Modules · {{on}} van {{total}} aan",
+    "on": "Aan",
+    "off": "Uit",
+    "open": "Openen",
+    "kept": "Gegevens blijven bewaard",
+    "profiles": {
+      "title": "Begin met een profiel",
+      "subtitle": "Een profiel zet alleen de schakelaars hieronder; je kunt ze daarna elk los aanpassen.",
+      "all": "Alles",
+      "allHint": "Alle modules aan",
+      "remote": "Alleen overname",
+      "remoteHint": "Overname op afstand en beheer zonder overname",
+      "patching": "Patchen en beveiliging",
+      "patchingHint": "Updates, software, beveiliging, drivers, configuraties",
+      "custom": "Aangepast",
+      "customHint": "Je eigen keuze hieronder"
+    },
+    "core": {
+      "title": "Altijd aan",
+      "subtitle": "De basis waar elke module op bouwt.",
+      "devices": "Apparaten en inventaris",
+      "groups": "Groepen",
+      "agents": "Agents en agent-updates",
+      "users": "Gebruikers en aanmelden",
+      "reports": "Rapporten en meldingen",
+      "mail": "Mailserver",
+      "backup": "Back-up",
+      "network": "Gateways, distributieservers en reverse proxy",
+      "audit": "Auditlog"
+    },
+    "confirm": {
+      "title": "{{name}} uitzetten?",
+      "title_other": "{{count}} modules uitzetten?",
+      "intro": "Dit gebeurt er:",
+      "kept": "Instellingen, geschiedenis en bestanden blijven bewaard. Zet de module weer aan om verder te gaan waar je was.",
+      "button": "Uitzetten"
+    },
+    "names": {
+      "windows-update": "Windows Update",
+      "linux-updates": "Linux-updates",
+      "software": "Software-uitrol",
+      "remote": "Overname op afstand",
+      "manage": "Beheer zonder overname",
+      "configurations": "Configuratiebeheer",
+      "endpoint-management": "Endpoint Management",
+      "browsers": "Browserbeheer",
+      "drivers": "Drivers en firmware",
+      "devicemgmt": "Device management",
+      "security": "Beveiliging",
+      "osdeploy": "OS-installatie",
+      "power": "Energiebeheer",
+      "assets": "Assetbeheer",
+      "selfservice": "Self-service en tickets",
+      "mcp": "AI-assistenten (MCP)",
+      "macos": "macOS",
+      "windows-server": "Windows Server"
+    },
+    "descriptions": {
+      "windows-update": "Windows-updates scannen, goedkeuren en installeren in je eigen onderhoudsvensters.",
+      "linux-updates": "apt-updates voor Debian, Ubuntu en Proxmox VE, één clusternode tegelijk.",
+      "software": "Softwarebibliotheek, winget-catalogus, eigen installers, uitrol en verwijderen.",
+      "remote": "Bureaublad in de browser, webterminal, chat en onbeheerde toegang.",
+      "manage": "Processen, services, logboeken en bestanden, zonder het scherm over te nemen.",
+      "configurations": "Browserbeleid, schijf- en printerkoppelingen, Windows-instellingen en scripts.",
+      "endpoint-management": "Policywizards die beleidssets bouwen uit de modules die aan staan.",
+      "browsers": "Chrome- en Edge-beleid: profielen, de volledige beleidscatalogus, toegewezen aan groepen.",
+      "drivers": "Eigen driver- en BIOS-repository uit de catalogi van Dell, HP en Lenovo.",
+      "devicemgmt": "BIOS-wachtwoorden, BIOS-instellingen en flashen.",
+      "security": "CVE's voor alle gescande software, automatisch oplossen, BitLocker-sleutels, Defender en firewall.",
+      "osdeploy": "Installeer Windows en Linux op nieuwe of gewiste apparaten.",
+      "power": "Wake-on-LAN via andere agents en energieschema's.",
+      "assets": "Assetregister, licenties en garantiewaarschuwingen.",
+      "selfservice": "Softwarecatalogus en hulpvragen vanuit de tray-app, servicedesktickets.",
+      "mcp": "Laat Claude en andere AI-assistenten apparaten opzoeken en beheren.",
+      "macos": "Agent en beheer voor Macs.",
+      "windows-server": "Serverrollen, -onderdelen en serverbeleid."
+    },
+    "effects": {
+      "windows-update": "Windows-apparaten krijgen Windows Update weer in eigen hand; FleetWarden scant en installeert niet meer. Linux-updates lopen door als die module aan staat.",
+      "linux-updates": "Linux-apparaten worden niet meer gescand of bijgewerkt.",
+      "software": "Geen nieuwe installaties of verwijderingen; open uitrollen wachten tot de module weer aan staat. De lijst met geïnstalleerde software blijft.",
+      "remote": "Open overnamesessies, terminals en chats stoppen nu; de knoppen verdwijnen.",
+      "manage": "Processen, services, logboeken en bestanden zijn niet meer te openen op apparaten.",
+      "configurations": "Agents dwingen geen configuraties meer af; wat is toegepast blijft zoals het is.",
+      "endpoint-management": "De policywizards verdwijnen.",
+      "browsers": "Browserbeleid wordt niet meer uitgerold.",
+      "drivers": "Geen driver- of firmware-installaties in patchvensters; catalogussynchronisatie stopt.",
+      "devicemgmt": "BIOS-beheer stopt.",
+      "security": "CVE-matching, oplossingen en beveiligingsscans stoppen. Opgeslagen BitLocker-herstelsleutels blijven bewaard maar verborgen.",
+      "osdeploy": "OS-installaties stoppen.",
+      "power": "Energieschema's stoppen en de knoppen voor wekken/herstarten verdwijnen.",
+      "assets": "Het assetregister, licenties en garantiewaarschuwingen verdwijnen.",
+      "selfservice": "De tray-app biedt geen catalogus of hulpvragen meer; ticketsynchronisatie stopt.",
+      "mcp": "AI-assistenten verliezen direct hun toegang; tokens blijven bewaard.",
+      "macos": "Macs worden niet meer beheerd.",
+      "windows-server": "Serverbeheer stopt."
+    }
+>>>>>>> origin/test
   }
 }

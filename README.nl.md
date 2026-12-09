@@ -1,17 +1,26 @@
-# FleetWarden
+# Endherd
 
 **Zelf-gehoste, agent-based endpoint management voor Windows en Linux.**
 
 [English](README.md)
 
-FleetWarden is een gratis, source-available alternatief voor tools als Action1
+> **Nieuwe naam:** FleetWarden heet nu **Endherd** ("Herd your endpoints"). De
+> repository, pakketten, installatiepaden en schermafbeeldingen gebruiken nog
+> `fleetwarden` totdat de hernoeming klaar is.
+
+Endherd is een gratis, source-available alternatief voor tools als Action1
 en ManageEngine Endpoint Central. Het draait volledig op je eigen Debian 13
 server en beheert Windows-werkplekken, Windows-servers, Debian-machines en
 Proxmox VE-nodes via een lichte agent.
 
-> **Status:** versie 1.0. Getest met 2.000 gesimuleerde agents; zie
-> [docs/load-test.nl.md](docs/load-test.nl.md) en de security-review in
-> [docs/hardening.nl.md](docs/hardening.nl.md).
+**Website:** [rhisijmuiden.github.io/fleetwarden/nl](https://rhisijmuiden.github.io/fleetwarden/nl/), een overzicht met schermafbeeldingen, status en roadmap.
+
+<p align="center"><img src="site/assets/img/hero-nl.webp" alt="Endherd-dashboard in het nieuwe Pulse-thema" width="900"></p>
+
+> **Status:** versie **1.0.0** staat sinds 9 november 2026 op het productiekanaal,
+> getest met 2.000 gesimuleerde agents ([loadtest](docs/load-test.nl.md),
+> [securityreview](docs/hardening.nl.md)). Nieuw werk komt eerst op het
+> **testkanaal** als `1.1.0-test.N`-builds; zie [CHANGELOG.nl.md](CHANGELOG.nl.md).
 
 ## Functies
 
@@ -38,6 +47,47 @@ Proxmox VE-nodes via een lichte agent.
 - Server en agents **bijwerken vanuit de UI** met een productie- en een
   testkanaal
 - Engelse en Nederlandse interface, volledig white-label (logo, kleuren)
+
+### Laatste wijzigingen (testkanaal)
+
+- AI-assistenten via de ingebouwde MCP-server (tokens, OAuth voor claude.ai, auditlog)
+- Installatie in één regel voor Debian 13 en een Proxmox LXC-template
+- Agentupdates door een van de vijf nieuwste versies goed te keuren
+- Chatten met de aangemelde gebruiker en onbeheerde overname
+- Tickets vanuit de tray-app en koppelingen met servicedesks
+- Distributieservers voor nevenvestigingen
+- Directe WebRTC-verbinding voor overnamesessies
+
+### Schermafbeeldingen
+
+| | | |
+|---|---|---|
+| <img src="site/assets/img/terminal.webp" alt="Terminal op afstand" width="400"> | <img src="site/assets/img/manage.webp" alt="Beheren zonder overname" width="400"> | <img src="site/assets/img/vulnerabilities.webp" alt="Kwetsbaarheden (CVE's)" width="400"> |
+| Terminal op afstand | Beheren zonder overname | Kwetsbaarheden (CVE's) |
+| <img src="site/assets/img/drivers.webp" alt="Drivers en firmware" width="400"> | <img src="site/assets/img/power.webp" alt="Energieschema's" width="400"> | <img src="site/assets/img/assets.webp" alt="Assetbeheer" width="400"> |
+| Drivers en firmware | Energieschema's | Assetbeheer |
+| <img src="site/assets/img/integrations.webp" alt="Servicedeskkoppelingen" width="400"> | <img src="site/assets/img/mcp.webp" alt="AI-assistenten (MCP)" width="400"> | <img src="site/assets/img/agent-updates.webp" alt="Agentupdates via goedkeuring" width="400"> |
+| Servicedeskkoppelingen | AI-assistenten (MCP) | Agentupdates via goedkeuring |
+
+## Roadmap
+
+In aanbouw of ontworpen. Elk onderdeel wordt een module die je aan of uit kunt
+zetten.
+
+| Status | Wat |
+|---|---|
+| In aanbouw | **Modulair Endherd**: zet elk onderdeel aan of uit; menu's, agenttaken en achtergrondtaken volgen |
+| In aanbouw | **Beveiliging**: tweede securityreview, optionele tweestapsverificatie die een beheerder kan verplichten |
+| In aanbouw | **Browserbeheer**: beleid, extensies en instellingen voor Edge en Chrome |
+| In aanbouw | **Apparaatbeheer**: BIOS-wachtwoorden per groep (geen, uniek, gedeeld) op Dell, HP en Lenovo, vergrendelen/openen, BIOS-instellingen en flashen |
+| In aanbouw | **Endpoint Management-beleid**: wizards die doelen zoals BitLocker of hardening omzetten in beleid |
+| In aanbouw | **OS-installatie**: Windows en Windows Server vanaf een WinPE-ISO met profielen en goedkeuring |
+| Ontworpen | **Windows Update overnemen** van WSUS/Intune, pauzeren per groep, servercache per locatie |
+| Ontworpen | **Softwaresjablonen en Microsoft 365** Apps via de Office Deployment Tool |
+| Ontworpen | **macOS**: eerst een ondertekende agent, later ingebouwde MDM |
+| Ontworpen | **Windows Server**: rollen en onderdelen, bewaakte services, serverbeleid, onderhoudsvensters |
+| In aanbouw | **Pulse**: een fris standaardthema (de afbeelding hierboven); IJmond360 blijft beschikbaar |
+
 
 ## Vereisten
 
@@ -67,6 +117,7 @@ eerste login kies je je eigen wachtwoord. Kwijt? Voer
 ## Documentatie
 
 - Installatie (install.sh en Proxmox LXC-template): [docs/install.nl.md](docs/install.nl.md)
+- Modules (onderdelen van FleetWarden aan of uit zetten): [docs/modules.nl.md](docs/modules.nl.md)
 - Reverse proxy: [docs/reverse-proxy.nl.md](docs/reverse-proxy.nl.md)
 - Beveiliging en checklist voor hardening: [docs/hardening.nl.md](docs/hardening.nl.md)
 - Optioneel inloggen met Microsoft Entra ID: [docs/entra-sso.nl.md](docs/entra-sso.nl.md)
@@ -101,8 +152,8 @@ en `main`), CI en lokale ontwikkeling.
 
 ## Licentie
 
-FleetWarden valt onder de **GNU AGPL v3.0 met de Commons Clause**. Je mag het
+Endherd valt onder de **GNU AGPL v3.0 met de Commons Clause**. Je mag het
 gratis gebruiken, aanpassen en zelf hosten, ook binnen je bedrijf. Wijzigingen
-moeten onder dezelfde voorwaarden open blijven. Je mag FleetWarden **niet**
+moeten onder dezelfde voorwaarden open blijven. Je mag Endherd **niet**
 verkopen of er een betaald product of betaalde dienst mee aanbieden. Zie
 [LICENSE](LICENSE).

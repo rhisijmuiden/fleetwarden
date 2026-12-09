@@ -24,6 +24,7 @@
     "reports": "Reports",
     "alerts": "Alerts",
     "administration": "Administration",
+    "modules": "Modules",
     "users": "Users & roles",
     "authentication": "Authentication",
     "mail": "Mail server",
@@ -4571,6 +4572,7 @@
     "title": "Set up two-factor authentication",
     "subtitle": "Your administrator requires two-factor authentication. Set it up with an authenticator app to continue."
   },
+<<<<<<< HEAD
   "browsers": {
     "title": "Browsers",
     "subtitle": "Take over the management of Microsoft Edge and Google Chrome: start pages, favourites bar, quick links, cookies, extensions and every other Group Policy setting, per device group.",
@@ -4768,5 +4770,107 @@
     },
     "deviceTitle": "Browser profiles",
     "deviceHint": "Edge and Chrome profiles from the Browsers module that reach this device."
+=======
+  "modules": {
+    "title": "Modules",
+    "subtitle": "Switch parts of FleetWarden on or off. A module that is off disappears from the menu, its API answers 404 and agents stop the work for it. Its data is kept, so switching it on again brings everything back.",
+    "count": "Modules · {{on}} of {{total}} on",
+    "on": "On",
+    "off": "Off",
+    "open": "Open",
+    "kept": "Data is kept while off",
+    "profiles": {
+      "title": "Start from a profile",
+      "subtitle": "A profile only sets the switches below; you can change each one afterwards.",
+      "all": "Everything",
+      "allHint": "All modules on",
+      "remote": "Remote control only",
+      "remoteHint": "Remote control and manage without takeover",
+      "patching": "Patching and security",
+      "patchingHint": "Updates, software, security, drivers, configurations",
+      "custom": "Custom",
+      "customHint": "Your own choice below"
+    },
+    "core": {
+      "title": "Always on",
+      "subtitle": "The core that every module builds on.",
+      "devices": "Devices and inventory",
+      "groups": "Groups",
+      "agents": "Agents and agent updates",
+      "users": "Users and sign-in",
+      "reports": "Reports and alerts",
+      "mail": "Mail server",
+      "backup": "Backup",
+      "network": "Gateways, distribution servers and reverse proxy",
+      "audit": "Audit log"
+    },
+    "confirm": {
+      "title": "Turn off {{name}}?",
+      "title_other": "Turn off {{count}} modules?",
+      "intro": "This is what happens:",
+      "kept": "Settings, history and files are kept. Switch the module on again to pick up where you left off.",
+      "button": "Turn off"
+    },
+    "names": {
+      "windows-update": "Windows Update",
+      "linux-updates": "Linux updates",
+      "software": "Software deployment",
+      "remote": "Remote control",
+      "manage": "Manage without takeover",
+      "configurations": "Configuration management",
+      "endpoint-management": "Endpoint Management",
+      "browsers": "Browser management",
+      "drivers": "Drivers and firmware",
+      "devicemgmt": "Device management",
+      "security": "Security",
+      "osdeploy": "OS deployment",
+      "power": "Power management",
+      "assets": "Asset management",
+      "selfservice": "Self-service and tickets",
+      "mcp": "AI assistants (MCP)",
+      "macos": "macOS",
+      "windows-server": "Windows Server"
+    },
+    "descriptions": {
+      "windows-update": "Scan, approve and install Windows updates in your own maintenance windows.",
+      "linux-updates": "apt updates for Debian, Ubuntu and Proxmox VE, one cluster node at a time.",
+      "software": "Software library, winget catalog, your own installers, deployments and uninstalls.",
+      "remote": "Remote desktop in the browser, web terminal, chat and unattended access.",
+      "manage": "Processes, services, event logs and files, without taking over the screen.",
+      "configurations": "Browser policies, drive and printer mappings, Windows settings and scripts.",
+      "endpoint-management": "Policy wizards that build policy sets from the modules that are on.",
+      "browsers": "Chrome and Edge policies: profiles, the full policy catalog, assigned to groups.",
+      "drivers": "Your own driver and BIOS repository from the Dell, HP and Lenovo catalogs.",
+      "devicemgmt": "BIOS passwords, BIOS settings and flashing.",
+      "security": "CVEs for all scanned software, automatic fixes, BitLocker keys, Defender and firewall.",
+      "osdeploy": "Install Windows and Linux on new or wiped devices.",
+      "power": "Wake-on-LAN through other agents and power schedules.",
+      "assets": "Asset register, licences and warranty alerts.",
+      "selfservice": "Software catalog and help requests from the tray app, service desk tickets.",
+      "mcp": "Let Claude and other AI assistants look up and manage devices.",
+      "macos": "Agent and management for Macs.",
+      "windows-server": "Server roles, features and server policies."
+    },
+    "effects": {
+      "windows-update": "Windows devices get Windows Update back in their own hands; no more scans or installs from FleetWarden. Linux updates keep running if that module is on.",
+      "linux-updates": "Linux devices are no longer scanned or patched.",
+      "software": "No new installs or uninstalls; open deployments wait until the module is on again. The installed software list stays.",
+      "remote": "Open remote sessions, terminals and chats end now; the buttons disappear.",
+      "manage": "Processes, services, logs and files can no longer be opened on devices.",
+      "configurations": "Agents stop enforcing configurations; what is applied stays as it is.",
+      "endpoint-management": "The policy wizards disappear.",
+      "browsers": "Browser policies are no longer pushed.",
+      "drivers": "No driver or firmware installs in patch windows; catalog syncs stop.",
+      "devicemgmt": "BIOS management stops.",
+      "security": "CVE matching, fixes and security scans stop. Stored BitLocker recovery keys are kept but hidden.",
+      "osdeploy": "OS installs stop.",
+      "power": "Power schedules stop and wake/restart buttons disappear.",
+      "assets": "The asset register, licences and warranty alerts disappear.",
+      "selfservice": "The tray app no longer offers the catalog or help requests; ticket sync stops.",
+      "mcp": "AI assistants lose access at once; tokens are kept.",
+      "macos": "Macs are no longer managed.",
+      "windows-server": "Server management stops."
+    }
+>>>>>>> origin/test
   }
 }

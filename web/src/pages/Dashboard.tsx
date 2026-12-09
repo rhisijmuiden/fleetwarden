@@ -5,16 +5,19 @@ import { Bug, Monitor, Plus } from "lucide-react";
 import { get, type ComplianceReport, type DeviceStats, type VulnSummary, type Vulnerability } from "../api";
 import { KEVBadge, SeverityBadge } from "./vulnerabilities/util";
 import { useAuth } from "../auth";
+import { useModules } from "../modules";
 
 export function Dashboard() {
   const { t } = useTranslation();
   const { can } = useAuth();
+  const { on } = useModules();
+  const securityOn = on("security");
   const [stats, setStats] = useState<DeviceStats | null>(null);
   const [comp, setComp] = useState<ComplianceReport | null>(null);
   const [alerts, setAlerts] = useState<number | null>(null);
   const [vulns, setVulns] = useState<{ sum: VulnSummary; top: Vulnerability[] } | null>(null);
   useEffect(() => {
-    if (!can("devices.view")) return;
+    if (!can("devices.view") || !securityOn) return;
     const load = () =>
       Promise.all([get<VulnSummary>("/vulnerabilities/summary"), get<Vulnerability[]>("/vulnerabilities?limit=5")])
         .then(([sum, top]) => setVulns({ sum, top }))
@@ -22,7 +25,7 @@ export function Dashboard() {
     load();
     const id = setInterval(load, 300000);
     return () => clearInterval(id);
-  }, []);
+  }, [securityOn]);
   useEffect(() => {
     if (!can("devices.view")) return;
     const load = () =>
@@ -121,7 +124,7 @@ export function Dashboard() {
           );
         })}
       </div>
-      {vulns && vulns.top.length > 0 && (
+      {securityOn && vulns && vulns.top.length > 0 && (
         <section className="rounded-lg border border-line bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
             <div className="flex items-center gap-2">

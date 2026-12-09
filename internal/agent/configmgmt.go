@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"os"
 	"path/filepath"
 	"slices"
@@ -226,7 +227,9 @@ func (a *Agent) runConfigLoop(ctx context.Context) {
 		}
 		seen = cur
 		if first || !time.Now().Before(next) || len(fresh) > 0 {
-			if len(p.Items) > 0 || first || a.configHasManaged() {
+			// While the module is off, enforcement pauses; the stored
+			// policy is kept for when it is switched on again.
+			if a.moduleOn(modules.Configurations) && (len(p.Items) > 0 || first || a.configHasManaged()) {
 				a.applyConfig(ctx, p, users, fresh)
 			}
 			next = time.Now().Add(time.Duration(reapply(p.ReapplyMinutes)) * a.minute())

@@ -16,6 +16,14 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   verplicht of aanbevolen, import van edge://policy- / chrome://policy-exports
   en JSON-export. Status per apparaat; agents zetten gewijzigde policies terug.
   Zie docs/browsers.nl.md.
+- Modules: zet onderdelen van FleetWarden aan of uit onder Administratie >
+  Modules (Windows Update, Linux-updates, software-uitrol, overname op
+  afstand, beheer zonder overname, configuraties, drivers, beveiliging,
+  energiebeheer, assets, self-service, AI-assistenten). Een module die uit
+  staat verdwijnt uit het menu en de apparaatpagina's, de API antwoordt 404,
+  achtergrondwerk stopt en agents negeren de taken ervan; de gegevens blijven
+  bewaard. Profielen (*Alles*, *Alleen overname*, *Patchen en beveiliging*).
+  Na een upgrade staat alles aan. Zie docs/modules.nl.md.
 - Tweestapsverificatie kan verplicht worden voor alle lokale accounts
   (Administratie > Authenticatie, standaard uit). Accounts zonder moeten het
   bij de volgende aanmelding instellen en kunnen het niet uitzetten. Zolang

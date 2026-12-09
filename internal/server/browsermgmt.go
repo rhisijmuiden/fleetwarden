@@ -21,15 +21,12 @@ import (
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/auth"
 	"github.com/rhisijmuiden/fleetwarden/internal/browsercatalog"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
 )
 
-// browserModule is the key of the module in the module switch.
-const browserModule = "browsers"
-
-// browserModuleOn reports whether the browser module is switched on. Until
-// the module switch exists it always is.
-func (s *Server) browserModuleOn(context.Context) bool { return true }
+// browserModuleOn reports whether the browser module is switched on.
+func (s *Server) browserModuleOn(context.Context) bool { return s.mods.On(modules.Browsers) }
 
 // browserItemID is the configuration ID the agent sees for a profile.
 func browserItemID(profileID int64) int64 { return -profileID }
