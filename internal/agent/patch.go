@@ -439,6 +439,9 @@ func (a *Agent) runPatchJob(base context.Context, job agentproto.PatchInstall) {
 		r.st.Results = results
 		r.st.RebootRequired = reboot || be.RebootPending(ctx)
 		r.endScreen(err)
+		if err == nil {
+			r.st.Percent = 100
+		}
 		if err != nil {
 			finish(agentproto.PatchFailed, err.Error())
 			return
