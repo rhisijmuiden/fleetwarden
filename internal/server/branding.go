@@ -28,8 +28,8 @@ type brandingSettings struct {
 // houseStyles holds the primary colour of each house style in branding/<name>/tokens.json,
 // used for e-mails, PDF reports and agents when no white-label colour is set.
 var houseStyles = map[string]string{
-	"pulse":     "#2e5bff",
-	"classic":   "#2f5bea",
+	"pulse":   "#2e5bff",
+	"classic": "#2f5bea",
 }
 
 const defaultStyle = "pulse"
