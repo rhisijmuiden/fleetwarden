@@ -278,7 +278,7 @@
     "invalid_file": "Upload eerst het installatiebestand.",
     "invalid_installer_kind": "Dit installatietype past niet bij dit bestand of platform.",
     "invalid_product_code": "De productcode moet een GUID zijn, zoals {12345678-...}.",
-    "invalid_source": "Onbekende pakketbron.",
+    "invalid_source": "Kies Microsoft of de servercache.",
     "invalid_timeout": "De time-out moet tussen 5 en 600 minuten liggen.",
     "invalid_winget_id": "Dit is geen geldige winget-pakket-ID.",
     "silent_args_required": "Dit installatietype heeft stille installatieparameters nodig.",
@@ -485,6 +485,11 @@
     "updates_paused": "Updates staan op een noodstop. Hervat de updates eerst.",
     "invalid_pin_version": "Vul een functieversie in, zoals 24H2.",
     "invalid_days": "Kies tussen 1 en 35 dagen.",
+    "waiting_for_cache": "De goedgekeurde updates staan nog niet in de servercache. Ze worden geïnstalleerd zodra de bestanden klaar zijn.",
+    "invalid_cache_ahead": "Kies tussen 0 en 72 uur.",
+    "invalid_cache_size": "Kies minstens 10 GB.",
+    "invalid_cache_cleanup": "Kies 1 dag of meer.",
+    "invalid_cache_bandwidth": "Vul 0 (geen limiet) of een positief getal in.",
     "not_a_server": "Dit apparaat is geen Windows Server.",
     "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
     "invalid_server_action": "Onbekende serveractie.",
@@ -1423,6 +1428,7 @@
       "devices": "Apparaten",
       "updates": "Updates",
       "policies": "Beleid",
+      "cache": "Servercache",
       "settings": "Overname-instellingen"
     },
     "noPolicyTitle": "Nog geen patchbeleid",
@@ -3170,7 +3176,8 @@
       "no_permission": "Je mag geen software uitrollen",
       "catalog_not_loaded": "De winget-catalogus is nog niet geladen",
       "failed": "Kon niet worden gestart",
-      "paused": "Updates staan op een noodstop"
+      "paused": "Updates staan op een noodstop",
+      "waiting_for_cache": "Wacht op de servercache"
     },
     "kev": "Misbruikt",
     "kevHint": "In de catalogus Known Exploited Vulnerabilities van CISA",
@@ -5928,6 +5935,70 @@
       },
       "intuneNote": "Intune-beleid kan niet vanaf het apparaat worden overruled; dat wordt altijd alleen gemeld.",
       "saved": "Opgeslagen. Apparaten krijgen de instellingen binnen een minuut."
+    },
+    "cache": {
+      "sourceTitle": "Waar apparaten updatebestanden vandaan halen",
+      "sourceText": "Windows bepaalt welke updates een apparaat nodig heeft. Hier kies je waar de bestanden vandaan komen.",
+      "source": {
+        "microsoft": "Rechtstreeks van Microsoft",
+        "microsoftHint": "Elk apparaat downloadt zijn eigen updates. Niets op te slaan op de server.",
+        "cache": "Servercache",
+        "cacheHint": "De server downloadt elke goedgekeurde update één keer. Apparaten en distributieservers halen hem daar op, dat scheelt internetbandbreedte."
+      },
+      "cacheOnly": "Alleen uit de cache",
+      "cacheOnlyHint": "Een update die nog niet klaarstaat in de cache wacht, in plaats van dat hij bij Microsoft wordt gedownload. Handig voor locaties met een trage of betaalde verbinding.",
+      "ahead": "Vooraf ophalen (uren)",
+      "aheadHint": "Updates die binnen deze tijd goedgekeurd worden, worden alvast in de cache gezet, zodat ze klaarstaan als het onderhoudsvenster opent.",
+      "maxGb": "Maximale grootte (GB)",
+      "maxGbHint": "Als de cache vol is, gaan eerst de oudste bestanden weg die geen apparaat meer nodig heeft.",
+      "cleanup": "Verwijderen na (dagen)",
+      "cleanupHint": "Bestanden die zo lang door geen apparaat nodig waren, worden verwijderd.",
+      "bandwidth": "Downloadlimiet (kbit/s)",
+      "bandwidthHint": "0 betekent geen limiet. Geldt alleen voor downloads van Microsoft.",
+      "stats": {
+        "size": "Cachegrootte",
+        "ofMax": "van {{max}}",
+        "ready": "Klaar",
+        "files": "bestanden",
+        "downloading": "Bezig met downloaden",
+        "failed_one": "{{count}} bestand mislukt",
+        "failed_other": "{{count}} bestanden mislukt",
+        "noFailed": "Geen fouten",
+        "served": "Geleverd aan apparaten",
+        "servedHint": "Bespaard internetverkeer op apparaten"
+      },
+      "updatesTitle": "Updates in de cache",
+      "updatesText": "Goedgekeurde updates waarvan de server de bestanden bewaart of aan het ophalen is.",
+      "retry": "Mislukte opnieuw",
+      "retried_one": "{{count}} bestand opnieuw in de wachtrij.",
+      "retried_other": "{{count}} bestanden opnieuw in de wachtrij.",
+      "empty": "Nog niets in de cache. Keur updates goed en de server haalt de bestanden op.",
+      "col": {
+        "update": "Update",
+        "devices": "Apparaten",
+        "files": "Bestanden",
+        "size": "Grootte",
+        "status": "Status",
+        "needed": "Nodig vanaf"
+      },
+      "state": {
+        "ready": "Klaar",
+        "downloading": "Downloaden",
+        "waiting": "Wachten",
+        "failed": "Mislukt"
+      },
+      "distTitle": "Distributieservers",
+      "distText": "Distributieservers kopiëren de updates uit de cache, zodat apparaten op die locatie ze lokaal downloaden.",
+      "distNone": "Nog geen distributieservers.",
+      "distLink": "Toevoegen",
+      "dist": {
+        "inSync": "Bijgewerkt",
+        "syncing_one": "Nog {{count}} bestand ({{size}})",
+        "syncing_other": "Nog {{count}} bestanden ({{size}})",
+        "error": "Synchronisatiefout",
+        "last": "Gesynchroniseerd {{when}}",
+        "never": "Nog niet gesynchroniseerd"
+      }
     }
   },
   "servers": {

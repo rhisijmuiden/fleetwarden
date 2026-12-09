@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	ole "github.com/go-ole/go-ole"
@@ -213,7 +214,144 @@ func describeUpdate(u *ole.IDispatch) agentproto.PatchUpdate {
 		cats.Release()
 	}
 	out.Category = wuaCategory(classes, out.Title, intProp(u, "Type") == 2)
+	if wuListFiles.Load() {
+		out.Files = updateFiles(u)
+	}
 	return out
+}
+
+// wuListFiles is set while the server caches updates (PatchConfig.CacheUpdates).
+var wuListFiles atomic.Bool
+
+// maxUpdateFiles caps the files reported for one update.
+const maxUpdateFiles = 64
+
+// updateFiles lists the download files of an update and, for a bundle such
+// as a cumulative update, of each bundled update.
+func updateFiles(u *ole.IDispatch) []agentproto.UpdateFile {
+	var out []agentproto.UpdateFile
+	add := func(d *ole.IDispatch, leaf string) {
+		dc, err := dispProp(d, "DownloadContents")
+		if err != nil {
+			return
+		}
+		defer dc.Release()
+		for i := 0; i < count(dc) && len(out) < maxUpdateFiles; i++ {
+			c, err := dispProp(dc, "Item", i)
+			if err != nil {
+				continue
+			}
+			if url := strProp(c, "DownloadUrl"); url != "" {
+				out = append(out, agentproto.UpdateFile{URL: url, Leaf: leaf})
+			}
+			c.Release()
+		}
+	}
+	add(u, "")
+	if bundled, err := dispProp(u, "BundledUpdates"); err == nil {
+		for i := 0; i < count(bundled); i++ {
+			b, err := dispProp(bundled, "Item", i)
+			if err != nil {
+				continue
+			}
+			leaf := ""
+			if ident, err := dispProp(b, "Identity"); err == nil {
+				leaf = strings.ToLower(strProp(ident, "UpdateID"))
+				ident.Release()
+			}
+			if leaf != "" {
+				add(b, leaf)
+			}
+			b.Release()
+		}
+		bundled.Release()
+	}
+	return out
+}
+
+// Stage hands cached files to Windows Update (IUpdate2::CopyToCache), so the
+// install that follows does not download them. files maps update IDs to
+// leaf IDs (empty: the update itself) to the file paths.
+func (wuaBackend) Stage(ctx context.Context, files map[string]map[string][]string) map[string]error {
+	out := map[string]error{}
+	err := withCOM(ctx, func() error {
+		session, err := newWUASession()
+		if err != nil {
+			return err
+		}
+		defer session.Release()
+		ups, err := search(session)
+		if err != nil {
+			return err
+		}
+		defer ups.Release()
+		for i := 0; i < count(ups); i++ {
+			u, err := dispProp(ups, "Item", i)
+			if err != nil {
+				continue
+			}
+			id := ""
+			if ident, err := dispProp(u, "Identity"); err == nil {
+				id = strings.ToLower(strProp(ident, "UpdateID"))
+				ident.Release()
+			}
+			if leaves, ok := files[id]; ok {
+				out[id] = copyToCache(u, leaves)
+			}
+			u.Release()
+		}
+		return nil
+	})
+	for id := range files {
+		if _, ok := out[id]; !ok {
+			if err != nil {
+				out[id] = err
+			} else {
+				out[id] = errors.New("no longer offered by Windows Update")
+			}
+		}
+	}
+	return out
+}
+
+func copyToCache(u *ole.IDispatch, leaves map[string][]string) error {
+	put := func(d *ole.IDispatch, paths []string) error {
+		coll, err := createDispatch("Microsoft.Update.StringColl")
+		if err != nil {
+			return err
+		}
+		defer coll.Release()
+		for _, p := range paths {
+			if _, err := oleutil.CallMethod(coll, "Add", p); err != nil {
+				return err
+			}
+		}
+		if _, err := oleutil.CallMethod(d, "CopyToCache", coll); err != nil {
+			return fmt.Errorf("CopyToCache: %w", err)
+		}
+		return nil
+	}
+	var errs []error
+	if paths := leaves[""]; len(paths) > 0 {
+		errs = append(errs, put(u, paths))
+	}
+	if bundled, err := dispProp(u, "BundledUpdates"); err == nil {
+		defer bundled.Release()
+		for i := 0; i < count(bundled); i++ {
+			b, err := dispProp(bundled, "Item", i)
+			if err != nil {
+				continue
+			}
+			if ident, err := dispProp(b, "Identity"); err == nil {
+				if paths := leaves[strings.ToLower(strProp(ident, "UpdateID"))]; len(paths) > 0 {
+					errs = append(errs, put(b, paths))
+				}
+				ident.Release()
+			}
+			b.Release()
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func (wuaBackend) Scan(ctx context.Context) (agentproto.PatchScanResult, error) {
@@ -407,6 +545,7 @@ const (
 // Configure applies the takeover: Windows' own automatic updates, the
 // Windows Update settings and the Microsoft Update service.
 func (wuaBackend) Configure(cfg agentproto.PatchConfig) error {
+	wuListFiles.Store(cfg.Managed && cfg.CacheUpdates)
 	errs := []error{configureAutoUpdate(cfg), configureWUSettings(cfg, time.Now())}
 	errs = append(errs, configureMicrosoftUpdate(cfg.Managed && cfg.MicrosoftUpdate))
 	return errors.Join(errs...)

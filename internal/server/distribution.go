@@ -23,6 +23,7 @@ import (
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/auth"
 	"github.com/rhisijmuiden/fleetwarden/internal/distproto"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
 	"github.com/rhisijmuiden/fleetwarden/internal/version"
 )
@@ -53,7 +54,8 @@ type distState struct {
 // ---- manifest: what every distribution server keeps ----
 
 // distManifest returns the files distribution servers keep: uploaded
-// installers, driver files in the repository and agent packages.
+// installers, driver files in the repository, Windows Update files in the
+// server cache and agent packages.
 func (s *Server) distManifest(ctx context.Context) (distproto.Manifest, map[string]string, error) {
 	d := &s.dist
 	d.mu.Lock()
@@ -92,6 +94,16 @@ func (s *Server) distManifest(ctx context.Context) (distproto.Manifest, map[stri
 				p = filepath.Join(s.uploadsDir(), r.SHA256)
 			}
 			add(distproto.File{SHA256: r.SHA256, Kind: "driver"}, p)
+		}
+	}
+	// Windows Update files in the server cache.
+	if s.mods.On(modules.WindowsUpdate) {
+		if sums, err := s.st.WUReadyHashes(ctx); err == nil {
+			for _, sum := range sums {
+				if distproto.ValidSHA(sum) {
+					add(distproto.File{SHA256: sum, Kind: "wu"}, filepath.Join(s.wuCacheDir(), sum))
+				}
+			}
 		}
 	}
 	for _, p := range s.agentPackages() {
@@ -356,6 +368,9 @@ func (s *Server) handleDistAuthorize(w http.ResponseWriter, r *http.Request) {
 		if ok, err := s.st.DeviceMayDownloadDriver(r.Context(), dev.ID, sum); err != nil || !ok {
 			sum = ""
 		}
+	case strings.HasPrefix(path, agentproto.PathWUCache):
+		// Windows Update files are Microsoft's public content: any device may fetch them.
+		sum = strings.ToLower(strings.TrimPrefix(path, agentproto.PathWUCache))
 	case strings.HasPrefix(path, agentproto.PathDownload):
 		name := strings.TrimPrefix(path, agentproto.PathDownload)
 		for _, p := range s.agentPackages() {

@@ -133,6 +133,38 @@ geeft:
 
 **Updates hervatten** beëindigt hem eerder; hij stopt vanzelf op de gekozen datum.
 
+### Servercache
+
+Standaard downloadt elk apparaat zijn updatebestanden bij Microsoft. Onder
+**Updates > Servercache** kun je in plaats daarvan **Servercache** kiezen: de
+beheerserver downloadt elke goedgekeurde update één keer en apparaten (en
+distributieservers) halen de bestanden daar op.
+
+- Apparaten melden bij elke scan de downloadlinks van hun ontbrekende
+  updates. De server haalt alleen bestanden van goedgekeurde updates op, en
+  alleen van downloadservers van Microsoft; elk bestand wordt gecontroleerd
+  tegen zijn SHA-1 van Microsoft.
+- **Vooraf ophalen** (0-72 uur, standaard 24) zet updates die binnen die tijd
+  goedgekeurd worden alvast in de cache, zodat ze klaarstaan als het
+  onderhoudsvenster opent.
+- Een mislukte download wordt 3 keer opnieuw geprobeerd en daarna als
+  mislukt gemarkeerd; **Mislukte opnieuw** zet ze weer in de wachtrij.
+- **Maximale grootte** (standaard 200 GB) en **Verwijderen na** (standaard
+  30 dagen) houden de cache in toom; bestanden die een apparaat nog nodig
+  heeft, worden nooit verwijderd. **Downloadlimiet** begrenst de bandbreedte
+  naar Microsoft.
+- Op het apparaat downloadt de agent de bestanden (van zijn distributieserver
+  als hij die heeft, anders van de beheerserver), controleert de SHA-256 en
+  geeft ze met `CopyToCache` aan Windows Update; Windows installeert daarna
+  zoals gewoonlijk. Updates waarvan de bestanden niet (allemaal) in de cache
+  staan, komen van Microsoft, tenzij **Alleen uit de cache** aan staat: dan
+  wachten ze en meldt de taak ze als mislukt met "nog niet in de cache".
+- De cache staat in de datamap (`wucache`) en zit niet in de back-ups.
+
+Sommige updates (bijvoorbeeld delen van checkpoint-cumulatieve updates)
+publiceren geen downloadlinks; die komen altijd van Microsoft, of wachten als
+**Alleen uit de cache** aan staat.
+
 ## Debian, Ubuntu en Proxmox VE
 
 De agent draait `apt-get update` en simuleert `apt-get dist-upgrade` om
