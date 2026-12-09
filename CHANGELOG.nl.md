@@ -26,6 +26,16 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   achtergrondwerk stopt en agents negeren de taken ervan; de gegevens blijven
   bewaard. Profielen (*Alles*, *Alleen overname*, *Patchen en beveiliging*).
   Na een upgrade staat alles aan. Zie docs/modules.nl.md.
+- OS-installatie (docs/osdeploy.nl.md): installeer Windows 10/11 en Windows
+  Server vanaf een FleetWarden-opstartmedium (ISO of ZIP, ook via PXE met
+  iPXE/wimboot) dat de server op Linux bouwt uit je eigen Windows-ISO.
+  Geregistreerde machines (MAC, serienummer of UUID) installeren unattended;
+  andere machines krijgen een wizard en wachten op goedkeuring. Profielen voor
+  editie, taal, tijdzone, werkgroep of domeinkoppeling (OU), lokale beheerder
+  met een willekeurig wachtwoord per machine, productcode en drivers.
+  WinPE-drivers gaan in het medium, Windows-drivers worden op fabrikant en
+  model gekoppeld. De agent wordt tijdens Setup met een eenmalig token
+  geïnstalleerd en meldt zich in de juiste groep.
 - Tweestapsverificatie kan verplicht worden voor alle lokale accounts
   (Administratie > Authenticatie, standaard uit). Accounts zonder moeten het
   bij de volgende aanmelding instellen en kunnen het niet uitzetten. Zolang

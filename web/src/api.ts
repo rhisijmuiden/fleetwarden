@@ -29,7 +29,9 @@ export type Permission =
   | "vulns.manage"
   | "security.keys"
   | "selfservice.manage"
-  | "selfservice.handle";
+  | "selfservice.handle"
+  | "osdeploy.manage"
+  | "osdeploy.deploy";
 
 export type Role = "administrator" | "technician" | "readonly";
 
