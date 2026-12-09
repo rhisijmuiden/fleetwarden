@@ -58,6 +58,8 @@ import { PowerPage } from "./pages/power/Power";
 import { SelfService } from "./pages/selfservice/SelfService";
 import { OSDeploy } from "./pages/osdeploy/OSDeploy";
 import { navigation } from "./nav";
+import { Modules } from "./pages/admin/Modules";
+import { patchModules, useModules, type ModuleKey } from "./modules";
 import { useTheme } from "./useTheme";
 import type { Permission } from "./api";
 
@@ -72,13 +74,15 @@ const adminPages: {
   path: string;
   perm: Permission;
   element: React.ReactNode;
+  module?: ModuleKey | ModuleKey[];
 }[] = [
+  { path: "/admin/modules", perm: "settings.manage", element: <Modules /> },
   {
     path: "/admin/integrations",
     perm: "settings.manage",
     element: <Integrations />,
   },
-  { path: "/admin/mcp", perm: "settings.manage", element: <Mcp /> },
+  { path: "/admin/mcp", perm: "settings.manage", element: <Mcp />, module: "mcp" },
   {
     path: "/admin/integrations/new",
     perm: "settings.manage",
@@ -92,68 +96,68 @@ const adminPages: {
   { path: "/devices", perm: "devices.view", element: <Devices /> },
   { path: "/devices/:id", perm: "devices.view", element: <DeviceDetail /> },
   { path: "/groups", perm: "devices.view", element: <Groups /> },
-  { path: "/asset-management", perm: "devices.view", element: <Assets /> },
-  { path: "/patches", perm: "devices.view", element: <Patches /> },
-  { path: "/drivers", perm: "devices.view", element: <Drivers /> },
+  { path: "/asset-management", perm: "devices.view", element: <Assets />, module: "assets" },
+  { path: "/patches", perm: "devices.view", element: <Patches />, module: patchModules },
+  { path: "/drivers", perm: "devices.view", element: <Drivers />, module: "drivers" },
   {
     path: "/vulnerabilities",
     perm: "devices.view",
-    element: <Vulnerabilities />,
+    element: <Vulnerabilities />, module: "security"
   },
   {
     path: "/vulnerabilities/:cve",
     perm: "devices.view",
-    element: <VulnDetail />,
+    element: <VulnDetail />, module: "security"
   },
-  { path: "/software", perm: "devices.view", element: <Software /> },
-  { path: "/deployments", perm: "devices.view", element: <Deployments /> },
+  { path: "/software", perm: "devices.view", element: <Software />, module: "software" },
+  { path: "/deployments", perm: "devices.view", element: <Deployments />, module: "software" },
   {
     path: "/deployments/:id",
     perm: "devices.view",
-    element: <DeploymentDetail />,
+    element: <DeploymentDetail />, module: "software"
   },
   {
     path: "/configurations",
     perm: "devices.view",
-    element: <Configurations />,
+    element: <Configurations />, module: "configurations"
   },
   {
     path: "/configurations/new",
     perm: "config.manage",
-    element: <ConfigEditor />,
+    element: <ConfigEditor />, module: "configurations"
   },
   {
     path: "/configurations/profiles",
     perm: "devices.view",
-    element: <ConfigProfiles />,
+    element: <ConfigProfiles />, module: "configurations"
   },
   {
     path: "/configurations/profiles/new",
     perm: "config.manage",
-    element: <ProfileEditor key="new" />,
+    element: <ProfileEditor key="new" />, module: "configurations"
   },
   {
     path: "/configurations/profiles/:id",
     perm: "devices.view",
-    element: <ProfileEditor />,
+    element: <ProfileEditor />, module: "configurations"
   },
   {
     path: "/configurations/:id",
     perm: "devices.view",
-    element: <ConfigDetail />,
+    element: <ConfigDetail />, module: "configurations"
   },
   {
     path: "/configurations/:id/edit",
     perm: "config.manage",
-    element: <ConfigEditor key="edit" />,
+    element: <ConfigEditor key="edit" />, module: "configurations"
   },
-  { path: "/power", perm: "devices.view", element: <PowerPage /> },
-  { path: "/os-deployment", perm: "devices.view", element: <OSDeploy /> },
-  { path: "/remote", perm: "remote.control", element: <Remote /> },
-  { path: "/selfservice", perm: "devices.view", element: <SelfService /> },
+  { path: "/power", perm: "devices.view", element: <PowerPage />, module: "power" },
+  { path: "/os-deployment", perm: "devices.view", element: <OSDeploy />, module: "osdeploy" },
+  { path: "/remote", perm: "remote.control", element: <Remote />, module: "remote" },
+  { path: "/selfservice", perm: "devices.view", element: <SelfService />, module: "selfservice" },
   { path: "/reports", perm: "devices.view", element: <Reports /> },
   { path: "/alerts", perm: "devices.view", element: <Alerts /> },
-  { path: "/security", perm: "devices.view", element: <Security /> },
+  { path: "/security", perm: "devices.view", element: <Security />, module: "security" },
   { path: "/admin/users", perm: "users.manage", element: <Users /> },
   {
     path: "/admin/authentication",
@@ -185,6 +189,7 @@ const adminPages: {
 
 export function App() {
   const { me, loading, can } = useAuth();
+  const { on, loaded } = useModules();
   const location = useLocation();
   const { t } = useTranslation();
   const { theme, toggle } = useTheme();
@@ -209,7 +214,7 @@ export function App() {
       navigate(to, { replace: true });
   }, [loading, me]);
 
-  if (loading) return <Spinner />;
+  if (loading || (me && !me.mustChangePassword && !loaded)) return <Spinner />;
   if (!me) {
     return location.pathname === "/login" ? (
       <Login />
@@ -223,7 +228,8 @@ export function App() {
   // The remote control viewer and the terminal fill their own tab, without the menu.
   if (
     location.pathname.startsWith("/remote/connect/") &&
-    can("remote.control")
+    can("remote.control") &&
+    on("remote")
   ) {
     return (
       <Routes>
@@ -233,7 +239,8 @@ export function App() {
   }
   if (
     location.pathname.startsWith("/remote/terminal/") &&
-    can("remote.terminal")
+    can("remote.terminal") &&
+    on("remote")
   ) {
     return (
       <Routes>
@@ -251,7 +258,9 @@ export function App() {
 
   const planned = navigation
     .flatMap((g) => g.items)
-    .filter((i) => i.phase !== undefined && (!i.perm || can(i.perm)));
+    .filter(
+      (i) => i.phase !== undefined && (!i.perm || can(i.perm)) && on(i.module),
+    );
   return (
     <div className="flex h-full">
       <a
@@ -278,7 +287,7 @@ export function App() {
                 element={<AuthorizeAssistant />}
               />
               {adminPages
-                .filter((p) => can(p.perm))
+                .filter((p) => can(p.perm) && on(p.module))
                 .map((p) => (
                   <Route key={p.path} path={p.path} element={p.element} />
                 ))}

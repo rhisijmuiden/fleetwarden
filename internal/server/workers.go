@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"time"
 
 	"github.com/rhisijmuiden/fleetwarden/internal/mail"
@@ -64,20 +65,38 @@ func (s *Server) RunWorkers(ctx context.Context) {
 			s.backupTick(ctx)
 			s.agentUpdateTick(ctx)
 			s.patchTick(ctx)
-			s.powerTick(ctx)
-			s.driversTick(ctx)
-			s.softwareTick(ctx)
-			s.configTick(ctx)
+			if s.mods.On(modules.Power) {
+				s.powerTick(ctx)
+			}
+			if s.mods.On(modules.Drivers) {
+				s.driversTick(ctx)
+			}
+			if s.mods.On(modules.Software) {
+				s.softwareTick(ctx)
+			}
+			if s.mods.On(modules.Configurations) {
+				s.configTick(ctx)
+			}
 			s.reportTick(ctx)
-			s.securityTick(ctx)
+			if s.mods.On(modules.Security) {
+				s.securityTick(ctx)
+			}
 			s.alertTick(ctx)
-			s.vulnTick(ctx)
+			if s.mods.On(modules.Security) {
+				s.vulnTick(ctx)
+			}
 			s.distributionTick(ctx)
-			s.ticketSyncTick(ctx)
-			s.chatTick(ctx)
+			if s.mods.On(modules.SelfService) {
+				s.ticketSyncTick(ctx)
+			}
+			if s.mods.On(modules.Remote) {
+				s.chatTick(ctx)
+			}
 			s.pruneTransfers()
 		case <-houseTick.C:
-			s.osdHousekeeping(ctx)
+			if s.mods.On(modules.OSDeploy) {
+				s.osdHousekeeping(ctx)
+			}
 			s.checkRepository(ctx)
 			s.vendorTick()
 			if err := s.st.PurgeSessions(ctx, sessionIdle); err != nil {

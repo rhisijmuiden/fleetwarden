@@ -7,6 +7,14 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Modules: switch parts of FleetWarden on or off under Administration >
+  Modules (Windows Update, Linux updates, software deployment, remote
+  control, manage without takeover, configurations, drivers, security,
+  power, assets, self-service, AI assistants). A module that is off
+  disappears from the menu and device pages, its API answers 404, background
+  work stops and agents ignore its jobs; its data is kept. Profiles
+  (*Everything*, *Remote control only*, *Patching and security*). After an
+  upgrade everything is on. See docs/modules.md.
 - OS deployment (docs/osdeploy.md): install Windows 10/11 and Windows Server
   from a FleetWarden boot medium (ISO or ZIP, also bootable over PXE with
   iPXE/wimboot) that the server builds on Linux from your own Windows ISO.

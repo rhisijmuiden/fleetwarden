@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"io"
 	"log/slog"
 	"net"
@@ -109,6 +110,7 @@ type Server struct {
 	// workersStarted is when RunWorkers started; offline alerts wait for
 	// agents to reconnect after a restart.
 	workersStarted time.Time
+	mods           *modules.State // which modules are switched on
 }
 
 // Session lifetimes.
@@ -151,10 +153,12 @@ func New(cfg config.Server, d Deps) *Server {
 		mcpFails: auth.NewLimiter(30, 15*time.Minute),
 		mcpRegs:  auth.NewLimiter(20, time.Hour),
 		now:      time.Now,
+		mods:     &modules.State{},
 	}
 	s.osd.hellos = auth.NewLimiter(60, 15*time.Minute)
 	if s.st != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		s.loadModules(ctx)
 		s.applyProxySettings(s.loadProxySettings(ctx))
 		cancel()
 	}
@@ -189,7 +193,7 @@ func (s *Server) buildApp() http.Handler {
 		})
 	}
 	mux.Handle("/", s.webHandler())
-	return securityHeaders(csrfGuard(mux))
+	return securityHeaders(csrfGuard(s.moduleGate(mux)))
 }
 
 func (s *Server) routes(mux *http.ServeMux) {
@@ -224,6 +228,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.proxyRoutes(mux)
 	s.integrationRoutes(mux)
 	s.mcpRoutes(mux)
+	s.moduleRoutes(mux)
 	s.osdeployRoutes(mux)
 
 	// Signed in. allowPending lets a user with a forced password change reach these,

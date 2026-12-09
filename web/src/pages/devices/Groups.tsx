@@ -1,3 +1,4 @@
+import { patchModules, useModules } from "../../modules";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -32,15 +33,19 @@ export function Groups() {
   const [reload, setReload] = useState(0);
   const manageGroups = can("groups.manage");
   const manageDevices = can("devices.manage");
+  const { on } = useModules();
+  const patchOn = on(patchModules);
+  const remoteOn = on("remote");
 
   const load = useCallback(() => {
     get<DeviceGroup[]>("/groups")
       .then(setGroups)
       .catch((e) => setError(errorText(e)));
-    get<PatchPolicies>("/patches/policies")
-      .then((p) => setPolicies(p.policies))
-      .catch(() => setPolicies([]));
-  }, []);
+    if (patchOn)
+      get<PatchPolicies>("/patches/policies")
+        .then((p) => setPolicies(p.policies))
+        .catch(() => setPolicies([]));
+  }, [patchOn]);
   useEffect(load, [load, reload]);
   const policyName = (id: number | null) => policies.find((p) => p.id === id)?.name;
 
@@ -71,8 +76,8 @@ export function Groups() {
                   <th className="px-3 py-3 font-medium">{t("groups.ring")}</th>
                   <th className="px-3 py-3 font-medium">{t("groups.channel")}</th>
                   <th className="px-3 py-3 font-medium">{t("groups.window")}</th>
-                  <th className="px-3 py-3 font-medium">{t("groups.patchPolicy")}</th>
-                  <th className="px-3 py-3 font-medium">{t("groups.remoteConsent")}</th>
+                  {patchOn && <th className="px-3 py-3 font-medium">{t("groups.patchPolicy")}</th>}
+                  {remoteOn && <th className="px-3 py-3 font-medium">{t("groups.remoteConsent")}</th>}
                   <th className="px-5 py-3 text-right font-medium">
                     <span className="sr-only">{t("common.actions")}</span>
                   </th>
@@ -97,7 +102,7 @@ export function Groups() {
                     <td className="px-3 py-3 text-muted">
                       {g.windowStart != null && g.windowEnd != null ? `${pad(g.windowStart)}:00 – ${pad(g.windowEnd)}:00` : t("groups.anyTime")}
                     </td>
-                    <td className="px-3 py-3">
+                    {patchOn && <td className="px-3 py-3">
                       {policyName(g.patchPolicyId) ? (
                         <Link to="/patches?tab=policies" className="hover:text-primary">
                           {policyName(g.patchPolicyId)}
@@ -105,8 +110,8 @@ export function Groups() {
                       ) : (
                         <span className="text-muted">{t("groups.noPatchPolicy")}</span>
                       )}
-                    </td>
-                    <td className="px-3 py-3 text-muted">{t(`groups.consent.${g.remoteConsent ?? "auto"}`)}</td>
+                    </td>}
+                    {remoteOn && <td className="px-3 py-3 text-muted">{t(`groups.consent.${g.remoteConsent ?? "auto"}`)}</td>}
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1">
                         {manageDevices && (
@@ -213,6 +218,9 @@ function GroupForm({
 }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
+  const { on } = useModules();
+  const patchOn = on(patchModules);
+  const remoteOn = on("remote");
   const group = editing && editing !== "new" ? editing : null;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -350,7 +358,7 @@ function GroupForm({
           )}
           <p className="text-xs text-muted">{t("groups.windowHint")}</p>
         </div>
-        <Field label={t("groups.patchPolicy")} hint={t("groups.patchPolicyHint")}>
+        {patchOn && <Field label={t("groups.patchPolicy")} hint={t("groups.patchPolicyHint")}>
           {(id) => (
             <Select id={id} value={policy} onChange={(e) => setPolicy(Number(e.target.value))}>
               <option value={0}>{t("groups.noPatchPolicy")}</option>
@@ -361,7 +369,7 @@ function GroupForm({
               ))}
             </Select>
           )}
-        </Field>
+        </Field>}
         <section className="space-y-3">
           <h3 className="text-sm font-semibold">{t("groups.scans")}</h3>
           <IntervalOverride
@@ -376,7 +384,7 @@ function GroupForm({
             }
             onChange={setInventory}
           />
-          <IntervalOverride
+          {patchOn && <IntervalOverride
             label={t("groups.overridePatchScan")}
             value={patchScan}
             fallback={defaults?.patchScanMinutes ?? 360}
@@ -387,9 +395,9 @@ function GroupForm({
               })
             }
             onChange={setPatchScan}
-          />
+          />}
         </section>
-        <Field label={t("groups.remoteConsent")} hint={t(`groups.consentHint.${consent}`)}>
+        {remoteOn && <Field label={t("groups.remoteConsent")} hint={t(`groups.consentHint.${consent}`)}>
           {(id) => (
             <Select id={id} value={consent} onChange={(e) => setConsent(e.target.value as RemoteConsentSetting)}>
               {(["auto", "ask", "notify", "direct"] as RemoteConsentSetting[]).map((c) => (
@@ -399,8 +407,8 @@ function GroupForm({
               ))}
             </Select>
           )}
-        </Field>
-        {consent !== "direct" && consent !== "notify" && (
+        </Field>}
+        {remoteOn && consent !== "direct" && consent !== "notify" && (
           <Switch checked={unattended} onChange={setUnattended} label={t("groups.unattended")} description={t("groups.unattendedHint")} />
         )}
       </form>

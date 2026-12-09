@@ -21,6 +21,7 @@ import (
 // Paths on the server. They live outside /api so the web interface's session
 // and CSRF rules do not apply; the boot key and session token do.
 const (
+	PathPrefix   = "/osd"
 	PathHello    = "/osd/v1/hello"
 	PathRequest  = "/osd/v1/request"
 	PathStatus   = "/osd/v1/status"

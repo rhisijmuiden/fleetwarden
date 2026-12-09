@@ -7,6 +7,14 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Modules: zet onderdelen van FleetWarden aan of uit onder Administratie >
+  Modules (Windows Update, Linux-updates, software-uitrol, overname op
+  afstand, beheer zonder overname, configuraties, drivers, beveiliging,
+  energiebeheer, assets, self-service, AI-assistenten). Een module die uit
+  staat verdwijnt uit het menu en de apparaatpagina's, de API antwoordt 404,
+  achtergrondwerk stopt en agents negeren de taken ervan; de gegevens blijven
+  bewaard. Profielen (*Alles*, *Alleen overname*, *Patchen en beveiliging*).
+  Na een upgrade staat alles aan. Zie docs/modules.nl.md.
 - OS-installatie (docs/osdeploy.nl.md): installeer Windows 10/11 en Windows
   Server vanaf een FleetWarden-opstartmedium (ISO of ZIP, ook via PXE met
   iPXE/wimboot) dat de server op Linux bouwt uit je eigen Windows-ISO.
