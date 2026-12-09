@@ -306,7 +306,7 @@ export function UploadPart({ draft, set, view }: { draft: Draft; set: (p: Partia
 
 function CommonFields({ draft, set, view }: { draft: Draft; set: (p: Partial<Draft>) => void; view: PackagesView }) {
   const { t } = useTranslation();
-  const kinds = (view.kinds[draft.platform ?? "windows"] ?? []).filter((k) => k !== "apt") as InstallerKind[];
+  const kinds = (view.kinds[draft.platform ?? "windows"] ?? []).filter((k) => k !== "apt" && k !== "script" && k !== "odt") as InstallerKind[];
   const kind = draft.installerKind || "";
   const defaultArgs = kind ? view.defaultArgs[kind] : "";
   const argsHint =

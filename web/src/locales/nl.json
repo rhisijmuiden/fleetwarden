@@ -530,6 +530,19 @@
     "invalid_template_file": "Dit is geen sjabloonbestand van FleetWarden.",
     "too_many_templates": "Je hebt het maximum van 500 eigen sjablonen bereikt.",
     "builtin_template": "Ingebouwde sjablonen kun je niet verwijderen.",
+    "not_a_server": "Dit apparaat is geen Windows Server.",
+    "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
+    "invalid_server_action": "Onbekende serveractie.",
+    "too_many_services": "Je kunt maximaal 50 services per server bewaken.",
+    "invalid_m365_products": "Kies hooguit één suite en maximaal 4 producten.",
+    "invalid_m365_channel": "Onbekend updatekanaal of architectuur.",
+    "invalid_m365_languages": "Een taal is ongeldig; gebruik codes als nl-nl, met Taal van Windows als eerste.",
+    "invalid_m365_apps": "Onbekende app, of alle apps zijn weggelaten.",
+    "invalid_m365_updates": "De update-instellingen zijn ongeldig (build 16.0.x.y, wachttijd 0-90 dagen).",
+    "invalid_set": "Een set heeft 1 tot 50 pakketten en hooguit 100 groepen.",
+    "set_exists": "Er bestaat al een set met deze naam.",
+    "managed_by_set": "Deze uitrol hoort bij een softwareset; wijzig de set.",
+    "nothing_to_fix": "Dit pakket lost nu geen open CVE's op.",
     "invalid_device_kind": "Kies alle apparaten, werkplekken of servers.",
     "step_wrong_kind": "Deze bouwsteen is niet voor dit soort apparaat",
     "no_setting_changes": "Het apparaat heeft de BIOS-instellingen van de groep al, of geen van de verschillen kan worden aangepast.",
@@ -1672,7 +1685,8 @@
     "tabs": {
       "library": "Bibliotheek",
       "installed": "Geïnstalleerde software",
-      "browsers": "Browsers"
+      "browsers": "Browsers",
+      "sets": "Sets"
     },
     "library_one": "{{count}} pakket",
     "library_other": "{{count}} pakketten",
@@ -1721,7 +1735,8 @@
       "upload": "Upload",
       "apt": "apt",
       "url": "Link",
-      "script": "Script"
+      "script": "Script",
+      "m365": "Microsoft 365"
     },
     "state": {
       "pending": "Wacht",
@@ -1769,7 +1784,9 @@
       "zip": "ZIP-archief",
       "zipHint": "Wordt op het apparaat uitgepakt; daarna draait je opdracht erin.",
       "script": "Script",
-      "scriptHint": "Een PowerShell-script."
+      "scriptHint": "Een PowerShell-script.",
+      "odt": "Office Deployment Tool",
+      "odtHint": "De setup.exe van Microsoft met een configuration.xml."
     },
     "deploy": {
       "titleInstall": "{{name}} uitrollen",
@@ -1818,7 +1835,9 @@
         "url": "Downloadlink",
         "urlHint": "Een link van de leverancier die altijd het nieuwste installatiebestand geeft.",
         "script": "PowerShell-script",
-        "scriptHint": "Een script dat iets installeert of instelt, zonder bestand."
+        "scriptHint": "Een script dat iets installeert of instelt, zonder bestand.",
+        "m365": "Microsoft 365 Apps",
+        "m365Hint": "Word, Excel, Outlook en meer, rechtstreeks uit de cloud van Microsoft. Niets te uploaden."
       },
       "aptPackage": "Naam van het apt-pakket",
       "aptPackageHint": "De exacte pakketnaam, zoals htop of curl.",
@@ -1973,7 +1992,8 @@
       "ops": {
         "exists": "bestaat",
         "ge": "minstens",
-        "eq": "is gelijk aan"
+        "eq": "is gelijk aan",
+        "has": "lijst bevat"
       },
       "rule": {
         "program": "Programma",
@@ -1989,7 +2009,8 @@
         "detect": "Detectie",
         "requirements": "Vereisten",
         "links": "Afhankelijkheden",
-        "selfservice": "Self-service"
+        "selfservice": "Self-service",
+        "office": "Microsoft 365"
       },
       "stepHint": {
         "source": "Waar het pakket vandaan komt.",
@@ -1998,12 +2019,117 @@
         "detect": "Hoe FleetWarden weet dat het geïnstalleerd is, zodat apparaten die het hebben worden overgeslagen.",
         "requirements": "Apparaten die hier niet aan voldoen, slaan het pakket over.",
         "links": "Wat eerst geïnstalleerd moet zijn en wat dit pakket vervangt.",
-        "selfservice": "Laat gebruikers het zelf installeren."
+        "selfservice": "Laat gebruikers het zelf installeren.",
+        "office": "Producten, apps, kanaal, talen en updates."
       }
     },
     "upgradeOlder": "Apparaten met een oudere versie bijwerken",
     "noOlderDevices": "Geen apparaten hebben een pakket dat dit pakket vervangt.",
-    "savedNotice": "{{name}} is opgeslagen."
+    "savedNotice": "{{name}} is opgeslagen.",
+    "m365": {
+      "cdnTitle": "Installeert rechtstreeks vanaf het Office CDN van Microsoft",
+      "cdnHint": "De agent downloadt de Office Deployment Tool van Microsoft, controleert de handtekening van Microsoft en installeert met de configuratie hieronder. Er staat niets op je server; gebruikers activeren door in te loggen met hun Microsoft 365-account.",
+      "products": "Producten",
+      "product": {
+        "none": "Geen suite (alleen extra producten)",
+        "O365ProPlusRetail": "Microsoft 365 Apps for enterprise",
+        "O365ProPlusEEANoTeamsRetail": "Microsoft 365 Apps for enterprise (EER, zonder Teams)",
+        "O365BusinessRetail": "Microsoft 365 Apps for business",
+        "O365BusinessEEANoTeamsRetail": "Microsoft 365 Apps for business (EER, zonder Teams)",
+        "VisioProRetail": "Visio Plan 2",
+        "VisioStdRetail": "Visio Standard",
+        "ProjectProRetail": "Project Plan 3/5",
+        "ProjectStdRetail": "Project Standard"
+      },
+      "apps": "Apps",
+      "appsHint": "Klik op een app om hem weg te laten.",
+      "app": {
+        "Word": "Word",
+        "Excel": "Excel",
+        "PowerPoint": "PowerPoint",
+        "Outlook": "Outlook (klassiek)",
+        "OutlookForWindows": "Nieuwe Outlook",
+        "OneNote": "OneNote",
+        "Access": "Access",
+        "Teams": "Teams",
+        "OneDrive": "OneDrive",
+        "Groove": "OneDrive voor Bedrijven (oude sync)",
+        "Lync": "Skype voor Bedrijven",
+        "Publisher": "Publisher (uitgefaseerd)"
+      },
+      "channel": "Updatekanaal",
+      "channelHint": "Hoe vaak nieuwe functies komen.",
+      "channels": {
+        "Current": "Current Channel (maandelijks)",
+        "MonthlyEnterprise": "Monthly Enterprise Channel",
+        "SemiAnnual": "Semi-Annual Enterprise Channel",
+        "CurrentPreview": "Current Channel (Preview)",
+        "SemiAnnualPreview": "Semi-Annual Enterprise Channel (Preview)",
+        "BetaChannel": "Beta Channel (alleen testen)"
+      },
+      "latest": "Nieuwste build: {{version}} (versie {{name}})",
+      "arch": "Architectuur",
+      "archHint": "Moet overeenkomen met een Office die al geïnstalleerd is.",
+      "languages": "Talen",
+      "matchOS": "Taal van Windows",
+      "matchOSHint": "Valt terug op Engels als Office die taal niet heeft.",
+      "addLanguage": "Taal toevoegen (nl-nl)",
+      "removeLanguage": "{{lang}} verwijderen",
+      "updates": "Wie houdt Office bij",
+      "updatesMode": {
+        "microsoft": "Microsoft, automatisch",
+        "microsoftHint": "Office werkt zichzelf bij vanaf het CDN op zijn kanaal. Minste werk.",
+        "fleetwarden": "FleetWarden, gecontroleerd",
+        "fleetwardenHint": "Automatische updates uit; FleetWarden brengt apparaten naar een build die je vastzet, of naar de nieuwste build na een wachttijd."
+      },
+      "version": "Build",
+      "versionHint": "Zet een build vast, of volg het kanaal.",
+      "follow": "Kanaal volgen (nieuwste build na de wachttijd)",
+      "delay": "Wachttijd (dagen)",
+      "delayHint": "Een nieuwe build gaat pas naar apparaten als hij zo lang uit is.",
+      "targetNow": "Apparaten gaan naar build {{version}}. Verandert het doel, dan krijgen apparaten in doorlopende uitrollen de update.",
+      "noTarget": "De lijst met Office-builds is nog niet geladen. FleetWarden leest hem elke 6 uur; tot dan krijgt geen apparaat dit pakket.",
+      "feedError": "De lijst met Office-builds kon niet worden gelezen: {{error}}",
+      "fetched": "Office-builds gelezen {{at}}",
+      "removeMsi": "Oudere Office eerst verwijderen",
+      "removeMsiHint": "Verwijdert Office 2010-2016 die met MSI is geïnstalleerd.",
+      "shared": "Gedeelde computeractivering",
+      "sharedHint": "Voor Remote Desktop-servers en gedeelde pc's.",
+      "forceShutdown": "Open Office-apps sluiten",
+      "forceShutdownHint": "Gebruikers kunnen niet-opgeslagen werk kwijtraken.",
+      "xml": "configuration.xml",
+      "signed": "setup.exe moet door Microsoft ondertekend zijn"
+    },
+    "fix": {
+      "badge": "Verhelpt {{count}} CVE's op {{devices}} apparaten",
+      "rollOut": "Fix uitrollen",
+      "rollOutHint": "Installeer dit pakket op de apparaten met deze open CVE's.",
+      "started": "{{name}} gaat naar {{count}} apparaten met open CVE's."
+    },
+    "sets": {
+      "title": "Softwaresets ({{count}})",
+      "hint": "Pakketten die bij elkaar horen, gekoppeld aan groepen. Apparaten die in een groep komen krijgen de hele set, en nieuwe versies gaan opnieuw uit.",
+      "add": "Nieuwe set",
+      "emptyTitle": "Nog geen sets",
+      "emptyText": "Maak een set zoals \"Standaard werkplek\" met de pakketten die elke pc nodig heeft, en koppel hem aan groepen.",
+      "newTitle": "Nieuwe softwareset",
+      "editTitle": "Softwareset bewerken",
+      "name": "Naam",
+      "namePlaceholder": "Standaard werkplek",
+      "description": "Omschrijving",
+      "packages": "Pakketten ({{count}})",
+      "orderHint": "Apparaten installeren ze in deze volgorde.",
+      "noPackages": "Klik rechts op pakketten om ze toe te voegen.",
+      "groups": "Groepen",
+      "groupsHint": "Haal je een groep of pakket weg, dan stopt wat nog niet begonnen is; geïnstalleerde software blijft staan.",
+      "noGroups": "Nog geen groepen",
+      "noDevices": "Geen apparaten in deze groepen",
+      "compliance": "{{pct}}% compleet: {{done}} van {{total}} apparaten hebben alles",
+      "failedDevices": "{{count}} met een fout",
+      "failedCount": "{{count}} mislukt",
+      "deleteTitle": "Set verwijderen",
+      "deleteText": "{{name}} wordt verwijderd en de uitrollen ervan stoppen. Geïnstalleerde software blijft op de apparaten staan."
+    }
   },
   "deployments": {
     "title": "Uitrollen",
@@ -3493,7 +3619,18 @@
     "deviceClean": "Geen bekende kwetsbaarheden op dit apparaat.",
     "unsupported": "FleetWarden controleert Windows, Debian en Proxmox VE. Andere systemen worden nog niet gecontroleerd.",
     "pending": "Er zijn nieuwe inventaris- of updategegevens binnen; het apparaat wordt zo opnieuw gecontroleerd.",
-    "showAccepted": "Geaccepteerde risico's tonen"
+    "showAccepted": "Geaccepteerde risico's tonen",
+    "autoFix": "Automatisch oplossen",
+    "autoFixHint": "Rol pakketten uit de bibliotheek uit die open CVE's in programma's oplossen, hooguit één keer per dag per apparaat. Windows-updates blijven het patchbeleid volgen.",
+    "autoFixSeverity": "Vanaf ernst",
+    "autoFixSeverityHint": "CVE's op of boven dit niveau worden zonder vragen opgelost.",
+    "autoFixLevel": {
+      "critical": "Kritiek",
+      "high": "Hoog en kritiek",
+      "medium": "Gemiddeld en hoger"
+    },
+    "autoFixKev": "Altijd bij misbruikte CVE's (KEV)",
+    "autoFixKevHint": "Ook lager ingeschaalde CVE's op de CISA-lijst van misbruikte kwetsbaarheden."
   },
   "manage": {
     "title": "Beheer",

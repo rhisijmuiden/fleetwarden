@@ -530,6 +530,19 @@
     "invalid_template_file": "This is not a FleetWarden template file.",
     "too_many_templates": "You have reached the maximum of 500 own templates.",
     "builtin_template": "Built-in templates cannot be deleted.",
+    "not_a_server": "This device is not a Windows Server.",
+    "invalid_features": "Pick between 1 and 50 roles or features.",
+    "invalid_server_action": "Unknown server action.",
+    "too_many_services": "You can watch up to 50 services per server.",
+    "invalid_m365_products": "Pick one suite at most and up to 4 products.",
+    "invalid_m365_channel": "Unknown update channel or architecture.",
+    "invalid_m365_languages": "A language is not valid; use codes like nl-nl, with Language of Windows first.",
+    "invalid_m365_apps": "Unknown app, or every app is left out.",
+    "invalid_m365_updates": "The update settings are invalid (build 16.0.x.y, wait 0-90 days).",
+    "invalid_set": "A set has 1 to 50 packages and at most 100 groups.",
+    "set_exists": "A set with this name already exists.",
+    "managed_by_set": "This deployment belongs to a software set; change the set instead.",
+    "nothing_to_fix": "This package fixes no open CVEs right now.",
     "invalid_device_kind": "Choose all devices, workstations or servers.",
     "step_wrong_kind": "This building block is not for this type of device",
     "no_setting_changes": "The device already has the group's BIOS settings, or none of the differences can be changed.",
@@ -1672,7 +1685,8 @@
     "tabs": {
       "library": "Library",
       "installed": "Installed software",
-      "browsers": "Browsers"
+      "browsers": "Browsers",
+      "sets": "Sets"
     },
     "library_one": "{{count}} package",
     "library_other": "{{count}} packages",
@@ -1721,7 +1735,8 @@
       "upload": "Upload",
       "apt": "apt",
       "url": "Link",
-      "script": "Script"
+      "script": "Script",
+      "m365": "Microsoft 365"
     },
     "state": {
       "pending": "Waiting",
@@ -1769,7 +1784,9 @@
       "zip": "ZIP archive",
       "zipHint": "Unpacked on the device; then your command runs inside it.",
       "script": "Script",
-      "scriptHint": "A PowerShell script."
+      "scriptHint": "A PowerShell script.",
+      "odt": "Office Deployment Tool",
+      "odtHint": "Microsoft's setup.exe with a configuration.xml."
     },
     "deploy": {
       "titleInstall": "Deploy {{name}}",
@@ -1818,7 +1835,9 @@
         "url": "Download link",
         "urlHint": "A vendor link that always serves the newest installer.",
         "script": "PowerShell script",
-        "scriptHint": "A script that installs or configures something, without a file."
+        "scriptHint": "A script that installs or configures something, without a file.",
+        "m365": "Microsoft 365 Apps",
+        "m365Hint": "Word, Excel, Outlook and more, straight from Microsoft's cloud. Nothing to upload."
       },
       "aptPackage": "apt package name",
       "aptPackageHint": "The exact package name, such as htop or curl.",
@@ -1973,7 +1992,8 @@
       "ops": {
         "exists": "exists",
         "ge": "at least",
-        "eq": "equals"
+        "eq": "equals",
+        "has": "list contains"
       },
       "rule": {
         "program": "Program",
@@ -1989,7 +2009,8 @@
         "detect": "Detection",
         "requirements": "Requirements",
         "links": "Dependencies",
-        "selfservice": "Self-service"
+        "selfservice": "Self-service",
+        "office": "Microsoft 365"
       },
       "stepHint": {
         "source": "Where the package comes from.",
@@ -1998,12 +2019,117 @@
         "detect": "How FleetWarden knows it is installed, so devices that have it are skipped.",
         "requirements": "Devices that do not meet these skip the package.",
         "links": "What must be installed first and what this package replaces.",
-        "selfservice": "Let users install it themselves."
+        "selfservice": "Let users install it themselves.",
+        "office": "Products, apps, channel, languages and updates."
       }
     },
     "upgradeOlder": "Update devices with an older version",
     "noOlderDevices": "No devices have a package this one replaces.",
-    "savedNotice": "{{name}} is saved."
+    "savedNotice": "{{name}} is saved.",
+    "m365": {
+      "cdnTitle": "Installs straight from Microsoft's Office CDN",
+      "cdnHint": "The agent downloads Microsoft's Office Deployment Tool, checks Microsoft's signature and installs with the configuration below. Nothing is stored on your server; users activate by signing in with their Microsoft 365 account.",
+      "products": "Products",
+      "product": {
+        "none": "No suite (only add-ons)",
+        "O365ProPlusRetail": "Microsoft 365 Apps for enterprise",
+        "O365ProPlusEEANoTeamsRetail": "Microsoft 365 Apps for enterprise (EEA, without Teams)",
+        "O365BusinessRetail": "Microsoft 365 Apps for business",
+        "O365BusinessEEANoTeamsRetail": "Microsoft 365 Apps for business (EEA, without Teams)",
+        "VisioProRetail": "Visio Plan 2",
+        "VisioStdRetail": "Visio Standard",
+        "ProjectProRetail": "Project Plan 3/5",
+        "ProjectStdRetail": "Project Standard"
+      },
+      "apps": "Apps",
+      "appsHint": "Click an app to leave it out.",
+      "app": {
+        "Word": "Word",
+        "Excel": "Excel",
+        "PowerPoint": "PowerPoint",
+        "Outlook": "Outlook (classic)",
+        "OutlookForWindows": "New Outlook",
+        "OneNote": "OneNote",
+        "Access": "Access",
+        "Teams": "Teams",
+        "OneDrive": "OneDrive",
+        "Groove": "OneDrive for Business (old sync)",
+        "Lync": "Skype for Business",
+        "Publisher": "Publisher (retired)"
+      },
+      "channel": "Update channel",
+      "channelHint": "How often new features arrive.",
+      "channels": {
+        "Current": "Current Channel (monthly)",
+        "MonthlyEnterprise": "Monthly Enterprise Channel",
+        "SemiAnnual": "Semi-Annual Enterprise Channel",
+        "CurrentPreview": "Current Channel (Preview)",
+        "SemiAnnualPreview": "Semi-Annual Enterprise Channel (Preview)",
+        "BetaChannel": "Beta Channel (test only)"
+      },
+      "latest": "Newest build: {{version}} (version {{name}})",
+      "arch": "Architecture",
+      "archHint": "Must match an Office that is already installed.",
+      "languages": "Languages",
+      "matchOS": "Language of Windows",
+      "matchOSHint": "Falls back to English when Office has no such language.",
+      "addLanguage": "Add language (nl-nl)",
+      "removeLanguage": "Remove {{lang}}",
+      "updates": "Who keeps Office up to date",
+      "updatesMode": {
+        "microsoft": "Microsoft, automatically",
+        "microsoftHint": "Office updates itself from the CDN on its channel. Least work.",
+        "fleetwarden": "FleetWarden, controlled",
+        "fleetwardenHint": "Automatic updates off; FleetWarden brings devices to a build you pin, or to the newest build after a waiting period."
+      },
+      "version": "Build",
+      "versionHint": "Pin a build, or follow the channel.",
+      "follow": "Follow the channel (newest build after the waiting period)",
+      "delay": "Waiting period (days)",
+      "delayHint": "A new build reaches devices only after it has been out this long.",
+      "targetNow": "Devices are brought to build {{version}}. When the target changes, devices in ongoing deployments get the update.",
+      "noTarget": "The list of Office builds is not loaded yet. FleetWarden reads it every 6 hours; until then no device gets this package.",
+      "feedError": "The list of Office builds could not be read: {{error}}",
+      "fetched": "Office builds read {{at}}",
+      "removeMsi": "Remove older Office first",
+      "removeMsiHint": "Removes Office 2010-2016 installed with MSI.",
+      "shared": "Shared computer activation",
+      "sharedHint": "For Remote Desktop servers and shared PCs.",
+      "forceShutdown": "Close open Office apps",
+      "forceShutdownHint": "Users may lose unsaved work.",
+      "xml": "configuration.xml",
+      "signed": "setup.exe must be signed by Microsoft"
+    },
+    "fix": {
+      "badge": "Fixes {{count}} CVEs on {{devices}} devices",
+      "rollOut": "Roll out fix",
+      "rollOutHint": "Install this package on the devices with these open CVEs.",
+      "started": "{{name}} goes to {{count}} devices with open CVEs."
+    },
+    "sets": {
+      "title": "Software sets ({{count}})",
+      "hint": "Packages that belong together, linked to groups. Devices that join a group get the whole set, and new versions go out again.",
+      "add": "New set",
+      "emptyTitle": "No sets yet",
+      "emptyText": "Make a set such as \"Standard workstation\" with the packages every PC needs, and link it to groups.",
+      "newTitle": "New software set",
+      "editTitle": "Edit software set",
+      "name": "Name",
+      "namePlaceholder": "Standard workstation",
+      "description": "Description",
+      "packages": "Packages ({{count}})",
+      "orderHint": "Devices install them in this order.",
+      "noPackages": "Click packages on the right to add them.",
+      "groups": "Groups",
+      "groupsHint": "Taking a group or package out stops what has not started; installed software stays.",
+      "noGroups": "No groups yet",
+      "noDevices": "No devices in these groups",
+      "compliance": "{{pct}}% complete: {{done}} of {{total}} devices have everything",
+      "failedDevices": "{{count}} with a failure",
+      "failedCount": "{{count}} failed",
+      "deleteTitle": "Delete set",
+      "deleteText": "{{name}} is deleted and its deployments stop. Installed software stays on the devices."
+    }
   },
   "deployments": {
     "title": "Deployments",
@@ -3493,7 +3619,18 @@
     "deviceClean": "No known vulnerabilities on this device.",
     "unsupported": "FleetWarden checks Windows, Debian and Proxmox VE. Other systems are not checked yet.",
     "pending": "New inventory or update data arrived; the device is checked again shortly.",
-    "showAccepted": "Show accepted risks"
+    "showAccepted": "Show accepted risks",
+    "autoFix": "Fix automatically",
+    "autoFixHint": "Roll out library packages that fix open program CVEs, at most once a day per device. Windows updates keep following the patch policies.",
+    "autoFixSeverity": "From severity",
+    "autoFixSeverityHint": "CVEs at or above this level are fixed without asking.",
+    "autoFixLevel": {
+      "critical": "Critical",
+      "high": "High and critical",
+      "medium": "Medium and above"
+    },
+    "autoFixKev": "Always for exploited CVEs (KEV)",
+    "autoFixKevHint": "Also lower-rated CVEs on CISA's list of exploited vulnerabilities."
   },
   "manage": {
     "title": "Manage",

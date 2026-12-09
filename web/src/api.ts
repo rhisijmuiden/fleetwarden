@@ -857,7 +857,7 @@ export type RestoreView = {
 
 // ---- software deployment ----
 
-export type PackageSource = "winget" | "upload" | "apt" | "url" | "script";
+export type PackageSource = "winget" | "upload" | "apt" | "url" | "script" | "m365";
 export type InstallerKind =
   | "msi"
   | "exe"
@@ -867,10 +867,11 @@ export type InstallerKind =
   | "apt"
   | "deb"
   | "zip"
-  | "script";
+  | "script"
+  | "odt";
 
 export type DetectRuleType = "program" | "file" | "registry" | "msi" | "script";
-export type DetectOp = "" | "eq" | "ge";
+export type DetectOp = "" | "eq" | "ge" | "has";
 
 export type DetectRule = {
   type: DetectRuleType;
@@ -890,6 +891,50 @@ export type PackageRequirements = { arch?: string[]; minOsBuild?: number; minFre
 export type Supersede = { packageId: number; uninstall: boolean };
 
 export type I18nText = { en?: string; nl?: string };
+
+// What a library package fixes: open program CVEs on devices.
+export type PackageFix = { packageId: number; cves: number; devices: number; severity: string; kev: boolean; top: string[] };
+
+export type SetCompliance = { devices: number; compliant: number; pending: number; failed: number };
+export type SoftwareSetView = {
+  id: number;
+  name: string;
+  description: string;
+  packageIds: number[];
+  groupIds: number[];
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  packages: { id: number; name: string; platform: Platform; source: PackageSource }[];
+  groups: { id: number; name: string }[];
+  compliance: SetCompliance;
+  deployments: Deployment[];
+};
+
+// Microsoft 365 Apps from the Office CDN (Office Deployment Tool).
+export type OfficeUpdates = "microsoft" | "fleetwarden";
+export type OfficeConfig = {
+  products: string[];
+  channel: string;
+  arch: "64" | "32";
+  languages: string[];
+  excludeApps: string[];
+  removeMsi: boolean;
+  sharedComputer: boolean;
+  forceAppShutdown: boolean;
+  updates: OfficeUpdates;
+  version: string;
+  delayDays: number;
+  target?: string;
+};
+export type OfficeRelease = { version: string; name: string; available: string };
+export type OfficeReleasesView = {
+  channels: { channel: string; releases: OfficeRelease[] }[];
+  fetchedAt: string | null;
+  error: string;
+  products: string[];
+  apps: string[];
+};
 
 export type TemplateOption = {
   key: string;
@@ -919,6 +964,7 @@ export type SoftwareTemplate = {
   detectRules?: DetectRule[];
   requirements: PackageRequirements;
   options?: TemplateOption[];
+  office?: OfficeConfig;
 };
 
 export type TemplateExport = { format: string; version: number; templates: SoftwareTemplate[] };
@@ -956,6 +1002,7 @@ export type SoftwarePackage = {
   requirements: PackageRequirements;
   dependencies: number[];
   supersedes: Supersede[];
+  office?: OfficeConfig | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -2305,6 +2352,9 @@ export type VulnSettings = {
   debian: boolean;
   msrc: boolean;
   msrcMonths: number;
+  autoFix: boolean;
+  autoFixSeverity: "critical" | "high" | "medium";
+  autoFixKev: boolean;
 };
 
 export type VulnStatus = {

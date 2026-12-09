@@ -12,6 +12,19 @@ published as `X.Y.Z-test.N` before a release.
   (at most once a day per device). BIOS updates now install on locked Dell and
   HP devices with the password FleetWarden keeps. Linux devices are managed
   through /sys/class/firmware-attributes (Dell, Lenovo, HP kernel drivers).
+- Software sets (Software > Sets): bundle packages such as "Standard
+  workstation", link them to groups, and devices that join get the whole set
+  in order, with a completeness view per set. The library shows which packages
+  fix open CVEs ("Roll out fix"), and Vulnerabilities > Sources & settings can fix
+  program CVEs automatically from a chosen severity or for exploited (KEV)
+  CVEs. See docs/software.md and docs/vulnerabilities.md.
+- Microsoft 365 Apps (Software > Library > Add package > Microsoft 365 Apps):
+  install from Microsoft's Office CDN with the Office Deployment Tool (signature
+  checked by the agent), with products (also Visio and Project), apps,
+  channel, languages, shared computer activation and removal of MSI Office.
+  Updates either by Microsoft on the channel, or controlled by FleetWarden: a
+  pinned build or the newest build after a waiting period. Four new templates.
+  See docs/software.md.
 - OS deployment: Windows Server roles and features from the profile are
   installed through the Windows Server module after the new server's first
   inventory.

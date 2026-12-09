@@ -94,6 +94,36 @@ De bouwer is een stapsgewijze pagina op `/software/packages/new` (of
    worden verwijderd.
 7. **Selfservice**: bied het pakket aan in de catalogus van de tray-app.
 
+## Microsoft 365 Apps
+
+Kies **Microsoft 365 Apps** als bron in de pakketbouwer, of begin met een van
+de sjablonen (Apps for enterprise, Apps for business, alleen Outlook, Apps
+met Visio). Apparaten installeren rechtstreeks vanaf het Office CDN van
+Microsoft: de agent downloadt de Office Deployment Tool (`setup.exe` van
+`officecdn.microsoft.com`), controleert dat die een geldige handtekening van
+Microsoft Corporation heeft en draait `setup.exe /configure` met een
+`configuration.xml` die FleetWarden opbouwt. Er staat niets op je server.
+
+- **Producten**: één suite (enterprise of business, ook de EER-edities
+  zonder Teams) plus Visio en Project.
+- **Apps**: klik op een app om hem weg te laten (bijvoorbeeld alleen Outlook).
+- **Kanaal, architectuur, talen**: de taal van Windows (met Engels als
+  terugval) en/of vaste talen zoals `nl-nl`.
+- **Updates**: *Microsoft, automatisch* laat Office zichzelf bijwerken op zijn
+  kanaal. *FleetWarden, gecontroleerd* zet automatische updates uit en brengt
+  apparaten naar een build die je vastzet, of naar de nieuwste build van het
+  kanaal zodra die een wachttijd uit is (standaard 7 dagen). FleetWarden leest
+  de lijst met builds van Microsoft elke 6 uur; verandert het doel, dan krijgen
+  apparaten in doorlopende uitrollen van het pakket de update.
+- **Opties**: eerst oudere MSI-Office verwijderen, gedeelde computeractivering
+  (Remote Desktop), open Office-apps sluiten.
+
+Detectie kijkt naar `ProductReleaseIds` (en in gecontroleerde modus
+`VersionToReport`) onder
+`HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration`. Microsoft 365
+Apps verwijderen vanuit de inventaris draait de eigen verwijdering van Office
+zonder vragen. Apps of talen wijzigen geldt voor nieuwe installaties.
+
 ## Uitrollen
 
 Kies **Uitrollen** naast een pakket en kies groepen, apparaten of allebei:
@@ -118,6 +148,34 @@ resultaat per apparaat en het installatielog te zien, mislukte apparaten
 **opnieuw** te proberen of de rest te **annuleren**. Het tabblad **Software**
 van een apparaat toont de eigen taken en heeft **Software installeren** voor
 één apparaat.
+
+## Softwaresets
+
+**Software > Sets** bundelt pakketten die bij elkaar horen, zoals *Standaard
+werkplek*, en koppelt ze aan groepen. Een set houdt per pakket één doorlopende
+uitrol bij (met de naam *Set: pakket*): apparaten die in een groep komen
+krijgen de hele set, in de volgorde van de lijst, en een nieuwe versie van een
+pakket gaat opnieuw uit. De kaart toont hoeveel apparaten alles hebben en
+hoeveel er een fout hebben.
+
+- Haal je een pakket of groep uit een set, dan stoppen de taken die nog niet
+  begonnen zijn. Geïnstalleerde software blijft op de apparaten staan; gebruik
+  daarvoor **Verwijderen**.
+- Een set verwijderen stopt de uitrollen op dezelfde manier. Een pakket dat in
+  een set zit kan niet worden verwijderd, en de uitrollen van een set stop je
+  alleen door de set aan te passen.
+- Een set heeft hooguit 50 pakketten en 100 groepen. Je hebt het recht
+  **Software uitrollen en verwijderen** nodig, en je kunt alleen groepen koppelen die je mag
+  beheren.
+
+## Kwetsbaarheden oplossen vanuit de bibliotheek
+
+Lost een nieuwere versie van een pakket in de bibliotheek een open CVE op een
+apparaat op (gekoppeld op winget-ID of programmanaam, en niet vastgezet op een
+oudere versie), dan toont de bibliotheek *Verhelpt N CVE's op N apparaten*
+naast het pakket. **Fix uitrollen** installeert het pakket op precies die
+apparaten. Kwetsbaarheden kan dit ook automatisch doen; zie
+docs/vulnerabilities.nl.md.
 
 ## Verwijderen
 

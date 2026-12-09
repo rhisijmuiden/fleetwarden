@@ -87,6 +87,13 @@ func compareFound(found bool, got, op, want string) bool {
 		return strings.EqualFold(strings.TrimSpace(got), strings.TrimSpace(want)) || (got != "" && compareVersions(got, want) == 0 && numericVersion(want))
 	case agentproto.OpAtLeast:
 		return got != "" && compareVersions(got, want) >= 0
+	case agentproto.OpContains:
+		for _, v := range strings.Split(got, ",") {
+			if strings.EqualFold(strings.TrimSpace(v), strings.TrimSpace(want)) {
+				return true
+			}
+		}
+		return false
 	}
 	return true
 }
@@ -123,6 +130,14 @@ func checkInstaller(in *agentproto.Installer) string {
 	case agentproto.KindZIP:
 		if strings.TrimSpace(in.Command) == "" {
 			return "the archive has no command to run"
+		}
+	case agentproto.KindODT:
+		// Only Microsoft's own setup.exe, whatever the server says.
+		if in.URL != agentproto.ODTURL || in.File != "" {
+			return "the Office Deployment Tool must come from Microsoft's Office CDN"
+		}
+		if !strings.HasPrefix(strings.TrimSpace(in.Config), "<Configuration") || len(in.Config) > maxScriptLen {
+			return "invalid Office configuration"
 		}
 	}
 	if (in.URL == "") == (in.File == "") {
