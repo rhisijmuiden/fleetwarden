@@ -67,6 +67,7 @@ func (s *Server) RunWorkers(ctx context.Context) {
 			s.configTick(ctx)
 			s.reportTick(ctx)
 			s.securityTick(ctx)
+			s.biosTick(ctx)
 			s.alertTick(ctx)
 			s.vulnTick(ctx)
 			s.distributionTick(ctx)

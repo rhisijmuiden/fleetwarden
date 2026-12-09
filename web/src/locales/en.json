@@ -44,7 +44,8 @@
     "selfservice": "Self-service",
     "distribution": "Distribution servers",
     "integrations": "Integrations",
-    "mcp": "AI assistants (MCP)"
+    "mcp": "AI assistants (MCP)",
+    "deviceManagement": "Device management"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -412,7 +413,16 @@
     "name_required": "Give a name.",
     "invalid_token_expiry": "The expiry must be at most 365 days.",
     "unknown_client": "This assistant is not registered (any more). Remove the connector in the assistant and add it again.",
-    "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead."
+    "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead.",
+    "already_locked": "The BIOS already has a password. Change it or take it over.",
+    "first_password_manual": "This device does not allow setting the first BIOS password from Windows. Set it in the BIOS setup, then take it over.",
+    "no_password": "FleetWarden has no BIOS password for this device. Take it over first.",
+    "shared_current": "The device already has the group password. Change the group password to change it.",
+    "invalid_bios_password": "Use 4 to 32 characters: letters, digits and ! # $ % * + - . = ? @ _",
+    "shared_password_required": "Enter a group password for this policy.",
+    "invalid_mode": "Unknown policy.",
+    "invalid_rotate_days": "Use 0 to 3650 days.",
+    "invalid_bios_action": "Unknown BIOS action."
   },
   "login": {
     "title": "Sign in",
@@ -1047,7 +1057,8 @@
       "drivers": "Drivers",
       "vulnerabilities": "Vulnerabilities",
       "manage": "Manage",
-      "security": "Security"
+      "security": "Security",
+      "bios": "BIOS"
     },
     "system": "System",
     "osVersion": "Version",
@@ -4532,6 +4543,223 @@
       "restart_device": "Restarts or shuts down a device. A logged-on user is warned and may postpone. Needs confirm set to the host name; always ask the user first.",
       "service_action": "Starts, stops or restarts a service (or changes its start type) on one device. Needs confirm set to the host name; always ask the user first.",
       "kill_process": "Ends a process on one device. Needs confirm set to the host name; always ask the user first."
+    }
+  },
+  "bios": {
+    "title": "Device management",
+    "subtitle": "BIOS passwords and settings of Dell, HP and Lenovo business devices, through the management interface the vendor builds into the firmware.",
+    "tabs": {
+      "overview": "Overview",
+      "policies": "Password policies",
+      "passwords": "Passwords"
+    },
+    "tiles": {
+      "manageable": "Manageable",
+      "manageableSub": "BIOS can be managed from Windows",
+      "known": "Locked",
+      "knownSub": "password stored in FleetWarden",
+      "open": "Open",
+      "openSub": "no BIOS password",
+      "unknown": "Unknown password",
+      "unknownSub": "locked, password not in FleetWarden",
+      "unsupported": "Not supported",
+      "unsupportedSub": "other vendor, older model or VM"
+    },
+    "filters": {
+      "manageable": "Manageable devices",
+      "open": "Devices without a BIOS password",
+      "known": "Locked devices",
+      "unknown": "Devices with an unknown BIOS password",
+      "unsupported": "Devices without BIOS management",
+      "unreported": "Devices that have not reported",
+      "failed": "Devices whose last change failed"
+    },
+    "allDevices": "All devices",
+    "allDevicesHint": "Click a tile to filter. Open a device to lock it, change its password or show it.",
+    "search": "Search host, serial or model",
+    "noneMatch": "No devices match.",
+    "noDevices": "No devices yet.",
+    "notReported": "Not reported",
+    "state": {
+      "unreported": "Not reported",
+      "unsupported": "Not supported",
+      "open": "Open",
+      "known": "Locked",
+      "unknown": "Unknown password"
+    },
+    "mode": {
+      "none": "Not managed",
+      "unique": "Unique per device",
+      "shared": "Shared group password",
+      "open": "Open (no password)"
+    },
+    "source": {
+      "unique": "Unique password",
+      "shared": "Group password",
+      "entered": "Entered by an administrator"
+    },
+    "passwordState": {
+      "active": "In use",
+      "pending": "Being set",
+      "retired": "Replaced",
+      "failed": "Refused"
+    },
+    "interface": {
+      "dell-wmi": "Dell BIOS WMI",
+      "hp-wmi": "HP BIOS WMI",
+      "lenovo-wmi": "Lenovo BIOS WMI",
+      "none": "None"
+    },
+    "actions": {
+      "lock": "Lock",
+      "rotate": "Change password",
+      "unlock": "Unlock",
+      "takeover": "Take over password"
+    },
+    "actionState": {
+      "queued": "Waiting for device",
+      "running": "Running",
+      "completed": "Done",
+      "failed": "Failed",
+      "unknown": "Outcome unknown"
+    },
+    "code": {
+      "access_denied": "The BIOS refused the current password.",
+      "not_supported": "The BIOS does not allow this change from Windows.",
+      "first_password": "Lenovo: set the first supervisor password in the BIOS setup, then take it over.",
+      "busy": "Restart the device first to apply earlier BIOS changes.",
+      "no_interface": "The device has no BIOS management interface.",
+      "invalid_password": "The BIOS did not accept the password.",
+      "expired": "The device did not connect within 7 days."
+    },
+    "col": {
+      "state": "BIOS password",
+      "interface": "Management",
+      "admin": "Administrator password",
+      "powerOn": "Power-on password",
+      "policy": "Group policy",
+      "bios": "BIOS version",
+      "model": "Model",
+      "lastAction": "Last change",
+      "reported": "Reported"
+    },
+    "device": {
+      "title": "BIOS",
+      "collected": "Read {{when}}",
+      "never": "Not read yet",
+      "neverHint": "The agent reads the BIOS with every inventory. Agents older than this version do not report it.",
+      "refresh": "Read now",
+      "refreshRequested": "The device reads its BIOS again; this takes a few seconds.",
+      "set": "Set",
+      "notSet": "Not set",
+      "partial": "Some parts could not be read",
+      "unsupportedHint": "No BIOS management interface was found on this {{vendor}} device. Supported: Dell business models from 2018 on, HP business models and Lenovo ThinkPad, ThinkCentre and ThinkStation. Virtual machines have none.",
+      "unknownTitle": "FleetWarden does not know this BIOS password",
+      "unknownHint": "Someone set it in the BIOS setup or before FleetWarden managed the device. Use Take over password and enter the current password once; FleetWarden then replaces it with a password it manages.",
+      "lenovoTitle": "Lenovo: first password by hand",
+      "lenovoHint": "Lenovo does not allow setting the first supervisor password from Windows. Set one in the BIOS setup (F1 at start-up), then use Take over password on this page.",
+      "history": "Password changes",
+      "byPolicy": "Group policy",
+      "policy": "group policy",
+      "started": "{{action}} started.",
+      "queued": "{{action}} waits until the device connects.",
+      "claimed": "The device already has the group password; it is stored as the password in use."
+    },
+    "dialog": {
+      "lock": {
+        "title": "Lock the BIOS of {{host}}",
+        "text": "FleetWarden sets a BIOS administrator password. Changing BIOS settings or the boot order then needs this password."
+      },
+      "rotate": {
+        "title": "Change the BIOS password of {{host}}",
+        "text": "FleetWarden replaces the current BIOS administrator password. The old one stays available under Passwords."
+      },
+      "unlock": {
+        "title": "Unlock the BIOS of {{host}}",
+        "text": "FleetWarden removes the BIOS administrator password. Anyone at the device can then change BIOS settings.",
+        "policyWarning": "The policy of {{group}} sets a password again at the next check. Change the policy to Open to keep it unlocked."
+      },
+      "takeover": {
+        "title": "Take over the BIOS password of {{host}}",
+        "text": "Enter the BIOS administrator password the device has now. FleetWarden uses it once to replace it with a password it manages.",
+        "current": "Current BIOS password",
+        "currentHint": "4 to 32 characters: letters, digits and ! # $ % * + - . = ? @ _"
+      },
+      "target": {
+        "unique": "The new password is a unique, random password for this device.",
+        "shared": "The new password is the shared password of {{group}}."
+      },
+      "offline": "The device is offline. The change waits until it connects.",
+      "show": "Show password",
+      "hide": "Hide password"
+    },
+    "reveal": {
+      "title": "BIOS password of {{host}}",
+      "show": "Show password",
+      "password": "Password",
+      "auditHint": "Showing a BIOS password is written to the audit log with your name and the reason.",
+      "reason": "Reason",
+      "reasonHint": "For example the ticket number or what the technician needs to do.",
+      "pendingHint": "FleetWarden sent this password to the device but did not hear back. Try it if the password in use does not work.",
+      "retiredHint": "This password was replaced on {{when}}. It only works if the BIOS was reset to an earlier state.",
+      "afterUseTitle": "Change it after use",
+      "afterUse": "Once the technician is done, use Change password so this password no longer works."
+    },
+    "passwords": {
+      "title": "Stored BIOS passwords",
+      "hint": "Passwords FleetWarden set or was given, sealed with the server key.",
+      "search": "Search host or serial",
+      "none": "No passwords stored.",
+      "showOld": "Show replaced and refused",
+      "state": "State",
+      "source": "Kind",
+      "since": "Since",
+      "lastShown": "Last shown",
+      "show": "Show",
+      "deleted": "device deleted",
+      "deviceTitle": "Stored passwords",
+      "deviceHint": "The password in use and earlier ones. Showing one is written to the audit log.",
+      "revealedBy": "shown by {{who}} {{when}}",
+      "sealedNote": "Passwords are encrypted with the server's secret key and are never sent back by an agent."
+    },
+    "policies": {
+      "title": "Password policy per device group",
+      "hint": "FleetWarden checks every minute and changes the BIOS password of online devices that do not match their group's policy.",
+      "devices_one": "{{count}} device",
+      "devices_other": "{{count}} devices",
+      "rotateEvery_one": "changed every day",
+      "rotateEvery_other": "changed every {{count}} days",
+      "noRotate": "never changed automatically",
+      "sharedVersion": "password version {{count}}",
+      "updated": "changed by {{who}}, {{when}}",
+      "saved": "Policy of {{group}} saved."
+    },
+    "policy": {
+      "title": "BIOS password policy of {{group}}",
+      "mode": "Policy",
+      "sharedHint": "4 to 32 characters. Older Lenovo models accept at most 12 letters and digits.",
+      "rotateDays": "Change the password every … days",
+      "rotateDaysHint": "0 means never; FleetWarden only changes it by hand.",
+      "shared": "Group password",
+      "newShared": "New group password",
+      "newSharedHint": "Leave empty to keep the current password. A new one is set on every device.",
+      "sharedInvalid": "Use 4 to 32 characters: letters, digits and ! # $ % * + - . = ? @ _",
+      "lenovoNote": "Lenovo devices without a BIOS password are skipped: Lenovo only allows the first supervisor password in the BIOS setup. Set it there, then use Take over password.",
+      "openWarning": "Devices in this group lose their BIOS password. Anyone at the device can then change BIOS settings and the boot order.",
+      "noneModeHint": "FleetWarden leaves the BIOS password alone. You can still lock or unlock devices one by one.",
+      "uniqueModeHint": "Every device gets its own random password of 12 characters. Like LAPS for the BIOS.",
+      "sharedModeHint": "All devices in the group get the same password, which technicians can know by heart.",
+      "openModeHint": "FleetWarden removes the BIOS passwords it knows from the devices in this group."
+    },
+    "settings": {
+      "title_one": "BIOS settings ({{count}})",
+      "title_other": "BIOS settings ({{count}})",
+      "hint": "As the management interface reports them.",
+      "search": "Search setting or value",
+      "name": "Setting",
+      "value": "Value",
+      "options": "Possible values",
+      "readOnly": "read-only"
     }
   }
 }

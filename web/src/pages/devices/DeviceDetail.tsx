@@ -49,6 +49,7 @@ import { PowerButtons } from "../power/DevicePower";
 import { DeviceAssetCard } from "../assets/DeviceAsset";
 import { DeviceManageTab } from "../manage/Manage";
 import { DeviceSecurityTab } from "../security/DeviceSecurity";
+import { DeviceBIOSTab } from "../devicemgmt/DeviceBIOS";
 import { DeviceVulnsTab } from "../vulnerabilities/DeviceVulns";
 import { TicketBanner } from "../selfservice/Tickets";
 import { ChatButton, ChatPanel } from "./Chat";
@@ -69,6 +70,7 @@ type Tab =
   | "drivers"
   | "configurations"
   | "security"
+  | "bios"
   | "notes";
 const deviceTabs: Tab[] = [
   "overview",
@@ -79,6 +81,7 @@ const deviceTabs: Tab[] = [
   "drivers",
   "configurations",
   "security",
+  "bios",
   "notes",
 ];
 
@@ -428,6 +431,7 @@ export function DeviceDetail() {
       {tab === "drivers" && <DeviceDriversTab device={device} />}
       {tab === "configurations" && <DeviceConfigsTab device={device} />}
       {tab === "security" && <DeviceSecurityTab device={device} />}
+      {tab === "bios" && <DeviceBIOSTab device={device} />}
       {tab === "notes" && (
         <NotesTab device={device} editable={manage} onSaved={load} />
       )}

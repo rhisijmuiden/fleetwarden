@@ -37,6 +37,8 @@ const (
 	PermConfigManage   Permission = "config.manage"   // configurations: browser policies, registry values, scripts
 	PermDriversManage  Permission = "drivers.manage"  // add driver and firmware updates to the repository
 	PermSecurityKeys   Permission = "security.keys"   // show and rotate BitLocker recovery keys
+	PermBIOSManage     Permission = "bios.manage"     // BIOS password policies; lock, unlock and change BIOS passwords
+	PermBIOSPasswords  Permission = "bios.passwords"  // show stored BIOS passwords
 	PermPowerControl   Permission = "power.control"   // wake, restart and shut down devices
 	PermPowerManage    Permission = "power.manage"    // power schedules and Wake-on-LAN settings
 	PermVulnsManage    Permission = "vulns.manage"    // vulnerability sources and accepted risks
@@ -51,8 +53,8 @@ const (
 var Roles = []Role{RoleAdministrator, RoleTechnician, RoleReadOnly}
 
 var rolePermissions = map[Role][]Permission{
-	RoleAdministrator: {PermDashboardView, PermDevicesView, PermDevicesManage, PermUsersManage, PermSettingsManage, PermAuditView, PermSystemUpdate, PermBackupManage, PermGroupsManage, PermAgentsManage, PermPatchesManage, PermPatchesApprove, PermSoftwareManage, PermSoftwareDeploy, PermRemoteControl, PermRemoteTerminal, PermReportsManage, PermAlertsManage, PermConfigManage, PermDriversManage, PermRemoteManage, PermAssetsManage, PermVulnsManage, PermPowerControl, PermPowerManage, PermSecurityKeys, PermSelfServiceManage, PermSelfServiceHandle},
-	RoleTechnician:    {PermDashboardView, PermDevicesView, PermDevicesManage, PermPatchesApprove, PermSoftwareDeploy, PermRemoteControl, PermAlertsManage, PermRemoteManage, PermAssetsManage, PermPowerControl, PermSecurityKeys, PermSelfServiceHandle},
+	RoleAdministrator: {PermDashboardView, PermDevicesView, PermDevicesManage, PermUsersManage, PermSettingsManage, PermAuditView, PermSystemUpdate, PermBackupManage, PermGroupsManage, PermAgentsManage, PermPatchesManage, PermPatchesApprove, PermSoftwareManage, PermSoftwareDeploy, PermRemoteControl, PermRemoteTerminal, PermReportsManage, PermAlertsManage, PermConfigManage, PermDriversManage, PermRemoteManage, PermAssetsManage, PermVulnsManage, PermPowerControl, PermPowerManage, PermSecurityKeys, PermBIOSManage, PermBIOSPasswords, PermSelfServiceManage, PermSelfServiceHandle},
+	RoleTechnician:    {PermDashboardView, PermDevicesView, PermDevicesManage, PermPatchesApprove, PermSoftwareDeploy, PermRemoteControl, PermAlertsManage, PermRemoteManage, PermAssetsManage, PermPowerControl, PermSecurityKeys, PermBIOSPasswords, PermSelfServiceHandle},
 	RoleReadOnly:      {PermDashboardView, PermDevicesView},
 }
 

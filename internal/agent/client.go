@@ -72,6 +72,10 @@ type Agent struct {
 	// and BitLocker actions; both default to the platform implementation.
 	Security    func(ctx context.Context) (agentproto.SecurityReport, error)
 	SecurityRun func(ctx context.Context, act agentproto.SecurityAction) (string, error)
+	// BIOS collects the BIOS management state and BIOSRun changes the BIOS
+	// password; both default to the platform implementation.
+	BIOS    func(ctx context.Context) (agentproto.BIOSReport, error)
+	BIOSRun func(ctx context.Context, act agentproto.BIOSAction) BIOSResult
 	// Power restarts and shuts down the device; defaults to the platform
 	// backend.
 	Power PowerBackend
@@ -100,6 +104,8 @@ type Agent struct {
 	remote      remoteState
 	config      configRunner
 	security    securityState
+	bios        securityState
+	biosOutbox  []agentproto.BIOSActionStatus
 	power       powerState
 	// selfService carries the tray's self-service requests to the server.
 	selfService selfServiceState
@@ -406,6 +412,9 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		defer a.detachPatchSession(gen)
 		secGen := a.security.attach(trySend)
 		defer a.security.detach(secGen)
+		biosGen := a.bios.attach(trySend)
+		defer a.bios.detach(biosGen)
+		a.flushBIOSOutbox()
 		ssGen := a.attachSelfService(trySend, w.SelfService)
 		defer a.detachSelfService(ssGen)
 		a.mu.Lock()
@@ -496,6 +505,10 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 				a.handleSecurityRequest()
 			case agentproto.TypeSecurityAction:
 				a.handleSecurityAction(e)
+			case agentproto.TypeBIOSRequest:
+				a.handleBIOSRequest()
+			case agentproto.TypeBIOSAction:
+				a.handleBIOSAction(e)
 			case agentproto.TypePowerWake:
 				a.handlePowerWake(e)
 			case agentproto.TypePowerAction:
@@ -581,6 +594,7 @@ func (a *Agent) sendInventory(ctx context.Context, send func(string, any)) {
 	send(agentproto.TypeInventory, inv)
 	a.Log.Info("inventory sent", "programs", len(inv.Software))
 	a.sendSecurity(ctx, send)
+	a.sendBIOS(ctx, send)
 }
 
 func collectHeartbeat() agentproto.Heartbeat {

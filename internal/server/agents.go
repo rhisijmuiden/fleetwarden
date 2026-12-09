@@ -460,6 +460,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	go s.softwareOnConnect(ctx, dev.ID)
 	go s.configOnConnect(ctx, dev.ID)
 	go s.securityOnConnect(ctx, dev.ID)
+	go s.biosOnConnect(ctx, dev.ID)
 	go s.powerOnConnect(ctx, dev.ID)
 	for {
 		e, err := readEnvelope(ctx, ws)
@@ -569,6 +570,10 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		return s.handleSecurityReportMsg(ctx, c, e)
 	case agentproto.TypeSecurityActionStatus:
 		return s.handleSecurityActionStatusMsg(ctx, c, e)
+	case agentproto.TypeBIOSReport:
+		return s.handleBIOSReportMsg(ctx, c, e)
+	case agentproto.TypeBIOSActionStatus:
+		return s.handleBIOSActionStatusMsg(ctx, c, e)
 	case agentproto.TypeManageResult:
 		return s.handleManageResultMsg(c, e)
 	case agentproto.TypeSelfServiceRequest:
