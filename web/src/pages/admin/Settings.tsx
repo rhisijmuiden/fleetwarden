@@ -1,3 +1,4 @@
+import { useModules } from "../../modules";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -11,6 +12,7 @@ type General = { publicUrl: string; detectedUrl: string };
 
 export function Settings() {
   const { t } = useTranslation();
+  const { on } = useModules();
   const errorText = useErrorText();
   const [g, setG] = useState<General | null>(null);
   const [msg, setMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
@@ -40,7 +42,7 @@ export function Settings() {
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       </Card>
       <AgentScans />
-      <RemoteSettings />
+      {on("remote") && <RemoteSettings />}
       <Card title={t("updates.title")} description={t("updates.subtitle")}>
         <Updates />
       </Card>

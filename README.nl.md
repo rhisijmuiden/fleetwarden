@@ -117,6 +117,7 @@ eerste login kies je je eigen wachtwoord. Kwijt? Voer
 ## Documentatie
 
 - Installatie (install.sh en Proxmox LXC-template): [docs/install.nl.md](docs/install.nl.md)
+- Modules (onderdelen van FleetWarden aan of uit zetten): [docs/modules.nl.md](docs/modules.nl.md)
 - Reverse proxy: [docs/reverse-proxy.nl.md](docs/reverse-proxy.nl.md)
 - Beveiliging en checklist voor hardening: [docs/hardening.nl.md](docs/hardening.nl.md)
 - Optioneel inloggen met Microsoft Entra ID: [docs/entra-sso.nl.md](docs/entra-sso.nl.md)

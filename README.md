@@ -118,6 +118,7 @@ your own password at the first sign-in. Lost it? Run
 Every page also exists in Dutch (`.nl.md`).
 
 - Installation (install.sh and Proxmox LXC template): [docs/install.md](docs/install.md)
+- Modules (switch parts of FleetWarden on or off): [docs/modules.md](docs/modules.md)
 - Reverse proxy: [docs/reverse-proxy.md](docs/reverse-proxy.md)
 - Security and hardening checklist: [docs/hardening.md](docs/hardening.md)
 - Optional Microsoft Entra ID sign-in: [docs/entra-sso.md](docs/entra-sso.md)
