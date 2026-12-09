@@ -2,7 +2,7 @@
 // page (/start/<id>) that explains the process step by step, and the pages
 // of the module. Texts are under "areas.<id>" in the translations.
 import type { LucideIcon } from "lucide-react";
-import { Cpu, HardDriveDownload, LifeBuoy, MonitorCog, Server, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
+import { CircuitBoard, Cpu, HardDriveDownload, LifeBuoy, MonitorCog, Server, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
 import type { Permission } from "./api";
 import { patchModules, type ModuleKey } from "./modules";
 
@@ -140,6 +140,24 @@ export const areas: Area[] = [
     ],
   },
   {
+    id: "devicemgmt",
+    modules: ["devicemgmt"],
+    icon: CircuitBoard,
+    perm: "devices.view",
+    tint: "devicemgmt",
+    pages: [
+      { to: "/device-management", label: "bios.tabs.overview" },
+      { to: "/device-management?tab=policies", label: "bios.tabs.policies" },
+      { to: "/device-management?tab=passwords", label: "bios.tabs.passwords", perm: "bios.passwords" },
+    ],
+    steps: [
+      { id: "report", to: "/device-management", label: "" },
+      { id: "policy", to: "/device-management?tab=policies", label: "", perm: "bios.manage" },
+      { id: "takeover", to: "/device-management?filter=locked", label: "", perm: "bios.manage" },
+      { id: "passwords", to: "/device-management?tab=passwords", label: "", perm: "bios.passwords" },
+    ],
+  },
+  {
     id: "osdeploy",
     modules: ["osdeploy"],
     icon: HardDriveDownload,
@@ -175,6 +193,7 @@ export const areas: Area[] = [
       { id: "find", to: "/servers", label: "" },
       { id: "roles", to: "/servers", label: "", perm: "devices.manage" },
       { id: "watch", to: "/servers?filter=services", label: "", perm: "devices.manage" },
+      { id: "harden", to: "/endpoint-management/new?template=server", label: "", perm: "config.manage", module: "endpoint-management" },
       { id: "alerts", to: "/alerts?tab=rules", label: "", perm: "alerts.manage" },
     ],
   },
@@ -262,6 +281,7 @@ export function areaPaths(a: Area): string[] {
     configurations: ["/configurations"],
     endpoint: ["/endpoint-management"],
     drivers: ["/drivers"],
+    devicemgmt: ["/device-management"],
     osdeploy: ["/os-deployment"],
     servers: ["/servers"],
     security: ["/security", "/vulnerabilities"],

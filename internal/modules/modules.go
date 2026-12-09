@@ -59,7 +59,7 @@ var All = []Def{
 	{Key: EndpointManagement},
 	{Key: Browsers, Planned: true},
 	{Key: Drivers},
-	{Key: DeviceMgmt, Planned: true},
+	{Key: DeviceMgmt},
 	{Key: Security},
 	{Key: OSDeploy},
 	{Key: Power},

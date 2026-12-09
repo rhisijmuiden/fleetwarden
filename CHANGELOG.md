@@ -24,6 +24,12 @@ published as `X.Y.Z-test.N` before a release.
   codes, detection rules (program, file, registry, MSI code, script; all must
   match), requirements (architecture, Windows build, free disk), dependencies
   and supersedes with "Update devices with an older version". See docs/software.md.
+- Server policies: Endpoint Management policies can target all devices,
+  only workstations or only servers, and their configurations only reach
+  devices of that kind. New building block *Server hardening* (Windows
+  Server module; SMB signing, NTLMv2 only, no anonymous access, SSL 3.0 and
+  TLS 1.0/1.1 off, Remote Desktop with NLA, Print Spooler off) and the
+  starting point *Windows Server baseline*.
 - Endpoint management (Management > Endpoint management): build policies with
   a wizard from building blocks: device control (USB storage, phones and
   CD/DVD allowed, read-only, blocked or BitLocker To Go only; mice and
@@ -69,6 +75,14 @@ published as `X.Y.Z-test.N` before a release.
   SHA-1 checked, size/age limits, bandwidth limit, retries), distribution
   servers copy them, and the agent hands them to Windows with CopyToCache.
   Optional "only from the cache" for sites with a slow connection.
+- Device management (BIOS) for Dell, HP and Lenovo business devices, through
+  the vendor's WMI interface: lock (set a BIOS administrator password), change,
+  unlock and take over a password set by hand. Password policy per device
+  group: not managed, unique per device (optionally changed every N days), one
+  shared group password, or open. Passwords are stored encrypted, showing one
+  is audited (permission bios.passwords); changes need bios.manage. BIOS
+  settings are shown per device. Lenovo cannot set a first password from
+  Windows. See docs/device-management.md.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { TFunction } from "i18next";
-import { BatteryCharging, Globe, HardDrive, LayoutTemplate, LockKeyhole, Monitor, Printer, ShieldCheck, ShieldUser, Usb, Wand2, type LucideIcon } from "lucide-react";
+import { BatteryCharging, Globe, HardDrive, LayoutTemplate, LockKeyhole, Monitor, Printer, ServerCog, ShieldCheck, ShieldUser, Usb, Wand2, type LucideIcon } from "lucide-react";
 import type {
   AccessLevels,
   AdminSettings,
@@ -9,14 +9,16 @@ import type {
   DeviceControlSettings,
   DriveSettings,
   Platform,
+  PolicyDeviceKind,
   PolicyStepKey,
   PowerSettings,
   PrinterSettings,
   SecurityBaselineSettings,
+  ServerHardeningSettings,
   WorkstationStep,
 } from "../../api";
 import { AdminsForm, BrowserForm, DrivesForm, PowerForm, PrintersForm, defaultSettings } from "../configurations/forms";
-import { BitLockerForm, DeviceControlForm, SecurityBaselineForm, WorkstationForm, baselineKeys } from "./forms";
+import { BitLockerForm, DeviceControlForm, SecurityBaselineForm, ServerHardeningForm, WorkstationForm, baselineKeys, hardeningKeys } from "./forms";
 
 // The wizard steps of Endpoint Management. Keys and modules match the
 // server's steps (internal/epm); the server says which modules are on.
@@ -57,6 +59,13 @@ export const stepDefs: StepDef[] = [
       ({ defenderRealtime: true, puaProtection: true, cloudProtection: true, smartScreen: true, firewallOn: true, disableLlmnr: true, disableSmb1: true }) satisfies SecurityBaselineSettings,
     Form: ({ value, onChange }) => <SecurityBaselineForm value={value as SecurityBaselineSettings} onChange={onChange} />,
     summary: (v, t) => baselineKeys.filter((k) => (v as SecurityBaselineSettings)[k]).map((k) => t(`endpoint.sb.${k}`)),
+  },
+  {
+    key: "serverHardening",
+    icon: ServerCog,
+    defaults: () => ({ smbSigning: true, ntlmv2Only: true, restrictAnonymous: true, legacyTlsOff: true, rdpNla: true }) satisfies ServerHardeningSettings,
+    Form: ({ value, onChange }) => <ServerHardeningForm value={value as ServerHardeningSettings} onChange={onChange} />,
+    summary: (v, t) => hardeningKeys.filter((k) => (v as ServerHardeningSettings)[k]).map((k) => t(`endpoint.sh.${k}`)),
   },
   {
     key: "bitlocker",
@@ -130,12 +139,19 @@ export const stepDefs: StepDef[] = [
 
 export const stepDef = (key: string) => stepDefs.find((s) => s.key === key);
 
-// Templates pick the steps a policy starts with.
-export type Template = { key: string; icon: LucideIcon; steps: PolicyStepKey[]; platforms: Platform[] };
+// stepFits tells whether a step can be part of a policy for this kind of device.
+export const stepFits = (s: { kinds?: PolicyDeviceKind[] }, kind: PolicyDeviceKind) => !s.kinds?.length || s.kinds.includes(kind);
+
+export const deviceKinds: PolicyDeviceKind[] = ["", "workstation", "server"];
+
+// Templates pick the steps a policy starts with; kind, when set, is the
+// kind of device the policy then targets.
+export type Template = { key: string; icon: LucideIcon; steps: PolicyStepKey[]; platforms: Platform[]; kind?: PolicyDeviceKind };
 
 export const templates: Template[] = [
   { key: "deviceControl", icon: Usb, steps: ["deviceControl"], platforms: ["windows", "linux"] },
   { key: "workstation", icon: LayoutTemplate, steps: ["workstation", "deviceControl", "securityBaseline", "power"], platforms: ["windows"] },
   { key: "security", icon: ShieldCheck, steps: ["securityBaseline", "bitlocker", "deviceControl"], platforms: ["windows"] },
+  { key: "server", icon: ServerCog, steps: ["serverHardening", "securityBaseline"], platforms: ["windows"], kind: "server" },
   { key: "blank", icon: Wand2, steps: [], platforms: ["windows", "linux"] },
 ];

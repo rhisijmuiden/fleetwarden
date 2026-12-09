@@ -100,7 +100,7 @@ export function EndpointPolicies() {
               <p className="mx-auto mt-1 max-w-lg text-sm text-muted">{t("endpoint.emptyText")}</p>
             </div>
             {manage && (
-              <div className="grid w-full max-w-3xl gap-3 pt-2 sm:grid-cols-3">
+              <div className="grid w-full max-w-4xl gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-4">
                 {templates
                   .filter((tp) => tp.key !== "blank")
                   .map((tp) => (
@@ -159,6 +159,7 @@ export function EndpointPolicies() {
                               {p.name}
                             </Link>
                             <PlatformBadge platform={p.platform} />
+                            {p.deviceKind && <Badge tone="primary">{t(`endpoint.kinds.${p.deviceKind}`)}</Badge>}
                             {!p.enabled && <Badge>{t("endpoint.disabled")}</Badge>}
                           </div>
                           {p.description && <p className="mt-0.5 max-w-sm truncate text-xs text-muted">{p.description}</p>}
@@ -256,6 +257,7 @@ export function EndpointPolicyDetail() {
           {p.description && <p className="mt-1 text-sm text-muted">{p.description}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
             <PlatformBadge platform={p.platform} />
+            {p.deviceKind && <Badge tone="primary">{t(`endpoint.kinds.${p.deviceKind}`)}</Badge>}
             {!p.enabled && <Badge>{t("endpoint.disabled")}</Badge>}
             <span>{p.groupIds.length ? p.groupIds.map(groupName).join(", ") : t("endpoint.noGroups")}</span>
           </div>

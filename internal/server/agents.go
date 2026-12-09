@@ -466,6 +466,9 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	if s.mods.On(modules.Security) {
 		go s.securityOnConnect(ctx, dev.ID)
 	}
+	if s.mods.On(modules.DeviceMgmt) {
+		go s.biosOnConnect(ctx, dev.ID)
+	}
 	if s.mods.On(modules.Power) {
 		go s.powerOnConnect(ctx, dev.ID)
 	}
@@ -587,6 +590,10 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		return s.handleSecurityReportMsg(ctx, c, e)
 	case agentproto.TypeSecurityActionStatus:
 		return s.handleSecurityActionStatusMsg(ctx, c, e)
+	case agentproto.TypeBIOSReport:
+		return s.handleBIOSReportMsg(ctx, c, e)
+	case agentproto.TypeBIOSActionStatus:
+		return s.handleBIOSActionStatusMsg(ctx, c, e)
 	case agentproto.TypeServerReport:
 		return s.handleServerReportMsg(ctx, c, e)
 	case agentproto.TypeServerActionStatus:
