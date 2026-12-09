@@ -42,6 +42,8 @@ import { Alerts } from "./pages/alerts/Alerts";
 import { Security } from "./pages/security/Security";
 import { ConfigDetail, ConfigEditor, Configurations } from "./pages/configurations/Configurations";
 import { ConfigProfiles, ProfileEditor } from "./pages/configurations/Profiles";
+import { EndpointPolicies, EndpointPolicyDetail } from "./pages/endpoint/Policies";
+import { PolicyWizard } from "./pages/endpoint/PolicyWizard";
 import { PowerPage } from "./pages/power/Power";
 import { SelfService } from "./pages/selfservice/SelfService";
 import { navigation } from "./nav";
@@ -67,6 +69,10 @@ const adminPages: { path: string; perm: Permission; element: React.ReactNode }[]
   { path: "/software", perm: "devices.view", element: <Software /> },
   { path: "/deployments", perm: "devices.view", element: <Deployments /> },
   { path: "/deployments/:id", perm: "devices.view", element: <DeploymentDetail /> },
+  { path: "/endpoint-management", perm: "devices.view", element: <EndpointPolicies /> },
+  { path: "/endpoint-management/new", perm: "config.manage", element: <PolicyWizard key="new" /> },
+  { path: "/endpoint-management/:id", perm: "devices.view", element: <EndpointPolicyDetail /> },
+  { path: "/endpoint-management/:id/edit", perm: "config.manage", element: <PolicyWizard key="edit" /> },
   { path: "/configurations", perm: "devices.view", element: <Configurations /> },
   { path: "/configurations/new", perm: "config.manage", element: <ConfigEditor /> },
   { path: "/configurations/profiles", perm: "devices.view", element: <ConfigProfiles /> },

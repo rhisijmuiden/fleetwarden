@@ -44,7 +44,8 @@
     "selfservice": "Self-service",
     "distribution": "Distribution servers",
     "integrations": "Integrations",
-    "mcp": "AI assistants (MCP)"
+    "mcp": "AI assistants (MCP)",
+    "endpointManagement": "Endpoint management"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -203,7 +204,7 @@
     "invalid_scan_interval": "Inventory runs every 15 minutes to 7 days, update scans every hour to 7 days.",
     "invalid_time_zone": "Unknown time zone.",
     "invalid_approvals": "An approval rule is not valid (delay 0 to 365 days).",
-    "policy_exists": "A patch policy with this name already exists.",
+    "policy_exists": "A policy, profile or configuration with this name already exists.",
     "invalid_policy": "This patch policy does not exist.",
     "unknown_update": "This update is not missing on the device. Scan again.",
     "nothing_to_install": "There are no approved updates to install. Select updates or approve them first.",
@@ -412,7 +413,16 @@
     "name_required": "Give a name.",
     "invalid_token_expiry": "The expiry must be at most 365 days.",
     "unknown_client": "This assistant is not registered (any more). Remove the connector in the assistant and add it again.",
-    "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead."
+    "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead.",
+    "managed_by_policy": "This belongs to an Endpoint Management policy. Change it through the policy.",
+    "no_steps": "Choose at least one building block.",
+    "invalid_step": "Something in this step is not valid",
+    "module_disabled": "The module of this step is switched off",
+    "invalid_device_access": "This access level is not available for this device type on this platform.",
+    "invalid_theme": "Unknown theme.",
+    "invalid_taskbar": "Unknown taskbar position.",
+    "invalid_search": "Unknown search box setting.",
+    "platform_cannot_change": "The platform of a policy cannot change."
   },
   "login": {
     "title": "Sign in",
@@ -2534,7 +2544,9 @@
       "desktop": "Desktop",
       "power": "Power",
       "admins": "Local administrators",
-      "firewall": "Firewall"
+      "firewall": "Firewall",
+      "devicecontrol": "Device control",
+      "workstation": "Desktop look"
     },
     "typeHints": {
       "browser": "Start page, home button, password manager and forced extensions for Chrome, Edge and Firefox.",
@@ -2545,7 +2557,9 @@
       "desktop": "Wallpaper for every user and locking the PC after a time without input.",
       "power": "When the screen turns off and the PC sleeps or hibernates, on mains power and on battery.",
       "admins": "Accounts and groups that are added to the local Administrators group.",
-      "firewall": "Windows Firewall rules that allow or block traffic by port, address or program."
+      "firewall": "Windows Firewall rules that allow or block traffic by port, address or program.",
+      "devicecontrol": "USB storage, phones and CD/DVD: allowed, read-only, blocked or BitLocker only. Made by Endpoint Management.",
+      "workstation": "Theme, taskbar, search, widgets and desktop icons. Made by Endpoint Management."
     },
     "cols": {
       "name": "Configuration",
@@ -4532,6 +4546,242 @@
       "restart_device": "Restarts or shuts down a device. A logged-on user is warned and may postpone. Needs confirm set to the host name; always ask the user first.",
       "service_action": "Starts, stops or restarts a service (or changes its start type) on one device. Needs confirm set to the host name; always ask the user first.",
       "kill_process": "Ends a process on one device. Needs confirm set to the host name; always ask the user first."
+    }
+  },
+  "endpoint": {
+    "title": "Endpoint management",
+    "subtitle": "Policies built with a wizard: device control, a standard workstation and a security baseline. FleetWarden turns each policy into configurations and keeps them in place on every device.",
+    "new": "New policy",
+    "search": "Search policies",
+    "disabled": "Off",
+    "noGroups": "No groups",
+    "noGroupsHint": "Without groups the policy reaches no devices yet.",
+    "noDevices": "No devices in its groups",
+    "compliantOf": "{{compliant}} of {{devices}} compliant",
+    "appliedOf": "{{applied}} of {{total}} settings applied",
+    "stepsHidden": "{{count}} configurations",
+    "emptyTitle": "Build your first policy",
+    "emptyText": "Pick a starting point. The wizard walks you through every setting and shows what it will make before anything reaches a device.",
+    "stats": {
+      "policies": "Policies",
+      "targets": "Target devices",
+      "compliant": "Compliant",
+      "failed": "With errors",
+      "repaired": "Repaired",
+      "assignments": "Device assignments"
+    },
+    "cols": {
+      "name": "Policy",
+      "steps": "Building blocks",
+      "groups": "Groups",
+      "compliance": "Compliance",
+      "changed": "Changed",
+      "device": "Device",
+      "state": "State",
+      "reported": "Last report"
+    },
+    "states": {
+      "compliant": "Compliant",
+      "failed": "Failed",
+      "pending": "Pending",
+      "disabled": "Off"
+    },
+    "applyNow": "Apply now",
+    "applySent": "Sent to {{count}} devices.",
+    "editWizard": "Edit in wizard",
+    "contents": "What this policy does",
+    "devices": "Devices",
+    "madeOf": "Made of {{count}} configurations in its own profile.",
+    "openProfile": "Open profile",
+    "openPolicy": "Open policy",
+    "policyBadge": "Policy",
+    "managedConfig": "This configuration is part of an Endpoint Management policy. Change it through the policy.",
+    "managedProfile": "This profile belongs to an Endpoint Management policy and changes with it.",
+    "repairedTitle": "Settings were changed outside FleetWarden on {{count}} devices",
+    "deleteTitle": "Delete policy",
+    "deleteText": "Delete \"{{name}}\"? Its configurations and profile go too, and devices remove the settings at their next check.",
+    "modules": {
+      "endpoint-management": "Endpoint management",
+      "security": "Security",
+      "browsers": "Browser management",
+      "software": "Software"
+    },
+    "templates": {
+      "deviceControl": {
+        "title": "Device control",
+        "text": "Block or limit USB sticks, phones and CD/DVD. Mice and keyboards keep working."
+      },
+      "workstation": {
+        "title": "Standard workstation",
+        "text": "How every workstation looks and works: desktop, taskbar, USB, security and power. Add browser, drives and printers as you go."
+      },
+      "security": {
+        "title": "Security baseline",
+        "text": "Defender, SmartScreen, firewall and old protocols off, plus USB control."
+      },
+      "blank": {
+        "title": "Start from scratch",
+        "text": "Choose the building blocks yourself."
+      }
+    },
+    "steps": {
+      "deviceControl": {
+        "title": "Device control",
+        "text": "What users can do with USB storage, phones and CD/DVD."
+      },
+      "securityBaseline": {
+        "title": "Security baseline",
+        "text": "Windows security settings as policies that users cannot turn off."
+      },
+      "workstation": {
+        "title": "Desktop and taskbar",
+        "text": "Wallpaper, screen lock, theme, taskbar and desktop icons."
+      },
+      "power": {
+        "title": "Power",
+        "text": "Screen, sleep and hibernate timeouts."
+      },
+      "browser": {
+        "title": "Browser",
+        "text": "Start page, home button, password manager and extensions."
+      },
+      "drives": {
+        "title": "Network drives",
+        "text": "Drive letters every user gets at sign-in."
+      },
+      "printers": {
+        "title": "Printers",
+        "text": "Shared and network printers, with a default."
+      },
+      "admins": {
+        "title": "Local administrators",
+        "text": "Accounts and groups in the local Administrators group."
+      }
+    },
+    "wizard": {
+      "title": "New policy",
+      "editTitle": "Edit {{name}}",
+      "subtitle": "Answer a few questions; FleetWarden does the rest.",
+      "progress": "Wizard steps",
+      "start": "Start",
+      "startHint": "Choose the platform and a starting point.",
+      "blocks": "Building blocks",
+      "blocksHint": "Pick what this policy manages. Blocks of modules that are switched off cannot be chosen.",
+      "assign": "Name and groups",
+      "assignHint": "Name the policy and choose the device groups it applies to.",
+      "review": "Review",
+      "reviewHint": "Check the summary. Saving sends the policy to the devices within a minute.",
+      "template": "Starting point",
+      "platformLabel": "Platform",
+      "platformHint": {
+        "windows": "Windows 10 and 11 workstations and servers",
+        "linux": "Debian, Ubuntu and other Linux systems"
+      },
+      "moduleOff": "Module {{module}} is off",
+      "noSteps": "No building blocks available.",
+      "name": "Name",
+      "description": "Description (optional)",
+      "enabled": "Policy is on",
+      "enabledHint": "Off keeps the policy but removes its settings from the devices.",
+      "groups": "Device groups",
+      "willCreate": "FleetWarden makes these configurations",
+      "nothingYet": "Nothing set yet",
+      "back": "Back",
+      "next": "Next",
+      "create": "Create policy",
+      "saveChanges": "Save changes"
+    },
+    "dc": {
+      "inputSafe": "Mice, keyboards, headsets, webcams and docking stations are never blocked: only storage is limited.",
+      "kinds": {
+        "removableStorage": "USB sticks and external disks",
+        "phones": "Phones, tablets and cameras",
+        "optical": "CD, DVD and Blu-ray"
+      },
+      "kindHints": {
+        "removableStorage": "Also memory cards in USB card readers.",
+        "phones": "Devices that connect as a portable device (MTP/PTP). Charging keeps working.",
+        "optical": "Internal and external drives."
+      },
+      "levels": {
+        "none": "Allowed",
+        "readonly": "Read-only",
+        "block": "Blocked",
+        "encrypted": "BitLocker only"
+      },
+      "encryptedHint": "Users can read any USB stick but can only write to sticks protected with BitLocker To Go. They can encrypt a stick themselves from Explorer (right-click, Turn on BitLocker).",
+      "blockHintWin": "The USB storage driver is turned off as well. A stick that is already plugged in keeps working until it is unplugged or the PC restarts.",
+      "blockHintLinux": "The usb-storage, uas and (for CD/DVD) sr_mod kernel modules are disabled. A device in use keeps working until it is unplugged or the system restarts.",
+      "blockExecute": "Block programs on USB storage",
+      "blockExecuteHint": "Programs on removable drives cannot start.",
+      "autorun": "Turn off AutoPlay",
+      "autorunHint": "Nothing starts by itself when a drive or disc is inserted."
+    },
+    "sb": {
+      "defenderRealtime": "Defender real-time protection always on",
+      "defenderRealtimeHint": "Users and malware cannot turn it off.",
+      "puaProtection": "Block potentially unwanted apps",
+      "puaProtectionHint": "Adware, bundleware and crypto miners.",
+      "cloudProtection": "Cloud protection",
+      "cloudProtectionHint": "Faster detection of new threats; safe samples are sent automatically.",
+      "smartScreen": "SmartScreen for apps and files",
+      "smartScreenHint": "Warns before unknown downloads run.",
+      "firewallOn": "Firewall on for every network",
+      "firewallOnHint": "Domain, private and public profiles.",
+      "disableLlmnr": "Turn off LLMNR",
+      "disableLlmnrHint": "An old name lookup that attackers abuse to steal passwords.",
+      "disableSmb1": "Turn off SMBv1 sharing",
+      "disableSmb1Hint": "The protocol WannaCry used. Takes effect after a restart.",
+      "hint": "BitLocker for the system drive comes as its own building block."
+    },
+    "ws": {
+      "wallpaperTitle": "Wallpaper and screen lock",
+      "lookTitle": "Look and taskbar",
+      "iconsTitle": "Desktop icons",
+      "theme": "Theme",
+      "taskbar": "Taskbar",
+      "search": "Search on the taskbar",
+      "themes": {
+        "none": "User's choice",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "align": {
+        "none": "User's choice",
+        "left": "Left",
+        "center": "Centre"
+      },
+      "searchModes": {
+        "none": "User's choice",
+        "hidden": "Hidden",
+        "icon": "Icon",
+        "box": "Search box"
+      },
+      "tri": {
+        "none": "User's choice",
+        "show": "Show",
+        "hide": "Hide"
+      },
+      "hideWidgets": "Hide Widgets",
+      "disableCopilot": "Turn off Copilot",
+      "disableCopilotHint": "Also removes the Copilot app where Windows allows it.",
+      "hideTaskView": "Hide the Task view button",
+      "showExtensions": "Show file extensions",
+      "icons": {
+        "thisPc": "This PC",
+        "recycleBin": "Recycle Bin",
+        "userFiles": "User's files",
+        "network": "Network",
+        "controlPanel": "Control Panel"
+      },
+      "previewCaption": "Preview of the desktop",
+      "hint": "Theme, taskbar and icons are put back when a user changes them. Taskbar changes show at the next sign-in.",
+      "sumWallpaper": "Company wallpaper",
+      "sumLock": "Lock after {{count}} min",
+      "sumTaskbar": "Taskbar {{align}}"
+    },
+    "sum": {
+      "settings": "{{count}} settings"
     }
   }
 }

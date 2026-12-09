@@ -69,8 +69,13 @@ func (s *Server) profileFromReq(w http.ResponseWriter, r *http.Request, req prof
 		}
 	}
 	for _, id := range p.ConfigIDs {
-		if _, err := s.st.ConfigurationByID(r.Context(), id, store.Scope{All: true}); err != nil {
+		c, err := s.st.ConfigurationByID(r.Context(), id, store.Scope{All: true})
+		if err != nil {
 			apiError(w, http.StatusBadRequest, "unknown_configuration")
+			return false
+		}
+		if c.PolicyID != nil {
+			apiError(w, http.StatusConflict, "managed_by_policy")
 			return false
 		}
 	}
@@ -111,7 +116,7 @@ func (s *Server) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.loadProfile(w, r)
-	if !ok {
+	if !ok || policyManaged(w, p.PolicyID) {
 		return
 	}
 	var req profileReq
@@ -129,7 +134,7 @@ func (s *Server) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteProfile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.loadProfile(w, r)
-	if !ok {
+	if !ok || policyManaged(w, p.PolicyID) {
 		return
 	}
 	if err := s.st.DeleteConfigProfile(r.Context(), p.ID); err != nil && !errors.Is(err, store.ErrNotFound) {

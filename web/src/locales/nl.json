@@ -44,7 +44,8 @@
     "selfservice": "Selfservice",
     "distribution": "Distributieservers",
     "integrations": "Koppelingen",
-    "mcp": "AI-assistenten (MCP)"
+    "mcp": "AI-assistenten (MCP)",
+    "endpointManagement": "Endpointbeheer"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -203,7 +204,7 @@
     "invalid_scan_interval": "Inventaris elke 15 minuten tot 7 dagen, updatescans elk uur tot 7 dagen.",
     "invalid_time_zone": "Onbekende tijdzone.",
     "invalid_approvals": "Een goedkeuringsregel is ongeldig (wachttijd 0 tot 365 dagen).",
-    "policy_exists": "Er bestaat al een patchbeleid met deze naam.",
+    "policy_exists": "Er bestaat al een policy, profiel of configuratie met deze naam.",
     "invalid_policy": "Dit patchbeleid bestaat niet.",
     "unknown_update": "Deze update ontbreekt niet op het apparaat. Scan opnieuw.",
     "nothing_to_install": "Er zijn geen goedgekeurde updates om te installeren. Selecteer updates of keur ze eerst goed.",
@@ -412,7 +413,16 @@
     "name_required": "Geef een naam op.",
     "invalid_token_expiry": "De geldigheid mag maximaal 365 dagen zijn.",
     "unknown_client": "Deze assistent is niet (meer) geregistreerd. Verwijder de connector in de assistent en voeg hem opnieuw toe.",
-    "mcp_oauth_disabled": "Aanmelden van assistenten via OAuth staat uit. Gebruik een persoonlijk token."
+    "mcp_oauth_disabled": "Aanmelden van assistenten via OAuth staat uit. Gebruik een persoonlijk token.",
+    "managed_by_policy": "Dit hoort bij een Endpoint Management-policy. Pas het aan via de policy.",
+    "no_steps": "Kies minstens één bouwsteen.",
+    "invalid_step": "Er klopt iets niet in deze stap",
+    "module_disabled": "De module van deze stap staat uit",
+    "invalid_device_access": "Dit toegangsniveau bestaat niet voor dit soort apparaat op dit platform.",
+    "invalid_theme": "Onbekend thema.",
+    "invalid_taskbar": "Onbekende taakbalkpositie.",
+    "invalid_search": "Onbekende instelling voor het zoekvak.",
+    "platform_cannot_change": "Het platform van een policy kan niet veranderen."
   },
   "login": {
     "title": "Inloggen",
@@ -2534,7 +2544,9 @@
       "desktop": "Bureaublad",
       "power": "Energie",
       "admins": "Lokale beheerders",
-      "firewall": "Firewall"
+      "firewall": "Firewall",
+      "devicecontrol": "Apparaatbeheer",
+      "workstation": "Uiterlijk bureaublad"
     },
     "typeHints": {
       "browser": "Startpagina, startknop, wachtwoordmanager en verplichte extensies voor Chrome, Edge en Firefox.",
@@ -2545,7 +2557,9 @@
       "desktop": "Achtergrond voor elke gebruiker en de pc vergrendelen na een tijd zonder invoer.",
       "power": "Wanneer het scherm uitgaat en de pc slaapt of in sluimerstand gaat, op netstroom en op de accu.",
       "admins": "Accounts en groepen die aan de lokale groep Administrators worden toegevoegd.",
-      "firewall": "Windows Firewall-regels die verkeer toestaan of blokkeren op poort, adres of programma."
+      "firewall": "Windows Firewall-regels die verkeer toestaan of blokkeren op poort, adres of programma.",
+      "devicecontrol": "USB-opslag, telefoons en cd/dvd: toegestaan, alleen-lezen, geblokkeerd of alleen met BitLocker. Gemaakt door Endpoint Management.",
+      "workstation": "Thema, taakbalk, zoeken, widgets en bureaubladiconen. Gemaakt door Endpoint Management."
     },
     "cols": {
       "name": "Configuratie",
@@ -4532,6 +4546,242 @@
       "restart_device": "Herstart of sluit een apparaat af (gebruiker wordt gewaarschuwd). Vraagt bevestiging met de hostnaam.",
       "service_action": "Start, stopt of herstart een service of wijzigt het opstarttype. Vraagt bevestiging met de hostnaam.",
       "kill_process": "Beëindigt een proces. Vraagt bevestiging met de hostnaam."
+    }
+  },
+  "endpoint": {
+    "title": "Endpointbeheer",
+    "subtitle": "Policies die je met een wizard bouwt: apparaatbeheer, een standaardwerkplek en een beveiligingsbasis. FleetWarden zet elke policy om in configuraties en houdt die op elk apparaat in stand.",
+    "new": "Nieuwe policy",
+    "search": "Policies zoeken",
+    "disabled": "Uit",
+    "noGroups": "Geen groepen",
+    "noGroupsHint": "Zonder groepen bereikt de policy nog geen apparaten.",
+    "noDevices": "Geen apparaten in de groepen",
+    "compliantOf": "{{compliant}} van {{devices}} in orde",
+    "appliedOf": "{{applied}} van {{total}} instellingen toegepast",
+    "stepsHidden": "{{count}} configuraties",
+    "emptyTitle": "Bouw je eerste policy",
+    "emptyText": "Kies een startpunt. De wizard loopt elke instelling met je door en laat zien wat hij maakt voordat er iets naar een apparaat gaat.",
+    "stats": {
+      "policies": "Policies",
+      "targets": "Doelapparaten",
+      "compliant": "In orde",
+      "failed": "Met fouten",
+      "repaired": "Hersteld",
+      "assignments": "Apparaattoewijzingen"
+    },
+    "cols": {
+      "name": "Policy",
+      "steps": "Bouwstenen",
+      "groups": "Groepen",
+      "compliance": "Naleving",
+      "changed": "Gewijzigd",
+      "device": "Apparaat",
+      "state": "Status",
+      "reported": "Laatste melding"
+    },
+    "states": {
+      "compliant": "In orde",
+      "failed": "Mislukt",
+      "pending": "Wacht",
+      "disabled": "Uit"
+    },
+    "applyNow": "Nu toepassen",
+    "applySent": "Verstuurd naar {{count}} apparaten.",
+    "editWizard": "Wijzigen in wizard",
+    "contents": "Wat deze policy doet",
+    "devices": "Apparaten",
+    "madeOf": "Bestaat uit {{count}} configuraties in een eigen profiel.",
+    "openProfile": "Profiel openen",
+    "openPolicy": "Policy openen",
+    "policyBadge": "Policy",
+    "managedConfig": "Deze configuratie hoort bij een Endpoint Management-policy. Pas haar aan via de policy.",
+    "managedProfile": "Dit profiel hoort bij een Endpoint Management-policy en verandert mee.",
+    "repairedTitle": "Op {{count}} apparaten zijn instellingen buiten FleetWarden om gewijzigd",
+    "deleteTitle": "Policy verwijderen",
+    "deleteText": "\"{{name}}\" verwijderen? De configuraties en het profiel gaan mee, en apparaten halen de instellingen weg bij hun volgende controle.",
+    "modules": {
+      "endpoint-management": "Endpointbeheer",
+      "security": "Beveiliging",
+      "browsers": "Browserbeheer",
+      "software": "Software"
+    },
+    "templates": {
+      "deviceControl": {
+        "title": "Apparaatbeheer",
+        "text": "USB-sticks, telefoons en cd/dvd blokkeren of beperken. Muis en toetsenbord blijven werken."
+      },
+      "workstation": {
+        "title": "Standaardwerkplek",
+        "text": "Hoe elke werkplek eruitziet en werkt: bureaublad, taakbalk, USB, beveiliging en energie. Voeg naar wens browser, schijven en printers toe."
+      },
+      "security": {
+        "title": "Beveiligingsbasis",
+        "text": "Defender, SmartScreen, firewall en oude protocollen uit, plus USB-beheer."
+      },
+      "blank": {
+        "title": "Leeg beginnen",
+        "text": "Kies de bouwstenen zelf."
+      }
+    },
+    "steps": {
+      "deviceControl": {
+        "title": "Apparaatbeheer",
+        "text": "Wat gebruikers met USB-opslag, telefoons en cd/dvd mogen."
+      },
+      "securityBaseline": {
+        "title": "Beveiligingsbasis",
+        "text": "Windows-beveiliging als policy, zodat gebruikers die niet uit kunnen zetten."
+      },
+      "workstation": {
+        "title": "Bureaublad en taakbalk",
+        "text": "Achtergrond, schermvergrendeling, thema, taakbalk en bureaubladiconen."
+      },
+      "power": {
+        "title": "Energie",
+        "text": "Wanneer scherm, slaapstand en sluimerstand ingaan."
+      },
+      "browser": {
+        "title": "Browser",
+        "text": "Startpagina, startknop, wachtwoordbeheer en extensies."
+      },
+      "drives": {
+        "title": "Netwerkschijven",
+        "text": "Schijfletters die elke gebruiker bij het aanmelden krijgt."
+      },
+      "printers": {
+        "title": "Printers",
+        "text": "Gedeelde en netwerkprinters, met een standaardprinter."
+      },
+      "admins": {
+        "title": "Lokale beheerders",
+        "text": "Accounts en groepen in de lokale groep Administrators."
+      }
+    },
+    "wizard": {
+      "title": "Nieuwe policy",
+      "editTitle": "{{name}} wijzigen",
+      "subtitle": "Beantwoord een paar vragen; FleetWarden doet de rest.",
+      "progress": "Stappen van de wizard",
+      "start": "Start",
+      "startHint": "Kies het platform en een startpunt.",
+      "blocks": "Bouwstenen",
+      "blocksHint": "Kies wat deze policy regelt. Bouwstenen van modules die uit staan kun je niet kiezen.",
+      "assign": "Naam en groepen",
+      "assignHint": "Geef de policy een naam en kies de apparaatgroepen waarvoor hij geldt.",
+      "review": "Controleren",
+      "reviewHint": "Controleer de samenvatting. Na opslaan gaat de policy binnen een minuut naar de apparaten.",
+      "template": "Startpunt",
+      "platformLabel": "Platform",
+      "platformHint": {
+        "windows": "Windows 10 en 11 werkplekken en servers",
+        "linux": "Debian, Ubuntu en andere Linux-systemen"
+      },
+      "moduleOff": "Module {{module}} staat uit",
+      "noSteps": "Geen bouwstenen beschikbaar.",
+      "name": "Naam",
+      "description": "Omschrijving (optioneel)",
+      "enabled": "Policy staat aan",
+      "enabledHint": "Uit bewaart de policy maar haalt de instellingen van de apparaten.",
+      "groups": "Apparaatgroepen",
+      "willCreate": "FleetWarden maakt deze configuraties",
+      "nothingYet": "Nog niets ingesteld",
+      "back": "Terug",
+      "next": "Volgende",
+      "create": "Policy aanmaken",
+      "saveChanges": "Wijzigingen opslaan"
+    },
+    "dc": {
+      "inputSafe": "Muizen, toetsenborden, headsets, webcams en dockingstations worden nooit geblokkeerd: alleen opslag wordt beperkt.",
+      "kinds": {
+        "removableStorage": "USB-sticks en externe schijven",
+        "phones": "Telefoons, tablets en camera's",
+        "optical": "Cd, dvd en Blu-ray"
+      },
+      "kindHints": {
+        "removableStorage": "Ook geheugenkaarten in USB-kaartlezers.",
+        "phones": "Apparaten die als draagbaar apparaat verbinden (MTP/PTP). Opladen blijft werken.",
+        "optical": "Interne en externe stations."
+      },
+      "levels": {
+        "none": "Toegestaan",
+        "readonly": "Alleen-lezen",
+        "block": "Geblokkeerd",
+        "encrypted": "Alleen BitLocker"
+      },
+      "encryptedHint": "Gebruikers kunnen elke USB-stick lezen, maar alleen schrijven naar sticks met BitLocker To Go. Ze kunnen een stick zelf versleutelen via Verkenner (rechtsklik, BitLocker inschakelen).",
+      "blockHintWin": "Ook het USB-opslagstuurprogramma gaat uit. Een stick die al in de pc zit blijft werken tot hij eruit gaat of de pc herstart.",
+      "blockHintLinux": "De kernelmodules usb-storage, uas en (voor cd/dvd) sr_mod worden uitgeschakeld. Een apparaat in gebruik blijft werken tot het eruit gaat of het systeem herstart.",
+      "blockExecute": "Programma's op USB-opslag blokkeren",
+      "blockExecuteHint": "Programma's op verwisselbare schijven kunnen niet starten.",
+      "autorun": "Automatisch afspelen uit",
+      "autorunHint": "Er start niets vanzelf als een schijf of stick erin gaat."
+    },
+    "sb": {
+      "defenderRealtime": "Realtimebeveiliging van Defender altijd aan",
+      "defenderRealtimeHint": "Gebruikers en malware kunnen haar niet uitzetten.",
+      "puaProtection": "Mogelijk ongewenste apps blokkeren",
+      "puaProtectionHint": "Adware, bundelsoftware en cryptominers.",
+      "cloudProtection": "Cloudbeveiliging",
+      "cloudProtectionHint": "Nieuwe dreigingen sneller herkend; veilige voorbeelden worden automatisch verstuurd.",
+      "smartScreen": "SmartScreen voor apps en bestanden",
+      "smartScreenHint": "Waarschuwt voordat onbekende downloads starten.",
+      "firewallOn": "Firewall aan op elk netwerk",
+      "firewallOnHint": "Domein-, privé- en openbaar profiel.",
+      "disableLlmnr": "LLMNR uitzetten",
+      "disableLlmnrHint": "Een oude naamopzoeking die aanvallers misbruiken om wachtwoorden te stelen.",
+      "disableSmb1": "SMBv1-delen uitzetten",
+      "disableSmb1Hint": "Het protocol dat WannaCry gebruikte. Werkt na een herstart.",
+      "hint": "BitLocker voor de systeemschijf komt als eigen bouwsteen."
+    },
+    "ws": {
+      "wallpaperTitle": "Achtergrond en schermvergrendeling",
+      "lookTitle": "Uiterlijk en taakbalk",
+      "iconsTitle": "Bureaubladiconen",
+      "theme": "Thema",
+      "taskbar": "Taakbalk",
+      "search": "Zoeken op de taakbalk",
+      "themes": {
+        "none": "Keuze gebruiker",
+        "light": "Licht",
+        "dark": "Donker"
+      },
+      "align": {
+        "none": "Keuze gebruiker",
+        "left": "Links",
+        "center": "Midden"
+      },
+      "searchModes": {
+        "none": "Keuze gebruiker",
+        "hidden": "Verborgen",
+        "icon": "Pictogram",
+        "box": "Zoekvak"
+      },
+      "tri": {
+        "none": "Keuze gebruiker",
+        "show": "Tonen",
+        "hide": "Verbergen"
+      },
+      "hideWidgets": "Widgets verbergen",
+      "disableCopilot": "Copilot uitzetten",
+      "disableCopilotHint": "Verwijdert ook de Copilot-app waar Windows dat toestaat.",
+      "hideTaskView": "Knop Taakweergave verbergen",
+      "showExtensions": "Bestandsextensies tonen",
+      "icons": {
+        "thisPc": "Deze pc",
+        "recycleBin": "Prullenbak",
+        "userFiles": "Bestanden van gebruiker",
+        "network": "Netwerk",
+        "controlPanel": "Configuratiescherm"
+      },
+      "previewCaption": "Voorbeeld van het bureaublad",
+      "hint": "Thema, taakbalk en iconen worden teruggezet als een gebruiker ze wijzigt. Taakbalkwijzigingen zie je bij de volgende aanmelding.",
+      "sumWallpaper": "Bedrijfsachtergrond",
+      "sumLock": "Vergrendelen na {{count}} min",
+      "sumTaskbar": "Taakbalk {{align}}"
+    },
+    "sum": {
+      "settings": "{{count}} instellingen"
     }
   }
 }

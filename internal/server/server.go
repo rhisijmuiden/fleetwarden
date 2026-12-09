@@ -210,6 +210,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.agentUpdateRoutes(mux)
 	s.softwareRoutes(mux)
 	s.configRoutes(mux)
+	s.endpointRoutes(mux)
 	s.remoteRoutes(mux)
 	s.manageRoutes(mux)
 	s.reportRoutes(mux)

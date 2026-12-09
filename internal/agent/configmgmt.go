@@ -364,6 +364,7 @@ func (a *Agent) applyConfig(ctx context.Context, p agentproto.ConfigPolicy, user
 	a.applyDrives(be, &st, p.Items, users, res)
 	a.applyPrinters(be, &st, p.Items, users, res)
 	a.applySystem(be, &st, p.Items, res)
+	a.applyFiles(be, &st, p.Items, res)
 	a.runScripts(ctx, be, &st, p.Items, users, fresh, res)
 
 	if err := a.saveConfigFile(configStateFile, st); err != nil {
@@ -854,6 +855,10 @@ func itemRegistryValues(it agentproto.ConfigItem) ([]agentproto.RegistryValue, b
 		return it.Registry.Values, it.Registry.Keep
 	case it.Type == agentproto.ConfigDesktop && it.Desktop != nil:
 		return desktopValues(*it.Desktop), false
+	case it.Type == agentproto.ConfigDeviceControl && it.DeviceControl != nil && configGOOS == "windows":
+		return deviceControlValues(*it.DeviceControl), false
+	case it.Type == agentproto.ConfigWorkstation && it.Workstation != nil:
+		return workstationValues(*it.Workstation), false
 	}
 	return nil, false
 }
