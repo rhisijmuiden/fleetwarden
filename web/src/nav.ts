@@ -1,7 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 import type { Permission } from "./api";
+import { patchModules, type ModuleKey } from "./modules";
 import {
   Bell,
+  Blocks,
   Bot,
   Boxes,
   Bug,
@@ -39,6 +41,7 @@ export type NavItem = {
   phase?: number; // planned phase while not built yet
   perm?: Permission; // hidden for users without this permission
   badge?: "alerts" | "selfservice"; // shows a live count
+  module?: ModuleKey | ModuleKey[]; // hidden while the module (all of them) is off
 };
 
 export type NavGroup = { label: string; items: NavItem[] };
@@ -54,21 +57,21 @@ export const navigation: NavGroup[] = [
     items: [
       { path: "/devices", label: "nav.devices", icon: Monitor, perm: "devices.view" },
       { path: "/groups", label: "nav.groups", icon: FolderTree, perm: "devices.view" },
-      { path: "/asset-management", label: "nav.assets", icon: Boxes, perm: "devices.view" },
+      { path: "/asset-management", label: "nav.assets", icon: Boxes, perm: "devices.view", module: "assets" },
     ],
   },
   {
     label: "nav.management",
     items: [
-      { path: "/patches", label: "nav.patches", icon: ShieldCheck, perm: "devices.view" },
-      { path: "/vulnerabilities", label: "nav.vulnerabilities", icon: Bug, perm: "devices.view" },
-      { path: "/drivers", label: "nav.drivers", icon: Cpu, perm: "devices.view" },
-      { path: "/software", label: "nav.software", icon: Package, perm: "devices.view" },
-      { path: "/deployments", label: "nav.deployments", icon: Rocket, perm: "devices.view" },
-      { path: "/configurations", label: "nav.configurations", icon: SlidersHorizontal, perm: "devices.view" },
-      { path: "/power", label: "nav.power", icon: Power, perm: "devices.view" },
-      { path: "/remote", label: "nav.remote", icon: MonitorPlay, perm: "remote.control" },
-      { path: "/selfservice", label: "nav.selfservice", icon: LifeBuoy, perm: "devices.view", badge: "selfservice" },
+      { path: "/patches", label: "nav.patches", icon: ShieldCheck, perm: "devices.view", module: patchModules },
+      { path: "/vulnerabilities", label: "nav.vulnerabilities", icon: Bug, perm: "devices.view", module: "security" },
+      { path: "/drivers", label: "nav.drivers", icon: Cpu, perm: "devices.view", module: "drivers" },
+      { path: "/software", label: "nav.software", icon: Package, perm: "devices.view", module: "software" },
+      { path: "/deployments", label: "nav.deployments", icon: Rocket, perm: "devices.view", module: "software" },
+      { path: "/configurations", label: "nav.configurations", icon: SlidersHorizontal, perm: "devices.view", module: "configurations" },
+      { path: "/power", label: "nav.power", icon: Power, perm: "devices.view", module: "power" },
+      { path: "/remote", label: "nav.remote", icon: MonitorPlay, perm: "remote.control", module: "remote" },
+      { path: "/selfservice", label: "nav.selfservice", icon: LifeBuoy, perm: "devices.view", badge: "selfservice", module: "selfservice" },
     ],
   },
   {
@@ -76,17 +79,18 @@ export const navigation: NavGroup[] = [
     items: [
       { path: "/reports", label: "nav.reports", icon: FileBarChart, perm: "devices.view" },
       { path: "/alerts", label: "nav.alerts", icon: Bell, perm: "devices.view", badge: "alerts" },
-      { path: "/security", label: "nav.security", icon: ShieldEllipsis, perm: "devices.view" },
+      { path: "/security", label: "nav.security", icon: ShieldEllipsis, perm: "devices.view", module: "security" },
     ],
   },
   {
     label: "nav.administration",
     items: [
+      { path: "/admin/modules", label: "nav.modules", icon: Blocks, perm: "settings.manage" },
       { path: "/admin/users", label: "nav.users", icon: Users, perm: "users.manage" },
       { path: "/admin/authentication", label: "nav.authentication", icon: KeyRound, perm: "settings.manage" },
       { path: "/admin/mail", label: "nav.mail", icon: Mail, perm: "settings.manage" },
       { path: "/admin/integrations", label: "nav.integrations", icon: Plug, perm: "settings.manage" },
-      { path: "/admin/mcp", label: "nav.mcp", icon: Bot, perm: "settings.manage" },
+      { path: "/admin/mcp", label: "nav.mcp", icon: Bot, perm: "settings.manage", module: "mcp" },
       { path: "/admin/backup", label: "nav.backup", icon: DatabaseBackup, perm: "backup.manage" },
       { path: "/admin/agent-updates", label: "nav.agentUpdates", icon: RefreshCw, perm: "agents.manage" },
       { path: "/admin/gateways", label: "nav.gateways", icon: ShieldHalf, perm: "settings.manage" },

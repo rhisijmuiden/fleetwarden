@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"io"
 	"log/slog"
 	"math/big"
@@ -103,7 +104,10 @@ type Agent struct {
 	power       powerState
 	// selfService carries the tray's self-service requests to the server.
 	selfService selfServiceState
-	ctx         context.Context // of Run: jobs outlive a single session
+	// modules holds the modules the server has switched on; nil (older
+	// server, or before the first config) means every module is on.
+	modules atomic.Pointer[agentproto.AgentConfig]
+	ctx     context.Context // of Run: jobs outlive a single session
 	// installMu keeps patch installs and software jobs apart: Windows
 	// Installer and dpkg run one installation at a time.
 	installMu sync.Mutex
@@ -470,7 +474,10 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 				a.handleUpdate(ctx, e, send)
 			case agentproto.TypeAgentConfig:
 				var c agentproto.AgentConfig
-				if e.Decode(&c) == nil && c.InventoryMinutes > 0 {
+				if e.Decode(&c) == nil {
+					a.setModules(c)
+				}
+				if c.InventoryMinutes > 0 {
 					select { // keep only the newest value
 					case <-invEvery:
 					default:
@@ -490,31 +497,53 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 			case agentproto.TypePatchConfig:
 				a.handlePatchConfig(e)
 			case agentproto.TypePatchScan:
-				a.handlePatchScan(a.runCtx())
+				if a.moduleOn(patchModule()) {
+					a.handlePatchScan(a.runCtx())
+				}
 			case agentproto.TypePatchInstall:
-				a.handlePatchInstall(e)
+				if a.moduleOn(patchModule()) {
+					a.handlePatchInstall(e)
+				}
 			case agentproto.TypeSoftwareJob:
-				a.handleSoftwareJob(e)
+				if a.moduleOn(modules.Software) {
+					a.handleSoftwareJob(e)
+				}
 			case agentproto.TypeConfigPolicy:
-				a.handleConfigPolicy(e)
+				if a.moduleOn(modules.Configurations) {
+					a.handleConfigPolicy(e)
+				}
 			case agentproto.TypeConfigApply:
-				a.handleConfigApply()
+				if a.moduleOn(modules.Configurations) {
+					a.handleConfigApply()
+				}
 			case agentproto.TypeRemoteStart:
-				a.handleRemoteStart(e, send)
+				if a.moduleOn(modules.Remote) {
+					a.handleRemoteStart(e, send)
+				}
 			case agentproto.TypeRemoteStop:
 				a.handleRemoteStop(e)
 			case agentproto.TypeSecurityRequest:
-				a.handleSecurityRequest()
+				if a.moduleOn(modules.Security) {
+					a.handleSecurityRequest()
+				}
 			case agentproto.TypeSecurityAction:
-				a.handleSecurityAction(e)
+				if a.moduleOn(modules.Security) {
+					a.handleSecurityAction(e)
+				}
 			case agentproto.TypePowerWake:
-				a.handlePowerWake(e)
+				if a.moduleOn(modules.Power) {
+					a.handlePowerWake(e)
+				}
 			case agentproto.TypePowerAction:
-				a.handlePowerAction(e)
+				if a.moduleOn(modules.Power) {
+					a.handlePowerAction(e)
+				}
 			case agentproto.TypePowerConfig:
 				a.handlePowerConfig(e)
 			case agentproto.TypeManageRequest:
-				a.handleManage(e, reply)
+				if a.moduleOn(modules.Manage) {
+					a.handleManage(e, reply)
+				}
 			case agentproto.TypeSelfServiceReply:
 				a.handleSelfServiceReply(e)
 			case agentproto.TypeChat:
@@ -750,4 +779,24 @@ func (a *Agent) noteServerTime(server time.Time) {
 // serverNow is the current time by the server's clock.
 func (a *Agent) serverNow() time.Time {
 	return time.Now().Add(time.Duration(a.clockOffset.Load()))
+}
+
+// setModules keeps the module list of the latest agent config.
+func (a *Agent) setModules(c agentproto.AgentConfig) {
+	a.modules.Store(&c)
+}
+
+// moduleOn reports whether the server has the module switched on. Jobs for
+// a module that is off are ignored; the server sends none either.
+func (a *Agent) moduleOn(key string) bool {
+	c := a.modules.Load()
+	return c == nil || c.ModuleOn(key)
+}
+
+// patchModule is the module that patches this platform.
+func patchModule() string {
+	if runtime.GOOS == "linux" {
+		return modules.LinuxUpdates
+	}
+	return modules.WindowsUpdate
 }

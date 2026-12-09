@@ -6,13 +6,16 @@ import "./styles.css";
 import { App } from "./App";
 import { AuthProvider } from "./auth";
 import { BrandingProvider } from "./branding";
+import { ModulesProvider } from "./modules";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <BrandingProvider>
         <AuthProvider>
-          <App />
+          <ModulesProvider>
+            <App />
+          </ModulesProvider>
         </AuthProvider>
       </BrandingProvider>
     </BrowserRouter>

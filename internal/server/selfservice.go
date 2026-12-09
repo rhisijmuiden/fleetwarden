@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"net/http"
 	"slices"
 	"sort"
@@ -123,6 +124,9 @@ func (s *Server) handleSelfServiceMsg(ctx context.Context, c *agentConn, e *agen
 // selfService handles one request of a device and returns the reply with
 // the new catalog.
 func (s *Server) selfService(ctx context.Context, deviceID string, req agentproto.SelfServiceRequest) agentproto.SelfServiceReply {
+	if want := modules.SelfService; !s.mods.On(want) || (req.Op == agentproto.SelfServiceOpChat && !s.mods.On(modules.Remote)) {
+		return agentproto.SelfServiceReply{Error: agentproto.SelfServiceErrDisabled}
+	}
 	user := cleanText(req.User, 255)
 	lang := langOf(req.Lang)
 	set := s.loadSelfService(ctx)

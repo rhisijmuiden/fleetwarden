@@ -151,6 +151,23 @@ type Welcome struct {
 // ignore it and keep the interval from the welcome until they reconnect.
 type AgentConfig struct {
 	InventoryMinutes int `json:"inventoryMinutes"`
+	// Modules lists the modules that are switched on (see package
+	// modules). Nil from older servers: every module is on.
+	Modules []string `json:"modules,omitempty"`
+}
+
+// ModuleOn reports whether a module is on. Without a list (older server)
+// every module is on.
+func (c AgentConfig) ModuleOn(key string) bool {
+	if c.Modules == nil {
+		return true
+	}
+	for _, m := range c.Modules {
+		if m == key {
+			return true
+		}
+	}
+	return false
 }
 
 // Endpoints lists the addresses of the management server, in order of
