@@ -125,37 +125,42 @@ version=$(/usr/bin/fleetwarden-server -version)
 listen=$(sed -n 's/^FW_LISTEN=//p' "$ENV_FILE")
 port=${listen##*:}
 if [[ "$listen" == 127.0.0.1:* || "$listen" == "[::1]:"* || "$listen" == localhost:* ]]; then
-    reach="  The server listens on $listen (this machine only)."
+    url="http://127.0.0.1:${port}  (this machine only, put a reverse proxy in front)"
 else
     ip=$(ip -4 -o addr show scope global 2>/dev/null | awk '{sub(/\/.*/, "", $4); print $4; exit}' || true)
-    reach="  The server listens on $listen: http://${ip:-<this-machine>}:${port}"
+    url="http://${ip:-<this-machine>}:${port}"
 fi
 PW_FILE=/var/lib/fleetwarden/initial-admin-password
-login_info="  Sign in with your existing administrator account."
-if [[ -s "$PW_FILE" ]]; then
-    login_info="  First sign-in (you must choose a new password right away):
-     username: $(sed -n 1p "$PW_FILE")
-     password: $(sed -n 2p "$PW_FILE")
-  This one-time password is also stored in $PW_FILE
-  until you change it."
-fi
 cat <<MSG
 
   $version is installed.
-
-$reach
-
-$login_info
 
   Next steps:
    1. Point your reverse proxy (Zoraxy, Nginx, Caddy, ...) at port ${port}
       and let it handle TLS / Let's Encrypt. Proxy on another host? Run the
       installer again with --listen 0.0.0.0:8080 --trusted-proxies <proxy-ip>,
       or edit FW_LISTEN and FW_TRUSTED_PROXIES in /etc/fleetwarden/server.env.
-   2. Open the web interface through your proxy.
+   2. Sign in, choose your own password and turn on two-factor
+      authentication (strongly recommended; it can be required for everyone
+      later under Admin > Authentication).
 
   Configuration: /etc/fleetwarden/server.env
   Logs:          journalctl -u fleetwarden-server
   Lost the admin password or authenticator? sudo fleetwarden-server reset-admin
 
 MSG
+# The sign-in details come last, so they are what stays on the screen.
+line="  ------------------------------------------------------------------"
+echo "$line"
+echo "   URL:       $url"
+if [[ -s "$PW_FILE" ]]; then
+    echo "   Username:  $(sed -n 1p "$PW_FILE")"
+    echo "   Password:  $(sed -n 2p "$PW_FILE")"
+    echo
+    echo "   This is a one-time password: you must change it at the first"
+    echo "   sign-in. Until then it is also stored in $PW_FILE."
+else
+    echo "   Sign in with your existing administrator account."
+fi
+echo "$line"
+echo

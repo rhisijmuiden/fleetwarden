@@ -20,8 +20,13 @@ const sessionCookie = "fw_session"
 
 type authFlags int
 
-// allowPending lets a user who must still change their password reach a route.
-const allowPending authFlags = 1
+const (
+	// allowPending lets a user who must still change their password reach a route.
+	allowPending authFlags = 1 << iota
+	// allowTOTPEnrol lets a local user who must still set up two-factor
+	// authentication (Admin > Authentication > Require 2FA) reach a route.
+	allowTOTPEnrol
+)
 
 func newToken() string {
 	b := make([]byte, 32)
@@ -83,6 +88,10 @@ func (s *Server) authed(perm auth.Permission, flags authFlags, h http.HandlerFun
 		}
 		if u.MustChangePassword && flags&allowPending == 0 {
 			apiError(w, http.StatusForbidden, "password_change_required")
+			return
+		}
+		if flags&allowTOTPEnrol == 0 && s.totpRequired(r.Context(), u) {
+			apiError(w, http.StatusForbidden, "totp_setup_required")
 			return
 		}
 		if perm != "" && !auth.Role(u.Role).Has(perm) {
@@ -206,7 +215,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.auditAs(r, &u, "", "auth.login", u.Username, true, map[string]any{"method": "password"})
-	me := s.meFor(u)
+	me := s.meFor(r.Context(), u)
 	writeJSON(w, http.StatusOK, loginResp{User: &me})
 }
 
@@ -287,7 +296,7 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 	s.usrFails.Reset(u.Username)
 	s.totpFails.Reset(totpKey)
 	s.auditAs(r, &u, "", "auth.login", u.Username, true, map[string]any{"method": "password+totp"})
-	me := s.meFor(u)
+	me := s.meFor(r.Context(), u)
 	writeJSON(w, http.StatusOK, loginResp{User: &me})
 }
 
@@ -309,19 +318,31 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 type meResp struct {
 	store.User
 	Permissions []auth.Permission `json:"permissions"`
+	// TOTPRequired: an administrator requires two-factor authentication and
+	// this local account has not set it up yet; nothing else works until it has.
+	TOTPRequired bool `json:"totpRequired"`
 }
 
-func (s *Server) meFor(u store.User) meResp {
+// totpRequired reports whether u must set up TOTP before using the
+// application. Entra ID accounts are exempt: their MFA is enforced by Entra.
+func (s *Server) totpRequired(ctx context.Context, u store.User) bool {
+	if u.Source != "local" || u.TOTPEnabled {
+		return false
+	}
+	return s.loadAuthSettings(ctx).RequireTOTP
+}
+
+func (s *Server) meFor(ctx context.Context, u store.User) meResp {
 	p := auth.PermissionsOf(auth.Role(u.Role))
 	if p == nil {
 		p = []auth.Permission{}
 	}
-	return meResp{User: u, Permissions: p}
+	return meResp{User: u, Permissions: p, TOTPRequired: s.totpRequired(ctx, u)}
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	u, _ := currentUser(r)
-	writeJSON(w, http.StatusOK, s.meFor(u))
+	writeJSON(w, http.StatusOK, s.meFor(r.Context(), u))
 }
 
 func (s *Server) handleSetLanguage(w http.ResponseWriter, r *http.Request) {
@@ -396,7 +417,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, "user.password_change", u.Username, true, nil)
 	u.MustChangePassword = false
-	writeJSON(w, http.StatusOK, s.meFor(u))
+	writeJSON(w, http.StatusOK, s.meFor(r.Context(), u))
 }
 
 // ---- TOTP enrolment ----
@@ -454,7 +475,7 @@ func (s *Server) handleTOTPEnable(w http.ResponseWriter, r *http.Request) {
 	_, _ = s.st.UseTOTPStep(r.Context(), u.ID, step)
 	s.audit(r, "user.totp_enable", u.Username, true, nil)
 	u.TOTPEnabled = true
-	writeJSON(w, http.StatusOK, s.meFor(u))
+	writeJSON(w, http.StatusOK, s.meFor(r.Context(), u))
 }
 
 func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
@@ -465,6 +486,10 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, _ := currentUser(r)
+	if s.loadAuthSettings(r.Context()).RequireTOTP {
+		apiError(w, http.StatusForbidden, "totp_required")
+		return
+	}
 	if s.usrFails.Blocked(u.Username) {
 		apiError(w, http.StatusTooManyRequests, "too_many_attempts")
 		return
@@ -481,7 +506,7 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, "user.totp_disable", u.Username, true, nil)
 	u.TOTPEnabled = false
-	writeJSON(w, http.StatusOK, s.meFor(u))
+	writeJSON(w, http.StatusOK, s.meFor(r.Context(), u))
 }
 
 // limiterIPKey groups IPv6 clients by their /64 network, because a single

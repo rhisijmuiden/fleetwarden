@@ -38,7 +38,8 @@ curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/fleetwarden/test/insta
 De installer meldt of hij op een virtuele machine, een fysieke machine of een
 container draait, waarschuwt als geheugen of schijf onder het advies zit,
 installeert PostgreSQL en het nieuwste serverpakket van het kanaal, en toont
-aan het eind het eenmalige wachtwoord van `admin`.
+aan het eind de URL, de gebruikersnaam `admin` en een gegenereerd eenmalig
+wachtwoord (zie [Eerste aanmelding](#eerste-aanmelding)).
 
 Opties:
 
@@ -138,6 +139,26 @@ cat /var/lib/fleetwarden/initial-admin-password` uit), open de URL, log in en
 kies je eigen wachtwoord; de hint verdwijnt dan van de console. Zet de container daarna achter je reverse proxy
 ([reverse-proxy.nl.md](reverse-proxy.nl.md)) en voeg het IP van de proxy toe
 onder **Administratie > Reverse proxy > Vertrouwde proxy's**.
+
+## Eerste aanmelding
+
+Beide installatiemanieren werken hetzelfde:
+
+1. Log in met `admin` en het eenmalige wachtwoord. Je moet meteen je eigen
+   wachtwoord kiezen; het eenmalige wachtwoord werkt daarna niet meer.
+2. Daarna krijg je tweestapsverificatie (een authenticator-app) aangeboden.
+   Kies **Tweestapsverificatie instellen** of **Nu niet**. Het staat standaard
+   uit, zodat het de eerste inrichting niet in de weg zit, maar het wordt sterk
+   aangeraden: zolang het uit staat, zie je op elke pagina een waarschuwing met
+   een knop **Nu instellen**.
+3. Is de inrichting klaar, dan kan een beheerder het verplichten voor alle
+   lokale accounts onder **Administratie > Authenticatie > Tweestapsverificatie**.
+   Accounts zonder moeten het bij hun volgende aanmelding instellen en kunnen het
+   daarna niet meer uitzetten. Microsoft Entra ID-accounts gebruiken de MFA van
+   je tenant.
+
+Wachtwoord of authenticator van `admin` kwijt? Draai
+`sudo fleetwarden-server reset-admin` voor een nieuw eenmalig wachtwoord.
 
 De container luistert op poort 8080 op alle netwerkkaarten, omdat de reverse
 proxy meestal ergens anders draait. Sta poort 8080 alleen toe vanaf de proxy
