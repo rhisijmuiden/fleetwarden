@@ -28,6 +28,23 @@ func powershellPath() string {
 	return filepath.Join(os.Getenv("SystemRoot"), `System32\WindowsPowerShell\v1.0\powershell.exe`)
 }
 
+// windowsPowerShellEnv is the environment without PSModulePath. When the
+// agent is started from PowerShell 7 that variable lists PowerShell 7's own
+// modules first, and Windows PowerShell 5.1 then fails to load built-in
+// modules such as Microsoft.PowerShell.Security; without it 5.1 uses its
+// default module path.
+func windowsPowerShellEnv() []string {
+	env := os.Environ()
+	out := env[:0:0]
+	for _, kv := range env {
+		if len(kv) > len("PSModulePath=") && strings.EqualFold(kv[:len("PSModulePath=")], "PSModulePath=") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
 func (winSoftware) RunScript(ctx context.Context, script, dir, name string) (RunResult, error) {
 	file := filepath.Join(dir, name+".ps1")
 	if err := os.WriteFile(file, []byte(script), 0o600); err != nil {
@@ -250,7 +267,7 @@ exit 0`
 	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, powershellPath(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script)
-	cmd.Env = append(os.Environ(), "FW_SIGNED_FILE="+file)
+	cmd.Env = append(windowsPowerShellEnv(), "FW_SIGNED_FILE="+file)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
