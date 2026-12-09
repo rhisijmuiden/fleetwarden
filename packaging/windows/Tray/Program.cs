@@ -48,7 +48,7 @@ namespace FleetWarden.Tray
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             if (demo == "selfservice") return SelfServiceDemo.Run(app, ssPage, screenshot);
             if (demo == "chat") return ChatDemo(app, screenshot);
-            if (demo.StartsWith("progress") || demo.StartsWith("activity") || demo.StartsWith("restart-")) return UserScreenDemo.Run(app, demo, screenshot);
+            if (demo != null && (demo.StartsWith("progress") || demo.StartsWith("activity") || demo.StartsWith("restart-"))) return UserScreenDemo.Run(app, demo, screenshot);
             if (demo != null) return Demo(app, demo, screenshot);
 
             using (var single = new Mutex(true, @"Local\FleetWarden.Tray" + (pipe == null ? "" : "." + pipe), out var first))

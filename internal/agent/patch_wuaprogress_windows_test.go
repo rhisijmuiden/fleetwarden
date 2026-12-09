@@ -4,6 +4,8 @@ package agent
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -21,6 +23,9 @@ func TestWUAAsyncDownloadProgress(t *testing.T) {
 	if nopDispatch() == nil {
 		t.Fatal("no callback object")
 	}
+	// t.Skip and t.Fatal stop only the calling goroutine, so the COM
+	// goroutine reports through its error instead.
+	var skip string
 	err := withCOM(ctx, func() error {
 		session, err := newWUASession()
 		if err != nil {
@@ -45,7 +50,8 @@ func TestWUAAsyncDownloadProgress(t *testing.T) {
 			u.Release()
 		}
 		if best < 0 {
-			t.Skipf("no missing update to download (%d missing)", count(ups))
+			skip = fmt.Sprintf("no missing update to download (%d missing)", count(ups))
+			return nil
 		}
 		u, _ := dispProp(ups, "Item", best)
 		defer u.Release()
@@ -69,7 +75,7 @@ func TestWUAAsyncDownloadProgress(t *testing.T) {
 		// Begin itself must work (no silent fallback in this test).
 		job, err := dispCall(dl, "BeginDownload", nopDispatch(), nopDispatch(), "")
 		if err != nil {
-			t.Fatalf("BeginDownload: %v", err)
+			return fmt.Errorf("BeginDownload: %w", err)
 		}
 		_, _ = oleutil.CallMethod(job, "RequestAbort")
 		for !boolProp(job, "IsCompleted") {
@@ -86,20 +92,23 @@ func TestWUAAsyncDownloadProgress(t *testing.T) {
 			last = intProp(p, "PercentComplete")
 		})
 		if err != nil {
-			t.Fatalf("download: %v", err)
+			return fmt.Errorf("download: %w", err)
 		}
 		defer res.Release()
 		code := intProp(res, "ResultCode")
 		t.Logf("result code %d after %d progress polls, last %d%%", code, polls, last)
 		if polls == 0 {
-			t.Fatal("no progress polled")
+			return errors.New("no progress polled")
 		}
 		if code != 2 && code != 3 { // succeeded, succeeded with errors
-			t.Fatalf("download result code %d", code)
+			return fmt.Errorf("download result code %d", code)
 		}
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if skip != "" {
+		t.Skip(skip)
 	}
 }
