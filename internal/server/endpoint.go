@@ -50,7 +50,7 @@ func (s *Server) epStepViews() []epStepView {
 
 type epPolicyList struct {
 	Items []store.EndpointPolicy `json:"items"`
-	Steps []epStepView             `json:"steps"`
+	Steps []epStepView           `json:"steps"`
 	// Levels are the device control levels per platform and device kind.
 	Levels map[string]map[string][]string `json:"levels"`
 }
@@ -246,7 +246,7 @@ func (s *Server) epLoadPolicy(w http.ResponseWriter, r *http.Request) (store.End
 type epPolicyView struct {
 	Policy  store.EndpointPolicy           `json:"policy"`
 	Devices []store.PolicyDeviceState      `json:"devices"`
-	Steps   []epStepView                     `json:"steps"`
+	Steps   []epStepView                   `json:"steps"`
 	Levels  map[string]map[string][]string `json:"levels"`
 }
 
