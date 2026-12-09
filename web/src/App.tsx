@@ -44,6 +44,7 @@ import { ConfigDetail, ConfigEditor, Configurations } from "./pages/configuratio
 import { ConfigProfiles, ProfileEditor } from "./pages/configurations/Profiles";
 import { PowerPage } from "./pages/power/Power";
 import { SelfService } from "./pages/selfservice/SelfService";
+import { OSDeploy } from "./pages/osdeploy/OSDeploy";
 import { navigation } from "./nav";
 import { useTheme } from "./useTheme";
 import type { Permission } from "./api";
@@ -75,6 +76,7 @@ const adminPages: { path: string; perm: Permission; element: React.ReactNode }[]
   { path: "/configurations/:id", perm: "devices.view", element: <ConfigDetail /> },
   { path: "/configurations/:id/edit", perm: "config.manage", element: <ConfigEditor key="edit" /> },
   { path: "/power", perm: "devices.view", element: <PowerPage /> },
+  { path: "/os-deployment", perm: "devices.view", element: <OSDeploy /> },
   { path: "/remote", perm: "remote.control", element: <Remote /> },
   { path: "/selfservice", perm: "devices.view", element: <SelfService /> },
   { path: "/reports", perm: "devices.view", element: <Reports /> },
