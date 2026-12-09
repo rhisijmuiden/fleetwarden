@@ -1561,7 +1561,8 @@
     "sources": {
       "windows-update": "Windows Update",
       "wsus": "WSUS",
-      "apt": "apt"
+      "apt": "apt",
+      "microsoft-update": "Microsoft Update"
     },
     "cluster": "Proxmox-cluster {{name}}",
     "currentJob": "Huidige taak",
