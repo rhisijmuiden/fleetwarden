@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -336,7 +337,8 @@ func (r *patchRun) report(state, msg string) {
 	r.a.patch.last = &st
 	r.a.patch.mu.Unlock()
 	if !agentproto.PatchFinished(state) {
-		_ = writeJSONFile(filepath.Join(r.a.stateDir(), patchJobFile), patchJob{Job: r.job, Status: st, BootTime: r.boot, UpdatedAt: time.Now().UTC()})
+		_ = writeJSONFile(filepath.Join(r.a.stateDir(), patchJobFile), patchJob{Job: jobWithoutSecrets(r.job), Status: st, BootTime: r.boot,
+			UpdatedAt: time.Now().UTC()})
 	}
 	r.a.emit(agentproto.TypePatchStatus, st)
 }
@@ -620,4 +622,17 @@ func (a *Agent) stageCached(ctx context.Context, be PatchBackend, job agentproto
 		}
 	}
 	return ids, failed, cleanup
+}
+
+// jobWithoutSecrets is a job as it may be written to disk: without BIOS
+// passwords (a resumed job never installs again).
+func jobWithoutSecrets(job agentproto.PatchInstall) agentproto.PatchInstall {
+	if len(job.Drivers) == 0 {
+		return job
+	}
+	job.Drivers = slices.Clone(job.Drivers)
+	for i := range job.Drivers {
+		job.Drivers[i].BIOSPassword = ""
+	}
+	return job
 }

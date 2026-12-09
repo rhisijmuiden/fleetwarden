@@ -120,7 +120,14 @@ password when FleetWarden knows the password:
   while the supervisor password stays.
 
 The password only travels inside the patch job to that device; the agent
-never stores or logs it.
+never stores or logs it. Dell's and HP's tools only take it on their command
+line, so it can show up in process auditing (event 4688 with command lines,
+Sysmon, EDR). Every hand-over is in the audit log (*bios.password.update*);
+change the password afterwards if your EDR keeps command lines.
+
+A settings change stops at the first refused password, and automatic repair
+waits until the password changed (take it over), so a wrong password is not
+tried again and again.
 
 ## Limits
 

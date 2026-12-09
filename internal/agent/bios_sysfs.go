@@ -192,7 +192,8 @@ func runSysfsBIOS(act agentproto.BIOSAction) BIOSResult {
 			r := agentproto.BIOSSettingResult{Name: st.Name}
 			// The name is checked (no path separators), but stay inside.
 			p := filepath.Join(b.dir, st.Name, "current_value")
-			if filepath.Dir(filepath.Dir(p)) != b.dir || st.Name == "authentication" {
+			if strings.ContainsAny(st.Name, `/\`) || strings.Contains(st.Name, "..") || filepath.Dir(filepath.Dir(p)) != b.dir ||
+				st.Name == "authentication" {
 				r.Code, r.Message = agentproto.BIOSCodeUnknownName, "invalid setting name"
 			} else if err := writeAttr(p, st.Value); err != nil {
 				r.Code, r.Message = sysfsCode(err), scrubSecrets(err.Error(), act.Current)

@@ -159,6 +159,27 @@ func TestBIOSSettings(t *testing.T) {
 	e.srv.biosTick(ctx)
 	waitFor(t, "repaired by policy", func() bool { fb.mu.Lock(); defer fb.mu.Unlock(); return fb.values["UsbBootSupport"] == "Disabled" })
 	e.srv.now = time.Now
+	// A refused password stops automatic repair until the password changes.
+	fb.mu.Lock()
+	fb.values["UsbBootSupport"] = "Enabled"
+	fb.failNext = agentproto.BIOSCodeAccessDenied
+	fb.mu.Unlock()
+	admin.do("POST", "/api/v1/devices/"+d.ID+"/bios/refresh", nil, nil)
+	waitFor(t, "drift again", func() bool {
+		for _, s := range biosView(t, admin, d.ID).Settings {
+			if s.Name == "UsbBootSupport" {
+				return s.Status == biosSettingDiffers
+			}
+		}
+		return false
+	})
+	e.srv.now = func() time.Time { return time.Now().Add(50 * time.Hour) }
+	e.srv.biosTick(ctx)
+	waitFor(t, "denied", func() bool {
+		list, _ := e.st.BIOSRepairDevices(ctx)
+		return len(list) == 1 && list[0].Denied
+	})
+	e.srv.now = time.Now
 	// A password policy is unaffected by settings actions.
 	var pols []store.BIOSPolicy
 	admin.do("GET", "/api/v1/bios/policies", nil, &pols)
@@ -188,10 +209,21 @@ func TestBIOSUpdatePassword(t *testing.T) {
 	if got := e.srv.withBIOSPassword(ctx, id, jobs); got[0].BIOSPassword != "" {
 		t.Fatalf("password without one stored: %+v", got)
 	}
+	yes, no := true, false
+	if err := e.st.SaveBIOS(ctx, store.BIOSUpdate{DeviceID: id, CollectedAt: time.Now(), Vendor: "dell", Interface: agentproto.BIOSInterfaceDell,
+		Admin: &no, Report: json.RawMessage(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
 	sealed, _ := e.srv.box.Seal("Flash123")
 	if _, err := e.st.ClaimBIOSPassword(ctx, id, store.NewBIOSPassword{Sealed: sealed, Source: "unique"}); err != nil {
 		t.Fatal(err)
 	}
+	// An open BIOS does not need the password.
+	if got := e.srv.withBIOSPassword(ctx, id, jobs); got[0].BIOSPassword != "" {
+		t.Fatalf("password for an open BIOS: %+v", got)
+	}
+	e.st.SaveBIOS(ctx, store.BIOSUpdate{DeviceID: id, CollectedAt: time.Now(), Vendor: "dell", Interface: agentproto.BIOSInterfaceDell,
+		Admin: &yes, Report: json.RawMessage(`{}`)})
 	got := e.srv.withBIOSPassword(ctx, id, jobs)
 	if got[0].BIOSPassword != "Flash123" || got[1].BIOSPassword != "" || got[2].BIOSPassword != "" || jobs[0].BIOSPassword != "" {
 		t.Fatalf("jobs: %+v", got)

@@ -129,7 +129,15 @@ BIOS-wachtwoord als FleetWarden het wachtwoord kent:
   supervisorwachtwoord blijft staan.
 
 Het wachtwoord gaat alleen in de patchopdracht naar dat apparaat; de agent
-bewaart of logt het nooit.
+bewaart of logt het nooit. De tools van Dell en HP nemen het alleen op hun
+opdrachtregel aan, dus het kan in procesauditing verschijnen (event 4688 met
+opdrachtregels, Sysmon, EDR). Elke overdracht staat in het auditlog
+(*bios.password.update*); wijzig het wachtwoord daarna als je EDR
+opdrachtregels bewaart.
+
+Een instellingenwijziging stopt bij het eerste geweigerde wachtwoord, en
+automatisch herstel wacht tot het wachtwoord gewijzigd is (neem het over),
+zodat een fout wachtwoord niet steeds opnieuw geprobeerd wordt.
 
 ## Beperkingen
 

@@ -337,6 +337,10 @@ type BIOSRepairDevice struct {
 	HasPending bool
 	// LastSettings is when the last settings action finished.
 	LastSettings *time.Time
+	// Denied: the last settings action was refused the password, and the
+	// password did not change since. Repair waits, so a wrong password is
+	// not tried again and again (firmware locks out after a few).
+	Denied bool
 }
 
 // BIOSRepairDevices returns the manageable devices of groups that repair
@@ -345,7 +349,11 @@ func (s *Store) BIOSRepairDevices(ctx context.Context) ([]BIOSRepairDevice, erro
 	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, db.vendor, db.interface, db.admin_password,
 		EXISTS (SELECT 1 FROM bios_passwords bp WHERE bp.device_id = d.id AND bp.state = 'active'), db.report, d.group_id,
 		EXISTS (SELECT 1 FROM bios_passwords pp WHERE pp.device_id = d.id AND pp.state = 'pending'),
-		(SELECT max(COALESCE(a.finished_at, a.created_at)) FROM bios_actions a WHERE a.device_id = d.id AND a.action = 'settings')
+		(SELECT max(COALESCE(a.finished_at, a.created_at)) FROM bios_actions a WHERE a.device_id = d.id AND a.action = 'settings'),
+		COALESCE((SELECT a.code = 'access_denied' AND NOT EXISTS (SELECT 1 FROM bios_passwords bp WHERE bp.device_id = d.id
+			AND bp.state = 'active' AND bp.activated_at > a.finished_at)
+			FROM bios_actions a WHERE a.device_id = d.id AND a.action = 'settings' AND a.finished_at IS NOT NULL
+			ORDER BY a.finished_at DESC LIMIT 1), false)
 		FROM devices d JOIN bios_policies p ON p.group_id = d.group_id JOIN device_bios db ON db.device_id = d.id
 		WHERE p.settings_repair AND db.interface <> ''
 		AND EXISTS (SELECT 1 FROM bios_setting_rules r WHERE r.group_id = d.group_id AND r.vendor = db.vendor)
@@ -359,7 +367,7 @@ func (s *Store) BIOSRepairDevices(ctx context.Context) ([]BIOSRepairDevice, erro
 	for rows.Next() {
 		var d BIOSRepairDevice
 		if err := rows.Scan(&d.DeviceID, &d.Hostname, &d.Vendor, &d.Interface, &d.Admin, &d.HasActive, &d.Report, &d.GroupID,
-			&d.HasPending, &d.LastSettings); err != nil {
+			&d.HasPending, &d.LastSettings, &d.Denied); err != nil {
 			return nil, err
 		}
 		out = append(out, d)

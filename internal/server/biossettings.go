@@ -92,6 +92,11 @@ func biosCompare(rep agentproto.BIOSReport, rules []store.BIOSSettingRule) []bio
 					s.devValue = st.Options[i]
 				}
 			}
+			// A name or option the agent would refuse cannot be set.
+			if s.Status == biosSettingDiffers && (!agentproto.BIOSSettingNameRE.MatchString(s.devName) ||
+				!agentproto.BIOSSettingValueRE.MatchString(s.devValue)) {
+				s.Status = biosSettingInvalid
+			}
 			if st.ReadOnly {
 				s.Status = biosSettingReadOnly
 			}
@@ -307,7 +312,7 @@ func (s *Server) applyBIOSSettings(ctx context.Context, budget int) error {
 		if budget <= 0 {
 			break
 		}
-		if d.HasPending || d.Admin == nil || (*d.Admin && !d.HasActive) {
+		if d.HasPending || d.Denied || d.Admin == nil || (*d.Admin && !d.HasActive) {
 			continue
 		}
 		if d.LastSettings != nil && now.Sub(*d.LastSettings) < biosSettingsRetry {
@@ -374,6 +379,10 @@ func (s *Server) withBIOSPassword(ctx context.Context, deviceID string, drivers 
 	if !need || s.box == nil || !s.mods.On(modules.DeviceMgmt) {
 		return drivers
 	}
+	// Only a locked BIOS needs it.
+	if db, err := s.st.DeviceBIOS(ctx, deviceID); err != nil || db.Admin == nil || !*db.Admin {
+		return drivers
+	}
 	p, err := s.st.ActiveBIOSPassword(ctx, deviceID)
 	if err != nil {
 		return drivers
@@ -384,11 +393,15 @@ func (s *Server) withBIOSPassword(ctx context.Context, deviceID string, drivers 
 		return drivers
 	}
 	out := slices.Clone(drivers)
+	var ids []string
 	for i := range out {
 		if biosUpdateNeedsPassword(out[i]) {
 			out[i].BIOSPassword = pw
+			ids = append(ids, out[i].ID)
 		}
 	}
+	_ = s.st.Audit(context.WithoutCancel(ctx), auditSystem("bios.password.update", deviceID, true, map[string]any{"password": p.ID,
+		"updates": ids}))
 	return out
 }
 

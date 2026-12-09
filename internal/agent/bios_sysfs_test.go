@@ -81,6 +81,14 @@ func TestSysfsBIOSActions(t *testing.T) {
 	if read("UsbBootSupport/current_value") != "Disabled\n" {
 		t.Errorf("value: %q", read("UsbBootSupport/current_value"))
 	}
+	res = runSysfsBIOS(agentproto.BIOSAction{Action: agentproto.BIOSSetSettings,
+		Settings: []agentproto.BIOSSettingValue{{Name: "x/../authentication", Value: "1"}, {Name: "..", Value: "1"}}})
+	if res.OK || res.Results[0].OK || res.Results[1].OK {
+		t.Errorf("path names: %+v", res)
+	}
+	if _, err := os.Stat(filepath.Join(attrs, "authentication", "current_value")); err == nil {
+		t.Error("wrote into authentication")
+	}
 	// The password does not stay in current_password.
 	if got := read("authentication/Admin/current_password"); got != "\n" {
 		t.Errorf("current_password left: %q", got)

@@ -136,7 +136,9 @@ const biosSettingsScript = `$ErrorActionPreference='Stop'
 $in=[Console]::In.ReadToEnd() | ConvertFrom-Json
 $cur=[string]$in.current
 $res=@()
-function R($n,$ok,$code,$msg){ $script:res+=[pscustomobject]@{ name=$n; ok=$ok; code=$code; message=$msg } }
+$denied=$false
+function R($n,$ok,$code,$msg){ $script:res+=[pscustomobject]@{ name=$n; ok=$ok; code=$code; message=$msg }; if($code -eq 'access_denied'){ $script:denied=$true } }
+function Skip($n){ R $n $false 'access_denied' 'Not tried: the BIOS refused the password' }
 function Done(){ [pscustomobject]@{ ok=$true; results=@($script:res) } | ConvertTo-Json -Depth 4 -Compress; exit 0 }
 function Fail($code,$msg){ [pscustomobject]@{ ok=$false; code=$code; message=$msg } | ConvertTo-Json -Compress; exit 0 }
 $m=([string](Get-CimInstance Win32_ComputerSystem).Manufacturer).ToLower()
@@ -144,6 +146,7 @@ if($m -like 'dell*'){
   try { $ai=Get-WmiObject -Namespace root/dcim/sysman/biosattributes -Class BIOSAttributeInterface } catch { Fail 'no_interface' $_.Exception.Message }
   foreach($s in @($in.settings)){
     $n=[string]$s.name; $v=[string]$s.value
+    if($script:denied){ Skip $n; continue }
     try {
       if($cur){ $b=[Text.Encoding]::UTF8.GetBytes($cur); $st=[int]$ai.SetAttribute(1,$b.Length,$b,$n,$v).Status }
       else { $st=[int]$ai.SetAttribute(0,0,0,$n,$v).Status }
@@ -158,6 +161,7 @@ if($m -like 'dell*'){
   $auth=''; if($cur){ $auth='<utf-16/>'+$cur }
   foreach($s in @($in.settings)){
     $n=[string]$s.name; $v=[string]$s.value
+    if($script:denied){ Skip $n; continue }
     try { $st=[int]$si.SetBIOSSetting($n,$v,$auth).Return } catch { R $n $false '' $_.Exception.Message; continue }
     switch($st){ 0 { R $n $true '' 'changed' } 6 { R $n $false 'access_denied' 'Access denied (return 6)' }
       1 { R $n $false 'not_supported' 'Not supported (return 1)' } 4 { R $n $false 'unknown_setting' 'Unknown setting (return 4)' }
@@ -172,6 +176,7 @@ if($m -like 'dell*'){
   $any=$false
   foreach($s in @($in.settings)){
     $n=[string]$s.name; $v=[string]$s.value
+    if($script:denied){ Skip $n; continue }
     try {
       $a=Auth
       if($a -ne 'Success'){ R $n $false (Code $a) ('Lenovo: '+$a); continue }

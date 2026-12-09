@@ -224,6 +224,9 @@ func (windowsDrivers) Install(ctx context.Context, job agentproto.DriverInstall,
 // uploaded program with its arguments.
 func installVendor(ctx context.Context, job agentproto.DriverInstall, file string) (bool, string, error) {
 	firmware := job.Kind == agentproto.DriverKindFirmware
+	if job.BIOSPassword != "" && !biosPasswordRE.MatchString(job.BIOSPassword) {
+		return false, "", errors.New("invalid BIOS password in the job")
+	}
 	if firmware {
 		suspendBitLocker(ctx)
 	}
@@ -350,6 +353,9 @@ func installINF(ctx context.Context, job agentproto.DriverInstall, files []strin
 		return false, "", errors.New("the package has no driver (.inf) file")
 	}
 	firmware := job.Kind == agentproto.DriverKindFirmware
+	if job.BIOSPassword != "" && !biosPasswordRE.MatchString(job.BIOSPassword) {
+		return false, "", errors.New("invalid BIOS password in the job")
+	}
 	if firmware {
 		suspendBitLocker(ctx)
 	}
