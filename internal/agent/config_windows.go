@@ -38,16 +38,20 @@ type winConfig struct {
 	// the users of the sessions (tests, which do not run as SYSTEM).
 	AsCurrentUser bool
 	ScriptDir     string
+	// ShortcutDir is where desktop shortcuts go: the public desktop.
+	ShortcutDir string
 }
 
 func newPlatformConfigBackend(log *slog.Logger) ConfigBackend {
-	return &winConfig{log: log, PolicyRoot: `SOFTWARE\Policies`, ScriptDir: filepath.Join(defaultStateDir(), "scripts")}
+	return &winConfig{log: log, PolicyRoot: `SOFTWARE\Policies`, ScriptDir: filepath.Join(defaultStateDir(), "scripts"),
+		ShortcutDir: publicDesktop()}
 }
 
 // NewWindowsTestConfigBackend writes policies below HKCU\<root> and runs
 // scripts as the current user (tests).
 func NewWindowsTestConfigBackend(root, scriptDir string) ConfigBackend {
-	return &winConfig{PolicyRoot: root + `\Policies`, UserRoot: root + `\User`, AsCurrentUser: true, ScriptDir: scriptDir}
+	return &winConfig{PolicyRoot: root + `\Policies`, UserRoot: root + `\User`, AsCurrentUser: true, ScriptDir: scriptDir,
+		ShortcutDir: filepath.Join(scriptDir, "Desktop")}
 }
 
 func (w *winConfig) policyHive() registry.Key {

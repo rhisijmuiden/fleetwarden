@@ -60,6 +60,11 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   WinPE-drivers gaan in het medium, Windows-drivers worden op fabrikant en
   model gekoppeld. De agent wordt tijdens Setup met een eenmalig token
   geïnstalleerd en meldt zich in de juiste groep.
+- Endpointbeheer: bouwsteen BitLocker (module Beveiliging) versleutelt de
+  systeemschijf met de TPM en eventueel de andere interne schijven,
+  herstelsleutels komen direct in FleetWarden en er wordt nooit ontsleuteld.
+  Bureaublad en taakbalk kan snelkoppelingen naar websites en programma's op
+  het bureaublad van iedere gebruiker zetten.
 - Tweestapsverificatie kan verplicht worden voor alle lokale accounts
   (Administratie > Authenticatie, standaard uit). Accounts zonder moeten het
   bij de volgende aanmelding instellen en kunnen het niet uitzetten. Zolang
