@@ -1,9 +1,20 @@
 /*
  * IJmond360 house style for FleetWarden. Generated from tokens.json; keep both in sync.
+ * Optional style: applies when <html data-style="ijmond360"> (Administration > House style).
+ * Tokens it does not set fall back to the default style (branding/pulse/theme.css).
  * Every colour is a CSS custom property so the white-label settings can
  * override them at runtime without rebuilding the UI.
  */
-:root {
+:root[data-style="ijmond360"] {
+  --fw-accent-contrast: #ffffff;
+  --fw-brand-from: #713c80;
+  --fw-brand-to: #e92e7f;
+  --fw-topbar: #ffffff;
+  --fw-topbar-text: #6b5f72;
+  --fw-topbar-active: #f0ecf3;
+  --fw-topbar-indicator: #e92e7f;
+  --fw-shadow-pop: 0 12px 40px -8px rgb(42 20 48 / 0.25), 0 2px 6px rgb(42 20 48 / 0.08);
+
   --fw-radius-sm: 4px;
   --fw-radius-md: 8px;
   --fw-radius-lg: 12px;
@@ -34,7 +45,14 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+:root[data-style="ijmond360"][data-theme="dark"] {
+  --fw-accent-contrast: #ffffff;
+  --fw-topbar: #18101c;
+  --fw-topbar-text: #a396aa;
+  --fw-topbar-active: #221727;
+  --fw-topbar-indicator: #f0559a;
+  --fw-shadow-pop: 0 16px 48px -8px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.05);
+
   /* The brand purple is too dark on a dark background, so the dark theme uses a lighter tint. */
   --fw-background: #0e0911;
   --fw-surface: #18101c;

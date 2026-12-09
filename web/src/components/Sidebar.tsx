@@ -69,7 +69,7 @@ export function Sidebar({ collapsed, onToggle, onInfo }: Props) {
       }`}
     >
       <div className="flex h-16 items-center gap-3 px-4">
-        <img src={logoUrl} alt="" className="size-8 shrink-0 object-contain" />
+        <img src={logoUrl} alt="" className="size-8 shrink-0 object-contain drop-shadow-[0_4px_14px_color-mix(in_srgb,var(--fw-brand-from)_55%,transparent)]" />
         {!collapsed && <span className="truncate text-base font-semibold tracking-tight text-white">{branding.productName}</span>}
       </div>
 
@@ -90,7 +90,7 @@ export function Sidebar({ collapsed, onToggle, onInfo }: Props) {
                     title={collapsed ? t(label) : undefined}
                     className={({ isActive }) =>
                       `${itemBase} ${
-                        isActive ? "bg-sidebar-active text-white before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-accent" : "hover:bg-sidebar-active/60 hover:text-white"
+                        isActive ? "bg-sidebar-active text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.05)] before:absolute before:inset-y-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-accent before:shadow-[0_0_12px_var(--fw-accent)]" : "hover:bg-sidebar-active/60 hover:text-white"
                       }`
                     }
                   >

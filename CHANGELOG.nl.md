@@ -7,6 +7,17 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Nieuwe standaardhuisstijl **Pulse**: elektrisch blauw met een blauw-cyaan
+  verloop, een limegroene signaalkleur voor alles wat live is, een
+  inktblauw menu en een eigen kleur per module. Ook e-mails, PDF-rapporten en
+  de Windows-traypopup gebruiken hem.
+- Keuze van de huisstijl onder Administratie > Huisstijl: Pulse (standaard),
+  IJmond360 of Classic (de oorspronkelijke look), te wisselen zonder nieuwe
+  build. Je eigen naam, logo en kleuren gaan nog steeds voor.
+- Het dashboard is nu een controlepaneel: score voor de vlootgezondheid,
+  kerncijfers met iconen, tegels onder "Wat wil je doen?" die direct naar elk
+  onderdeel van FleetWarden springen, een lijst van wat om aandacht vraagt met
+  een knop om het op te pakken, en de verdeling van besturingssystemen.
 - MCP-server voor AI-assistenten zoals Claude (`/mcp`, standaard uit):
   37 tools om apparaten, updates, kwetsbaarheden, beveiliging, meldingen,
   software en assets op te zoeken en te beheren. Assistenten handelen als een

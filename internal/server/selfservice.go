@@ -501,7 +501,7 @@ func itemState(e store.CatalogEntry) (string, string) {
 // selfServiceCatalog builds what the tray window shows for a device and user.
 func (s *Server) selfServiceCatalog(ctx context.Context, dev store.Device, set selfServiceSettings, user, lang string) (agentproto.SelfServiceCatalog, error) {
 	b := s.loadBranding(ctx)
-	cat := agentproto.SelfServiceCatalog{ProductName: b.ProductName, AccentColor: b.PrimaryColor, Software: set.Software,
+	cat := agentproto.SelfServiceCatalog{ProductName: b.ProductName, AccentColor: b.Accent(), Software: set.Software,
 		Items: []agentproto.SelfServiceItem{}, Help: set.Help, HelpText: set.HelpText, HelpRequests: []agentproto.HelpTicket{}}
 	if set.Software {
 		entries, err := s.st.DeviceCatalog(ctx, dev.ID)

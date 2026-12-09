@@ -231,7 +231,7 @@ func (s *Server) patchTick(ctx context.Context) {
 		pol := devicePolicy(d, policies)
 		intervals := defaults.effective(d.InventoryMinutes, d.PatchScanMinutes)
 		s.pushAgentConfig(d.ID, intervals)
-		s.pushPatchConfig(d.ID, pol, branding.ProductName, branding.PrimaryColor)
+		s.pushPatchConfig(d.ID, pol, branding.ProductName, branding.Accent())
 		if d.OpenRun != nil {
 			if d.OpenRunUpdatedAt != nil && now.Sub(*d.OpenRunUpdatedAt) > patchRunStale {
 				_ = s.st.FailPatchRun(ctx, *d.OpenRun, "no answer from the agent")
@@ -307,7 +307,7 @@ func (s *Server) patchOnConnect(ctx context.Context, dev store.Device) {
 		}
 	}
 	b := s.loadBranding(ctx)
-	s.pushPatchConfig(dev.ID, pol, b.ProductName, b.PrimaryColor)
+	s.pushPatchConfig(dev.ID, pol, b.ProductName, b.Accent())
 }
 
 // startPatchRun sends a patch job with Windows or apt updates and

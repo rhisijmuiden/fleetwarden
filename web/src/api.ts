@@ -67,6 +67,7 @@ export type Branding = {
   primaryColor: string;
   primaryColorDark: string;
   sidebarColor: string;
+  style: string; // house style key: pulse, ijmond360 or classic
   hasLogo: boolean;
   hasFavicon: boolean;
   revision: number;
