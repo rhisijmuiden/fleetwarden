@@ -11,6 +11,17 @@ published as `X.Y.Z-test.N` before a release.
   pages and a start page that explains the process step by step with a link
   to each step. The menu on the left keeps dashboard, devices, groups,
   reports, alerts and administration.
+- New default house style **Pulse**: electric blue with a blue-cyan gradient,
+  a lime signal colour for live state, an ink-blue menu and one colour per
+  module. E-mails, PDF reports and the Windows tray pop-up use it too.
+- House style picker under Administration > Branding: Pulse (default) or
+  Classic (the original look), switchable without a rebuild. Your own name,
+  logo and colours still win. The IJmond360 style is removed; installations
+  that used it switch to Pulse.
+- The dashboard is now a control panel: fleet health score, key figures with
+  icons, "What do you want to do?" tiles that jump into each part of
+  FleetWarden, a list of what needs your attention with a button to act on it,
+  and the operating system mix.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,
@@ -19,6 +30,15 @@ published as `X.Y.Z-test.N` before a release.
   work stops and agents ignore its jobs; its data is kept. Profiles
   (*Everything*, *Remote control only*, *Patching and security*). After an
   upgrade everything is on. See docs/modules.md.
+- OS deployment (docs/osdeploy.md): install Windows 10/11 and Windows Server
+  from a FleetWarden boot medium (ISO or ZIP, also bootable over PXE with
+  iPXE/wimboot) that the server builds on Linux from your own Windows ISO.
+  Registered machines (MAC, serial or UUID) install unattended; other machines
+  get a wizard and wait for approval. Profiles for edition, language, time
+  zone, workgroup or domain join (OU), local administrator with a random
+  password per machine, product key and drivers. WinPE drivers go into the
+  medium, Windows drivers are matched by manufacturer and model. The agent is
+  installed during setup with a one-time token and enrolls in the right group.
 - Two-factor authentication can be required for all local accounts
   (Administration > Authentication, off by default). Accounts without it must
   set it up at their next sign-in and cannot turn it off. While 2FA is off for

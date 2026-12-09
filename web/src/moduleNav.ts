@@ -2,7 +2,7 @@
 // page (/start/<id>) that explains the process step by step, and the pages
 // of the module. Texts are under "areas.<id>" in the translations.
 import type { LucideIcon } from "lucide-react";
-import { Cpu, LifeBuoy, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
+import { Cpu, HardDriveDownload, LifeBuoy, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
 import type { Permission } from "./api";
 import { patchModules, type ModuleKey } from "./modules";
 
@@ -123,6 +123,27 @@ export const areas: Area[] = [
     ],
   },
   {
+    id: "osdeploy",
+    modules: ["osdeploy"],
+    icon: HardDriveDownload,
+    perm: "devices.view",
+    tint: "osdeploy",
+    pages: [
+      { to: "/os-deployment", label: "osd.tabs.deployments" },
+      { to: "/os-deployment?tab=registrations", label: "osd.tabs.registrations" },
+      { to: "/os-deployment?tab=profiles", label: "osd.tabs.profiles" },
+      { to: "/os-deployment?tab=media", label: "osd.tabs.media" },
+      { to: "/os-deployment?tab=sources", label: "osd.tabs.sources" },
+      { to: "/os-deployment?tab=drivers", label: "osd.tabs.drivers" },
+    ],
+    steps: [
+      { id: "sources", to: "/os-deployment?tab=sources", label: "", perm: "osdeploy.manage" },
+      { id: "profiles", to: "/os-deployment?tab=profiles", label: "", perm: "osdeploy.manage" },
+      { id: "media", to: "/os-deployment?tab=media", label: "", perm: "osdeploy.manage" },
+      { id: "deploy", to: "/os-deployment", label: "", perm: "osdeploy.deploy" },
+    ],
+  },
+  {
     id: "security",
     modules: ["security"],
     icon: ShieldEllipsis,
@@ -205,6 +226,7 @@ export function areaPaths(a: Area): string[] {
     remote: ["/remote"],
     configurations: ["/configurations"],
     drivers: ["/drivers"],
+    osdeploy: ["/os-deployment"],
     security: ["/security", "/vulnerabilities"],
     power: ["/power"],
     assets: ["/asset-management"],

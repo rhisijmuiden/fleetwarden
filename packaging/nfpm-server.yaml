@@ -25,6 +25,10 @@ depends:
   - cabextract # unpacks the Dell and HP BIOS catalogs
 recommends:
   - msitools # bakes the server address and token into the Windows agent MSI
+  # OS deployment: unpack Windows ISOs and build FleetWarden boot media
+  - wimtools
+  - xorriso
+  - 7zip | p7zip-full
 contents:
   - src: dist/linux-amd64/fleetwarden-server
     dst: /usr/bin/fleetwarden-server
@@ -50,6 +54,9 @@ contents:
   - src: dist/agent/
     dst: /usr/share/fleetwarden/agent/
     type: tree
+  # The WinPE client that goes onto OS deployment boot media.
+  - src: dist/windows-amd64/fleetwarden-pe.exe
+    dst: /usr/share/fleetwarden/osd/fleetwarden-pe.exe
   - src: LICENSE
     dst: /usr/share/doc/fleetwarden-server/copyright
 scripts:
