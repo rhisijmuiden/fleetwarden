@@ -8,10 +8,10 @@ import { Alert, Badge, Button, Card, Input, Modal, PageHeader, Select, Spinner, 
 import { PlatformBadge, timeAgo } from "../devices/util";
 import { PolicyForm } from "./PolicyForm";
 import { CategoryBadge, RunState, formatInZone, windowText } from "./util";
-import { PatchDevicesTab, PauseBanner, TakeoverSettingsTab, usePatchPause } from "./WindowsUpdate";
+import { PatchDevicesTab, PauseBanner, TakeoverSettingsTab, WUCacheTab, usePatchPause } from "./WindowsUpdate";
 import { useModules } from "../../modules";
 
-type Tab = "overview" | "devices" | "updates" | "policies" | "settings";
+type Tab = "overview" | "devices" | "updates" | "policies" | "cache" | "settings";
 
 export function Patches() {
   const { t } = useTranslation();
@@ -19,7 +19,7 @@ export function Patches() {
   const { pause, reload: reloadPause } = usePatchPause();
   const [params, setParams] = useSearchParams();
   // Takeover settings only exist for Windows Update.
-  const tabs: Tab[] = on("windows-update") ? ["overview", "devices", "updates", "policies", "settings"] : ["overview", "devices", "updates", "policies"];
+  const tabs: Tab[] = on("windows-update") ? ["overview", "devices", "updates", "policies", "cache", "settings"] : ["overview", "devices", "updates", "policies"];
   const tab = (tabs.includes(params.get("tab") as Tab) ? params.get("tab") : "overview") as Tab;
   return (
     <div className="space-y-6">
@@ -42,6 +42,7 @@ export function Patches() {
       {tab === "devices" && <PatchDevicesTab />}
       {tab === "updates" && <Updates />}
       {tab === "policies" && <Policies />}
+      {tab === "cache" && <WUCacheTab />}
       {tab === "settings" && <TakeoverSettingsTab />}
     </div>
   );

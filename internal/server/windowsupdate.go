@@ -40,11 +40,36 @@ type wuSettings struct {
 	// Conflicts is "report" (show WSUS/Intune/deferral policies) or
 	// "override" (point Windows back at Microsoft and remove deferrals).
 	Conflicts string `json:"conflicts"`
+
+	// Source is where devices get the update files: "microsoft" (each
+	// device downloads them) or "cache" (the FleetWarden server caches them).
+	Source string `json:"source"`
+	// CacheOnly: an update that is not (fully) in the cache waits instead of
+	// being downloaded from Microsoft.
+	CacheOnly bool `json:"cacheOnly"`
+	// CacheAheadHours: files of updates that become approved within this
+	// many hours are fetched already, so they are ready when the window opens.
+	CacheAheadHours    int `json:"cacheAheadHours"`
+	CacheMaxGB         int `json:"cacheMaxGb"`
+	CacheCleanupDays   int `json:"cacheCleanupDays"`
+	CacheBandwidthKbps int `json:"cacheBandwidthKbps"` // 0: no limit
 }
 
 func (w wuSettings) withDefaults() wuSettings {
 	if w.Conflicts != "override" {
 		w.Conflicts = "report"
+	}
+	if w.Source != wuSourceCache {
+		w.Source = wuSourceMicrosoft
+	}
+	if w.CacheAheadHours == 0 {
+		w.CacheAheadHours = 24
+	}
+	if w.CacheMaxGB == 0 {
+		w.CacheMaxGB = 200
+	}
+	if w.CacheCleanupDays == 0 {
+		w.CacheCleanupDays = 30
 	}
 	if w.PinVersion == "" {
 		w.PinProduct = ""
@@ -59,6 +84,7 @@ func (w wuSettings) apply(cfg *agentproto.PatchConfig) {
 	cfg.HideCheckForUpdates = w.HideCheckForUpdates
 	cfg.PinProduct, cfg.PinVersion = w.PinProduct, w.PinVersion
 	cfg.OverrideConflicts = w.Conflicts == "override"
+	cfg.CacheUpdates = w.cacheOn()
 }
 
 var featureVersionRE = regexp.MustCompile(`^[0-9]{2}H[12]$`)
@@ -72,6 +98,21 @@ func validWUSettings(w wuSettings) string {
 	}
 	if w.Conflicts != "" && w.Conflicts != "report" && w.Conflicts != "override" {
 		return "conflicts"
+	}
+	if w.Source != "" && w.Source != wuSourceMicrosoft && w.Source != wuSourceCache {
+		return "source"
+	}
+	if w.CacheAheadHours < 0 || w.CacheAheadHours > 72 {
+		return "cache_ahead"
+	}
+	if w.CacheMaxGB < 0 || w.CacheMaxGB > 100000 || (w.CacheMaxGB > 0 && w.CacheMaxGB < 10) {
+		return "cache_size"
+	}
+	if w.CacheCleanupDays < 0 || w.CacheCleanupDays > 365 {
+		return "cache_cleanup"
+	}
+	if w.CacheBandwidthKbps < 0 || w.CacheBandwidthKbps > 10_000_000 {
+		return "cache_bandwidth"
 	}
 	return ""
 }
@@ -123,6 +164,7 @@ func (s *Server) windowsUpdateRoutes(mux *http.ServeMux) {
 	mux.Handle("PUT /api/v1/patches/pause", manage(s.handlePutPatchPause))
 	mux.Handle("DELETE /api/v1/patches/pause", manage(s.handleDeletePatchPause))
 	mux.Handle("GET /api/v1/patches/devices", view(s.handleListPatchDevices))
+	s.wuCacheRoutes(mux)
 }
 
 func (s *Server) handleGetWUSettings(w http.ResponseWriter, r *http.Request) {
@@ -145,7 +187,8 @@ func (s *Server) handlePutWUSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "settings.windows-update", "", true, map[string]any{"microsoftUpdate": req.MicrosoftUpdate,
-		"hideCheckForUpdates": req.HideCheckForUpdates, "pin": strings.TrimSpace(req.PinProduct + " " + req.PinVersion), "conflicts": req.Conflicts})
+		"hideCheckForUpdates": req.HideCheckForUpdates, "pin": strings.TrimSpace(req.PinProduct + " " + req.PinVersion), "conflicts": req.Conflicts,
+		"source": req.Source, "cacheOnly": req.CacheOnly})
 	s.pushAllPatchConfigs(context.WithoutCancel(r.Context()))
 	writeJSON(w, http.StatusOK, req)
 }

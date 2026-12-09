@@ -1273,6 +1273,8 @@ func (s *Server) handleVulnFix(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, errUpdatesPaused):
 			skip(id, "", "paused")
+		case errors.Is(err, errWaitingForCache):
+			skip(id, "", "waiting_for_cache")
 		case errors.Is(err, store.ErrConflict):
 			skip(id, "", "run_open")
 		case errors.Is(err, errDeviceOffline):

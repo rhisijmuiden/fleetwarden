@@ -132,6 +132,37 @@ trouble:
 
 **Resume updates** ends it early; it ends by itself at the chosen date.
 
+### Server cache
+
+By default every device downloads its update files from Microsoft. Under
+**Updates > Server cache** you can choose **Server cache** instead: the
+management server downloads each approved update once and devices (and
+distribution servers) get the files from there.
+
+- Devices report the download links of their missing updates with each scan.
+  The server only fetches files of approved updates, and only from Microsoft
+  download hosts; each file is checked against its SHA-1 from Microsoft.
+- **Fetch ahead** (0-72 hours, default 24) caches updates that become
+  approved within that time, so they are ready when the maintenance window
+  opens.
+- A failed download is retried 3 times, then marked failed; **Retry failed**
+  queues those again.
+- **Maximum size** (default 200 GB) and **Remove after** (default 30 days)
+  keep the cache in check; files a device still needs are never removed.
+  **Download limit** caps the bandwidth to Microsoft.
+- On the device, the agent downloads the files (from its distribution server
+  when it has one, otherwise from the management server), checks their
+  SHA-256 and hands them to Windows Update with `CopyToCache`; Windows then
+  installs as usual. Updates whose files are not (all) in the cache are
+  downloaded from Microsoft, unless **Only from the cache** is on: then they
+  wait and the job reports them as failed with "not in cache yet".
+- The cache lives in the data directory (`wucache`) and is not part of
+  backups.
+
+Some updates (for example parts of checkpoint cumulative updates) do not
+publish download links; those always come from Microsoft, or wait when
+**Only from the cache** is on.
+
 ## Debian, Ubuntu and Proxmox VE
 
 The agent runs `apt-get update` and simulates `apt-get dist-upgrade` to find

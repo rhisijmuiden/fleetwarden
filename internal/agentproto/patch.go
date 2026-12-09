@@ -88,6 +88,30 @@ type PatchConfig struct {
 	OverrideConflicts bool `json:"overrideConflicts,omitempty"`
 	// PausedUntil is the emergency stop: no update installs until then.
 	PausedUntil time.Time `json:"pausedUntil,omitzero"`
+	// CacheUpdates asks the agent to list the download files of each
+	// missing update with its scans, so the server can cache them.
+	CacheUpdates bool `json:"cacheUpdates,omitempty"`
+}
+
+// PathWUCache serves Windows Update files from the server cache: + SHA-256.
+const PathWUCache = "/agent/v1/wucache/"
+
+// UpdateFile is one download file of a Windows update. Leaf is the ID of
+// the bundled update the file belongs to (cumulative updates are bundles);
+// empty when it belongs to the update itself.
+type UpdateFile struct {
+	URL  string `json:"url"`
+	Leaf string `json:"leaf,omitempty"`
+}
+
+// CachedFile is a file of an update that the server has cached; the agent
+// fetches it (PathWUCache + SHA256) and hands it to Windows Update.
+type CachedFile struct {
+	UpdateID string `json:"updateId"`
+	Leaf     string `json:"leaf,omitempty"`
+	Name     string `json:"name"`
+	SHA256   string `json:"sha256"`
+	Size     int64  `json:"size"`
 }
 
 // Conflicts the agent reports: something else also manages Windows Update.
@@ -112,6 +136,8 @@ type PatchUpdate struct {
 	NewVersion     string    `json:"newVersion,omitempty"`
 	// RebootRequired is true when the update is known to need a restart.
 	RebootRequired bool `json:"rebootRequired,omitempty"`
+	// Files are the download files, listed when PatchConfig.CacheUpdates is on.
+	Files []UpdateFile `json:"files,omitempty"`
 }
 
 // PatchScanResult answers a scan.
@@ -153,6 +179,11 @@ type PatchInstall struct {
 	// Drivers are repository driver and firmware updates, installed after
 	// the Windows or apt updates.
 	Drivers []DriverInstall `json:"drivers,omitempty"`
+	// Cache lists the files of the updates that come from the server cache.
+	// With CacheOnly an update whose files cannot be fetched fails instead
+	// of being downloaded from Microsoft.
+	Cache     []CachedFile `json:"cache,omitempty"`
+	CacheOnly bool         `json:"cacheOnly,omitempty"`
 }
 
 // Patch job states reported in PatchStatus.
