@@ -62,6 +62,14 @@ published as `X.Y.Z-test.N` before a release.
   SHA-1 checked, size/age limits, bandwidth limit, retries), distribution
   servers copy them, and the agent hands them to Windows with CopyToCache.
   Optional "only from the cache" for sites with a slow connection.
+- Device management (BIOS) for Dell, HP and Lenovo business devices, through
+  the vendor's WMI interface: lock (set a BIOS administrator password), change,
+  unlock and take over a password set by hand. Password policy per device
+  group: not managed, unique per device (optionally changed every N days), one
+  shared group password, or open. Passwords are stored encrypted, showing one
+  is audited (permission bios.passwords); changes need bios.manage. BIOS
+  settings are shown per device. Lenovo cannot set a first password from
+  Windows. See docs/device-management.md.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,

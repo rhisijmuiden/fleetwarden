@@ -28,6 +28,8 @@ export type Permission =
   | "assets.manage"
   | "vulns.manage"
   | "security.keys"
+  | "bios.manage"
+  | "bios.passwords"
   | "selfservice.manage"
   | "selfservice.handle"
   | "osdeploy.manage"
@@ -2655,6 +2657,116 @@ export type McpToken = {
 };
 
 export type McpTokenCreated = McpToken & { secret: string };
+
+// ---- device management (BIOS) ----
+
+export type BIOSInterface = "" | "dell-wmi" | "hp-wmi" | "lenovo-wmi";
+export type BIOSState = "unreported" | "unsupported" | "open" | "known" | "unknown";
+export type BIOSPolicyMode = "none" | "unique" | "shared" | "open";
+export type BIOSActionName = "lock" | "rotate" | "unlock" | "takeover";
+export type BIOSActionState = "queued" | "running" | "completed" | "failed" | "unknown";
+export type BIOSFilter = "" | "manageable" | "open" | "known" | "unknown" | "unsupported" | "unreported" | "failed";
+
+export type BIOSStats = {
+  devices: number;
+  reported: number;
+  manageable: number;
+  locked: number;
+  open: number;
+  known: number;
+  unknown: number;
+  unsupported: number;
+};
+
+export type BIOSRow = {
+  deviceId: string;
+  hostname: string;
+  groupId: number;
+  groupName: string;
+  platform: string;
+  kind: DeviceKind;
+  manufacturer: string;
+  model: string;
+  bios: string;
+  lastSeenAt: string | null;
+  collectedAt: string | null;
+  vendor: string;
+  interface: BIOSInterface;
+  adminPassword: boolean | null;
+  powerOnPassword: boolean | null;
+  state: BIOSState;
+  policy: BIOSPolicyMode;
+  lastAction: BIOSActionName | "";
+  lastActionState: BIOSActionState | "";
+};
+
+export type BIOSSetting = { name: string; value: string; options?: string[]; readOnly?: boolean };
+
+export type BIOSReport = {
+  collectedAt: string;
+  vendor: string;
+  interface: BIOSInterface;
+  adminPassword?: boolean;
+  powerOnPassword?: boolean;
+  passwordMinLength?: number;
+  passwordMaxLength?: number;
+  canSetFirst: boolean;
+  settings: BIOSSetting[];
+  errors?: string[];
+};
+
+export type BIOSPolicy = {
+  groupId: number;
+  groupName: string;
+  mode: BIOSPolicyMode;
+  hasSharedPassword: boolean;
+  sharedVersion: number;
+  rotateDays: number;
+  updatedAt: string;
+  updatedBy: string;
+  devices: number;
+};
+
+export type BIOSPassword = {
+  id: number;
+  deviceId: string | null;
+  hostname: string;
+  serial: string;
+  groupName: string;
+  source: "unique" | "shared" | "entered";
+  sharedVersion: number;
+  state: "pending" | "active" | "retired" | "failed";
+  createdAt: string;
+  activatedAt: string | null;
+  retiredAt: string | null;
+  revealedAt: string | null;
+  revealedBy: string;
+};
+
+export type BIOSAction = {
+  id: number;
+  deviceId: string;
+  action: BIOSActionName;
+  trigger: "manual" | "policy";
+  state: BIOSActionState;
+  code: string;
+  message: string;
+  requestedBy: string;
+  createdAt: string;
+  finishedAt: string | null;
+};
+
+export type DeviceBIOS = {
+  reported: boolean;
+  collectedAt: string | null;
+  receivedAt: string | null;
+  report: BIOSReport | null;
+  policy: BIOSPolicy;
+  hasActivePassword: boolean;
+  canPasswords: boolean;
+  passwords: BIOSPassword[];
+  actions: BIOSAction[];
+};
 
 export type McpConsent = {
   clientName: string;

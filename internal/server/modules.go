@@ -93,6 +93,8 @@ var moduleRules = []moduleRule{
 	rule("/api/v1/licenses", modules.Assets),
 	rule("/api/v1/devices/*/asset", modules.Assets),
 	rule("/api/v1/selfservice", modules.SelfService),
+	rule("/api/v1/bios", modules.DeviceMgmt),
+	rule("/api/v1/devices/*/bios", modules.DeviceMgmt),
 	rule("/api/v1/osdeploy", modules.OSDeploy),
 	rule(osdproto.PathPrefix, modules.OSDeploy),
 	rule("/api/v1/mcp", modules.MCP),
