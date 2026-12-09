@@ -1526,7 +1526,8 @@ export type ConfigType =
   | "admins"
   | "firewall"
   | "devicecontrol"
-  | "workstation";
+  | "workstation"
+  | "bitlocker";
 export type StartupMode = "" | "newtab" | "restore" | "urls";
 
 export type BrowserSettings = {
@@ -1641,6 +1642,14 @@ export type WorkstationSettings = {
   disableCopilot?: boolean;
   showExtensions?: boolean;
   icons?: Partial<Record<DesktopIconKey, boolean>>;
+  shortcuts?: Shortcut[];
+};
+export type Shortcut = { name: string; target: string; arguments?: string; icon?: string };
+export type BitLockerSettings = {
+  encryptOs?: boolean;
+  encryptFixed?: boolean;
+  method?: "xts_aes128" | "xts_aes256";
+  usedSpaceOnly?: boolean;
 };
 export type SecurityBaselineSettings = {
   defenderRealtime?: boolean;
@@ -1655,6 +1664,7 @@ export type WorkstationStep = DesktopSettings & { look: WorkstationSettings };
 
 export type ConfigSettings =
   | DeviceControlSettings
+  | BitLockerSettings
   | WorkstationSettings
   | BrowserSettings
   | RegistrySettings

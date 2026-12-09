@@ -63,6 +63,10 @@ published as `X.Y.Z-test.N` before a release.
   password per machine, product key and drivers. WinPE drivers go into the
   medium, Windows drivers are matched by manufacturer and model. The agent is
   installed during setup with a one-time token and enrolls in the right group.
+- Endpoint management: BitLocker block (Security module) encrypts the system
+  drive with the TPM and optionally the other internal drives, recovery keys
+  reach FleetWarden straight away, and never decrypts. Desktop and taskbar can
+  put web and program shortcuts on every user's desktop.
 - Two-factor authentication can be required for all local accounts
   (Administration > Authentication, off by default). Accounts without it must
   set it up at their next sign-in and cannot turn it off. While 2FA is off for

@@ -1,8 +1,10 @@
 package agent
 
 import (
+	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 )
@@ -100,5 +102,64 @@ func TestDeviceControlFiles(t *testing.T) {
 	}
 	if len(deviceControlFiles(nil)) != 0 {
 		t.Error("no configuration, no files")
+	}
+}
+
+func TestConfigBitLockerAndShortcuts(t *testing.T) {
+	be := newFakeConfig()
+	a := testConfigAgent(t, be)
+	reported := make(chan struct{}, 4)
+	a.Security = func(context.Context) (agentproto.SecurityReport, error) {
+		reported <- struct{}{}
+		return agentproto.SecurityReport{}, nil
+	}
+	pol := agentproto.ConfigPolicy{Items: []agentproto.ConfigItem{
+		{ID: 1, Revision: 1, Type: agentproto.ConfigBitLocker, BitLocker: &agentproto.BitLockerSettings{EncryptOS: true, EncryptFixed: true, Method: agentproto.BitLockerXTS128, UsedSpaceOnly: true}},
+		{ID: 2, Revision: 1, Type: agentproto.ConfigWorkstation, Workstation: &agentproto.WorkstationSettings{Shortcuts: []agentproto.Shortcut{
+			{Name: "Intranet", Target: "https://intra.example"}}}},
+	}}
+	ctx := context.Background()
+	a.applyConfig(ctx, pol, nil, nil)
+	st := lastStatus(t, a)
+	for id := int64(1); id <= 2; id++ {
+		if s := itemState(st, id); s.State != "applied" {
+			t.Errorf("item %d: %+v", id, s)
+		}
+	}
+	if v, _ := be.get("system:bitlocker", BitLockerOS); v != `{"method":"XtsAes128","usedSpaceOnly":true}` {
+		t.Errorf("os: %q", v)
+	}
+	if _, ok := be.get("system:bitlocker", BitLockerFixed); !ok {
+		t.Error("fixed drives not managed")
+	}
+	if v, _ := be.get("HKLM:", fveKey+`\\EncryptionMethodWithXtsOs`); !strings.Contains(v, `"Value":"6"`) {
+		t.Errorf("method policy: %q", v)
+	}
+	if v, _ := be.get("system:shortcuts", "shortcut:intranet"); !strings.Contains(v, "intra.example") {
+		t.Errorf("shortcut: %q", v)
+	}
+	select {
+	case <-reported:
+	case <-time.After(5 * time.Second):
+		t.Error("no security report after turning BitLocker on")
+	}
+
+	// Applying again changes nothing, so no extra report.
+	a.applyConfig(ctx, pol, nil, nil)
+	select {
+	case <-reported:
+		t.Error("report without a change")
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
+func TestURLShortcut(t *testing.T) {
+	got := URLShortcut(agentproto.Shortcut{Name: "Intranet", Target: "https://intra.example", Icon: `C:\icons\i.ico`})
+	want := "[InternetShortcut]\r\nURL=https://intra.example\r\nIconFile=C:\\icons\\i.ico\r\nIconIndex=0\r\n[FleetWarden]\r\nManaged=1\r\n"
+	if got != want {
+		t.Errorf("got %q", got)
+	}
+	if !IsWebShortcut("HTTPS://x") || IsWebShortcut(`C:\x.exe`) {
+		t.Error("IsWebShortcut")
 	}
 }

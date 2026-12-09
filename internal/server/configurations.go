@@ -128,6 +128,9 @@ func configItem(c store.Configuration) (agentproto.ConfigItem, error) {
 	case agentproto.ConfigWorkstation:
 		it.Workstation = &agentproto.WorkstationSettings{}
 		err = json.Unmarshal(c.Settings, it.Workstation)
+	case agentproto.ConfigBitLocker:
+		it.BitLocker = &agentproto.BitLockerSettings{}
+		err = json.Unmarshal(c.Settings, it.BitLocker)
 	default:
 		err = errors.New("unknown configuration type")
 	}
@@ -279,6 +282,12 @@ func validateConfig(c *store.Configuration) string {
 			return "invalid_settings"
 		}
 		bad, v = validWorkstation(&p), p
+	case agentproto.ConfigBitLocker:
+		var p agentproto.BitLockerSettings
+		if dec.Decode(&p) != nil {
+			return "invalid_settings"
+		}
+		bad, v = validBitLocker(&p), p
 	}
 	if bad != "" {
 		return bad

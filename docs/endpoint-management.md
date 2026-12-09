@@ -31,6 +31,7 @@ Editing a policy opens the same wizard. The platform cannot change.
 | --- | --- | --- | --- |
 | Device control | Endpoint management | Windows, Linux | `devicecontrol` |
 | Security baseline | Security | Windows | `registry` |
+| BitLocker | Security | Windows | `bitlocker` |
 | Desktop and taskbar | Endpoint management | Windows | `desktop`, `workstation` |
 | Power | Endpoint management | Windows | `power` |
 | Browser | Browser management | Windows, Linux | `browser` |
@@ -75,6 +76,23 @@ Windows policies that users cannot turn off: Defender real-time protection,
 blocking potentially unwanted apps, cloud protection, SmartScreen, the
 firewall on every profile, LLMNR off and SMBv1 sharing off (after a restart).
 
+### BitLocker
+
+Encrypts the system drive with the TPM (users notice nothing at start-up) and,
+optionally, the other internal drives, which unlock automatically once Windows
+has started. Choose XTS-AES 256 (default) or 128, and whether to encrypt only
+the used space (much faster; fine on new PCs). The agent also sets the
+encryption method policies (`EncryptionMethodWithXtsOs`/`Fdv`).
+
+Every drive gets a recovery password; the agent sends a security report right
+after a change, so the key is in FleetWarden (Security) within a minute. A
+drive Windows already encrypted without protectors ("waiting for activation")
+gets the TPM and a recovery password and is switched on. A PC without a ready
+TPM reports an error on the configuration. Other drives follow once the system
+drive is encrypted.
+
+FleetWarden never decrypts: removing the block only stops enforcing it.
+
 ### Desktop and taskbar
 
 Wallpaper and screen lock (policies), and the look of the desktop for every
@@ -84,6 +102,11 @@ the user's files, Network, Control Panel). Theme, taskbar and icons are user
 preferences: the agent puts them back when a user changes them. Taskbar
 changes show at the next sign-in. *Turn off Copilot* also sets
 `RemoveMicrosoftCopilotApp`, which removes the app where Windows allows it.
+
+Desktop shortcuts go on the public desktop (every user): an `.url` file for a
+web address, an `.lnk` for a program (full path, `%ProgramFiles%\...` works,
+with optional arguments and icon). The agent marks its shortcuts and only
+removes its own when they leave the policy; a changed shortcut is put back.
 
 ## Configurations of a policy
 

@@ -18,6 +18,7 @@ var (
 func init() {
 	Register(Step{Key: "deviceControl", Label: "Device control", Module: ModuleEndpoint, Platforms: windowsLinx, Order: 10, Compile: compileDeviceControl})
 	Register(Step{Key: "securityBaseline", Label: "Security baseline", Module: ModuleSecurity, Platforms: windows, Order: 20, Compile: compileSecurityBaseline})
+	Register(Step{Key: "bitlocker", Label: "BitLocker", Module: ModuleSecurity, Platforms: windows, Order: 25, Compile: passThrough[agentproto.BitLockerSettings](agentproto.ConfigBitLocker)})
 	Register(Step{Key: "workstation", Label: "Desktop", Labels: map[string]string{"look": "Desktop look"}, Module: ModuleEndpoint, Platforms: windows, Order: 30, Compile: compileWorkstation})
 	Register(Step{Key: "power", Label: "Power", Module: ModuleEndpoint, Platforms: windows, Order: 40, Compile: passThrough[agentproto.PowerSettings](agentproto.ConfigPower)})
 	Register(Step{Key: "browser", Label: "Browser", Module: ModuleBrowsers, Platforms: windowsLinx, Order: 50, Compile: passThrough[agentproto.BrowserPolicy](agentproto.ConfigBrowser)})

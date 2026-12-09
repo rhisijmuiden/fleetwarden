@@ -484,6 +484,12 @@
     "updates_paused": "Updates staan op een noodstop. Hervat de updates eerst.",
     "invalid_pin_version": "Vul een functieversie in, zoals 24H2.",
     "invalid_days": "Kies tussen 1 en 35 dagen.",
+    "too_many_shortcuts": "Maximaal 30 snelkoppelingen op het bureaublad.",
+    "invalid_shortcut_name": "De naam van een snelkoppeling mag niet leeg zijn en geen \\ / : * ? \" < > | bevatten.",
+    "invalid_shortcut_target": "Een snelkoppeling opent een http(s)-adres of een volledig pad, zoals C:\\Program Files\\App\\app.exe of %ProgramFiles%\\App\\app.exe.",
+    "duplicate_shortcut": "Twee snelkoppelingen hebben dezelfde naam.",
+    "invalid_bitlocker_method": "Onbekende versleutelingsmethode.",
+    "bitlocker_needs_os": "Om de andere schijven te versleutelen moet de systeemschijf ook versleuteld worden.",
     "waiting_for_cache": "De goedgekeurde updates staan nog niet in de servercache. Ze worden geïnstalleerd zodra de bestanden klaar zijn.",
     "invalid_cache_ahead": "Kies tussen 0 en 72 uur.",
     "invalid_cache_size": "Kies minstens 10 GB.",
@@ -2633,7 +2639,8 @@
       "admins": "Lokale beheerders",
       "firewall": "Firewall",
       "devicecontrol": "Apparaatbeheer",
-      "workstation": "Uiterlijk bureaublad"
+      "workstation": "Uiterlijk bureaublad",
+      "bitlocker": "BitLocker"
     },
     "typeHints": {
       "browser": "Startpagina, startknop, wachtwoordmanager en verplichte extensies voor Chrome, Edge en Firefox.",
@@ -2646,7 +2653,8 @@
       "admins": "Accounts en groepen die aan de lokale groep Administrators worden toegevoegd.",
       "firewall": "Windows Firewall-regels die verkeer toestaan of blokkeren op poort, adres of programma.",
       "devicecontrol": "USB-opslag, telefoons en cd/dvd: toegestaan, alleen-lezen, geblokkeerd of alleen met BitLocker. Gemaakt door Endpoint Management.",
-      "workstation": "Thema, taakbalk, zoeken, widgets en bureaubladiconen. Gemaakt door Endpoint Management."
+      "workstation": "Thema, taakbalk, zoeken, widgets en bureaubladiconen. Gemaakt door Endpoint Management.",
+      "bitlocker": "Versleutel de systeemschijf en andere interne schijven met BitLocker. Gemaakt door Endpoint Management."
     },
     "cols": {
       "name": "Configuratie",
@@ -4706,7 +4714,7 @@
       },
       "security": {
         "title": "Beveiligingsbasis",
-        "text": "Defender, SmartScreen, firewall en oude protocollen uit, plus USB-beheer."
+        "text": "Defender, SmartScreen, firewall en oude protocollen uit, BitLocker en USB-beheer."
       },
       "blank": {
         "title": "Leeg beginnen",
@@ -4745,6 +4753,10 @@
       "admins": {
         "title": "Lokale beheerders",
         "text": "Accounts en groepen in de lokale groep Administrators."
+      },
+      "bitlocker": {
+        "title": "BitLocker",
+        "text": "Versleutel de systeemschijf en de andere interne schijven; herstelsleutels worden in FleetWarden bewaard."
       }
     },
     "wizard": {
@@ -4867,10 +4879,32 @@
       "hint": "Thema, taakbalk en iconen worden teruggezet als een gebruiker ze wijzigt. Taakbalkwijzigingen zie je bij de volgende aanmelding.",
       "sumWallpaper": "Bedrijfsachtergrond",
       "sumLock": "Vergrendelen na {{count}} min",
-      "sumTaskbar": "Taakbalk {{align}}"
+      "sumTaskbar": "Taakbalk {{align}}",
+      "shortcutsTitle": "Snelkoppelingen op het bureaublad",
+      "shortcutsText": "Snelkoppelingen op het bureaublad van iedere gebruiker: een webadres of een programma. Snelkoppelingen die uit de policy gaan, worden weer verwijderd.",
+      "shortcutName": "Naam",
+      "shortcutNamePlaceholder": "Intranet",
+      "shortcutTarget": "Webadres of programma",
+      "shortcutArgs": "Parameters (optioneel)",
+      "shortcutIcon": "Pictogram (optioneel)",
+      "shortcutIconPlaceholder": "Pictogram: C:\\pad\\app.exe,0",
+      "shortcutAdd": "Snelkoppeling toevoegen",
+      "sumShortcuts_one": "{{count}} snelkoppeling op het bureaublad",
+      "sumShortcuts_other": "{{count}} snelkoppelingen op het bureaublad"
     },
     "sum": {
       "settings": "{{count}} instellingen"
+    },
+    "bl": {
+      "encryptOs": "Systeemschijf versleutelen",
+      "encryptOsHint": "Met de TPM, zodat gebruikers bij het opstarten niets merken. Pc's zonder gebruiksklare TPM melden een fout.",
+      "encryptFixed": "Andere interne schijven versleutelen",
+      "encryptFixedHint": "Dataschijven zoals D: worden automatisch ontgrendeld zodra Windows gestart is.",
+      "usedSpaceOnly": "Alleen gebruikte ruimte versleutelen",
+      "usedSpaceOnlyHint": "Veel sneller. Veilig op nieuwe pc's; op gebruikte pc's blijven verwijderde bestanden in de vrije ruimte leesbaar tot ze overschreven zijn.",
+      "method": "Versleuteling",
+      "hint": "Iedere schijf krijgt een herstelwachtwoord. De agent stuurt dat direct naar FleetWarden; je vindt het onder Beveiliging. Versleutelen gebeurt op de achtergrond, gebruikers kunnen gewoon doorwerken.",
+      "never": "FleetWarden ontsleutelt nooit een schijf. Haal je deze stap weg, dan wordt hij niet meer afgedwongen; schijven blijven versleuteld."
     }
   },
   "totpAdvice": {
