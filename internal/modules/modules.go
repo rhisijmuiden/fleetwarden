@@ -61,7 +61,7 @@ var All = []Def{
 	{Key: Drivers},
 	{Key: DeviceMgmt},
 	{Key: Security},
-	{Key: OSDeploy, Planned: true},
+	{Key: OSDeploy},
 	{Key: Power},
 	{Key: Assets},
 	{Key: SelfService},

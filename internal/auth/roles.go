@@ -47,14 +47,18 @@ const (
 	// The self-service catalog and its settings; handling the requests of users.
 	PermSelfServiceManage Permission = "selfservice.manage"
 	PermSelfServiceHandle Permission = "selfservice.handle"
+	// OS deployment: Windows sources, boot media, profiles and drivers; and
+	// registering machines and approving installs.
+	PermOSDManage Permission = "osdeploy.manage"
+	PermOSDDeploy Permission = "osdeploy.deploy"
 )
 
 // Roles lists the roles in order of privilege.
 var Roles = []Role{RoleAdministrator, RoleTechnician, RoleReadOnly}
 
 var rolePermissions = map[Role][]Permission{
-	RoleAdministrator: {PermDashboardView, PermDevicesView, PermDevicesManage, PermUsersManage, PermSettingsManage, PermAuditView, PermSystemUpdate, PermBackupManage, PermGroupsManage, PermAgentsManage, PermPatchesManage, PermPatchesApprove, PermSoftwareManage, PermSoftwareDeploy, PermRemoteControl, PermRemoteTerminal, PermReportsManage, PermAlertsManage, PermConfigManage, PermDriversManage, PermRemoteManage, PermAssetsManage, PermVulnsManage, PermPowerControl, PermPowerManage, PermSecurityKeys, PermBIOSManage, PermBIOSPasswords, PermSelfServiceManage, PermSelfServiceHandle},
-	RoleTechnician:    {PermDashboardView, PermDevicesView, PermDevicesManage, PermPatchesApprove, PermSoftwareDeploy, PermRemoteControl, PermAlertsManage, PermRemoteManage, PermAssetsManage, PermPowerControl, PermSecurityKeys, PermBIOSPasswords, PermSelfServiceHandle},
+	RoleAdministrator: {PermDashboardView, PermDevicesView, PermDevicesManage, PermUsersManage, PermSettingsManage, PermAuditView, PermSystemUpdate, PermBackupManage, PermGroupsManage, PermAgentsManage, PermPatchesManage, PermPatchesApprove, PermSoftwareManage, PermSoftwareDeploy, PermRemoteControl, PermRemoteTerminal, PermReportsManage, PermAlertsManage, PermConfigManage, PermDriversManage, PermRemoteManage, PermAssetsManage, PermVulnsManage, PermPowerControl, PermPowerManage, PermSecurityKeys, PermBIOSManage, PermBIOSPasswords, PermSelfServiceManage, PermSelfServiceHandle, PermOSDManage, PermOSDDeploy},
+	RoleTechnician:    {PermDashboardView, PermDevicesView, PermDevicesManage, PermPatchesApprove, PermSoftwareDeploy, PermRemoteControl, PermAlertsManage, PermRemoteManage, PermAssetsManage, PermPowerControl, PermSecurityKeys, PermBIOSPasswords, PermSelfServiceHandle, PermOSDDeploy},
 	RoleReadOnly:      {PermDashboardView, PermDevicesView},
 }
 

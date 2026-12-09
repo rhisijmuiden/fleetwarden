@@ -31,7 +31,9 @@ export type Permission =
   | "bios.manage"
   | "bios.passwords"
   | "selfservice.manage"
-  | "selfservice.handle";
+  | "selfservice.handle"
+  | "osdeploy.manage"
+  | "osdeploy.deploy";
 
 export type Role = "administrator" | "technician" | "readonly";
 

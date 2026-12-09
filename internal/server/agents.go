@@ -330,6 +330,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	if action == "device.enroll" {
 		s.integrationEnrolled(r.Context(), d, groupName)
 	}
+	s.osdEnrolled(r.Context(), tok, d.ID)
 	writeJSON(w, http.StatusOK, agentproto.EnrollResponse{DeviceID: d.ID, ServerPublicKey: s.agentPublicKey(), GroupName: groupName})
 }
 
