@@ -32,6 +32,7 @@ Specifieke gevolgen:
 | Browserbeheer | Browserprofielen worden niet meer verstuurd; agents halen de Edge- en Chrome-policies weg die FleetWarden had gezet. Profielen blijven bewaard. |
 | Drivers en firmware | Geen driver- of BIOS-installaties in patchvensters; catalogussynchronisatie stopt. |
 | Beveiliging | CVE-matching, oplossingen en beveiligingsscans stoppen; BitLocker-sleutels blijven bewaard maar verborgen. |
+| OS-installatie | Opstartmedia krijgen geen antwoord meer (lopende installaties mislukken), de pagina verdwijnt; bronnen, profielen en registraties blijven bewaard. |
 | Energiebeheer | Energieschema's stoppen; knoppen voor wekken en herstarten verdwijnen. |
 | Assetbeheer | Assetregister, licenties en garantiewaarschuwingen verdwijnen. |
 | Self-service en tickets | De tray-app biedt geen catalogus of hulpvragen meer; ticketsynchronisatie stopt. |

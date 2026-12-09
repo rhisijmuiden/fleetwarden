@@ -58,6 +58,7 @@ import { Browsers } from "./pages/browsers/Browsers";
 import { BrowserProfileEditor } from "./pages/browsers/ProfileEditor";
 import { PowerPage } from "./pages/power/Power";
 import { SelfService } from "./pages/selfservice/SelfService";
+import { OSDeploy } from "./pages/osdeploy/OSDeploy";
 import { navigation } from "./nav";
 import { Modules } from "./pages/admin/Modules";
 import { patchModules, useModules, type ModuleKey } from "./modules";
@@ -164,6 +165,7 @@ const adminPages: {
     element: <ConfigEditor key="edit" />, module: "configurations"
   },
   { path: "/power", perm: "devices.view", element: <PowerPage />, module: "power" },
+  { path: "/os-deployment", perm: "devices.view", element: <OSDeploy />, module: "osdeploy" },
   { path: "/remote", perm: "remote.control", element: <Remote />, module: "remote" },
   { path: "/selfservice", perm: "devices.view", element: <SelfService />, module: "selfservice" },
   { path: "/reports", perm: "devices.view", element: <Reports /> },

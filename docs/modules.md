@@ -31,6 +31,7 @@ Specific effects:
 | Browser management | Browser profiles are no longer sent; agents remove the Edge and Chrome policies FleetWarden set. Profiles are kept. |
 | Drivers and firmware | No driver or BIOS installs in patch windows; catalog syncs stop. |
 | Security | CVE matching, fixes and security scans stop; BitLocker keys are kept but hidden. |
+| OS deployment | Boot media stop answering (installs in progress fail), the page disappears; sources, profiles and registrations are kept. |
 | Power management | Power schedules stop; wake and restart buttons disappear. |
 | Asset management | Asset register, licences and warranty alerts disappear. |
 | Self-service and tickets | The tray app no longer offers the catalog or help requests; ticket sync stops. |
