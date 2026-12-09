@@ -193,6 +193,7 @@ export const areas: Area[] = [
       { id: "find", to: "/servers", label: "" },
       { id: "roles", to: "/servers", label: "", perm: "devices.manage" },
       { id: "watch", to: "/servers?filter=services", label: "", perm: "devices.manage" },
+      { id: "harden", to: "/endpoint-management/new?template=server", label: "", perm: "config.manage", module: "endpoint-management" },
       { id: "alerts", to: "/alerts?tab=rules", label: "", perm: "alerts.manage" },
     ],
   },

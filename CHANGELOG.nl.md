@@ -28,6 +28,12 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   MSI-code, script; alle moeten kloppen), vereisten (architectuur,
   Windows-build, vrije schijfruimte), afhankelijkheden en vervangt met "Apparaten
   met een oudere versie bijwerken". Zie docs/software.nl.md.
+- Serverpolicies: policies in Endpointbeheer kunnen gelden voor alle
+  apparaten, alleen werkplekken of alleen servers, en hun configuraties
+  bereiken alleen apparaten van dat soort. Nieuwe bouwsteen
+  *Serverhardening* (module Windows Server; SMB-ondertekening, alleen NTLMv2,
+  geen anonieme toegang, SSL 3.0 en TLS 1.0/1.1 uit, Extern bureaublad met
+  NLA, Print Spooler uit) en het startpunt *Windows Server-baseline*.
 - Endpointbeheer (Beheer > Endpointbeheer): bouw policies met een wizard uit
   bouwstenen: apparaatbeheer (USB-opslag, telefoons en cd/dvd toegestaan,
   alleen-lezen, geblokkeerd of alleen met BitLocker To Go; muis en toetsenbord

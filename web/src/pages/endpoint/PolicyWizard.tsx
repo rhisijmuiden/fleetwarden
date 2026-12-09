@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, Check, Flag, Layers, ListChecks, Lock, Monitor, Rocket, Server, Sparkles, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Flag, Layers, Laptop, ListChecks, Lock, Monitor, MonitorSmartphone, Rocket, Server, Sparkles, Users } from "lucide-react";
 import {
   ApiError,
   get,
@@ -11,17 +11,21 @@ import {
   type EndpointPolicyList,
   type EndpointPolicyView,
   type Platform,
+  type PolicyDeviceKind,
   type PolicyPreviewItem,
   type PolicyStep,
 } from "../../api";
 import { useGroups } from "../../components/GroupScope";
 import { Alert, Button, Card, Field, Input, Spinner, Switch, useErrorText } from "../../components/ui";
 import { TypeBadge } from "../configurations/util";
-import { stepDef, stepDefs, templates } from "./steps";
+import { Segmented } from "./forms";
+import { deviceKinds, stepDef, stepDefs, stepFits, templates } from "./steps";
 
 // PolicyWizard builds a policy page by page: platform and template, the
 // building blocks, one page per block, the groups, and a review of the
 // configurations the server will make.
+
+const kindIcons = { all: MonitorSmartphone, workstation: Laptop, server: Server };
 
 type Page = { key: string; kind: "start" | "blocks" | "step" | "assign" | "review" };
 
@@ -34,6 +38,7 @@ export function PolicyWizard() {
   const groups = useGroups();
   const [meta, setMeta] = useState<{ steps: PolicyStep[]; levels: EndpointPolicyList["levels"] } | null>(null);
   const [platform, setPlatform] = useState<Platform>("windows");
+  const [deviceKind, setDeviceKind] = useState<PolicyDeviceKind>("");
   const [template, setTemplate] = useState(search.get("template") ?? "");
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [name, setName] = useState("");
@@ -52,6 +57,7 @@ export function PolicyWizard() {
           const p = v.policy;
           setMeta({ steps: v.steps, levels: v.levels });
           setPlatform(p.platform);
+          setDeviceKind(p.deviceKind ?? "");
           setTemplate(p.template);
           setAnswers(p.answers);
           setName(p.name);
@@ -69,7 +75,7 @@ export function PolicyWizard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const offered = useMemo(() => (meta?.steps ?? []).filter((s) => s.platforms.includes(platform) && stepDef(s.key)), [meta, platform]);
+  const offered = useMemo(() => (meta?.steps ?? []).filter((s) => s.platforms.includes(platform) && stepFits(s, deviceKind) && stepDef(s.key)), [meta, platform, deviceKind]);
   const chosen = offered.filter((s) => s.key in answers);
   const pages: Page[] = [
     { key: "start", kind: "start" },
@@ -81,13 +87,17 @@ export function PolicyWizard() {
   const cur = pages[Math.min(page, pages.length - 1)];
 
   const applyTemplate = (key: string, pf: Platform) => {
-    setTemplate(key);
     const tp = templates.find((x) => x.key === key);
+    // A template for one kind of device sets it; leaving such a template
+    // goes back to every device.
+    const kind = tp?.kind ?? (templates.find((x) => x.key === template)?.kind ? "" : deviceKind);
+    setTemplate(key);
+    setDeviceKind(kind);
     const next: Record<string, unknown> = {};
     for (const k of tp?.steps ?? []) {
       const s = meta?.steps.find((x) => x.key === k);
       const def = stepDef(k);
-      if (s && def && s.available && s.platforms.includes(pf)) next[k] = def.defaults(pf);
+      if (s && def && s.available && s.platforms.includes(pf) && stepFits(s, kind)) next[k] = def.defaults(pf);
     }
     setAnswers(next);
     if (!name || templates.some((x) => t(`endpoint.templates.${x.key}.title`) === name)) setName(key === "blank" ? "" : t(`endpoint.templates.${key}.title`));
@@ -98,6 +108,14 @@ export function PolicyWizard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meta]);
 
+  const chooseKind = (kind: PolicyDeviceKind) => {
+    setDeviceKind(kind);
+    // Drop blocks that are not for this kind of device.
+    const next = { ...answers };
+    for (const s of meta?.steps ?? []) if (!stepFits(s, kind)) delete next[s.key];
+    setAnswers(next);
+  };
+
   const toggleStep = (k: string, on: boolean) => {
     const next = { ...answers };
     if (on) next[k] = stepDef(k)!.defaults(platform);
@@ -105,7 +123,7 @@ export function PolicyWizard() {
     setAnswers(next);
   };
 
-  const body = () => ({ name, description, platform, template, answers, enabled, groupIds });
+  const body = () => ({ name, description, platform, deviceKind, template, answers, enabled, groupIds });
   useEffect(() => {
     if (cur.kind !== "review") return;
     setPreview(null);
@@ -243,6 +261,16 @@ export function PolicyWizard() {
                   })}
                 </div>
                 <div>
+                  <p className="mb-1 text-sm font-medium">{t("endpoint.wizard.kindLabel")}</p>
+                  <p className="mb-3 text-xs text-muted">{t("endpoint.wizard.kindHint")}</p>
+                  <Segmented
+                    label={t("endpoint.wizard.kindLabel")}
+                    value={deviceKind}
+                    onChange={chooseKind}
+                    options={deviceKinds.map((k) => ({ value: k, label: t(`endpoint.kinds.${k || "all"}`), icon: kindIcons[k || "all"] }))}
+                  />
+                </div>
+                <div>
                   <p className="mb-3 text-sm font-medium">{t("endpoint.wizard.template")}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {templates
@@ -275,7 +303,7 @@ export function PolicyWizard() {
             {cur.kind === "blocks" && (
               <div className="grid gap-3 md:grid-cols-2">
                 {meta.steps
-                  .filter((s) => s.platforms.includes(platform) && stepDef(s.key))
+                  .filter((s) => s.platforms.includes(platform) && stepFits(s, deviceKind) && stepDef(s.key))
                   .map((s) => {
                     const def = stepDef(s.key)!;
                     const on = s.key in answers;
@@ -354,7 +382,7 @@ export function PolicyWizard() {
                 <div className="grid gap-3 sm:grid-cols-3">
                   {[
                     { label: t("endpoint.wizard.name"), value: name },
-                    { label: t("endpoint.wizard.platformLabel"), value: t(`configs.platforms.${platform}`) },
+                    { label: t("endpoint.wizard.platformLabel"), value: `${t(`configs.platforms.${platform}`)} · ${t(`endpoint.kinds.${deviceKind || "all"}`)}` },
                     { label: t("endpoint.wizard.groups"), value: groupIds.length ? groupIds.map((g) => groups?.find((x) => x.id === g)?.name ?? g).join(", ") : t("endpoint.noGroups") },
                   ].map((s) => (
                     <div key={s.label} className="rounded-lg bg-surface-muted/60 px-4 py-3">

@@ -32,6 +32,9 @@ type Configuration struct {
 	// PolicyID is the Endpoint Management policy the configuration belongs
 	// to; such configurations change only through their policy.
 	PolicyID *int64 `json:"policyId"`
+	// DeviceKind limits the configuration to workstations or servers; empty
+	// reaches every device. Set by the policy it belongs to.
+	DeviceKind string `json:"deviceKind"`
 	// Counts over the devices of the assigned groups, in the caller's scope.
 	Devices  int `json:"devices"`
 	Applied  int `json:"applied"`
@@ -41,11 +44,11 @@ type Configuration struct {
 
 const configCols = `c.id, c.name, c.description, c.type, c.platform, c.settings, c.enabled, c.group_ids,
 	COALESCE((SELECT array_agg(pi.profile_id ORDER BY pi.profile_id) FROM configuration_profile_items pi WHERE pi.configuration_id = c.id), '{}'),
-	c.priority, c.revision, c.created_by, c.updated_by, c.created_at, c.updated_at, c.policy_id`
+	c.priority, c.revision, c.created_by, c.updated_by, c.created_at, c.updated_at, c.policy_id, c.device_kind`
 
 // configCounts counts the target devices within a scope ($1 all, $2 groups).
 const configCounts = `,
-	(SELECT count(*) FROM devices d WHERE d.group_id = ANY(c.group_ids) AND d.platform = c.platform AND ($1 OR d.group_id = ANY($2)))::int,
+	(SELECT count(*) FROM devices d WHERE d.group_id = ANY(c.group_ids) AND d.platform = c.platform AND (c.device_kind = '' OR d.kind = c.device_kind) AND ($1 OR d.group_id = ANY($2)))::int,
 	(SELECT count(*) FROM device_configurations dc JOIN devices d ON d.id = dc.device_id
 		WHERE dc.configuration_id = c.id AND dc.state = 'applied' AND dc.revision = c.revision AND ($1 OR d.group_id = ANY($2)))::int,
 	(SELECT count(*) FROM device_configurations dc JOIN devices d ON d.id = dc.device_id
@@ -56,7 +59,7 @@ const configCounts = `,
 func scanConfig(row pgx.Row, counts bool) (Configuration, error) {
 	var c Configuration
 	dst := []any{&c.ID, &c.Name, &c.Description, &c.Type, &c.Platform, &c.Settings, &c.Enabled, &c.GroupIDs, &c.ProfileIDs, &c.Priority, &c.Revision,
-		&c.CreatedBy, &c.UpdatedBy, &c.CreatedAt, &c.UpdatedAt, &c.PolicyID}
+		&c.CreatedBy, &c.UpdatedBy, &c.CreatedAt, &c.UpdatedAt, &c.PolicyID, &c.DeviceKind}
 	if counts {
 		dst = append(dst, &c.Devices, &c.Applied, &c.Failed, &c.Repaired)
 	}
@@ -192,11 +195,12 @@ type ConfigTarget struct {
 	DeviceID string
 	GroupID  int64
 	Platform string
+	Kind     string // workstation, server or hypervisor
 }
 
-// ConfigTargets returns group and platform of the listed devices.
+// ConfigTargets returns group, platform and kind of the listed devices.
 func (s *Store) ConfigTargets(ctx context.Context, ids []string) ([]ConfigTarget, error) {
-	rows, err := s.pool.Query(ctx, "SELECT id::text, group_id, platform FROM devices WHERE id::text = ANY($1)", ids)
+	rows, err := s.pool.Query(ctx, "SELECT id::text, group_id, platform, kind FROM devices WHERE id::text = ANY($1)", ids)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +208,7 @@ func (s *Store) ConfigTargets(ctx context.Context, ids []string) ([]ConfigTarget
 	var out []ConfigTarget
 	for rows.Next() {
 		var t ConfigTarget
-		if err := rows.Scan(&t.DeviceID, &t.GroupID, &t.Platform); err != nil {
+		if err := rows.Scan(&t.DeviceID, &t.GroupID, &t.Platform, &t.Kind); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -216,7 +220,7 @@ func (s *Store) ConfigTargets(ctx context.Context, ids []string) ([]ConfigTarget
 // apply to their device (deleted, disabled, unassigned, or the device moved).
 func (s *Store) PruneDeviceConfigurations(ctx context.Context) error {
 	_, err := s.pool.Exec(ctx, `DELETE FROM device_configurations dc USING devices d WHERE d.id = dc.device_id AND NOT EXISTS (
-		SELECT 1 FROM configurations c WHERE c.id = dc.configuration_id AND c.enabled AND d.group_id = ANY(c.group_ids) AND c.platform = d.platform)`)
+		SELECT 1 FROM configurations c WHERE c.id = dc.configuration_id AND c.enabled AND d.group_id = ANY(c.group_ids) AND c.platform = d.platform AND (c.device_kind = '' OR d.kind = c.device_kind))`)
 	return err
 }
 
@@ -344,7 +348,7 @@ func scanDeviceConfigs(rows pgx.Rows) ([]DeviceConfigState, error) {
 // the scope, with their state.
 func (s *Store) ConfigurationDevices(ctx context.Context, id int64, sc Scope) ([]DeviceConfigState, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+deviceConfigCols+` FROM configurations c
-		JOIN devices d ON d.group_id = ANY(c.group_ids) AND d.platform = c.platform
+		JOIN devices d ON d.group_id = ANY(c.group_ids) AND d.platform = c.platform AND (c.device_kind = '' OR d.kind = c.device_kind)
 		LEFT JOIN device_configurations dc ON dc.device_id = d.id AND dc.configuration_id = c.id
 		WHERE c.id = $1 AND ($2 OR d.group_id = ANY($3)) ORDER BY lower(d.hostname) LIMIT 5000`, id, sc.All, sc.groups())
 	if err != nil {
@@ -357,7 +361,7 @@ func (s *Store) ConfigurationDevices(ctx context.Context, id int64, sc Scope) ([
 // device, in the order they apply, with their state.
 func (s *Store) DeviceConfigurations(ctx context.Context, deviceID string) ([]DeviceConfigState, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+deviceConfigCols+` FROM devices d
-		JOIN configurations c ON d.group_id = ANY(c.group_ids) AND d.platform = c.platform AND c.enabled
+		JOIN configurations c ON d.group_id = ANY(c.group_ids) AND d.platform = c.platform AND (c.device_kind = '' OR d.kind = c.device_kind) AND c.enabled
 		LEFT JOIN device_configurations dc ON dc.device_id = d.id AND dc.configuration_id = c.id
 		WHERE d.id::text = $1 ORDER BY c.priority, c.id`, deviceID)
 	if err != nil {
