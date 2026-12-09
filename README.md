@@ -1,17 +1,26 @@
-# FleetWarden
+# Endherd
 
 **Self-hosted, agent-based endpoint management for Windows and Linux.**
 
 [Nederlands](README.nl.md)
 
-FleetWarden is a free, source-available alternative to tools such as Action1
+> **New name:** FleetWarden is now called **Endherd** ("Herd your endpoints"). The
+> repository, packages, install paths and screenshots still use `fleetwarden`
+> until the rename is done.
+
+Endherd is a free, source-available alternative to tools such as Action1
 and ManageEngine Endpoint Central. It runs entirely on your own Debian 13
 server and manages Windows workstations, Windows servers, Debian machines and
 Proxmox VE nodes through a lightweight agent.
 
-> **Status:** version 1.0. Tested with 2,000 simulated agents; see
-> [docs/load-test.md](docs/load-test.md) and the security review in
-> [docs/hardening.md](docs/hardening.md).
+**Website:** [rhisijmuiden.github.io/fleetwarden](https://rhisijmuiden.github.io/fleetwarden/), an overview with screenshots, status and roadmap.
+
+<p align="center"><img src="site/assets/img/hero-en.webp" alt="Endherd dashboard in the upcoming Pulse theme" width="900"></p>
+
+> **Status:** version **1.0.0** is on the production channel since 9 November 2026,
+> tested with 2,000 simulated agents ([load test](docs/load-test.md),
+> [security review](docs/hardening.md)). New work lands on the **test channel**
+> first as `1.1.0-test.N` builds; see [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
@@ -37,6 +46,47 @@ Proxmox VE nodes through a lightweight agent.
   **backups** (FTP, FTPS, SCP, OneDrive; full and incremental) with restore
 - Server and agent **updates from the UI** with a production and a test channel
 - English and Dutch user interface, fully white-label (logo, colours)
+
+### Latest changes (test channel)
+
+- AI assistants through the built-in MCP server (tokens, OAuth for claude.ai, audit log)
+- One-line installer for Debian 13 and a Proxmox LXC template
+- Agent updates by approving one of the five latest versions
+- Chat with the signed-on user and unattended takeover
+- Tickets from the tray app and service desk integrations
+- Distribution servers for branch offices
+- Direct WebRTC path for remote desktop sessions
+
+### Screenshots
+
+| | | |
+|---|---|---|
+| <img src="site/assets/img/terminal.webp" alt="Remote terminal" width="400"> | <img src="site/assets/img/manage.webp" alt="Manage without taking over" width="400"> | <img src="site/assets/img/vulnerabilities.webp" alt="Vulnerabilities (CVEs)" width="400"> |
+| Remote terminal | Manage without taking over | Vulnerabilities (CVEs) |
+| <img src="site/assets/img/drivers.webp" alt="Drivers and firmware" width="400"> | <img src="site/assets/img/power.webp" alt="Power schedules" width="400"> | <img src="site/assets/img/assets.webp" alt="Asset management" width="400"> |
+| Drivers and firmware | Power schedules | Asset management |
+| <img src="site/assets/img/integrations.webp" alt="Service desk integrations" width="400"> | <img src="site/assets/img/mcp.webp" alt="AI assistants (MCP)" width="400"> | <img src="site/assets/img/agent-updates.webp" alt="Agent updates by approval" width="400"> |
+| Service desk integrations | AI assistants (MCP) | Agent updates by approval |
+
+## Roadmap
+
+Being built now or designed. Each part becomes a module that you can switch on
+or off.
+
+| Status | What |
+|---|---|
+| In progress | **Modular Endherd**: switch each part on or off; menus, agent jobs and workers follow |
+| In progress | **Security**: second security review, optional two-factor sign-in that an admin can require |
+| In progress | **Browser management**: policies, extensions and settings for Edge and Chrome |
+| In progress | **Device management**: BIOS passwords per group (none, unique, shared) on Dell, HP and Lenovo, lock/open, BIOS settings and flashing |
+| In progress | **Endpoint Management policies**: wizards that turn goals such as BitLocker or hardening into policies |
+| In progress | **OS deployment**: Windows and Windows Server from a WinPE ISO with profiles and approval |
+| Designed | **Windows Update takeover** from WSUS/Intune, pause per group, server cache per site |
+| Designed | **Software templates and Microsoft 365** Apps through the Office Deployment Tool |
+| Designed | **macOS**: signed agent first, built-in MDM later |
+| Designed | **Windows Server**: roles and features, watched services, server policies, maintenance windows |
+| In progress | **Pulse**: a fresh default theme (the screenshot above); IJmond360 stays available |
+
 
 ## Requirements
 
@@ -101,9 +151,9 @@ CI and local development.
 
 ## License
 
-FleetWarden is licensed under the **GNU AGPL v3.0 with the Commons Clause**.
+Endherd is licensed under the **GNU AGPL v3.0 with the Commons Clause**.
 You may use, modify and self-host it for free, including inside your company.
-Changes must stay open under the same terms. You may **not** sell FleetWarden
+Changes must stay open under the same terms. You may **not** sell Endherd
 or offer a paid product or service whose value derives substantially from it.
 See [LICENSE](LICENSE). Because of the Commons Clause this is a
 *source-available* license, not an OSI-approved open source license.
