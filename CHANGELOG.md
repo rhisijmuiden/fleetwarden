@@ -10,6 +10,13 @@ published as `X.Y.Z-test.N` before a release.
 - OS deployment: Windows Server roles and features from the profile are
   installed through the Windows Server module after the new server's first
   inventory.
+- Software templates and package builder (Software > Library > Add package):
+  20 built-in tested templates with settable options, own templates with
+  import/export, and a step-by-step builder for winget, upload (MSI/EXE/ZIP),
+  download URL and script packages with pre/post scripts, success and restart
+  codes, detection rules (program, file, registry, MSI code, script; all must
+  match), requirements (architecture, Windows build, free disk), dependencies
+  and supersedes with "Update devices with an older version". See docs/software.md.
 - Endpoint management (Management > Endpoint management): build policies with
   a wizard from building blocks: device control (USB storage, phones and
   CD/DVD allowed, read-only, blocked or BitLocker To Go only; mice and

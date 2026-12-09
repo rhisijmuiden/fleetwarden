@@ -855,7 +855,7 @@ export type RestoreView = {
 
 // ---- software deployment ----
 
-export type PackageSource = "winget" | "upload" | "apt";
+export type PackageSource = "winget" | "upload" | "apt" | "url" | "script";
 export type InstallerKind =
   | "msi"
   | "exe"
@@ -863,7 +863,63 @@ export type InstallerKind =
   | "nullsoft"
   | "burn"
   | "apt"
-  | "deb";
+  | "deb"
+  | "zip"
+  | "script";
+
+export type DetectRuleType = "program" | "file" | "registry" | "msi" | "script";
+export type DetectOp = "" | "eq" | "ge";
+
+export type DetectRule = {
+  type: DetectRuleType;
+  name?: string;
+  path?: string;
+  key?: string;
+  value?: string;
+  data?: string;
+  productCode?: string;
+  version?: string;
+  op?: DetectOp;
+  script?: string;
+};
+
+export type PackageRequirements = { arch?: string[]; minOsBuild?: number; minFreeMb?: number };
+
+export type Supersede = { packageId: number; uninstall: boolean };
+
+export type I18nText = { en?: string; nl?: string };
+
+export type TemplateOption = {
+  key: string;
+  type: "bool" | "select" | "text";
+  label: I18nText;
+  hint?: I18nText;
+  default: string;
+  choices?: { value: string; label: I18nText }[];
+  args?: string;
+};
+
+export type SoftwareTemplate = {
+  key: string;
+  name: string;
+  publisher: string;
+  category: string;
+  description: I18nText;
+  notes?: I18nText;
+  website?: string;
+  builtin: boolean;
+  source: PackageSource;
+  wingetId?: string;
+  downloadUrl?: string;
+  installerKind?: InstallerKind;
+  installArgs?: string;
+  detectName?: string;
+  detectRules?: DetectRule[];
+  requirements: PackageRequirements;
+  options?: TemplateOption[];
+};
+
+export type TemplateExport = { format: string; version: number; templates: SoftwareTemplate[] };
 
 export type SoftwarePackage = {
   id: number;
@@ -884,6 +940,20 @@ export type SoftwarePackage = {
   productCode: string;
   anyHash: boolean;
   timeoutMinutes: number;
+  category: string;
+  templateKey: string;
+  downloadUrl: string;
+  installCommand: string;
+  script: string;
+  preScript: string;
+  postScript: string;
+  uninstallArgs: string;
+  successCodes: number[];
+  rebootCodes: number[];
+  detectRules: DetectRule[];
+  requirements: PackageRequirements;
+  dependencies: number[];
+  supersedes: Supersede[];
   createdBy: string;
   createdAt: string;
   updatedAt: string;

@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Package, Pencil, Plus, RefreshCw, Rocket, Search, Trash2 } from "lucide-react";
+import { ArrowUpCircle, Package, Pencil, Plus, RefreshCw, Rocket, Search, Trash2 } from "lucide-react";
 import { del, get, post, type CatalogStatus, type InstalledDevice, type InstalledSoftware, type PackagesView, type Platform, type SoftwarePackage } from "../../api";
 import { useAuth } from "../../auth";
 import { Alert, Button, Card, Input, Modal, PageHeader, Select, Spinner, formatDate, useErrorText } from "../../components/ui";
 import { PlatformBadge } from "../devices/util";
 import { DeployDialog, type DeployTarget } from "./DeployDialog";
-import { PackageForm } from "./PackageForm";
 import { Browsers } from "./Browsers";
 import { SourceBadge, formatSize } from "./util";
 
@@ -50,7 +49,9 @@ function Library() {
   const [view, setView] = useState<PackagesView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
-  const [editing, setEditing] = useState<SoftwarePackage | null | "new">(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const saved = (location.state as { saved?: string } | null)?.saved;
   const [deleting, setDeleting] = useState<SoftwarePackage | null>(null);
   const [target, setTarget] = useState<DeployTarget | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,6 +67,19 @@ function Library() {
     const f = filter.trim().toLowerCase();
     return (view?.packages ?? []).filter((p) => !f || p.name.toLowerCase().includes(f) || p.publisher.toLowerCase().includes(f) || p.wingetId.toLowerCase().includes(f));
   }, [view, filter]);
+
+  const upgrade = async (p: SoftwarePackage) => {
+    try {
+      const devs = await get<{ deviceId: string }[]>(`/software/packages/${p.id}/superseded-devices`);
+      if (devs.length === 0) {
+        setError(t("software.noOlderDevices"));
+        return;
+      }
+      setTarget({ action: "install", packageId: p.id, name: p.name, platform: p.platform, deviceIds: devs.map((d) => d.deviceId) });
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
 
   const remove = async () => {
     if (!deleting) return;
@@ -87,6 +101,7 @@ function Library() {
   return (
     <div className="space-y-6">
       {error && <Alert tone="danger">{error}</Alert>}
+      {saved && <Alert tone="success">{t("software.savedNotice", { name: saved })}</Alert>}
       {manage && <CatalogCard status={view.catalog} onRefreshed={load} />}
       <Card
         title={t("software.library", { count: view.packages.length })}
@@ -98,7 +113,7 @@ function Library() {
               <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("software.filter")} className="pl-9" aria-label={t("software.filter")} />
             </div>
             {manage && (
-              <Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>
+              <Button icon={<Plus className="size-4" />} onClick={() => navigate("/software/packages/new")}>
                 {t("software.add")}
               </Button>
             )}
@@ -163,7 +178,12 @@ function Library() {
                         )}
                         {manage && (
                           <>
-                            <Button size="sm" variant="ghost" onClick={() => setEditing(p)} aria-label={t("common.edit")} title={t("common.edit")}>
+                            {p.supersedes.length > 0 && deploy && (
+                              <Button size="sm" variant="ghost" onClick={() => upgrade(p)} aria-label={t("software.upgradeOlder")} title={t("software.upgradeOlder")}>
+                                <ArrowUpCircle className="size-4" />
+                              </Button>
+                            )}
+                            <Button size="sm" variant="ghost" onClick={() => navigate(`/software/packages/${p.id}`)} aria-label={t("common.edit")} title={t("common.edit")}>
                               <Pencil className="size-4" />
                             </Button>
                             <Button size="sm" variant="ghost" onClick={() => setDeleting(p)} aria-label={t("common.delete")} title={t("common.delete")}>
@@ -186,17 +206,6 @@ function Library() {
         </Link>
       </p>
 
-      {editing && (
-        <PackageForm
-          view={view}
-          pkg={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            load();
-          }}
-        />
-      )}
       <Modal
         open={!!deleting}
         onClose={() => setDeleting(null)}
@@ -328,13 +337,7 @@ function Installed() {
       <div className="flex flex-wrap gap-2">
         <div className="relative w-72 max-w-full">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("software.installedSearch")}
-            className="pl-9"
-            aria-label={t("software.installedSearch")}
-          />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("software.installedSearch")} className="pl-9" aria-label={t("software.installedSearch")} />
         </div>
         <div className="w-44">
           <Select value={platform} onChange={(e) => setPlatform(e.target.value as "" | Platform)} aria-label={t("software.cols.platform")}>
