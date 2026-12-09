@@ -39,15 +39,17 @@ export const areas: Area[] = [
     tint: "windows-update",
     pages: [
       { to: "/patches", label: "patches.tabs.overview" },
+      { to: "/patches?tab=devices", label: "patches.tabs.devices" },
       { to: "/patches?tab=updates", label: "patches.tabs.updates" },
       { to: "/patches?tab=policies", label: "patches.tabs.policies" },
+      { to: "/patches?tab=settings", label: "patches.tabs.settings", module: "windows-update" },
     ],
     steps: [
       { id: "policy", to: "/patches?tab=policies", label: "", perm: "patches.manage" },
       { id: "groups", to: "/groups", label: "" },
       { id: "scan", to: "/admin/settings", label: "", perm: "settings.manage" },
       { id: "approve", to: "/patches?tab=updates", label: "" },
-      { id: "follow", to: "/patches", label: "" },
+      { id: "follow", to: "/patches?tab=devices", label: "" },
     ],
   },
   {
