@@ -19,6 +19,7 @@ import { ForcePasswordChange } from "./pages/ForcePasswordChange";
 import { ForceTotpSetup } from "./pages/ForceTotpSetup";
 import { TotpBanner } from "./components/TotpBanner";
 import { Profile } from "./pages/Profile";
+import { ModuleHome } from "./pages/ModuleHome";
 import { AuthorizeAssistant } from "./pages/AuthorizeAssistant";
 import { Mcp } from "./pages/admin/Mcp";
 import { Users } from "./pages/admin/Users";
@@ -280,6 +281,7 @@ export function App() {
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/profile" element={<Profile />} />
+              <Route path="/start/:id" element={<ModuleHome />} />
               <Route
                 path="/authorize-assistant"
                 element={<AuthorizeAssistant />}

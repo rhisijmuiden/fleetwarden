@@ -7,6 +7,10 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Modulebalk bovenaan: een tab per module die aan staat, met een menu van de
+  pagina's en een startpagina die het proces stap voor stap uitlegt met een
+  link naar elke stap. Het menu links houdt dashboard, apparaten, groepen,
+  rapporten, meldingen en administratie.
 - Modules: zet onderdelen van FleetWarden aan of uit onder Administratie >
   Modules (Windows Update, Linux-updates, software-uitrol, overname op
   afstand, beheer zonder overname, configuraties, drivers, beveiliging,

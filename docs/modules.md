@@ -38,6 +38,18 @@ Specific effects:
 Patch management stays in the menu while *Windows Update* or *Linux updates*
 is on.
 
+## The module bar
+
+Every module that is on has a tab in the bar at the top of the screen. A tab
+opens a menu with the module's **start page** and its pages. The start page
+explains the process step by step (for example *create a patch policy*,
+*assign it to groups*, *let devices scan*, *approve updates*, *follow the
+results*); each step links to where you do it. Steps that need another role
+say that an administrator does them. Tabs that do not fit go under **More**.
+
+The menu on the left keeps the dashboard, devices, groups, reports, alerts
+and administration.
+
 ## Always on
 
 Devices and inventory, groups, agents and agent updates, users and sign-in,
@@ -66,6 +78,8 @@ A module has one key, used everywhere:
   `internal/server/modules.go` (`moduleRules`). Background work returns early
   when its module is off. The state is the setting `modules` (only modules
   that are off are stored).
+- **Module bar**: areas, their pages and the steps of the start page are in
+  `web/src/moduleNav.ts`; texts under `areas.<id>` in the translations.
 - **Web**: `web/src/modules.tsx` exports `useModules()` with `on(key)`; menu
   items (`nav.ts`) and routes (`App.tsx`) take a `module` field. Names and
   descriptions are under `modules.names.<key>` and

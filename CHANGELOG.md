@@ -7,6 +7,10 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Module bar at the top: a tab per module that is on, with a menu of its
+  pages and a start page that explains the process step by step with a link
+  to each step. The menu on the left keeps dashboard, devices, groups,
+  reports, alerts and administration.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,

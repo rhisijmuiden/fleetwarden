@@ -44,19 +44,19 @@ const icons: Partial<Record<ModuleKey, LucideIcon>> = {
   mcp: Bot,
 };
 
-// Where a module's settings or main page live.
+// Where a module's start page (or main page) lives.
 const links: Partial<Record<ModuleKey, string>> = {
-  "windows-update": "/patches",
-  "linux-updates": "/patches",
-  software: "/software",
-  remote: "/remote",
+  "windows-update": "/start/updates",
+  "linux-updates": "/start/updates",
+  software: "/start/software",
+  remote: "/start/remote",
   manage: "/devices",
-  configurations: "/configurations",
-  drivers: "/drivers",
-  security: "/security",
-  power: "/power",
-  assets: "/asset-management",
-  selfservice: "/selfservice",
+  configurations: "/start/configurations",
+  drivers: "/start/drivers",
+  security: "/start/security",
+  power: "/start/power",
+  assets: "/start/assets",
+  selfservice: "/start/selfservice",
   mcp: "/admin/mcp",
 };
 
