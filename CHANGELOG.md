@@ -7,6 +7,17 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- New default house style **Pulse**: electric blue with a blue-cyan gradient,
+  a lime signal colour for live state, an ink-blue menu and one colour per
+  module. E-mails, PDF reports and the Windows tray pop-up use it too.
+- House style picker under Administration > Branding: Pulse (default) or
+  Classic (the original look), switchable without a rebuild. Your own name,
+  logo and colours still win. The IJmond360 style is removed; installations
+  that used it switch to Pulse.
+- The dashboard is now a control panel: fleet health score, key figures with
+  icons, "What do you want to do?" tiles that jump into each part of
+  FleetWarden, a list of what needs your attention with a button to act on it,
+  and the operating system mix.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,

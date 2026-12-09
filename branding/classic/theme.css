@@ -1,9 +1,24 @@
 /*
  * FleetWarden default theme. Generated from tokens.json; keep both in sync.
+ * Optional style: applies when <html data-style="classic"> (Administration > House style).
+ * Tokens it does not set fall back to the default style (branding/pulse/theme.css).
  * Every colour is a CSS custom property so the white-label settings can
  * override them at runtime without rebuilding the UI.
  */
-:root {
+:root[data-style="classic"] {
+  --fw-radius-xl: 16px;
+  --fw-accent: #2f5bea;
+  --fw-accent-contrast: #ffffff;
+  --fw-info: #0b84c6;
+  --fw-brand-from: #2f5bea;
+  --fw-brand-to: #2449c4;
+  --fw-topbar: #ffffff;
+  --fw-topbar-text: #5b6578;
+  --fw-topbar-active: #f1f3f6;
+  --fw-topbar-indicator: #2f5bea;
+  --fw-shadow-card: none;
+  --fw-shadow-pop: 0 12px 32px -8px rgb(15 23 41 / 0.2);
+
   --fw-radius-sm: 6px;
   --fw-radius-md: 8px;
   --fw-radius-lg: 12px;
@@ -26,7 +41,17 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+:root[data-style="classic"][data-theme="dark"] {
+  --fw-accent: #5b7fff;
+  --fw-accent-contrast: #ffffff;
+  --fw-info: #38bdf8;
+  --fw-topbar: #111827;
+  --fw-topbar-text: #98a2b3;
+  --fw-topbar-active: #161f31;
+  --fw-topbar-indicator: #5b7fff;
+  --fw-shadow-card: none;
+  --fw-shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6);
+
   --fw-background: #0a0e17;
   --fw-surface: #111827;
   --fw-surface-muted: #161f31;
