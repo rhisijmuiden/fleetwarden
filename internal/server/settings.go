@@ -33,6 +33,9 @@ type ssoSettings struct {
 
 type authSettings struct {
 	BreakGlassNetworks []string `json:"breakGlassNetworks"`
+	// RequireTOTP makes two-factor authentication mandatory for local
+	// accounts. Off by default: a fresh installation only recommends it.
+	RequireTOTP bool `json:"requireTotp"`
 }
 
 type generalSettings struct {
@@ -70,6 +73,10 @@ type authSettingsView struct {
 	RedirectURI        string   `json:"redirectUri"`
 	BreakGlassNetworks []string `json:"breakGlassNetworks"`
 	ClientIP           string   `json:"clientIp"`
+	RequireTOTP        bool     `json:"requireTotp"`
+	// LocalWithoutTOTP counts the enabled local accounts that have no TOTP yet
+	// (read-only): they must set it up at their next sign-in once it is required.
+	LocalWithoutTOTP int `json:"localWithoutTotp"`
 }
 
 func (s *Server) redirectURI(r *http.Request) string {
@@ -86,9 +93,21 @@ func (s *Server) handleGetAuthSettings(w http.ResponseWriter, r *http.Request) {
 	if a.BreakGlassNetworks == nil {
 		a.BreakGlassNetworks = []string{}
 	}
+	users, err := s.st.ListUsers(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	without := 0
+	for _, u := range users {
+		if u.Source == "local" && !u.Disabled && !u.TOTPEnabled {
+			without++
+		}
+	}
 	writeJSON(w, http.StatusOK, authSettingsView{
 		SSOEnabled: c.Enabled, TenantID: c.TenantID, ClientID: c.ClientID, ClientSecretSet: c.ClientSecret != "",
 		RedirectURI: s.redirectURI(r), BreakGlassNetworks: a.BreakGlassNetworks, ClientIP: ClientIP(r),
+		RequireTOTP: a.RequireTOTP, LocalWithoutTOTP: without,
 	})
 }
 
@@ -155,13 +174,13 @@ func (s *Server) handlePutAuthSettings(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	if err := s.st.PutSetting(r.Context(), keyAuth, authSettings{BreakGlassNetworks: nets}); err != nil {
+	if err := s.st.PutSetting(r.Context(), keyAuth, authSettings{BreakGlassNetworks: nets, RequireTOTP: req.RequireTOTP}); err != nil {
 		s.internalError(w, r, err)
 		return
 	}
 	s.audit(r, "settings.authentication", "sso", true, map[string]any{
 		"ssoEnabled": next.Enabled, "tenantId": next.TenantID, "clientId": next.ClientID,
-		"secretChanged": req.ClientSecret != "", "breakGlassNetworks": nets,
+		"secretChanged": req.ClientSecret != "", "breakGlassNetworks": nets, "requireTotp": req.RequireTOTP,
 	})
 	s.handleGetAuthSettings(w, r)
 }
