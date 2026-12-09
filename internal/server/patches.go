@@ -395,6 +395,8 @@ func (s *Server) startPatchRun(ctx context.Context, deviceID string, pol *store.
 	if err != nil {
 		return run, err
 	}
+	// Locked Dell and HP devices need the BIOS password for a BIOS update.
+	drivers = s.withBIOSPassword(ctx, deviceID, drivers)
 	job := agentproto.PatchInstall{
 		RunID: run.ID, Updates: updateIDs, Reboot: p.Reboot, Notify: p.NotifyUsers, MaxPostpones: p.MaxPostpones,
 		PostponeMinutes: p.PostponeMinutes, CountdownSeconds: p.CountdownSeconds, Drivers: drivers,

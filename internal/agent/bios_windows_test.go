@@ -34,4 +34,10 @@ func TestBIOSWindows(t *testing.T) {
 	if res.OK || res.Code != agentproto.BIOSCodeNoInterface {
 		t.Errorf("set password on a machine without an interface: %+v", res)
 	}
+	res = runBIOSAction(ctx, agentproto.BIOSAction{ID: 2, Action: agentproto.BIOSSetSettings,
+		Settings: []agentproto.BIOSSettingValue{{Name: "UsbBootSupport", Value: "Disabled"}}})
+	t.Logf("set settings: %+v", res)
+	if res.OK || res.Code != agentproto.BIOSCodeNoInterface {
+		t.Errorf("set settings on a machine without an interface: %+v", res)
+	}
 }

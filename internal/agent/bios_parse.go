@@ -149,11 +149,13 @@ func parseWinBIOS(out []byte) (agentproto.BIOSReport, error) {
 	return rep, nil
 }
 
-// BIOSResult is the outcome of a BIOS password change.
+// BIOSResult is the outcome of a BIOS password or settings change.
 type BIOSResult struct {
 	OK      bool   `json:"ok"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Results are the outcomes per setting of a settings change.
+	Results []agentproto.BIOSSettingResult `json:"results,omitempty"`
 }
 
 func parseBIOSResult(out []byte) (BIOSResult, error) {
@@ -161,17 +163,59 @@ func parseBIOSResult(out []byte) (BIOSResult, error) {
 	if line == nil {
 		return BIOSResult{}, errors.New("no result from the BIOS script")
 	}
-	var r BIOSResult
-	if err := json.Unmarshal(line, &r); err != nil {
+	// PowerShell 5.1 may write a list of one as a bare object.
+	var raw struct {
+		BIOSResult
+		Results json.RawMessage `json:"results"`
+	}
+	if err := json.Unmarshal(line, &raw); err != nil {
 		return BIOSResult{}, fmt.Errorf("bios result: %w", err)
 	}
-	switch r.Code {
-	case "", agentproto.BIOSCodeAccessDenied, agentproto.BIOSCodeNotSupported, agentproto.BIOSCodeFirstPassword, agentproto.BIOSCodeBusy,
-		agentproto.BIOSCodeNoInterface, agentproto.BIOSCodeInvalid:
-	default:
-		r.Code = ""
+	r := raw.BIOSResult
+	if t := bytes.TrimSpace(raw.Results); len(t) > 0 && string(t) != "null" {
+		if t[0] == '{' {
+			t = append(append([]byte{'['}, t...), ']')
+		}
+		if err := json.Unmarshal(t, &r.Results); err != nil {
+			return BIOSResult{}, fmt.Errorf("bios result: %w", err)
+		}
+	}
+	r.Code = biosCode(r.Code)
+	for i := range r.Results {
+		r.Results[i].Code = biosCode(r.Results[i].Code)
 	}
 	return r, nil
+}
+
+func biosCode(code string) string {
+	switch code {
+	case "", agentproto.BIOSCodeAccessDenied, agentproto.BIOSCodeNotSupported, agentproto.BIOSCodeFirstPassword, agentproto.BIOSCodeBusy,
+		agentproto.BIOSCodeNoInterface, agentproto.BIOSCodeInvalid, agentproto.BIOSCodeInvalidValue, agentproto.BIOSCodeUnknownName:
+		return code
+	}
+	return ""
+}
+
+// settingsOutcome sums up the results per setting: completed when all
+// changed, otherwise failed with the first failure's code.
+func settingsOutcome(results []agentproto.BIOSSettingResult) BIOSResult {
+	res := BIOSResult{OK: true, Results: results}
+	failed := 0
+	for _, r := range results {
+		if !r.OK {
+			if failed == 0 {
+				res.Code = r.Code
+			}
+			failed++
+		}
+	}
+	if failed > 0 {
+		res.OK = false
+		res.Message = fmt.Sprintf("%d of %d settings not changed", failed, len(results))
+	} else {
+		res.Message = fmt.Sprintf("%d settings changed; most apply after a restart", len(results))
+	}
+	return res
 }
 
 // scrubSecrets replaces the passwords in a message, should a provider ever

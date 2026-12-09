@@ -17,6 +17,12 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   krijgt 30 minuten vooraf een waarschuwing en de laatste 5 minuten een
   aftelling die in beeld blijft, en kan altijd meteen herstarten. Alles in te
   stellen per beleid. Zie docs/patching.nl.md.
+- Apparaatbeheer: BIOS-instellingen per apparaatgroep (per merk), met welke
+  apparaten afwijken, **Instellingen toepassen** per apparaat en optioneel
+  automatisch herstel (hooguit één keer per dag per apparaat). BIOS-updates
+  installeren nu ook op vergrendelde Dell- en HP-apparaten met het wachtwoord
+  dat FleetWarden bewaart. Linux-apparaten worden beheerd via
+  /sys/class/firmware-attributes (kerneldrivers van Dell, Lenovo en HP).
 - Softwaresets (Software > Sets): bundel pakketten zoals "Standaard
   werkplek", koppel ze aan groepen, en apparaten die erbij komen krijgen de
   hele set op volgorde, met per set hoe compleet hij is. De bibliotheek toont

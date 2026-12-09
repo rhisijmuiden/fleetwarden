@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Eye, EyeOff, KeyRound, Lock, LockOpen, RotateCcw, ShieldQuestion, TriangleAlert, UserRoundCheck } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Lock, LockOpen, RotateCcw, ShieldQuestion, SlidersHorizontal, TriangleAlert, UserRoundCheck } from "lucide-react";
 import { post, put, type BIOSActionName, type BIOSPassword, type BIOSPolicy, type BIOSPolicyMode, type BIOSState } from "../../api";
 import { Alert, Badge, Button, CopyField, Field, Input, Modal, formatDate, useErrorText } from "../../components/ui";
 
@@ -8,6 +8,7 @@ export const actionIcons: Record<BIOSActionName, typeof Lock> = {
   lock: Lock,
   rotate: RotateCcw,
   unlock: LockOpen,
+  settings: SlidersHorizontal,
   takeover: UserRoundCheck,
 };
 

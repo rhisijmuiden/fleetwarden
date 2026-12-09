@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Eye, RefreshCw, Search } from "lucide-react";
+import { Eye, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import { get, post, type BIOSActionName, type BIOSPassword, type BIOSState, type Device, type DeviceBIOS } from "../../api";
 import { useAuth } from "../../auth";
 import { Alert, Badge, Button, Card, Input, Spinner, formatDate, useErrorText } from "../../components/ui";
 import { timeAgo } from "../devices/util";
+import { SettingStates } from "./Settings";
 import { ActionDialog, BIOSStateBadge, PasswordStateBadge, PolicyBadge, RevealDialog, actionIcons, stateTone, vendorName } from "./util";
 
 function stateOf(d: DeviceBIOS): BIOSState {
@@ -27,6 +28,7 @@ export function DeviceBIOSTab({ device }: { device: Device }) {
   const [dialog, setDialog] = useState<BIOSActionName | null>(null);
   const [reveal, setReveal] = useState<BIOSPassword | null>(null);
   const [filter, setFilter] = useState("");
+  const [applying, setApplying] = useState(false);
   const manage = can("bios.manage");
 
   const load = useCallback(() => {
@@ -61,8 +63,21 @@ export function DeviceBIOSTab({ device }: { device: Device }) {
       .finally(() => setBusy(false));
   };
 
+  const applySettings = () => {
+    setApplying(true);
+    setError(null);
+    post(`/devices/${device.id}/bios/actions`, { action: "settings" })
+      .then(() => {
+        setNotice(t(device.online ? "bios.device.started" : "bios.device.queued", { action: t("bios.actions.settings") }));
+        load();
+      })
+      .catch((e) => setError(errorText(e)))
+      .finally(() => setApplying(false));
+  };
+
   const rep = data.report;
   const state = stateOf(data);
+  const differs = data.settings.filter((s) => s.status === "differs").length;
   const open = data.actions.some((a) => a.state === "queued" || a.state === "running");
   const actions: BIOSActionName[] =
     state === "open" ? (rep?.canSetFirst ? ["lock"] : []) : state === "known" ? ["rotate", "unlock"] : state === "unknown" ? ["takeover"] : [];
@@ -137,6 +152,7 @@ export function DeviceBIOSTab({ device }: { device: Device }) {
                 <dd className="mt-1 break-all">{device.hardware?.bios || "–"}</dd>
               </div>
             </dl>
+            {rep.pendingReboot && <Alert tone="info">{t("bios.device.pendingReboot")}</Alert>}
             {state === "unsupported" && <Alert tone="info">{t("bios.device.unsupportedHint", { vendor: vendorName(rep.vendor) || device.manufacturer || "–" })}</Alert>}
             {state === "unknown" && <Alert tone="warning" title={t("bios.device.unknownTitle")}>{t("bios.device.unknownHint")}</Alert>}
             {state === "open" && !rep.canSetFirst && <Alert tone="info" title={t("bios.device.lenovoTitle")}>{t("bios.device.lenovoHint")}</Alert>}
@@ -175,6 +191,31 @@ export function DeviceBIOSTab({ device }: { device: Device }) {
               </li>
             ))}
           </ul>
+        </Card>
+      )}
+
+      {data.settings.length > 0 && (
+        <Card
+          title={t("bios.device.groupSettings")}
+          description={
+            differs > 0
+              ? t("bios.device.groupSettingsDiffer", { count: differs, group: data.policy.groupName })
+              : t("bios.device.groupSettingsOk", { group: data.policy.groupName })
+          }
+          actions={
+            <>
+              <Link to="/device-management?tab=settings" className="text-sm text-primary hover:underline">
+                {t("bios.device.groupSettingsEdit")}
+              </Link>
+              {manage && differs > 0 && (
+                <Button size="sm" icon={<SlidersHorizontal className="size-4" />} disabled={open} loading={applying} onClick={applySettings}>
+                  {t("bios.device.applySettings")}
+                </Button>
+              )}
+            </>
+          }
+        >
+          <SettingStates states={data.settings} />
         </Card>
       )}
 
@@ -235,6 +276,11 @@ export function DeviceBIOSTab({ device }: { device: Device }) {
                       </span>
                     )}
                   </span>
+                  {a.action === "settings" && a.results.length > 0 && (
+                    <span className="text-xs text-muted" title={a.results.filter((r) => !r.ok).map((r) => `${r.name}: ${r.message ?? ""}`).join("\n")}>
+                      {t("bios.device.settingsResult", { ok: a.results.filter((r) => r.ok).length, count: a.results.length })}
+                    </span>
+                  )}
                   {(a.code || a.message) && (
                     <span className="text-xs break-all text-muted">{a.code ? t(`bios.code.${a.code}`, { defaultValue: a.message }) : a.message}</span>
                   )}

@@ -16,6 +16,11 @@ published as `X.Y.Z-test.N` before a release.
   to a maximum (default 12 hours), gets a warning 30 minutes before and a
   countdown that stays on screen for the last 5 minutes, and can always
   restart now. All configurable per policy. See docs/patching.md.
+- Device management: BIOS settings per device group (per vendor), with which
+  devices differ, **Apply settings** per device and optional automatic repair
+  (at most once a day per device). BIOS updates now install on locked Dell and
+  HP devices with the password FleetWarden keeps. Linux devices are managed
+  through /sys/class/firmware-attributes (Dell, Lenovo, HP kernel drivers).
 - Software sets (Software > Sets): bundle packages such as "Standard
   workstation", link them to groups, and devices that join get the whole set
   in order, with a completeness view per set. The library shows which packages

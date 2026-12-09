@@ -73,8 +73,9 @@ func cleanBIOS(in agentproto.BIOSReport) agentproto.BIOSReport {
 		out.Vendor = in.Vendor
 	}
 	switch in.Interface {
-	case agentproto.BIOSInterfaceDell, agentproto.BIOSInterfaceHP, agentproto.BIOSInterfaceLenovo:
+	case agentproto.BIOSInterfaceDell, agentproto.BIOSInterfaceHP, agentproto.BIOSInterfaceLenovo, agentproto.BIOSInterfaceSysfs:
 		out.Interface = in.Interface
+		out.PendingReboot = in.PendingReboot
 		out.AdminPassword, out.PowerOnPassword, out.CanSetFirst = in.AdminPassword, in.PowerOnPassword, in.CanSetFirst
 		out.PasswordMinLength = min(max(in.PasswordMinLength, 0), 256)
 		out.PasswordMaxLength = min(max(in.PasswordMaxLength, 0), 256)
@@ -118,13 +119,7 @@ func (s *Server) handleBIOSActionStatusMsg(ctx context.Context, c *agentConn, e 
 	if err := e.Decode(&st); err != nil {
 		return err
 	}
-	code := st.Code
-	switch code {
-	case "", agentproto.BIOSCodeAccessDenied, agentproto.BIOSCodeNotSupported, agentproto.BIOSCodeFirstPassword, agentproto.BIOSCodeBusy,
-		agentproto.BIOSCodeNoInterface, agentproto.BIOSCodeInvalid:
-	default:
-		code = ""
-	}
+	code := cleanBIOSCode(st.Code)
 	switch st.State {
 	case agentproto.BIOSActionRunning:
 		_, err := s.st.StartBIOSAction(ctx, c.deviceID, st.ID)
@@ -134,7 +129,14 @@ func (s *Server) handleBIOSActionStatusMsg(ctx context.Context, c *agentConn, e 
 		return errors.New("unknown bios action state")
 	}
 	ok := st.State == agentproto.BIOSActionCompleted
-	a, done, err := s.st.FinishBIOSAction(ctx, c.deviceID, st.ID, ok, code, cleanText(st.Message, 500))
+	var err error
+	var results json.RawMessage
+	if len(st.Results) > 0 {
+		if results, err = json.Marshal(cleanBIOSResults(st.Results)); err != nil {
+			return err
+		}
+	}
+	a, done, err := s.st.FinishBIOSAction(ctx, c.deviceID, st.ID, ok, code, cleanText(st.Message, 500), results)
 	if err != nil || !done {
 		return err
 	}
@@ -171,9 +173,16 @@ func (s *Server) sendBIOSAction(ctx context.Context, a store.BIOSAction) bool {
 		return false
 	}
 	msg := agentproto.BIOSAction{ID: a.ID, Current: cur}
-	if a.Action == biosActionUnlock {
+	switch a.Action {
+	case biosActionSettings:
+		msg.Action = agentproto.BIOSSetSettings
+		if err := json.Unmarshal(a.Settings, &msg.Settings); err != nil || len(msg.Settings) == 0 {
+			s.log.Warn("bios action settings", "action", a.ID, "err", err)
+			return false
+		}
+	case biosActionUnlock:
 		msg.Action = agentproto.BIOSClearPassword
-	} else {
+	default:
 		msg.Action = agentproto.BIOSSetPassword
 		if msg.New, err = s.openBIOSPassword(ctx, a.NewPasswordID); err != nil {
 			s.log.Warn("bios action password", "action", a.ID, "err", err)
@@ -204,8 +213,12 @@ func (s *Server) biosTick(ctx context.Context) {
 	if err := s.st.ExpireBIOSActions(ctx); err != nil {
 		s.log.Warn("bios actions", "err", err)
 	}
-	if err := s.applyBIOSPolicies(ctx); err != nil {
+	started, err := s.applyBIOSPolicies(ctx)
+	if err != nil {
 		s.log.Warn("bios policies", "err", err)
+	}
+	if err := s.applyBIOSSettings(ctx, biosPolicyBatch-started); err != nil {
+		s.log.Warn("bios settings", "err", err)
 	}
 }
 
@@ -247,10 +260,10 @@ func biosPolicyAction(d store.BIOSPolicyDevice, now time.Time) (action, source s
 // applyBIOSPolicies starts the actions group policies ask for, on devices
 // that are online, a batch at a time. A device whose last policy action
 // failed waits a day before the next try.
-func (s *Server) applyBIOSPolicies(ctx context.Context) error {
+func (s *Server) applyBIOSPolicies(ctx context.Context) (int, error) {
 	list, err := s.st.BIOSPolicyDevices(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	now := s.now()
 	started := 0
@@ -271,7 +284,7 @@ func (s *Server) applyBIOSPolicies(ctx context.Context) error {
 			p, ok := policies[d.GroupID]
 			if !ok {
 				if p, err = s.st.BIOSPolicyOf(ctx, d.GroupID); err != nil {
-					return err
+					return started, err
 				}
 				policies[d.GroupID] = p
 			}
@@ -285,13 +298,13 @@ func (s *Server) applyBIOSPolicies(ctx context.Context) error {
 			continue
 		}
 		if err != nil {
-			return err
+			return started, err
 		}
 		started++
 		s.sendBIOSAction(ctx, a)
 		_ = s.st.Audit(ctx, auditSystem("bios."+action, d.Hostname, true, map[string]any{"action": a.ID, "trigger": "policy"}))
 	}
-	return nil
+	return started, nil
 }
 
 // newBIOSPassword makes the password an action sets: a fresh one for
@@ -338,6 +351,8 @@ func (s *Server) biosRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/bios/devices", view(s.handleBIOSDevices))
 	mux.Handle("GET /api/v1/bios/policies", view(s.handleBIOSPolicies))
 	mux.Handle("PUT /api/v1/bios/policies/{id}", manage(s.handleSaveBIOSPolicy))
+	mux.Handle("GET /api/v1/bios/settings/{id}", view(s.handleBIOSSettings))
+	mux.Handle("PUT /api/v1/bios/settings/{id}", manage(s.handleSaveBIOSSettings))
 	mux.Handle("GET /api/v1/bios/passwords", passwords(s.handleListBIOSPasswords))
 	mux.Handle("POST /api/v1/bios/passwords/{id}/reveal", passwords(s.handleRevealBIOSPassword))
 	mux.Handle("GET /api/v1/devices/{id}/bios", view(s.handleDeviceBIOS))
@@ -477,6 +492,8 @@ type deviceBIOSView struct {
 	CanPasswords bool                 `json:"canPasswords"`
 	Passwords    []store.BIOSPassword `json:"passwords"`
 	Actions      []store.BIOSAction   `json:"actions"`
+	// Settings compares the device with its group's BIOS settings.
+	Settings []biosSettingState `json:"settings"`
 }
 
 func (s *Server) handleDeviceBIOS(w http.ResponseWriter, r *http.Request) {
@@ -515,6 +532,15 @@ func (s *Server) handleDeviceBIOS(w http.ResponseWriter, r *http.Request) {
 	if out.Actions, err = s.st.ListBIOSActions(ctx, d.ID, 20); err != nil {
 		s.internalError(w, r, err)
 		return
+	}
+	out.Settings = []biosSettingState{}
+	if out.Reported {
+		rules, err := s.st.BIOSSettingRules(ctx, d.GroupID)
+		if err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		out.Settings = biosCompare(decodeBIOSReport(db.Report), rules)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -598,6 +624,26 @@ func (s *Server) handleBIOSAction(w http.ResponseWriter, r *http.Request) {
 		}
 	case biosActionUnlock:
 		source = ""
+	case biosActionSettings:
+		source = ""
+		_, aerr := s.st.ActiveBIOSPassword(ctx, d.ID)
+		if aerr != nil && !errors.Is(aerr, store.ErrNotFound) {
+			s.internalError(w, r, aerr)
+			return
+		}
+		changes, code, err := s.biosSettingsChanges(ctx, d.GroupID, db, aerr == nil)
+		if err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		if code != "" {
+			apiError(w, http.StatusConflict, code)
+			return
+		}
+		if c.Settings, err = json.Marshal(changes); err != nil {
+			s.internalError(w, r, err)
+			return
+		}
 	case biosActionTake:
 		if !biosPasswordRE.MatchString(req.Password) {
 			apiError(w, http.StatusBadRequest, "invalid_bios_password")

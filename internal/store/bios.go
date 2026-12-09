@@ -177,16 +177,20 @@ func (s *Store) ListBIOS(ctx context.Context, q BIOSQuery) ([]BIOSRow, error) {
 
 // BIOSPolicy is the password policy of a device group.
 type BIOSPolicy struct {
-	GroupID       int64     `json:"groupId"`
-	GroupName     string    `json:"groupName"`
-	Mode          string    `json:"mode"` // none, unique, shared, open
-	HasShared     bool      `json:"hasSharedPassword"`
-	SharedVersion int       `json:"sharedVersion"`
-	RotateDays    int       `json:"rotateDays"`
-	UpdatedAt     time.Time `json:"updatedAt"`
-	UpdatedBy     string    `json:"updatedBy"`
-	Devices       int       `json:"devices"`
-	sharedSealed  string
+	GroupID       int64  `json:"groupId"`
+	GroupName     string `json:"groupName"`
+	Mode          string `json:"mode"` // none, unique, shared, open
+	HasShared     bool   `json:"hasSharedPassword"`
+	SharedVersion int    `json:"sharedVersion"`
+	RotateDays    int    `json:"rotateDays"`
+	// SettingsRepair: change devices whose BIOS settings differ from the
+	// group's settings automatically; Rules counts those settings.
+	SettingsRepair bool      `json:"settingsRepair"`
+	Rules          int       `json:"settingRules"`
+	UpdatedAt      time.Time `json:"updatedAt"`
+	UpdatedBy      string    `json:"updatedBy"`
+	Devices        int       `json:"devices"`
+	sharedSealed   string
 }
 
 // SharedSealed returns the sealed shared password.
@@ -196,7 +200,8 @@ func (p BIOSPolicy) SharedSealed() string { return p.sharedSealed }
 // for groups without one).
 func (s *Store) ListBIOSPolicies(ctx context.Context, sc Scope) ([]BIOSPolicy, error) {
 	rows, err := s.pool.Query(ctx, `SELECT g.id, g.name, COALESCE(p.mode, 'none'), COALESCE(p.shared_password, ''), COALESCE(p.shared_version, 0),
-		COALESCE(p.rotate_days, 0), COALESCE(p.updated_at, g.created_at), COALESCE(p.updated_by, ''),
+		COALESCE(p.rotate_days, 0), COALESCE(p.settings_repair, false),
+		(SELECT count(*) FROM bios_setting_rules r WHERE r.group_id = g.id)::int, COALESCE(p.updated_at, g.created_at), COALESCE(p.updated_by, ''),
 		(SELECT count(*) FROM devices d WHERE d.group_id = g.id)::int
 		FROM device_groups g LEFT JOIN bios_policies p ON p.group_id = g.id
 		WHERE ($1 OR g.id = ANY($2)) ORDER BY lower(g.name), g.id`, sc.All, sc.groups())
@@ -207,8 +212,8 @@ func (s *Store) ListBIOSPolicies(ctx context.Context, sc Scope) ([]BIOSPolicy, e
 	out := []BIOSPolicy{}
 	for rows.Next() {
 		var p BIOSPolicy
-		if err := rows.Scan(&p.GroupID, &p.GroupName, &p.Mode, &p.sharedSealed, &p.SharedVersion, &p.RotateDays, &p.UpdatedAt, &p.UpdatedBy,
-			&p.Devices); err != nil {
+		if err := rows.Scan(&p.GroupID, &p.GroupName, &p.Mode, &p.sharedSealed, &p.SharedVersion, &p.RotateDays, &p.SettingsRepair, &p.Rules,
+			&p.UpdatedAt, &p.UpdatedBy, &p.Devices); err != nil {
 			return nil, err
 		}
 		p.HasShared = p.sharedSealed != ""
@@ -221,9 +226,10 @@ func (s *Store) ListBIOSPolicies(ctx context.Context, sc Scope) ([]BIOSPolicy, e
 func (s *Store) BIOSPolicyOf(ctx context.Context, groupID int64) (BIOSPolicy, error) {
 	p := BIOSPolicy{GroupID: groupID}
 	err := s.pool.QueryRow(ctx, `SELECT g.name, COALESCE(p.mode, 'none'), COALESCE(p.shared_password, ''), COALESCE(p.shared_version, 0),
-		COALESCE(p.rotate_days, 0), COALESCE(p.updated_at, g.created_at), COALESCE(p.updated_by, '')
+		COALESCE(p.rotate_days, 0), COALESCE(p.settings_repair, false), (SELECT count(*) FROM bios_setting_rules r WHERE r.group_id = g.id)::int,
+		COALESCE(p.updated_at, g.created_at), COALESCE(p.updated_by, '')
 		FROM device_groups g LEFT JOIN bios_policies p ON p.group_id = g.id WHERE g.id = $1`, groupID).Scan(&p.GroupName, &p.Mode,
-		&p.sharedSealed, &p.SharedVersion, &p.RotateDays, &p.UpdatedAt, &p.UpdatedBy)
+		&p.sharedSealed, &p.SharedVersion, &p.RotateDays, &p.SettingsRepair, &p.Rules, &p.UpdatedAt, &p.UpdatedBy)
 	p.HasShared = p.sharedSealed != ""
 	return p, mapErr(err)
 }
@@ -238,6 +244,135 @@ func (s *Store) SaveBIOSPolicy(ctx context.Context, groupID int64, mode string, 
 		shared_version = bios_policies.shared_version + CASE WHEN $4::text IS NULL THEN 0 ELSE 1 END,
 		updated_at = now(), updated_by = EXCLUDED.updated_by`, groupID, mode, rotateDays, sharedSealed, by)
 	return mapErr(err)
+}
+
+// ---- settings ----
+
+// BIOSSettingRule is a BIOS setting a group's devices of one vendor should
+// have.
+type BIOSSettingRule struct {
+	Vendor string `json:"vendor"` // dell, hp, lenovo
+	Name   string `json:"name"`
+	Value  string `json:"value"`
+}
+
+// BIOSSettingRules returns the settings of a group.
+func (s *Store) BIOSSettingRules(ctx context.Context, groupID int64) ([]BIOSSettingRule, error) {
+	rows, err := s.pool.Query(ctx, "SELECT vendor, name, value FROM bios_setting_rules WHERE group_id = $1 ORDER BY vendor, lower(name)", groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []BIOSSettingRule{}
+	for rows.Next() {
+		var r BIOSSettingRule
+		if err := rows.Scan(&r.Vendor, &r.Name, &r.Value); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// SaveBIOSSettingRules replaces the settings of a group and its repair
+// switch. A group without a policy gets one with mode none.
+func (s *Store) SaveBIOSSettingRules(ctx context.Context, groupID int64, repair bool, rules []BIOSSettingRule, by string) error {
+	return s.tx(ctx, func(tx txx) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO bios_policies (group_id, settings_repair, updated_at, updated_by) VALUES ($1, $2, now(), $3)
+			ON CONFLICT (group_id) DO UPDATE SET settings_repair = EXCLUDED.settings_repair, updated_at = now(), updated_by = EXCLUDED.updated_by`,
+			groupID, repair, by); err != nil {
+			return mapErr(err)
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM bios_setting_rules WHERE group_id = $1", groupID); err != nil {
+			return err
+		}
+		for _, r := range rules {
+			if _, err := tx.Exec(ctx, "INSERT INTO bios_setting_rules (group_id, vendor, name, value) VALUES ($1, $2, $3, $4)",
+				groupID, r.Vendor, r.Name, r.Value); err != nil {
+				return mapErr(err)
+			}
+		}
+		return nil
+	})
+}
+
+// BIOSGroupDevice is a device of a group with its BIOS report.
+type BIOSGroupDevice struct {
+	DeviceID  string
+	Hostname  string
+	Vendor    string
+	Interface string
+	Admin     *bool
+	HasActive bool
+	Report    json.RawMessage
+}
+
+// BIOSGroupDevices returns the devices of a group that reported a BIOS
+// management interface.
+func (s *Store) BIOSGroupDevices(ctx context.Context, groupID int64) ([]BIOSGroupDevice, error) {
+	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, db.vendor, db.interface, db.admin_password,
+		EXISTS (SELECT 1 FROM bios_passwords bp WHERE bp.device_id = d.id AND bp.state = 'active'), db.report
+		FROM devices d JOIN device_bios db ON db.device_id = d.id WHERE d.group_id = $1 AND db.interface <> ''
+		ORDER BY lower(d.hostname), d.id`, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []BIOSGroupDevice{}
+	for rows.Next() {
+		var d BIOSGroupDevice
+		if err := rows.Scan(&d.DeviceID, &d.Hostname, &d.Vendor, &d.Interface, &d.Admin, &d.HasActive, &d.Report); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// BIOSRepairDevice is a device of a group that repairs its BIOS settings,
+// with what the check needs.
+type BIOSRepairDevice struct {
+	BIOSGroupDevice
+	GroupID    int64
+	HasPending bool
+	// LastSettings is when the last settings action finished.
+	LastSettings *time.Time
+	// Denied: the last settings action was refused the password, and the
+	// password did not change since. Repair waits, so a wrong password is
+	// not tried again and again (firmware locks out after a few).
+	Denied bool
+}
+
+// BIOSRepairDevices returns the manageable devices of groups that repair
+// their BIOS settings and have settings, without an open action.
+func (s *Store) BIOSRepairDevices(ctx context.Context) ([]BIOSRepairDevice, error) {
+	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, db.vendor, db.interface, db.admin_password,
+		EXISTS (SELECT 1 FROM bios_passwords bp WHERE bp.device_id = d.id AND bp.state = 'active'), db.report, d.group_id,
+		EXISTS (SELECT 1 FROM bios_passwords pp WHERE pp.device_id = d.id AND pp.state = 'pending'),
+		(SELECT max(COALESCE(a.finished_at, a.created_at)) FROM bios_actions a WHERE a.device_id = d.id AND a.action = 'settings'),
+		COALESCE((SELECT a.code = 'access_denied' AND NOT EXISTS (SELECT 1 FROM bios_passwords bp WHERE bp.device_id = d.id
+			AND bp.state = 'active' AND bp.activated_at > a.finished_at)
+			FROM bios_actions a WHERE a.device_id = d.id AND a.action = 'settings' AND a.finished_at IS NOT NULL
+			ORDER BY a.finished_at DESC LIMIT 1), false)
+		FROM devices d JOIN bios_policies p ON p.group_id = d.group_id JOIN device_bios db ON db.device_id = d.id
+		WHERE p.settings_repair AND db.interface <> ''
+		AND EXISTS (SELECT 1 FROM bios_setting_rules r WHERE r.group_id = d.group_id AND r.vendor = db.vendor)
+		AND NOT EXISTS (SELECT 1 FROM bios_actions a WHERE a.device_id = d.id AND a.state IN ('queued', 'running'))
+		ORDER BY d.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []BIOSRepairDevice
+	for rows.Next() {
+		var d BIOSRepairDevice
+		if err := rows.Scan(&d.DeviceID, &d.Hostname, &d.Vendor, &d.Interface, &d.Admin, &d.HasActive, &d.Report, &d.GroupID,
+			&d.HasPending, &d.LastSettings, &d.Denied); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }
 
 // ---- passwords ----
@@ -355,28 +490,32 @@ func (s *Store) MarkBIOSPasswordRevealed(ctx context.Context, id int64, by strin
 
 // BIOSAction is a change of the BIOS administrator password.
 type BIOSAction struct {
-	ID                int64      `json:"id"`
-	DeviceID          string     `json:"deviceId"`
-	Action            string     `json:"action"`
-	Trigger           string     `json:"trigger"`
-	State             string     `json:"state"`
-	Code              string     `json:"code"`
-	Message           string     `json:"message"`
-	NewPasswordID     *int64     `json:"newPasswordId"`
-	CurrentPasswordID *int64     `json:"currentPasswordId"`
-	RequestedBy       string     `json:"requestedBy"`
-	CreatedAt         time.Time  `json:"createdAt"`
-	StartedAt         *time.Time `json:"startedAt"`
-	FinishedAt        *time.Time `json:"finishedAt"`
+	ID                int64  `json:"id"`
+	DeviceID          string `json:"deviceId"`
+	Action            string `json:"action"`
+	Trigger           string `json:"trigger"`
+	State             string `json:"state"`
+	Code              string `json:"code"`
+	Message           string `json:"message"`
+	NewPasswordID     *int64 `json:"newPasswordId"`
+	CurrentPasswordID *int64 `json:"currentPasswordId"`
+	RequestedBy       string `json:"requestedBy"`
+	// Settings and Results are the changes of a settings action and their
+	// outcome per setting.
+	Settings   json.RawMessage `json:"settings"`
+	Results    json.RawMessage `json:"results"`
+	CreatedAt  time.Time       `json:"createdAt"`
+	StartedAt  *time.Time      `json:"startedAt"`
+	FinishedAt *time.Time      `json:"finishedAt"`
 }
 
 const biosActionCols = `id, device_id::text, action, trigger, state, code, message, new_password_id, current_password_id, requested_by,
-	created_at, started_at, finished_at`
+	settings, results, created_at, started_at, finished_at`
 
 func scanBIOSAction(row interface{ Scan(...any) error }) (BIOSAction, error) {
 	var a BIOSAction
 	err := row.Scan(&a.ID, &a.DeviceID, &a.Action, &a.Trigger, &a.State, &a.Code, &a.Message, &a.NewPasswordID, &a.CurrentPasswordID,
-		&a.RequestedBy, &a.CreatedAt, &a.StartedAt, &a.FinishedAt)
+		&a.RequestedBy, &a.Settings, &a.Results, &a.CreatedAt, &a.StartedAt, &a.FinishedAt)
 	return a, err
 }
 
@@ -397,6 +536,10 @@ type BIOSActionCreate struct {
 	RequestedBy string
 	New         *NewBIOSPassword
 	Entered     *NewBIOSPassword
+	// Settings are the changes of a settings action (JSON list of
+	// agentproto.BIOSSettingValue). It uses the active password when there
+	// is one.
+	Settings json.RawMessage
 }
 
 // CreateBIOSAction records an action and its passwords. It answers
@@ -445,9 +588,22 @@ func (s *Store) CreateBIOSAction(ctx context.Context, c BIOSActionCreate) (BIOSA
 			}
 			curID = &id
 		}
+		settings := c.Settings
+		if c.Action == "settings" {
+			var id int64
+			err := tx.QueryRow(ctx, "SELECT id FROM bios_passwords WHERE device_id::text = $1 AND state = 'active'", c.DeviceID).Scan(&id)
+			if err == nil {
+				curID = &id
+			} else if mapErr(err) != ErrNotFound {
+				return err
+			}
+		}
+		if settings == nil {
+			settings = json.RawMessage("[]")
+		}
 		out, err = scanBIOSAction(tx.QueryRow(ctx, `INSERT INTO bios_actions (device_id, action, trigger, requested_by, new_password_id,
-			current_password_id) VALUES ($1::uuid, $2, $3, $4, $5, $6) RETURNING `+biosActionCols, c.DeviceID, c.Action, c.Trigger,
-			c.RequestedBy, newID, curID))
+			current_password_id, settings) VALUES ($1::uuid, $2, $3, $4, $5, $6, $7) RETURNING `+biosActionCols, c.DeviceID, c.Action, c.Trigger,
+			c.RequestedBy, newID, curID, settings))
 		return mapErr(err)
 	})
 	return out, err
@@ -478,7 +634,10 @@ func (s *Store) StartBIOSAction(ctx context.Context, deviceID string, id int64) 
 // failed, and an entered password the device refused too. Running and
 // unknown actions can finish (a late answer still counts); finished ones do
 // not change.
-func (s *Store) FinishBIOSAction(ctx context.Context, deviceID string, id int64, ok bool, code, msg string) (BIOSAction, bool, error) {
+func (s *Store) FinishBIOSAction(ctx context.Context, deviceID string, id int64, ok bool, code, msg string, results json.RawMessage) (BIOSAction, bool, error) {
+	if results == nil {
+		results = json.RawMessage("[]")
+	}
 	var out BIOSAction
 	done := false
 	err := s.tx(ctx, func(tx txx) error {
@@ -486,9 +645,10 @@ func (s *Store) FinishBIOSAction(ctx context.Context, deviceID string, id int64,
 		// mean the first run changed it already: the new password may be
 		// the one in the BIOS, so it stays pending and the outcome unknown.
 		a, err := scanBIOSAction(tx.QueryRow(ctx, `UPDATE bios_actions SET state = CASE WHEN $3 THEN 'completed'
-			WHEN $4 = 'access_denied' AND sent_count > 1 THEN 'unknown' ELSE 'failed' END, code = $4, message = $5, finished_at = now()
+			WHEN $4 = 'access_denied' AND sent_count > 1 AND action <> 'settings' THEN 'unknown' ELSE 'failed' END, code = $4, message = $5,
+			results = $6, finished_at = now()
 			WHERE id = $1 AND device_id::text = $2 AND state IN ('queued', 'running', 'unknown') RETURNING `+biosActionCols,
-			id, deviceID, ok, code, msg))
+			id, deviceID, ok, code, msg, results))
 		if mapErr(err) == ErrNotFound {
 			return nil
 		}
@@ -496,7 +656,8 @@ func (s *Store) FinishBIOSAction(ctx context.Context, deviceID string, id int64,
 			return err
 		}
 		out, done = a, true
-		if a.State == "unknown" {
+		// Settings changes leave the passwords alone.
+		if a.State == "unknown" || a.Action == "settings" {
 			return nil
 		}
 		if ok {
@@ -635,7 +796,8 @@ type BIOSPolicyDevice struct {
 func (s *Store) BIOSPolicyDevices(ctx context.Context) ([]BIOSPolicyDevice, error) {
 	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.group_id, p.mode, p.rotate_days, p.shared_version, db.admin_password,
 		db.can_set_first, COALESCE(bp.source, ''), COALESCE(bp.shared_version, 0), bp.activated_at, bp.id IS NOT NULL,
-		(SELECT max(a.finished_at) FROM bios_actions a WHERE a.device_id = d.id AND a.trigger = 'policy' AND a.state IN ('failed', 'unknown')),
+		(SELECT max(a.finished_at) FROM bios_actions a WHERE a.device_id = d.id AND a.trigger = 'policy' AND a.action <> 'settings'
+			AND a.state IN ('failed', 'unknown')),
 		EXISTS (SELECT 1 FROM bios_passwords pp WHERE pp.device_id = d.id AND pp.state = 'pending')
 		FROM devices d JOIN bios_policies p ON p.group_id = d.group_id JOIN device_bios db ON db.device_id = d.id
 		LEFT JOIN bios_passwords bp ON bp.device_id = d.id AND bp.state = 'active'

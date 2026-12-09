@@ -545,7 +545,13 @@
     "managed_by_set": "This deployment belongs to a software set; change the set instead.",
     "nothing_to_fix": "This package fixes no open CVEs right now.",
     "invalid_device_kind": "Choose all devices, workstations or servers.",
-    "step_wrong_kind": "This building block is not for this type of device"
+    "step_wrong_kind": "This building block is not for this type of device",
+    "no_setting_changes": "The device already has the group's BIOS settings, or none of the differences can be changed.",
+    "password_unknown": "The BIOS has a password FleetWarden does not know. Take it over first.",
+    "invalid_vendor": "Choose Dell, HP or Lenovo.",
+    "invalid_bios_setting": "A setting name or value is not valid (no commas, semicolons or colons).",
+    "duplicate_bios_setting": "A setting is listed twice for the same vendor.",
+    "too_many_settings": "A group can have at most 200 BIOS settings."
   },
   "login": {
     "title": "Sign in",
@@ -5096,7 +5102,8 @@
     "tabs": {
       "overview": "Overview",
       "policies": "Password policies",
-      "passwords": "Passwords"
+      "passwords": "Passwords",
+      "settings": "BIOS settings"
     },
     "tiles": {
       "manageable": "Manageable",
@@ -5153,13 +5160,15 @@
       "dell-wmi": "Dell BIOS WMI",
       "hp-wmi": "HP BIOS WMI",
       "lenovo-wmi": "Lenovo BIOS WMI",
-      "none": "None"
+      "none": "None",
+      "firmware-attributes": "Linux firmware-attributes"
     },
     "actions": {
       "lock": "Lock",
       "rotate": "Change password",
       "unlock": "Unlock",
-      "takeover": "Take over password"
+      "takeover": "Take over password",
+      "settings": "Apply settings"
     },
     "actionState": {
       "queued": "Waiting for device",
@@ -5170,12 +5179,14 @@
     },
     "code": {
       "access_denied": "The BIOS refused the current password.",
-      "not_supported": "The BIOS does not allow this change from Windows.",
+      "not_supported": "The BIOS does not allow this change from the operating system.",
       "first_password": "Lenovo: set the first supervisor password in the BIOS setup, then take it over.",
       "busy": "Restart the device first to apply earlier BIOS changes.",
       "no_interface": "The device has no BIOS management interface.",
       "invalid_password": "The BIOS did not accept the password.",
-      "expired": "The device did not connect within 7 days."
+      "expired": "The device did not connect within 7 days.",
+      "invalid_value": "The BIOS did not accept the value.",
+      "unknown_setting": "The BIOS has no such setting."
     },
     "col": {
       "state": "BIOS password",
@@ -5203,12 +5214,20 @@
       "unknownHint": "Someone set it in the BIOS setup or before FleetWarden managed the device. Use Take over password and enter the current password once; FleetWarden then replaces it with a password it manages.",
       "lenovoTitle": "Lenovo: first password by hand",
       "lenovoHint": "Lenovo does not allow setting the first supervisor password from Windows. Set one in the BIOS setup (F1 at start-up), then use Take over password on this page.",
-      "history": "Password changes",
+      "history": "BIOS changes",
       "byPolicy": "Group policy",
       "policy": "group policy",
       "started": "{{action}} started.",
       "queued": "{{action}} waits until the device connects.",
-      "claimed": "The device already has the group password; it is stored as the password in use."
+      "claimed": "The device already has the group password; it is stored as the password in use.",
+      "pendingReboot": "BIOS changes are waiting for a restart of the device.",
+      "groupSettings": "Settings of the group",
+      "groupSettingsDiffer_one": "{{count}} setting differs from what {{group}} asks for.",
+      "groupSettingsDiffer_other": "{{count}} settings differ from what {{group}} asks for.",
+      "groupSettingsOk": "The device has the BIOS settings {{group}} asks for.",
+      "groupSettingsEdit": "Edit settings",
+      "applySettings": "Apply settings",
+      "settingsResult": "{{ok}} of {{count}} changed"
     },
     "dialog": {
       "lock": {
@@ -5277,7 +5296,10 @@
       "noRotate": "never changed automatically",
       "sharedVersion": "password version {{count}}",
       "updated": "changed by {{who}}, {{when}}",
-      "saved": "Policy of {{group}} saved."
+      "saved": "Policy of {{group}} saved.",
+      "settingsRules_one": "{{count}} BIOS setting",
+      "settingsRules_other": "{{count}} BIOS settings",
+      "repairOn": "repaired automatically"
     },
     "policy": {
       "title": "BIOS password policy of {{group}}",
@@ -5305,6 +5327,49 @@
       "value": "Value",
       "options": "Possible values",
       "readOnly": "read-only"
+    },
+    "groupSettings": {
+      "title": "BIOS settings per group",
+      "hint": "The settings the devices of a group should have. Names and values differ per vendor, so each setting belongs to Dell, HP or Lenovo. Pick a name from what the group's devices report, or type one.",
+      "group": "Device group",
+      "repair": "Change devices that differ automatically",
+      "repairHint": "FleetWarden changes the settings with the BIOS password it keeps, at most once a day per device. Most changes apply after the next restart.",
+      "invalidRule": "Fill in every name and value; commas, semicolons and colons are not allowed.",
+      "saved": "BIOS settings of {{group}} saved.",
+      "empty": "No BIOS settings for this group yet.",
+      "vendor": "Vendor",
+      "name": "Setting",
+      "namePlaceholder": "For example UsbBootSupport",
+      "value": "Value",
+      "remove": "Remove setting",
+      "add": "Add setting",
+      "editorHint": "List settings such as a boot order cannot be set here. Lenovo: set BIOSUpdateByEndUsers to Enable so BIOS updates also install on locked devices.",
+      "devicesTitle": "Devices in this group",
+      "devicesSummary_one": "{{count}} manageable device, {{differs}} differ.",
+      "devicesSummary_other": "{{count}} manageable devices, {{differs}} differ.",
+      "devicesNoRules": "Add settings to compare the devices with them.",
+      "noDevices": "No device in this group reported a BIOS management interface yet.",
+      "passwordUnknown": "Password unknown",
+      "problems_one": "{{count}} cannot be set",
+      "problems_other": "{{count}} cannot be set",
+      "differsCount_one": "{{count}} differs",
+      "differsCount_other": "{{count}} differ",
+      "deviceState": {
+        "ok": "In line",
+        "none": "No settings for this vendor"
+      },
+      "hide": "Hide",
+      "show": "Details",
+      "want": "Wanted",
+      "have": "Device",
+      "status": "Status",
+      "state": {
+        "ok": "In line",
+        "differs": "Differs",
+        "missing": "Not on this device",
+        "readonly": "Read only",
+        "invalid": "Value not offered"
+      }
     }
   },
   "osd": {
@@ -6106,6 +6171,11 @@
           "title": "Look up a password",
           "text": "Showing a stored password is recorded in the audit log.",
           "action": "Passwords"
+        },
+        "settings": {
+          "title": "Set the BIOS settings per group",
+          "text": "List the settings the devices should have; FleetWarden shows who differs and can change them.",
+          "action": "BIOS settings"
         }
       }
     },

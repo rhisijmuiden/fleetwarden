@@ -2739,10 +2739,10 @@ export type McpTokenCreated = McpToken & { secret: string };
 
 // ---- device management (BIOS) ----
 
-export type BIOSInterface = "" | "dell-wmi" | "hp-wmi" | "lenovo-wmi";
+export type BIOSInterface = "" | "dell-wmi" | "hp-wmi" | "lenovo-wmi" | "firmware-attributes";
 export type BIOSState = "unreported" | "unsupported" | "open" | "known" | "unknown";
 export type BIOSPolicyMode = "none" | "unique" | "shared" | "open";
-export type BIOSActionName = "lock" | "rotate" | "unlock" | "takeover";
+export type BIOSActionName = "lock" | "rotate" | "unlock" | "takeover" | "settings";
 export type BIOSActionState = "queued" | "running" | "completed" | "failed" | "unknown";
 export type BIOSFilter = "" | "manageable" | "open" | "known" | "unknown" | "unsupported" | "unreported" | "failed";
 
@@ -2791,6 +2791,7 @@ export type BIOSReport = {
   passwordMaxLength?: number;
   canSetFirst: boolean;
   settings: BIOSSetting[];
+  pendingReboot?: boolean;
   errors?: string[];
 };
 
@@ -2801,9 +2802,39 @@ export type BIOSPolicy = {
   hasSharedPassword: boolean;
   sharedVersion: number;
   rotateDays: number;
+  settingsRepair: boolean;
+  settingRules: number;
   updatedAt: string;
   updatedBy: string;
   devices: number;
+};
+
+export type BIOSVendor = "dell" | "hp" | "lenovo";
+export type BIOSSettingRule = { vendor: BIOSVendor; name: string; value: string };
+export type BIOSSettingStatus = "ok" | "differs" | "missing" | "readonly" | "invalid";
+export type BIOSSettingState = { name: string; want: string; have: string; status: BIOSSettingStatus; options?: string[] };
+export type BIOSSettingValue = { name: string; value: string };
+export type BIOSSettingResult = { name: string; ok: boolean; code?: string; message?: string };
+
+export type BIOSDeviceSettings = {
+  deviceId: string;
+  hostname: string;
+  vendor: string;
+  state: "ok" | "differs" | "none";
+  differs: number;
+  problems: number;
+  locked: boolean;
+  passwordKnown: boolean;
+  settings: BIOSSettingState[];
+};
+
+export type BIOSSettingsView = {
+  groupId: number;
+  groupName: string;
+  settingsRepair: boolean;
+  rules: BIOSSettingRule[];
+  devices: BIOSDeviceSettings[];
+  known: Partial<Record<BIOSVendor, { name: string; options?: string[] }[]>>;
 };
 
 export type BIOSPassword = {
@@ -2831,6 +2862,8 @@ export type BIOSAction = {
   code: string;
   message: string;
   requestedBy: string;
+  settings: BIOSSettingValue[];
+  results: BIOSSettingResult[];
   createdAt: string;
   finishedAt: string | null;
 };
@@ -2845,6 +2878,7 @@ export type DeviceBIOS = {
   canPasswords: boolean;
   passwords: BIOSPassword[];
   actions: BIOSAction[];
+  settings: BIOSSettingState[];
 };
 
 export type McpConsent = {

@@ -16,8 +16,13 @@ No vendor tool needs to be installed.
 | HP | WMI `root\HP\InstrumentedBIOS` | business models (EliteBook, ProBook, EliteDesk, Z) | yes, unless HP Sure Admin is on |
 | Lenovo | WMI `root\wmi` (`Lenovo_*`) | ThinkPad, ThinkCentre, ThinkStation | **no**: change and remove only |
 
+On **Linux** the agent uses `/sys/class/firmware-attributes`, which the kernel
+drivers `dell-wmi-sysman` (Dell), `thinklmi` (Lenovo) and `hp-bioscfg` (HP)
+provide on the same business models (Dell from kernel 5.11, Lenovo 5.14, HP 6.6). The
+interface shows as *Linux firmware-attributes*. Lenovo cannot set a first
+password from Linux either.
+
 Virtual machines, consumer models and other vendors show **Not supported**.
-Linux is not supported yet.
 
 The agent reads the BIOS after every inventory and when you click **Read now**.
 
@@ -81,10 +86,53 @@ action shows **Outcome unknown** and both passwords stay available: try the one
 in use first, then the one being set, and take the device over with the one
 that works.
 
+## BIOS settings per group
+
+Under **Device management > BIOS settings** you list, per device group, the
+BIOS settings its devices should have. Names and values differ between
+vendors, so every setting belongs to Dell, HP or Lenovo; the editor suggests
+the names and values the group's devices report, and you can type others.
+
+FleetWarden compares every device with its group: *In line*, *Differs*, *Not
+on this device*, *Read only* or *Value not offered*. Names match regardless of
+case, spaces and underscores, so the Windows and Linux spellings both work.
+
+- **Apply settings** on a device's BIOS tab changes the settings that differ.
+- With **Change devices that differ automatically** on, FleetWarden does that by
+  itself for online devices, at most once a day per device.
+
+A device with a BIOS password needs FleetWarden to know it (take it over
+first). The outcome is shown per setting in the device's history. Most vendors
+apply changes at the next restart. Values with commas, semicolons or colons
+(such as a boot order) cannot be set.
+
+## BIOS updates on locked devices
+
+BIOS updates (Drivers > vendor catalogs) install on devices with a BIOS
+password when FleetWarden knows the password:
+
+- **Dell**: the update package gets the password (`/p=`).
+- **HP**: the agent makes HP's encrypted password file with the `HpqPswd` tool
+  from the SoftPaq and passes it to the flash tool (`-p`). A SoftPaq without
+  that tool fails with a clear message.
+- **Lenovo**: the flash tool does not take a password. Set
+  `BIOSUpdateByEndUsers` to `Enable` as a group setting, so updates install
+  while the supervisor password stays.
+
+The password only travels inside the patch job to that device; the agent
+never stores or logs it. Dell's and HP's tools only take it on their command
+line, so it can show up in process auditing (event 4688 with command lines,
+Sysmon, EDR). Every hand-over is in the audit log (*bios.password.update*);
+change the password afterwards if your EDR keeps command lines.
+
+A settings change stops at the first refused password, and automatic repair
+waits until the password changed (take it over), so a wrong password is not
+tried again and again.
+
 ## Limits
 
 - HP Sure Admin (Enhanced BIOS Authentication) blocks password changes from
   Windows; the action fails with *access denied*.
 - Lenovo returns *System busy* when earlier BIOS changes wait for a restart.
-- BIOS settings are shown read-only. Enforcing settings per group and flashing
-  a BIOS that has a password are planned next.
+- Dell, HP and Lenovo only; real BIOS changes cannot be tested in CI (the
+  Windows test runner is a virtual machine without a vendor interface).
