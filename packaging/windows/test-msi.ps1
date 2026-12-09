@@ -72,6 +72,18 @@ foreach ($demo in @('en', '--light'), @('nl', '--dark')) {
     if ($p.ExitCode -ne 0 -or -not (Test-Path $png)) { throw "tray app could not render the chat ($($demo -join ' '), exit $($p.ExitCode))" }
     Write-Host "rendered $png ($((Get-Item $png).Length) bytes)"
 }
+# The progress screen, activity notifications and the restart plan of the
+# deadline policy, in both languages.
+foreach ($demo in @('progress', 'en', '--light'), @('progress', 'nl', '--dark'), @('progress-full', 'en', '--light'), @('progress-full', 'nl', '--light'),
+    @('progress-lock', 'nl', '--light'), @('progress-done', 'nl', '--light'), @('activity', 'nl', '--light'), @('activity-done', 'en', '--dark'),
+    @('restart-ask', 'en', '--light'), @('restart-ask', 'nl', '--light'), @('restart-warn', 'nl', '--light'), @('restart-warn', 'en', '--dark'),
+    @('restart-final', 'nl', '--light'), @('restart-final', 'en', '--dark')) {
+    $png = Join-Path $shots "screen-$($demo[0])-$($demo[1]).png"
+    $p = Start-Process $tray -ArgumentList '--demo', $demo[0], '--lang', $demo[1], $demo[2], '--screenshot', "`"$png`"" -PassThru
+    if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "tray app hung rendering $($demo -join ' ')" }
+    if ($p.ExitCode -ne 0 -or -not (Test-Path $png)) { throw "tray app could not render $($demo -join ' ') (exit $($p.ExitCode))" }
+    Write-Host "rendered $png ($((Get-Item $png).Length) bytes)"
+}
 # The self-service window with example data, every page in both languages.
 foreach ($demo in @('software', 'en', '--light'), @('software', 'nl', '--dark'), @('updates', 'en', '--light'), @('updates', 'nl', '--light'), @('help', 'en', '--dark'), @('help', 'nl', '--light')) {
     $png = Join-Path $shots "selfservice-$($demo[0])-$($demo[1]).png"

@@ -57,6 +57,18 @@ settings as the other updates, in the same job.
 
 ## Restart and the user
 
+- **Let the user choose, restart by the deadline** (default for new
+  policies): after installing, the user picks when to restart (in 1, 2, 4 or
+  8 hours, or as late as allowed), or restarts now. *Postpone at most* (1 to
+  72 hours, default 12) is the deadline: after it the device restarts anyway.
+  *Warning* minutes before the restart (default 30) a notification appears
+  that the user can dismiss or use to postpone (within the deadline). In the
+  last *Countdown* minutes (default 5) a countdown stays at the bottom right
+  with only **Restart now**. The tray menu always offers **Restart now** and
+  **Change restart time**. Without a logged-on user, or when the user logs
+  off, the device restarts right away. The job stays open until the restart
+  and shows the planned time; a restart of the agent keeps the plan. Agents
+  older than this version ask with the old postpone pop-up instead.
 - **Ask the user, then restart**: the user may postpone the restart (up to
   *Times the user may postpone*, each time by *Postpone by* minutes); after
   the last postpone the device restarts anyway.
@@ -77,6 +89,33 @@ which the MSI installs next to the agent. It starts at logon, and the agent
 also starts it in open sessions when it has something to ask. It needs no
 extra runtime (.NET Framework 4.7.2 is part of Windows 10 and 11) and talks
 to the agent service over a local named pipe only.
+
+### What the user sees
+
+Under **What the user sees** in the policy (Windows, through the tray app):
+
+- **Notify the user about FleetWarden activity**: a short notification at
+  the bottom right when software is installed or removed through
+  FleetWarden, and when updates install without a progress screen. It
+  closes by itself.
+- **Progress screen while updates install**: *Off*, *Window* (bottom right:
+  the current update, a bar with percentage, phase and time left, and
+  whether a restart follows) or *Full screen* (the same, large, with the
+  steps preparing, downloading, installing and done). The user can shrink
+  the full screen to the window and keep working.
+- **Lock the full screen**: *Never*, *For feature updates* (Windows
+  upgrades), *For updates that need a restart* or *For every update job*. A
+  locked screen covers every monitor, stays on top and cannot be closed
+  until the job ends; it is released when the job finishes or fails, or when
+  the agent stops. It is a notice, not a security barrier: Ctrl+Alt+Del
+  still works.
+
+The percentage comes from Windows Update itself (download and install
+progress, polled every second); between reports the bar moves on by an
+estimate, and the time left is calculated from the progress so far. The job
+history shows the percentage while a job runs. These settings follow the
+policy of the device's group; devices without a patch policy get no
+activity notifications.
 
 ## Windows Update
 

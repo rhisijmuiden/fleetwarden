@@ -54,6 +54,8 @@ namespace FleetWarden.Tray
             r["Inner"] = Brush("#0A1122");
             r["Dots"] = Brush("#B6F23A");
             r["Accent"] = Freeze(new SolidColorBrush(a));
+            r["AccentSoft"] = Freeze(new SolidColorBrush(Color.FromArgb(dark ? (byte)0x40 : (byte)0x1F, a.R, a.G, a.B)));
+            r["AccentGlow"] = Freeze(new SolidColorBrush(Color.FromArgb(0x59, a.R, a.G, a.B)));
             r["Success"] = Brush(dark ? "#2BD492" : "#0F9F6E");
             r["Warning"] = Brush(dark ? "#FBB03B" : "#D97706");
             r["Danger"] = Brush(dark ? "#FF5A6E" : "#E5364B");
