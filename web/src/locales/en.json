@@ -412,7 +412,9 @@
     "name_required": "Give a name.",
     "invalid_token_expiry": "The expiry must be at most 365 days.",
     "unknown_client": "This assistant is not registered (any more). Remove the connector in the assistant and add it again.",
-    "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead."
+    "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead.",
+    "totp_setup_required": "Set up two-factor authentication first.",
+    "totp_required": "Two-factor authentication is required by your administrator and cannot be turned off."
   },
   "login": {
     "title": "Sign in",
@@ -577,7 +579,14 @@
     "groupId": "Group object ID",
     "appRole": "App role value",
     "noMappings": "No mappings yet. Without a mapping nobody can sign in with Microsoft.",
-    "mappingsNote": "When someone matches several mappings, the most privileged role wins. Users in more than 200 groups: use app roles."
+    "mappingsNote": "When someone matches several mappings, the most privileged role wins. Users in more than 200 groups: use app roles.",
+    "totpTitle": "Two-factor authentication",
+    "totpSubtitle": "For local accounts. Microsoft Entra ID accounts use the MFA of your tenant.",
+    "requireTotp": "Require two-factor authentication",
+    "requireTotpHint": "Local accounts without an authenticator app must set one up at their next sign-in, and can no longer turn it off.",
+    "requireTotpAdvice": "Two-factor authentication is optional right now. We strongly recommend requiring it once the initial set-up is done.",
+    "requireTotpPending_one": "{{count}} local account has no two-factor authentication yet and must set it up at the next sign-in.",
+    "requireTotpPending_other": "{{count}} local accounts have no two-factor authentication yet and must set it up at the next sign-in."
   },
   "mail": {
     "title": "Mail server",
@@ -4533,5 +4542,18 @@
       "service_action": "Starts, stops or restarts a service (or changes its start type) on one device. Needs confirm set to the host name; always ask the user first.",
       "kill_process": "Ends a process on one device. Needs confirm set to the host name; always ask the user first."
     }
+  },
+  "totpAdvice": {
+    "title": "Two-factor authentication is off",
+    "firstLogin": "We strongly recommend turning it on now. With only a password, anyone who guesses or steals it controls every managed device.",
+    "later": "You can also do this later under Profile. Until then a reminder is shown on every page.",
+    "banner": "Your account is protected by a password only. Turn on two-factor authentication with an authenticator app; it takes about a minute.",
+    "bannerAdmin": "Your administrator account can control every managed device and is protected by a password only. Turn on two-factor authentication with an authenticator app; it takes about a minute.",
+    "setUpNow": "Set up now",
+    "remindLater": "Remind me later"
+  },
+  "totpRequired": {
+    "title": "Set up two-factor authentication",
+    "subtitle": "Your administrator requires two-factor authentication. Set it up with an authenticator app to continue."
   }
 }
