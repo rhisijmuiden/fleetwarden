@@ -7,6 +7,14 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Browsers module: manage Microsoft Edge and Google Chrome with every policy
+  of the vendors' Group Policy templates (about 640 Edge and 520 Chrome
+  policies, in English and Dutch). Browser profiles per device group with a
+  quick setup (start pages, favourites bar with a managed folder, quick links,
+  cookies, extensions, search, security), the full template tree with search
+  and help text, mandatory or recommended per policy, import of
+  edge://policy / chrome://policy exports and JSON export. State per device;
+  agents put back changed policies. See docs/browsers.md.
 - MCP server for AI assistants such as Claude (`/mcp`, off by default):
   37 tools to look up and manage devices, updates, vulnerabilities, security,
   alerts, software and assets. Assistants act as a FleetWarden user (role and

@@ -42,6 +42,8 @@ import { Alerts } from "./pages/alerts/Alerts";
 import { Security } from "./pages/security/Security";
 import { ConfigDetail, ConfigEditor, Configurations } from "./pages/configurations/Configurations";
 import { ConfigProfiles, ProfileEditor } from "./pages/configurations/Profiles";
+import { Browsers } from "./pages/browsers/Browsers";
+import { BrowserProfileEditor } from "./pages/browsers/ProfileEditor";
 import { PowerPage } from "./pages/power/Power";
 import { SelfService } from "./pages/selfservice/SelfService";
 import { navigation } from "./nav";
@@ -68,6 +70,9 @@ const adminPages: { path: string; perm: Permission; element: React.ReactNode }[]
   { path: "/deployments", perm: "devices.view", element: <Deployments /> },
   { path: "/deployments/:id", perm: "devices.view", element: <DeploymentDetail /> },
   { path: "/configurations", perm: "devices.view", element: <Configurations /> },
+  { path: "/browsers", perm: "devices.view", element: <Browsers /> },
+  { path: "/browsers/profiles/new", perm: "config.manage", element: <BrowserProfileEditor key="new" /> },
+  { path: "/browsers/profiles/:id", perm: "devices.view", element: <BrowserProfileEditor key="edit" /> },
   { path: "/configurations/new", perm: "config.manage", element: <ConfigEditor /> },
   { path: "/configurations/profiles", perm: "devices.view", element: <ConfigProfiles /> },
   { path: "/configurations/profiles/new", perm: "config.manage", element: <ProfileEditor key="new" /> },

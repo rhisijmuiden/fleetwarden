@@ -44,7 +44,8 @@
     "selfservice": "Self-service",
     "distribution": "Distribution servers",
     "integrations": "Integrations",
-    "mcp": "AI assistants (MCP)"
+    "mcp": "AI assistants (MCP)",
+    "browsers": "Browsers"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -412,7 +413,21 @@
     "name_required": "Give a name.",
     "invalid_token_expiry": "The expiry must be at most 365 days.",
     "unknown_client": "This assistant is not registered (any more). Remove the connector in the assistant and add it again.",
-    "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead."
+    "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead.",
+    "expected_bool": "This policy takes on or off.",
+    "expected_number": "This policy takes a whole number.",
+    "out_of_range": "The number is out of range.",
+    "unknown_option": "This choice does not exist for the policy.",
+    "expected_text": "This policy takes text.",
+    "invalid_text": "The text is empty or too long.",
+    "expected_list": "This policy takes a list of texts.",
+    "invalid_list": "The list is empty or too long.",
+    "invalid_json": "This is not valid JSON for the policy.",
+    "not_recommendable": "This policy can only be mandatory.",
+    "too_many_policies": "A profile holds at most 1,000 policies.",
+    "browser_cannot_change": "The browser of a profile cannot change.",
+    "invalid_value": "This value cannot be used.",
+    "module_disabled": "This module is switched off."
   },
   "login": {
     "title": "Sign in",
@@ -4533,5 +4548,203 @@
       "service_action": "Starts, stops or restarts a service (or changes its start type) on one device. Needs confirm set to the host name; always ask the user first.",
       "kill_process": "Ends a process on one device. Needs confirm set to the host name; always ask the user first."
     }
+  },
+  "browsers": {
+    "title": "Browsers",
+    "subtitle": "Take over the management of Microsoft Edge and Google Chrome: start pages, favourites bar, quick links, cookies, extensions and every other Group Policy setting, per device group.",
+    "new": "New browser profile",
+    "continue": "Continue",
+    "pickBrowser": "Browser",
+    "pickTemplate": "Start with",
+    "template": {
+      "business": "Business baseline",
+      "businessHint": "Third-party cookies blocked, phishing protection on, no first-run screens. Adjust as you like.",
+      "empty": "Empty profile",
+      "emptyHint": "Nothing set; pick every policy yourself."
+    },
+    "templates": "templates {{version}}",
+    "profileCount_one": "{{count}} profile",
+    "profileCount_other": "{{count}} profiles",
+    "policyCount_one": "{{count}} policy",
+    "policyCount_other": "{{count}} policies",
+    "recommendedCount_one": "{{count}} recommended",
+    "recommendedCount_other": "{{count}} recommended",
+    "appliedOf": "{{applied}} of {{total}} applied",
+    "failedCount_one": "{{count}} failed",
+    "failedCount_other": "{{count}} failed",
+    "disabled": "Off",
+    "noDevices": "No devices",
+    "noGroups": "Not assigned",
+    "search": "Search profiles",
+    "emptyTitle": "No browser profiles yet",
+    "emptyText": "A profile holds Edge or Chrome policies. Assign it to device groups and the agents apply it and keep it in place, also on computers that are not in a domain.",
+    "cols": {
+      "profile": "Profile",
+      "policies": "Policies",
+      "groups": "Device groups",
+      "state": "State",
+      "changed": "Changed"
+    },
+    "revision": "revision {{n}}",
+    "saved": "Profile saved. Online devices get it within a minute.",
+    "unsaved": "You have unsaved changes.",
+    "needName": "Give the profile a name on the Settings tab.",
+    "problems_one": "{{count}} policy needs a value",
+    "problems_other": "{{count}} policies need a value",
+    "discard": "Discard changes",
+    "applyNow": "Apply now",
+    "applySent_one": "Sent to {{count}} online device.",
+    "applySent_other": "Sent to {{count}} online devices.",
+    "duplicate": "Duplicate",
+    "copyName": "Copy of {{name}}",
+    "export": "Export JSON",
+    "deleteTitle": "Delete browser profile?",
+    "deleteText": "\"{{name}}\" is deleted. Devices remove its policies at their next check.",
+    "tabs": {
+      "quick": "Quick setup",
+      "all": "All policies ({{count}})",
+      "settings": "Settings & assignment",
+      "devices": "Devices ({{count}})"
+    },
+    "quick": {
+      "startup": {
+        "title": "Start-up and home page",
+        "hint": "What the browser opens when it starts, and where the home button goes."
+      },
+      "favorites": {
+        "title": "Favourites bar",
+        "hint": "Show the favourites bar and put a managed folder with company links on it. Users cannot change the managed folder.",
+        "hintChrome": "Show the bookmarks bar and put a managed folder with company links on it. Users cannot change the managed folder."
+      },
+      "quicklinks": {
+        "title": "Quick links on the new tab page",
+        "hint": "Tiles on the new tab page that every user gets."
+      },
+      "cookies": {
+        "title": "Cookies and tracking",
+        "hint": "How the browser treats third-party cookies and site data."
+      },
+      "extensions": {
+        "title": "Extensions",
+        "hint": "Install extensions automatically, or block and allow them. Use the extension ID from the store."
+      },
+      "search": {
+        "title": "Search engine",
+        "hint": "The default search engine in the address bar."
+      },
+      "security": {
+        "title": "Security and sign-in",
+        "hint": "Phishing protection, saved passwords, sign-in and sync, private windows and developer tools."
+      }
+    },
+    "policy": {
+      "configure": "Configure {{name}}",
+      "info": "Explanation",
+      "deprecated": "Deprecated",
+      "canRecommend": "Can be recommended",
+      "since": "Since version {{version}}",
+      "domainOnlyShort": "Managed PCs only",
+      "domainOnly": {
+        "edge": "Edge only applies this policy on Windows PCs that are joined to Active Directory or Entra ID, or enrolled in device management (MDM). On other PCs it is ignored.",
+        "chrome": "Chrome only applies this policy on Windows PCs that are joined to Active Directory or Entra ID, or enrolled in Chrome Enterprise Core (free; set CloudManagementEnrollmentToken). On other PCs it is ignored."
+      },
+      "docs": {
+        "edge": "Microsoft documentation",
+        "chrome": "Google documentation"
+      }
+    },
+    "level": {
+      "label": "How strict",
+      "mandatory": "Mandatory",
+      "recommended": "Recommended",
+      "mandatoryHint": "Users cannot change it.",
+      "recommendedHint": "A default that users may change."
+    },
+    "value": {
+      "enabled": "On",
+      "disabled": "Off",
+      "addEntry": "Add entry",
+      "pasteMany": "Paste a list",
+      "pasteHint": "One entry per line.",
+      "add": "Add",
+      "useExample": "Fill in the example"
+    },
+    "problem": {
+      "empty": "Enter a value.",
+      "number": "Enter a whole number.",
+      "range": "The number is out of range.",
+      "json": "This is not valid JSON."
+    },
+    "types": {
+      "bool": "On/off",
+      "int": "Number",
+      "enum": "Choice",
+      "string": "Text",
+      "list": "List",
+      "json": "JSON"
+    },
+    "links": {
+      "visual": "Edit as list",
+      "json": "Edit as JSON",
+      "topFolder": "Name of the managed folder",
+      "name": "Name",
+      "up": "Move up",
+      "down": "Move down",
+      "addLink": "Add link",
+      "addFolder": "Add folder",
+      "pinned": "Pinned",
+      "locked": "Users cannot edit or remove"
+    },
+    "all": {
+      "configured": "Configured in this profile",
+      "everything": "All policies",
+      "general": "General",
+      "search": "Search {{count}} policies by name or description",
+      "showDeprecated": "Show deprecated",
+      "noneConfigured": "Nothing configured yet. Pick a category on the left or search for a policy.",
+      "more": "Show {{count}} more",
+      "custom": "Policies outside the catalog",
+      "customHint": "Imported policies that the templates of this FleetWarden version do not know (newer browser versions). They are sent as they are."
+    },
+    "settings": {
+      "general": "General",
+      "name": "Name",
+      "description": "Description",
+      "priority": "Order",
+      "priorityHint": "Profiles with a higher number apply later and win when two profiles set the same policy.",
+      "enabled": "Active",
+      "enabledHint": "When off, devices remove the policies of this profile.",
+      "assign": "Device groups",
+      "assignHint": "Windows and Linux devices in these groups get the profile.",
+      "noGroupsHint": "Not assigned to a group: no device gets this profile yet.",
+      "howTitle": "How it works",
+      "how1": "Agents write the policies where the browser reads them: the Policies key in the registry on Windows, the policies folder under /etc on Linux.",
+      "how2": "Every 30 minutes the agent checks them and puts back what someone changed. A browser that is not installed gets the policies when it is.",
+      "how3": "Mandatory policies are locked for users; recommended ones are defaults that users may change. Check the result on a PC at edge://policy or chrome://policy."
+    },
+    "devices": {
+      "none": "No devices in the assigned groups yet.",
+      "device": "Device",
+      "state": "State",
+      "message": "Message",
+      "checked": "Checked",
+      "notDomain": "not in a domain",
+      "notDomainHint": "Some policies only work on PCs in a domain, Entra ID or device management; they are marked in the profile.",
+      "repaired_one": "{{count}} put back",
+      "repaired_other": "{{count}} put back",
+      "repairedHint": "Someone changed these policies on the device; the agent put them back."
+    },
+    "import": {
+      "button": "Import",
+      "title": "Import {{browser}} policies",
+      "hint": "Paste or open a JSON file: {\"PolicyName\": value}, an export of edge://policy or chrome://policy, or a file made with Export JSON. Imported policies are mandatory; change that per policy afterwards.",
+      "file": "Open a JSON file",
+      "invalid": "This is not valid JSON.",
+      "apply_one": "Import {{count}} policy",
+      "apply_other": "Import {{count}} policies",
+      "unknown": "Not in the catalog of this version (sent as they are): {{names}}"
+    },
+    "deviceTitle": "Browser profiles",
+    "deviceHint": "Edge and Chrome profiles from the Browsers module that reach this device."
   }
 }

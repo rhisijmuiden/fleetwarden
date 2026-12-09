@@ -62,9 +62,10 @@ type PolicyStore interface {
 
 // ConfigBackend applies settings on the platform. Tests replace it.
 type ConfigBackend interface {
-	// BrowserStore opens the policy store of a browser; nil when the
+	// BrowserStore opens the policy store of a browser: its mandatory
+	// policies, or with recommended its recommended ones; nil when the
 	// platform has none.
-	BrowserStore(browser string) (PolicyStore, error)
+	BrowserStore(browser string, recommended bool) (PolicyStore, error)
 	// BrowserInstalled reports whether the browser is installed.
 	BrowserInstalled(browser string) bool
 	// RegistryStore opens the registry of the machine (hive HKLM) or of a
@@ -392,13 +393,26 @@ func (a *Agent) applyConfig(ctx context.Context, p agentproto.ConfigPolicy, user
 }
 
 func (a *Agent) applyBrowsers(be ConfigBackend, st *configState, items []agentproto.ConfigItem, res map[int64]*itemResult) {
-	want, from := browserPolicies(items)
-	for _, b := range []string{agentproto.BrowserChrome, agentproto.BrowserEdge, agentproto.BrowserFirefox} {
-		key := "browser:" + b
-		if len(want[b]) == 0 && len(st.Managed[key]) == 0 {
+	want, rec, from := browserPolicies(items)
+	type target struct {
+		browser     string
+		recommended bool
+	}
+	// The note that a browser is missing is given once per browser, not
+	// for its mandatory and its recommended store both.
+	noted := map[string]bool{}
+	targets := []target{{agentproto.BrowserChrome, false}, {agentproto.BrowserEdge, false}, {agentproto.BrowserFirefox, false},
+		{agentproto.BrowserChrome, true}, {agentproto.BrowserEdge, true}}
+	for _, t := range targets {
+		b := t.browser
+		key, policies := "browser:"+b, want[b]
+		if t.recommended {
+			key, policies = "browser-recommended:"+b, rec[b]
+		}
+		if len(policies) == 0 && len(st.Managed[key]) == 0 {
 			continue
 		}
-		s, err := be.BrowserStore(b)
+		s, err := be.BrowserStore(b, t.recommended)
 		if s == nil || err != nil {
 			for _, id := range from[b] {
 				if err != nil {
@@ -410,17 +424,18 @@ func (a *Agent) applyBrowsers(be ConfigBackend, st *configState, items []agentpr
 			}
 			continue
 		}
-		repaired, err := syncStore(st, key, s, want[b], nil)
+		repaired, err := syncStore(st, key, s, policies, nil)
 		installed := be.BrowserInstalled(b)
 		for _, id := range from[b] {
 			r := res[id]
 			r.repaired += repaired
 			if err != nil {
 				r.fail(fmt.Sprintf("%s: %v", browserLabel(b), err))
-			} else if !installed {
+			} else if !installed && !noted[b] {
 				r.note(browserLabel(b) + " is not installed; the policies apply when it is")
 			}
 		}
+		noted[b] = true
 	}
 }
 

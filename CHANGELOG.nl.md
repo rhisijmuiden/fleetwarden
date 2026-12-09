@@ -7,6 +7,15 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Module Browsers: beheer Microsoft Edge en Google Chrome met elke policy uit
+  de Group Policy-templates van de leveranciers (ongeveer 640 Edge- en 520
+  Chrome-policies, in het Engels en Nederlands). Browserprofielen per
+  apparaatgroep met snel instellen (startpagina's, favorietenbalk met een
+  beheerde map, snelkoppelingen, cookies, extensies, zoekmachine,
+  beveiliging), de volledige templateboom met zoeken en uitleg, per policy
+  verplicht of aanbevolen, import van edge://policy- / chrome://policy-exports
+  en JSON-export. Status per apparaat; agents zetten gewijzigde policies terug.
+  Zie docs/browsers.nl.md.
 - MCP-server voor AI-assistenten zoals Claude (`/mcp`, standaard uit):
   37 tools om apparaten, updates, kwetsbaarheden, beveiliging, meldingen,
   software en assets op te zoeken en te beheren. Assistenten handelen als een

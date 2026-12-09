@@ -128,6 +128,10 @@ type BrowserPolicy struct {
 	// Extra holds further policies per browser by their documented names,
 	// for example {"chrome": {"BookmarkBarEnabled": true}}.
 	Extra map[string]map[string]any `json:"extra,omitempty"`
+	// Recommended holds policies per browser that are set as recommended
+	// defaults, which users may change (Chrome and Edge; the browser
+	// module). Older agents ignore it.
+	Recommended map[string]map[string]any `json:"recommended,omitempty"`
 }
 
 // Registry hives.

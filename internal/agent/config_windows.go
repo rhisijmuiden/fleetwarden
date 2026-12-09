@@ -57,7 +57,7 @@ func (w *winConfig) policyHive() registry.Key {
 	return registry.LOCAL_MACHINE
 }
 
-func (w *winConfig) BrowserStore(b string) (PolicyStore, error) {
+func (w *winConfig) BrowserStore(b string, recommended bool) (PolicyStore, error) {
 	var path string
 	nested := false
 	switch b {
@@ -69,6 +69,13 @@ func (w *winConfig) BrowserStore(b string) (PolicyStore, error) {
 		path, nested = `Mozilla\Firefox`, true
 	default:
 		return nil, nil
+	}
+	if recommended {
+		if nested {
+			return nil, nil
+		}
+		// Chrome and Edge read recommended policies from a subkey.
+		path += `\Recommended`
 	}
 	return &regPolicyStore{root: w.policyHive(), path: w.PolicyRoot + `\` + path, nested: nested}, nil
 }

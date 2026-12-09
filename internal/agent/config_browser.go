@@ -13,12 +13,13 @@ const (
 	edgeStoreUpdateURL   = "https://edge.microsoft.com/extensionwebstorebase/v1/crx"
 )
 
-// browserPolicies turns the browser configurations into the policies of each
-// browser, by their documented names. Later configurations win when two set
-// the same policy. It returns, per browser, the IDs of the configurations
-// that contribute.
-func browserPolicies(items []agentproto.ConfigItem) (map[string]map[string]any, map[string][]int64) {
+// browserPolicies turns the browser configurations into the mandatory and
+// the recommended policies of each browser, by their documented names.
+// Later configurations win when two set the same policy. It returns, per
+// browser, the IDs of the configurations that contribute.
+func browserPolicies(items []agentproto.ConfigItem) (map[string]map[string]any, map[string]map[string]any, map[string][]int64) {
 	out := map[string]map[string]any{}
+	rec := map[string]map[string]any{}
 	from := map[string][]int64{}
 	for _, it := range items {
 		if it.Type != agentproto.ConfigBrowser || it.Browser == nil {
@@ -44,11 +45,22 @@ func browserPolicies(items []agentproto.ConfigItem) (map[string]map[string]any, 
 			}
 			for k, v := range p {
 				out[b][k] = v
+				// A mandatory policy makes a recommendation pointless.
+				delete(rec[b], k)
+			}
+			if b != agentproto.BrowserFirefox && len(it.Browser.Recommended[b]) > 0 {
+				if rec[b] == nil {
+					rec[b] = map[string]any{}
+				}
+				for k, v := range it.Browser.Recommended[b] {
+					rec[b][k] = v
+					delete(out[b], k)
+				}
 			}
 			from[b] = append(from[b], it.ID)
 		}
 	}
-	return out, from
+	return out, rec, from
 }
 
 // chromiumPolicies are the policies for Chrome and Edge, which share names.

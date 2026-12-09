@@ -51,7 +51,22 @@ func (u *unixConfig) exists(paths ...string) bool {
 // JSON file in their "managed" folder.
 const chromiumPolicyFile = "fleetwarden.json"
 
-func (u *unixConfig) BrowserStore(b string) (PolicyStore, error) {
+func (u *unixConfig) BrowserStore(b string, recommended bool) (PolicyStore, error) {
+	if recommended {
+		// Chrome and Edge read recommended policies from a folder next to
+		// "managed".
+		switch b {
+		case agentproto.BrowserChrome:
+			paths := []string{u.p("/etc/opt/chrome/policies/recommended/" + chromiumPolicyFile)}
+			if u.exists("/etc/chromium", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium") {
+				paths = append(paths, u.p("/etc/chromium/policies/recommended/"+chromiumPolicyFile))
+			}
+			return newJSONPolicyStore(false, paths...)
+		case agentproto.BrowserEdge:
+			return newJSONPolicyStore(false, u.p("/etc/opt/edge/policies/recommended/"+chromiumPolicyFile))
+		}
+		return nil, nil
+	}
 	switch b {
 	case agentproto.BrowserChrome:
 		paths := []string{u.p("/etc/opt/chrome/policies/managed/" + chromiumPolicyFile)}

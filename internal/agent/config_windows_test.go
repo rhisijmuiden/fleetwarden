@@ -372,3 +372,71 @@ func TestConfigWindowsSystem(t *testing.T) {
 		t.Error("the power policy is still there")
 	}
 }
+
+// TestConfigWindowsBrowserProfile applies a browser module profile: any
+// policy by name, mandatory or recommended, lists as numbered values and
+// dictionaries as JSON strings.
+func TestConfigWindowsBrowserProfile(t *testing.T) {
+	root := `Software\FleetWardenTestBrowser`
+	t.Cleanup(func() { _ = deleteKeyTree(registry.CURRENT_USER, root) })
+	_ = deleteKeyTree(registry.CURRENT_USER, root)
+	be := NewWindowsTestConfigBackend(root, t.TempDir())
+	a := testConfigAgent(t, be)
+	pol := agentproto.ConfigPolicy{Items: []agentproto.ConfigItem{{ID: -7, Revision: 1, Type: agentproto.ConfigBrowser,
+		Browser: &agentproto.BrowserPolicy{Browsers: []string{"edge"},
+			Extra: map[string]map[string]any{"edge": {
+				"FavoritesBarEnabled":  true,
+				"RestoreOnStartupURLs": []any{"https://intranet", "https://mail"},
+				"ManagedFavorites":     []any{map[string]any{"toplevel_name": "Company"}, map[string]any{"name": "Intranet", "url": "https://intranet"}},
+			}},
+			Recommended: map[string]map[string]any{"edge": {"BlockThirdPartyCookies": true}},
+		}}}}
+	ctx := context.Background()
+	a.applyConfig(ctx, pol, be.Users(), nil)
+	if s := itemState(lastStatus(t, a), -7); s.State != "applied" {
+		t.Fatalf("status: %+v", s)
+	}
+	k, err := registry.OpenKey(registry.CURRENT_USER, root+`\Policies\Microsoft\Edge`, registry.READ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, _, _ := k.GetIntegerValue("FavoritesBarEnabled"); v != 1 {
+		t.Errorf("FavoritesBarEnabled: %d", v)
+	}
+	if v, _, _ := k.GetStringValue("ManagedFavorites"); v != `[{"toplevel_name":"Company"},{"name":"Intranet","url":"https://intranet"}]` {
+		t.Errorf("ManagedFavorites: %q", v)
+	}
+	k.Close()
+	k, err = registry.OpenKey(registry.CURRENT_USER, root+`\Policies\Microsoft\Edge\RestoreOnStartupURLs`, registry.READ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, _, _ := k.GetStringValue("2"); v != "https://mail" {
+		t.Errorf("RestoreOnStartupURLs\\2: %q", v)
+	}
+	k.Close()
+	k, err = registry.OpenKey(registry.CURRENT_USER, root+`\Policies\Microsoft\Edge\Recommended`, registry.READ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, _, _ := k.GetIntegerValue("BlockThirdPartyCookies"); v != 1 {
+		t.Errorf("recommended BlockThirdPartyCookies: %d", v)
+	}
+	k.Close()
+	// Removed: mandatory and recommended values go.
+	a.applyConfig(ctx, agentproto.ConfigPolicy{}, be.Users(), nil)
+	k, err = registry.OpenKey(registry.CURRENT_USER, root+`\Policies\Microsoft\Edge\Recommended`, registry.READ)
+	if err == nil {
+		if names, _ := k.ReadValueNames(-1); len(names) != 0 {
+			t.Errorf("recommended values left: %v", names)
+		}
+		k.Close()
+	}
+	k, err = registry.OpenKey(registry.CURRENT_USER, root+`\Policies\Microsoft\Edge`, registry.READ)
+	if err == nil {
+		if names, _ := k.ReadValueNames(-1); len(names) != 0 {
+			t.Errorf("mandatory values left: %v", names)
+		}
+		k.Close()
+	}
+}

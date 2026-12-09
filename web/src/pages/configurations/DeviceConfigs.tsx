@@ -5,6 +5,7 @@ import { get, post, type Device, type DeviceConfigState, type DeviceConfigsView 
 import { useAuth } from "../../auth";
 import { Alert, Button, Card, Spinner, useErrorText } from "../../components/ui";
 import { DeviceStateTable, RunsCard, StateDialog } from "./Configurations";
+import { DeviceBrowserProfiles } from "../browsers/DeviceBrowsers";
 
 // The configurations tab of a device.
 export function DeviceConfigsTab({ device }: { device: Device }) {
@@ -69,6 +70,7 @@ export function DeviceConfigsTab({ device }: { device: Device }) {
           </div>
         )}
       </Card>
+      <DeviceBrowserProfiles device={device} />
       {view.runs.length > 0 && <RunsCard runs={view.runs} configName={(id) => names.get(id) ?? `#${id}`} />}
       <StateDialog row={shown} onClose={() => setShown(null)} />
     </div>
