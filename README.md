@@ -85,7 +85,7 @@ or off.
 | Designed | **Software templates and Microsoft 365** Apps through the Office Deployment Tool |
 | Designed | **macOS**: signed agent first, built-in MDM later |
 | Designed | **Windows Server**: roles and features, watched services, server policies, maintenance windows |
-| Designed | **Pulse**: a fresh default theme (the screenshot above); IJmond360 stays available |
+| In progress | **Pulse**: a fresh default theme (the screenshot above); IJmond360 stays available |
 
 
 ## Requirements

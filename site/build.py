@@ -136,7 +136,7 @@ ROADMAP = [
     ("designed", "windows-server", None, {
         "en": ("Windows Server", "Roles and features, watched services, server policies and patching in maintenance windows."),
         "nl": ("Windows Server", "Rollen en onderdelen, bewaakte services, serverbeleid en patchen binnen onderhoudsvensters.")}),
-    ("designed", "remote", "pulse-devices", {
+    ("building", "remote", "pulse-devices", {
         "en": ("New look: Pulse", "A fresh default theme with a dark control-panel sidebar, a tint per module and light and dark mode."),
         "nl": ("Nieuwe look: Pulse", "Een fris standaardthema met een donkere zijbalk, een eigen kleur per module en een lichte en donkere modus.")}),
 ]
@@ -161,7 +161,7 @@ T = {
         "status_p": "Version 1.0.0 is on the production channel since 9 November 2026. New work lands on the test channel first, as 1.1.0-test builds, and moves to production after approval.",
         "status_cards": [("1.0.0", "Production", "Stable release with a security review and a 2,000-agent load test."),
                          ("1.1.0-test", "Test channel", "Everything new below, updated with each merged change."),
-                         ("9", "Modules being built", "Running in parallel right now; see the roadmap.")],
+                         ("10", "Modules being built", "Running in parallel right now; see the roadmap.")],
         "changes_h": "Latest changes", "changelog": "Full changelog",
         "gallery_h": "More screens",
         "road_h": "What's coming", "road_p": "These are being built now or are designed and waiting to start. Screens are from designs and test builds and may still change.",
@@ -192,7 +192,7 @@ T = {
         "status_p": "Versie 1.0.0 staat sinds 9 november 2026 op het productiekanaal. Nieuw werk komt eerst op het testkanaal als 1.1.0-test-builds en gaat na goedkeuring naar productie.",
         "status_cards": [("1.0.0", "Productie", "Stabiele release met securityreview en een loadtest met 2.000 agents."),
                          ("1.1.0-test", "Testkanaal", "Alles wat hieronder nieuw is, bijgewerkt bij elke wijziging."),
-                         ("9", "Modules in aanbouw", "Worden nu tegelijk gebouwd; zie de roadmap.")],
+                         ("10", "Modules in aanbouw", "Worden nu tegelijk gebouwd; zie de roadmap.")],
         "changes_h": "Laatste wijzigingen", "changelog": "Volledige changelog",
         "gallery_h": "Meer schermen",
         "road_h": "Wat eraan komt", "road_p": "Deze onderdelen worden nu gebouwd of zijn ontworpen en wachten op de start. Schermen komen uit ontwerpen en testbuilds en kunnen nog veranderen.",

@@ -86,7 +86,7 @@ zetten.
 | Ontworpen | **Softwaresjablonen en Microsoft 365** Apps via de Office Deployment Tool |
 | Ontworpen | **macOS**: eerst een ondertekende agent, later ingebouwde MDM |
 | Ontworpen | **Windows Server**: rollen en onderdelen, bewaakte services, serverbeleid, onderhoudsvensters |
-| Ontworpen | **Pulse**: een fris standaardthema (de afbeelding hierboven); IJmond360 blijft beschikbaar |
+| In aanbouw | **Pulse**: een fris standaardthema (de afbeelding hierboven); IJmond360 blijft beschikbaar |
 
 
 ## Vereisten
