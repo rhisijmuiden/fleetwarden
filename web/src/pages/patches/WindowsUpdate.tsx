@@ -1,43 +1,11 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import {
-  ChevronDown,
-  ChevronRight,
-  Hand,
-  OctagonPause,
-  Play,
-  RefreshCw,
-  Search,
-  ShieldAlert,
-  TriangleAlert,
-} from "lucide-react";
-import {
-  del,
-  get,
-  post,
-  put,
-  type DevicePatches,
-  type PatchDeviceRow,
-  type PatchPause,
-  type WUSettings,
-} from "../../api";
+import { ChevronDown, ChevronRight, Hand, OctagonPause, Play, RefreshCw, Search, ShieldAlert, TriangleAlert } from "lucide-react";
+import { del, get, post, put, type DevicePatches, type PatchDeviceRow, type PatchPause, type WUSettings } from "../../api";
 import { useAuth } from "../../auth";
 import { useModules } from "../../modules";
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Field,
-  Input,
-  Modal,
-  Select,
-  Spinner,
-  Switch,
-  formatDate,
-  useErrorText,
-} from "../../components/ui";
+import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Spinner, Switch, formatDate, useErrorText } from "../../components/ui";
 import { PlatformBadge, StatusDot, timeAgo } from "../devices/util";
 import { CategoryBadge, RunState } from "./util";
 
@@ -58,12 +26,12 @@ export function usePatchPause() {
   return { pause, reload: load };
 }
 
-// PauseBanner shows the emergency stop on every Updates tab, and the button for it.
-export function PauseBanner() {
+// PauseBanner shows the emergency stop on every Updates tab, or the button
+// for it (placed in the page header).
+export function PauseBanner({ pause, reload, button }: { pause: PatchPause | null; reload: () => void; button?: boolean }) {
   const { t, i18n } = useTranslation();
   const { can } = useAuth();
   const errorText = useErrorText();
-  const { pause, reload } = usePatchPause();
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState(7);
   const [reason, setReason] = useState("");
@@ -99,6 +67,7 @@ export function PauseBanner() {
   };
 
   if (pause.active) {
+    if (button) return null;
     return (
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-danger/40 bg-danger/10 px-5 py-4">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-danger text-white">
@@ -120,12 +89,7 @@ export function PauseBanner() {
           {error && <div className="mt-1 text-sm text-danger">{error}</div>}
         </div>
         {manage && (
-          <Button
-            variant="secondary"
-            icon={<Play className="size-4" />}
-            loading={busy}
-            onClick={resume}
-          >
+          <Button variant="secondary" icon={<Play className="size-4" />} loading={busy} onClick={resume}>
             {t("wu.pause.resume")}
           </Button>
         )}
@@ -136,12 +100,7 @@ export function PauseBanner() {
   return (
     <>
       <div className="flex justify-end">
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={<Hand className="size-4 text-danger" />}
-          onClick={() => setOpen(true)}
-        >
+        <Button variant="secondary" size="sm" icon={<Hand className="size-4 text-danger" />} onClick={() => setOpen(true)}>
           {t("wu.pause.button")}
         </Button>
       </div>
@@ -154,12 +113,7 @@ export function PauseBanner() {
             <Button variant="secondary" onClick={() => setOpen(false)}>
               {t("common.cancel")}
             </Button>
-            <Button
-              variant="danger"
-              loading={busy}
-              onClick={stop}
-              icon={<OctagonPause className="size-4" />}
-            >
+            <Button variant="danger" loading={busy} onClick={stop} icon={<OctagonPause className="size-4" />}>
               {t("wu.pause.confirm", { count: days })}
             </Button>
           </>
@@ -174,11 +128,7 @@ export function PauseBanner() {
           </ul>
           <Field label={t("wu.pause.days")}>
             {(id) => (
-              <Select
-                id={id}
-                value={days}
-                onChange={(e) => setDays(Number(e.target.value))}
-              >
+              <Select id={id} value={days} onChange={(e) => setDays(Number(e.target.value))}>
                 {[1, 3, 7, 14, 21, 35].map((d) => (
                   <option key={d} value={d}>
                     {t("wu.pause.dayOption", { count: d })}
@@ -188,14 +138,7 @@ export function PauseBanner() {
             )}
           </Field>
           <Field label={t("wu.pause.reason")} hint={t("wu.pause.reasonHint")}>
-            {(id) => (
-              <Input
-                id={id}
-                value={reason}
-                maxLength={300}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            )}
+            {(id) => <Input id={id} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />}
           </Field>
           {error && <Alert tone="danger">{error}</Alert>}
         </div>
@@ -206,13 +149,7 @@ export function PauseBanner() {
 
 // ---- Devices tab ----
 
-type DeviceStatus =
-  | "running"
-  | "scanError"
-  | "notScanned"
-  | "reboot"
-  | "missing"
-  | "upToDate";
+type DeviceStatus = "running" | "scanError" | "notScanned" | "reboot" | "missing" | "upToDate";
 
 function deviceStatus(d: PatchDeviceRow): DeviceStatus {
   if (d.runState) return "running";
@@ -223,10 +160,7 @@ function deviceStatus(d: PatchDeviceRow): DeviceStatus {
   return "upToDate";
 }
 
-const statusTone: Record<
-  DeviceStatus,
-  "neutral" | "primary" | "success" | "warning" | "danger"
-> = {
+const statusTone: Record<DeviceStatus, "neutral" | "primary" | "success" | "warning" | "danger"> = {
   running: "primary",
   scanError: "danger",
   notScanned: "neutral",
@@ -237,10 +171,7 @@ const statusTone: Record<
 
 function Count({ n, tone, label }: { n: number; tone: string; label: string }) {
   return (
-    <span
-      title={label}
-      className={`inline-flex min-w-7 justify-center rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${n ? tone : "bg-surface-muted text-muted"}`}
-    >
+    <span title={label} className={`inline-flex min-w-7 justify-center rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${n ? tone : "bg-surface-muted text-muted"}`}>
       {n}
     </span>
   );
@@ -280,13 +211,7 @@ export function PatchDevicesTab() {
 
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (!rows) return <Spinner />;
-  const shown = rows.filter(
-    (d) =>
-      !filter ||
-      (filter === "conflict"
-        ? d.conflicts.length > 0
-        : deviceStatus(d) === filter),
-  );
+  const shown = rows.filter((d) => !filter || (filter === "conflict" ? d.conflicts.length > 0 : deviceStatus(d) === filter));
   const counts = {
     missing: rows.filter((d) => deviceStatus(d) === "missing").length,
     upToDate: rows.filter((d) => deviceStatus(d) === "upToDate").length,
@@ -298,19 +223,10 @@ export function PatchDevicesTab() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full max-w-xs">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-          <Input
-            className="pl-9"
-            placeholder={t("wu.devices.search")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <Input className="pl-9" placeholder={t("wu.devices.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {both && (
-          <Select
-            value={platform}
-            onChange={(e) => setPlatform(e.target.value)}
-            className="w-40"
-          >
+          <Select value={platform} onChange={(e) => setPlatform(e.target.value)} className="w-40">
             <option value="">{t("wu.devices.allPlatforms")}</option>
             <option value="windows">Windows</option>
             <option value="linux">Linux</option>
@@ -324,19 +240,13 @@ export function PatchDevicesTab() {
               className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${filter === f ? "border-primary bg-primary/10 text-primary" : "border-line text-muted hover:text-fg"}`}
             >
               {t(`wu.devices.filter.${f || "all"}`)}
-              {f && (
-                <span className="ml-1 tabular-nums opacity-70">
-                  {counts[f as keyof typeof counts]}
-                </span>
-              )}
+              {f && <span className="ml-1 tabular-nums opacity-70">{counts[f as keyof typeof counts]}</span>}
             </button>
           ))}
         </div>
       </div>
       {shown.length === 0 ? (
-        <p className="rounded-md border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
-          {t("wu.devices.empty")}
-        </p>
+        <p className="rounded-md border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{t("wu.devices.empty")}</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
           <table className="w-full min-w-[980px] text-sm">
@@ -357,43 +267,24 @@ export function PatchDevicesTab() {
                 const open = openId === d.id;
                 return (
                   <Fragment key={d.id}>
-                    <tr
-                      className={`cursor-pointer hover:bg-surface-muted/60 ${open ? "bg-surface-muted/60" : ""}`}
-                      onClick={() => setOpenId(open ? null : d.id)}
-                    >
-                      <td className="px-3 py-2 text-muted">
-                        {open ? (
-                          <ChevronDown className="size-4" />
-                        ) : (
-                          <ChevronRight className="size-4" />
-                        )}
-                      </td>
+                    <tr className={`cursor-pointer hover:bg-surface-muted/60 ${open ? "bg-surface-muted/60" : ""}`} onClick={() => setOpenId(open ? null : d.id)}>
+                      <td className="px-3 py-2 text-muted">{open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}</td>
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-2">
                           <StatusDot online={d.online} />
-                          <Link
-                            to={`/devices/${d.id}?tab=updates`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="font-medium hover:text-primary"
-                          >
+                          <Link to={`/devices/${d.id}?tab=updates`} onClick={(e) => e.stopPropagation()} className="font-medium hover:text-primary">
                             {d.hostname}
                           </Link>
                           {both && <PlatformBadge platform={d.platform} />}
                         </div>
                         <div className="text-xs text-muted">
                           {d.groupName}
-                          {d.policyName
-                            ? ` · ${d.policyName}`
-                            : ` · ${t("wu.devices.noPolicy")}`}
+                          {d.policyName ? ` · ${d.policyName}` : ` · ${t("wu.devices.noPolicy")}`}
                         </div>
                       </td>
                       <td className="px-3 py-2">
-                        {d.osVersion && (
-                          <span className="font-medium">{d.osVersion}</span>
-                        )}
-                        <div className="font-mono text-xs text-muted">
-                          {d.osBuild || "–"}
-                        </div>
+                        {d.osVersion && <span className="font-medium">{d.osVersion}</span>}
+                        <div className="font-mono text-xs text-muted">{d.osBuild || "–"}</div>
                       </td>
                       <td className="px-3 py-2">
                         <div>
@@ -406,11 +297,7 @@ export function PatchDevicesTab() {
                         {d.conflicts.length > 0 && (
                           <div className="mt-0.5 flex flex-wrap gap-1">
                             {d.conflicts.map((c) => (
-                              <span
-                                key={c}
-                                title={t(`wu.conflict.${c}.text`)}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-warning"
-                              >
+                              <span key={c} title={t(`wu.conflict.${c}.text`)} className="inline-flex items-center gap-1 text-xs font-medium text-warning">
                                 <TriangleAlert className="size-3" />
                                 {t(`wu.conflict.${c}.label`)}
                               </span>
@@ -420,47 +307,19 @@ export function PatchDevicesTab() {
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex gap-1">
-                          <Count
-                            n={d.critical}
-                            tone="bg-danger/15 text-danger"
-                            label={t("wu.devices.critical")}
-                          />
-                          <Count
-                            n={d.security}
-                            tone="bg-warning/15 text-warning"
-                            label={t("wu.devices.securityCount")}
-                          />
-                          <Count
-                            n={d.other}
-                            tone="bg-primary/10 text-primary"
-                            label={t("wu.devices.other")}
-                          />
+                          <Count n={d.critical} tone="bg-danger/15 text-danger" label={t("wu.devices.critical")} />
+                          <Count n={d.security} tone="bg-warning/15 text-warning" label={t("wu.devices.securityCount")} />
+                          <Count n={d.other} tone="bg-primary/10 text-primary" label={t("wu.devices.other")} />
                         </div>
                       </td>
                       <td className="px-3 py-2">
-                        {d.runState ? (
-                          <RunState run={{ state: d.runState, message: "" }} />
-                        ) : (
-                          <Badge tone={statusTone[st]}>
-                            {t(`wu.devices.state.${st}`)}
-                          </Badge>
-                        )}
-                        {d.rebootPending && st !== "reboot" && (
-                          <div className="mt-0.5 text-xs text-warning">
-                            {t("wu.devices.state.reboot")}
-                          </div>
-                        )}
+                        {d.runState ? <RunState run={{ state: d.runState, message: "" }} /> : <Badge tone={statusTone[st]}>{t(`wu.devices.state.${st}`)}</Badge>}
+                        {d.rebootPending && st !== "reboot" && <div className="mt-0.5 text-xs text-warning">{t("wu.devices.state.reboot")}</div>}
                       </td>
-                      <td
-                        className="px-3 py-2 text-muted"
-                        title={formatDate(d.scanAt, i18n.language)}
-                      >
+                      <td className="px-3 py-2 text-muted" title={formatDate(d.scanAt, i18n.language)}>
                         {timeAgo(d.scanAt, i18n.language)}
                         {d.scanError && (
-                          <div
-                            className="max-w-56 truncate text-xs text-danger"
-                            title={d.scanError}
-                          >
+                          <div className="max-w-56 truncate text-xs text-danger" title={d.scanError}>
                             {d.scanError}
                           </div>
                         )}
@@ -468,10 +327,7 @@ export function PatchDevicesTab() {
                     </tr>
                     {open && (
                       <tr>
-                        <td
-                          colSpan={7}
-                          className="bg-surface-muted/40 px-6 py-4"
-                        >
+                        <td colSpan={7} className="bg-surface-muted/40 px-6 py-4">
                           <DeviceUpdates device={d} onChange={load} />
                         </td>
                       </tr>
@@ -485,29 +341,20 @@ export function PatchDevicesTab() {
       )}
       <div className="flex flex-wrap gap-4 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-danger/60" />{" "}
-          {t("wu.devices.critical")}
+          <span className="size-2.5 rounded-sm bg-danger/60" /> {t("wu.devices.critical")}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-warning/60" />{" "}
-          {t("wu.devices.securityCount")}
+          <span className="size-2.5 rounded-sm bg-warning/60" /> {t("wu.devices.securityCount")}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-primary/40" />{" "}
-          {t("wu.devices.other")}
+          <span className="size-2.5 rounded-sm bg-primary/40" /> {t("wu.devices.other")}
         </span>
       </div>
     </div>
   );
 }
 
-function DeviceUpdates({
-  device,
-  onChange,
-}: {
-  device: PatchDeviceRow;
-  onChange: () => void;
-}) {
+function DeviceUpdates({ device, onChange }: { device: PatchDeviceRow; onChange: () => void }) {
   const { t, i18n } = useTranslation();
   const { can } = useAuth();
   const errorText = useErrorText();
@@ -535,63 +382,28 @@ function DeviceUpdates({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm text-muted">
-          {data.policy
-            ? t("wu.devices.policyLine", { name: data.policy.name })
-            : t("wu.devices.noPolicyLine")}
-        </div>
+        <div className="text-sm text-muted">{data.policy ? t("wu.devices.policyLine", { name: data.policy.name }) : t("wu.devices.noPolicyLine")}</div>
         {can("devices.manage") && device.online && (
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={<RefreshCw className="size-4" />}
-            loading={busy}
-            onClick={scan}
-          >
+          <Button size="sm" variant="secondary" icon={<RefreshCw className="size-4" />} loading={busy} onClick={scan}>
             {t("wu.devices.scanNow")}
           </Button>
         )}
       </div>
       {data.updates.length === 0 ? (
-        <p className="text-sm text-muted">
-          {data.scanAt ? t("wu.devices.none") : t("wu.devices.notScannedYet")}
-        </p>
+        <p className="text-sm text-muted">{data.scanAt ? t("wu.devices.none") : t("wu.devices.notScannedYet")}</p>
       ) : (
         <ul className="divide-y divide-line rounded-md border border-line bg-surface">
           {data.updates.map((u) => {
-            const st =
-              u.decision === "declined"
-                ? "declined"
-                : u.approved
-                  ? "approved"
-                  : u.approvedFrom
-                    ? "scheduled"
-                    : "waiting";
-            const tone =
-              st === "approved"
-                ? "success"
-                : st === "declined"
-                  ? "danger"
-                  : st === "scheduled"
-                    ? "primary"
-                    : "neutral";
+            const st = u.decision === "declined" ? "declined" : u.approved ? "approved" : u.approvedFrom ? "scheduled" : "waiting";
+            const tone = st === "approved" ? "success" : st === "declined" ? "danger" : st === "scheduled" ? "primary" : "neutral";
             return (
-              <li
-                key={u.updateId}
-                className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm"
-              >
+              <li key={u.updateId} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
                 <CategoryBadge category={u.category} />
                 <span className="min-w-0 flex-1 truncate" title={u.title}>
-                  {u.kb && (
-                    <span className="mr-2 font-mono text-xs text-muted">
-                      {u.kb}
-                    </span>
-                  )}
+                  {u.kb && <span className="mr-2 font-mono text-xs text-muted">{u.kb}</span>}
                   {u.title}
                 </span>
-                {u.severity && (
-                  <span className="text-xs text-muted">{u.severity}</span>
-                )}
+                {u.severity && <span className="text-xs text-muted">{u.severity}</span>}
                 <Badge tone={tone}>
                   {t(`wu.devices.kb.${st}`, {
                     date: formatDate(u.approvedFrom, i18n.language),
@@ -648,47 +460,22 @@ export function TakeoverSettingsTab() {
     <div className="max-w-3xl space-y-6">
       <Alert tone="info">
         {t("wu.settings.scope")}{" "}
-        <Link
-          to="/patches?tab=policies"
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/patches?tab=policies" className="font-medium text-primary hover:underline">
           {t("wu.settings.policiesLink")}
         </Link>
       </Alert>
       <fieldset disabled={!manage} className="space-y-6">
-        <Card
-          title={t("wu.settings.takeoverTitle")}
-          description={t("wu.settings.takeoverText")}
-        >
+        <Card title={t("wu.settings.takeoverTitle")} description={t("wu.settings.takeoverText")}>
           <div className="space-y-4">
-            <Switch
-              checked={s.microsoftUpdate}
-              onChange={(v) => set({ microsoftUpdate: v })}
-              label={t("wu.settings.microsoftUpdate")}
-              description={t("wu.settings.microsoftUpdateHint")}
-            />
-            <Switch
-              checked={s.hideCheckForUpdates}
-              onChange={(v) => set({ hideCheckForUpdates: v })}
-              label={t("wu.settings.hide")}
-              description={t("wu.settings.hideHint")}
-            />
+            <Switch checked={s.microsoftUpdate} onChange={(v) => set({ microsoftUpdate: v })} label={t("wu.settings.microsoftUpdate")} description={t("wu.settings.microsoftUpdateHint")} />
+            <Switch checked={s.hideCheckForUpdates} onChange={(v) => set({ hideCheckForUpdates: v })} label={t("wu.settings.hide")} description={t("wu.settings.hideHint")} />
           </div>
         </Card>
-        <Card
-          title={t("wu.settings.pinTitle")}
-          description={t("wu.settings.pinText")}
-        >
+        <Card title={t("wu.settings.pinTitle")} description={t("wu.settings.pinText")}>
           <div className="space-y-4">
             <Switch
               checked={pinned}
-              onChange={(v) =>
-                set(
-                  v
-                    ? { pinProduct: "Windows 11", pinVersion: "24H2" }
-                    : { pinProduct: "", pinVersion: "" },
-                )
-              }
+              onChange={(v) => set(v ? { pinProduct: "Windows 11", pinVersion: "24H2" } : { pinProduct: "", pinVersion: "" })}
               label={t("wu.settings.pin")}
               description={t("wu.settings.pinHint")}
             />
@@ -701,8 +488,7 @@ export function TakeoverSettingsTab() {
                       value={s.pinProduct || "Windows 11"}
                       onChange={(e) =>
                         set({
-                          pinProduct: e.target
-                            .value as WUSettings["pinProduct"],
+                          pinProduct: e.target.value as WUSettings["pinProduct"],
                         })
                       }
                     >
@@ -711,20 +497,10 @@ export function TakeoverSettingsTab() {
                     </Select>
                   )}
                 </Field>
-                <Field
-                  label={t("wu.settings.version")}
-                  hint={t("wu.settings.versionHint")}
-                >
+                <Field label={t("wu.settings.version")} hint={t("wu.settings.versionHint")}>
                   {(id) => (
                     <>
-                      <Input
-                        id={id}
-                        list="wu-versions"
-                        value={s.pinVersion}
-                        onChange={(e) =>
-                          set({ pinVersion: e.target.value.toUpperCase() })
-                        }
-                      />
+                      <Input id={id} list="wu-versions" value={s.pinVersion} onChange={(e) => set({ pinVersion: e.target.value.toUpperCase() })} />
                       <datalist id="wu-versions">
                         {featureVersions.map((v) => (
                           <option key={v} value={v} />
@@ -737,10 +513,7 @@ export function TakeoverSettingsTab() {
             )}
           </div>
         </Card>
-        <Card
-          title={t("wu.settings.conflictsTitle")}
-          description={t("wu.settings.conflictsText")}
-        >
+        <Card title={t("wu.settings.conflictsTitle")} description={t("wu.settings.conflictsText")}>
           <div className="grid gap-3 sm:grid-cols-2">
             {(["report", "override"] as const).map((m) => (
               <button
@@ -750,22 +523,14 @@ export function TakeoverSettingsTab() {
                 className={`rounded-lg border p-4 text-left transition-colors ${s.conflicts === m ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-line hover:border-primary/50"}`}
               >
                 <div className="flex items-center gap-2 font-medium">
-                  {m === "report" ? (
-                    <ShieldAlert className="size-4 text-warning" />
-                  ) : (
-                    <TriangleAlert className="size-4 text-danger" />
-                  )}
+                  {m === "report" ? <ShieldAlert className="size-4 text-warning" /> : <TriangleAlert className="size-4 text-danger" />}
                   {t(`wu.settings.conflicts.${m}`)}
                 </div>
-                <div className="mt-1 text-xs text-muted">
-                  {t(`wu.settings.conflicts.${m}Hint`)}
-                </div>
+                <div className="mt-1 text-xs text-muted">{t(`wu.settings.conflicts.${m}Hint`)}</div>
               </button>
             ))}
           </div>
-          <p className="mt-3 text-xs text-muted">
-            {t("wu.settings.intuneNote")}
-          </p>
+          <p className="mt-3 text-xs text-muted">{t("wu.settings.intuneNote")}</p>
         </Card>
       </fieldset>
       {error && <Alert tone="danger">{error}</Alert>}
@@ -774,11 +539,7 @@ export function TakeoverSettingsTab() {
           <Button loading={busy} onClick={save}>
             {t("common.save")}
           </Button>
-          {saved && (
-            <span className="text-sm text-success">
-              {t("wu.settings.saved")}
-            </span>
-          )}
+          {saved && <span className="text-sm text-success">{t("wu.settings.saved")}</span>}
         </div>
       )}
     </div>
