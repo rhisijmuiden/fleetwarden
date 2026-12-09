@@ -435,7 +435,20 @@ export type PatchCategory =
   | "other";
 export type ApprovalMode = "auto" | "manual" | "never";
 export type Approval = { mode: ApprovalMode; delayDays: number };
-export type RebootPolicy = "never" | "automatic" | "prompt";
+export type RebootPolicy = "never" | "automatic" | "prompt" | "deadline";
+
+export type UserScreenMode = "off" | "window" | "fullscreen";
+export type UserScreenLock = "never" | "feature" | "reboot" | "always";
+
+// What the logged-on user sees (per patch policy).
+export type UserScreen = {
+  notifyActivity: boolean;
+  screen: UserScreenMode;
+  lock: UserScreenLock;
+  restartMaxHours: number;
+  restartWarnMinutes: number;
+  restartFinalMinutes: number;
+};
 
 export type PatchPolicy = {
   id: number;
@@ -458,6 +471,7 @@ export type PatchPolicy = {
   wakeForWindow: boolean;
   shutdownAfter: boolean;
   scanHours: number;
+  userScreen: UserScreen;
   createdAt: string;
   updatedAt: string;
   groups: { id: number; name: string }[];
@@ -513,6 +527,9 @@ export type PatchRun = {
   rebootRequired: boolean;
   postpones: number;
   postponedUntil: string | null;
+  progress: number;
+  restartAt: string | null;
+  restartBy: string | null;
   requestedBy: string;
   startedAt: string;
   updatedAt: string;

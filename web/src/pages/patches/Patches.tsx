@@ -143,9 +143,22 @@ export function RunsTable({ runs, lang, showDevice }: { runs: PatchSummary["runs
               </td>
               <td className="px-3 py-2">
                 <RunState run={r} />
-                {r.state === "postponed" && r.postponedUntil && (
+                {r.state === "postponed" && r.postponedUntil && !r.restartAt && (
                   <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted">
                     <Clock className="size-3" /> {formatDate(r.postponedUntil, lang)}
+                  </span>
+                )}
+                {r.state === "installing" && r.progress > 0 && (
+                  <span className="ml-2 inline-flex items-center gap-2 text-xs text-muted">
+                    <span className="h-1.5 w-16 overflow-hidden rounded-full bg-line">
+                      <span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${r.progress}%` }} />
+                    </span>
+                    {r.progress}%
+                  </span>
+                )}
+                {r.state === "postponed" && r.restartAt && (
+                  <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted" title={r.restartBy ? t("patches.restartLatest", { time: formatDate(r.restartBy, lang) }) : undefined}>
+                    <Clock className="size-3" /> {t("patches.restartPlanned", { time: formatDate(r.restartAt, lang) })}
                   </span>
                 )}
               </td>

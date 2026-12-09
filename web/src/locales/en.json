@@ -529,7 +529,8 @@
     "invalid_template": "The template is incomplete or invalid.",
     "invalid_template_file": "This is not a FleetWarden template file.",
     "too_many_templates": "You have reached the maximum of 500 own templates.",
-    "builtin_template": "Built-in templates cannot be deleted."
+    "builtin_template": "Built-in templates cannot be deleted.",
+    "invalid_user_screen": "Check what the user sees: a deadline of 1 to 72 hours, a warning shorter than the deadline and a countdown no longer than the warning."
   },
   "login": {
     "title": "Sign in",
@@ -1568,12 +1569,14 @@
     "reboot": {
       "never": "Never restart",
       "automatic": "Restart automatically",
-      "prompt": "Ask the user, then restart"
+      "prompt": "Ask the user, then restart",
+      "deadline": "Let the user choose, restart by the deadline"
     },
     "rebootHints": {
       "never": "The device reports that it needs a restart; you restart it yourself.",
       "automatic": "Restarts right after installing. A logged-on user sees a countdown first.",
-      "prompt": "The user may postpone the restart; after the last postpone it restarts anyway."
+      "prompt": "The user may postpone the restart; after the last postpone it restarts anyway.",
+      "deadline": "After installing, the user picks when to restart, up to the maximum below. A warning appears before the restart and a countdown stays on screen at the end. \"Restart now\" always works."
     },
     "postponeSummary": "up to {{count}}× {{minutes}} min postpone",
     "deletePolicy": "Delete patch policy",
@@ -1656,7 +1659,9 @@
     "wakeForWindow": "Wake devices for the window",
     "wakeForWindowHint": "Devices that are switched off when the window opens are woken with Wake-on-LAN, so they get their updates tonight.",
     "shutdownAfter": "Shut down woken devices afterwards",
-    "shutdownAfterHint": "Devices that were woken for the window are shut down again once their updates are installed (never while someone is logged on)."
+    "shutdownAfterHint": "Devices that were woken for the window are shut down again once their updates are installed (never while someone is logged on).",
+    "restartPlanned": "restart at {{time}}",
+    "restartLatest": "At the latest {{time}}"
   },
   "software": {
     "title": "Software",
@@ -6603,5 +6608,50 @@
         "missing": "Not installed"
       }
     }
+  },
+  "userScreen": {
+    "title": "What the user sees",
+    "hint": "Pop-ups on the computers in the groups with this policy (Windows, through the tray app).",
+    "notifyActivity": "Notify the user about FleetWarden activity",
+    "notifyActivityHint": "A short pop-up at the bottom right when software is installed or removed, or updates install without a progress screen.",
+    "screen": "Progress screen while updates install",
+    "modes": {
+      "off": "Off",
+      "window": "Window",
+      "fullscreen": "Full screen"
+    },
+    "modeHints": {
+      "off": "Only the questions before installing and restarting.",
+      "window": "A progress window at the bottom right with a bar, percentage and time left.",
+      "fullscreen": "Covers the screen with what is happening, the progress and the time left. The user can shrink it unless it is locked."
+    },
+    "lock": "Lock the full screen",
+    "locks": {
+      "never": "Never",
+      "feature": "For feature updates (Windows upgrades)",
+      "reboot": "For updates that need a restart",
+      "always": "For every update job"
+    },
+    "lockHints": {
+      "never": "The user can always shrink the screen and keep working.",
+      "feature": "Large Windows upgrades lock the screen until they are done; other updates do not.",
+      "reboot": "Updates and firmware that need a restart lock the screen until they are done.",
+      "always": "Every update job locks the screen until it is done."
+    },
+    "lockNote": "A locked screen cannot be shrunk or closed until the job ends. It is released when the job finishes or fails, or when the agent stops.",
+    "deadlineTitle": "Restart deadline",
+    "maxHours": "Postpone at most (hours)",
+    "maxHoursHint": "After this the computer restarts anyway.",
+    "warnMinutes": "Warning (minutes before)",
+    "warnMinutesHint": "A notification the user can dismiss.",
+    "finalMinutes": "Countdown (last minutes)",
+    "finalMinutesHint": "Stays on screen until the restart.",
+    "flow": {
+      "pick": "Updates done: the user picks a time within {{hours}} h, or restarts now.",
+      "warn": "{{minutes}} min before: a notification that can be dismissed.",
+      "final": "Last {{minutes}} min: a countdown at the bottom right that stays.",
+      "restart": "Restart at the chosen time, at the latest after {{hours}} h."
+    },
+    "finalTooLong": "The countdown cannot be longer than the warning."
   }
 }

@@ -529,7 +529,8 @@
     "invalid_template": "Het sjabloon is onvolledig of ongeldig.",
     "invalid_template_file": "Dit is geen sjabloonbestand van FleetWarden.",
     "too_many_templates": "Je hebt het maximum van 500 eigen sjablonen bereikt.",
-    "builtin_template": "Ingebouwde sjablonen kun je niet verwijderen."
+    "builtin_template": "Ingebouwde sjablonen kun je niet verwijderen.",
+    "invalid_user_screen": "Controleer wat de gebruiker ziet: een deadline van 1 tot 72 uur, een waarschuwing korter dan de deadline en een aftelling niet langer dan de waarschuwing."
   },
   "login": {
     "title": "Inloggen",
@@ -1568,12 +1569,14 @@
     "reboot": {
       "never": "Nooit herstarten",
       "automatic": "Automatisch herstarten",
-      "prompt": "Gebruiker vragen, daarna herstarten"
+      "prompt": "Gebruiker vragen, daarna herstarten",
+      "deadline": "Gebruiker kiest, herstart uiterlijk op de deadline"
     },
     "rebootHints": {
       "never": "Het apparaat meldt dat het een herstart nodig heeft; je herstart het zelf.",
       "automatic": "Herstart direct na het installeren. Een ingelogde gebruiker ziet eerst een aftelling.",
-      "prompt": "De gebruiker mag de herstart uitstellen; na de laatste keer herstart het apparaat toch."
+      "prompt": "De gebruiker mag de herstart uitstellen; na de laatste keer herstart het apparaat toch.",
+      "deadline": "Na de installatie kiest de gebruiker wanneer de computer herstart, tot het maximum hieronder. Voor de herstart komt een waarschuwing en aan het eind blijft een aftelling in beeld. \"Nu herstarten\" kan altijd."
     },
     "postponeSummary": "maximaal {{count}}× {{minutes}} min uitstellen",
     "deletePolicy": "Patchbeleid verwijderen",
@@ -1656,7 +1659,9 @@
     "wakeForWindow": "Apparaten wekken voor het venster",
     "wakeForWindowHint": "Apparaten die uit staan als het venster opent, worden gewekt met Wake-on-LAN, zodat ze vannacht hun updates krijgen.",
     "shutdownAfter": "Gewekte apparaten daarna weer afsluiten",
-    "shutdownAfterHint": "Apparaten die voor het venster zijn gewekt, worden weer afgesloten zodra hun updates zijn geïnstalleerd (nooit terwijl iemand is aangemeld)."
+    "shutdownAfterHint": "Apparaten die voor het venster zijn gewekt, worden weer afgesloten zodra hun updates zijn geïnstalleerd (nooit terwijl iemand is aangemeld).",
+    "restartPlanned": "herstart om {{time}}",
+    "restartLatest": "Uiterlijk {{time}}"
   },
   "software": {
     "title": "Software",
@@ -6603,5 +6608,50 @@
         "missing": "Niet geïnstalleerd"
       }
     }
+  },
+  "userScreen": {
+    "title": "Wat de gebruiker ziet",
+    "hint": "Meldingen op de computers in de groepen met dit beleid (Windows, via de tray-app).",
+    "notifyActivity": "Gebruiker melden wat FleetWarden doet",
+    "notifyActivityHint": "Een korte melding rechtsonder als software wordt geïnstalleerd of verwijderd, of als updates zonder voortgangsscherm worden geïnstalleerd.",
+    "screen": "Voortgangsscherm tijdens updates",
+    "modes": {
+      "off": "Uit",
+      "window": "Venster",
+      "fullscreen": "Volledig scherm"
+    },
+    "modeHints": {
+      "off": "Alleen de vragen vóór installeren en herstarten.",
+      "window": "Een voortgangsvenster rechtsonder met balk, percentage en resterende tijd.",
+      "fullscreen": "Vult het scherm met wat er gebeurt, de voortgang en de resterende tijd. De gebruiker kan het verkleinen, tenzij het op slot staat."
+    },
+    "lock": "Volledig scherm op slot",
+    "locks": {
+      "never": "Nooit",
+      "feature": "Bij functie-updates (Windows-upgrades)",
+      "reboot": "Bij updates die een herstart nodig hebben",
+      "always": "Bij elke updatetaak"
+    },
+    "lockHints": {
+      "never": "De gebruiker kan het scherm altijd verkleinen en doorwerken.",
+      "feature": "Grote Windows-upgrades zetten het scherm op slot tot ze klaar zijn; andere updates niet.",
+      "reboot": "Updates en firmware die een herstart nodig hebben zetten het scherm op slot tot ze klaar zijn.",
+      "always": "Elke updatetaak zet het scherm op slot tot hij klaar is."
+    },
+    "lockNote": "Een scherm op slot kan niet worden verkleind of gesloten tot de taak klaar is. Het gaat van slot als de taak klaar of mislukt is, of als de agent stopt.",
+    "deadlineTitle": "Herstartdeadline",
+    "maxHours": "Maximaal uitstellen (uren)",
+    "maxHoursHint": "Daarna herstart de computer hoe dan ook.",
+    "warnMinutes": "Waarschuwing (minuten vooraf)",
+    "warnMinutesHint": "Een melding die de gebruiker kan wegklikken.",
+    "finalMinutes": "Aftelling (laatste minuten)",
+    "finalMinutesHint": "Blijft in beeld tot de herstart.",
+    "flow": {
+      "pick": "Updates klaar: de gebruiker kiest een tijd binnen {{hours}} uur, of herstart meteen.",
+      "warn": "{{minutes}} min vooraf: een melding die weg te klikken is.",
+      "final": "Laatste {{minutes}} min: een aftelling rechtsonder die blijft staan.",
+      "restart": "Herstart op de gekozen tijd, uiterlijk na {{hours}} uur."
+    },
+    "finalTooLong": "De aftelling kan niet langer zijn dan de waarschuwing."
   }
 }
