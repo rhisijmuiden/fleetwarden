@@ -19,6 +19,7 @@ require (
 	github.com/pkg/sftp v1.13.12
 	github.com/wneessen/go-mail v0.8.1
 	golang.org/x/crypto v0.60.0
+	golang.org/x/crypto/x509roots/fallback v0.0.0-20261209163907-f33c338f61b1
 	golang.org/x/mod v0.43.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0

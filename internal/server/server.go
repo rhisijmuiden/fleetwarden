@@ -99,6 +99,7 @@ type Server struct {
 	drivers    driverRepo
 	vendors    vendorSync
 	vulns      vulnSync
+	osd        osdState
 	appOnce    sync.Once
 	app        http.Handler
 	trusted    atomic.Pointer[[]netip.Prefix] // FW_TRUSTED_PROXIES plus the web interface list
@@ -158,6 +159,7 @@ func New(cfg config.Server, d Deps) *Server {
 		now:       time.Now,
 		mods:      &modules.State{},
 	}
+	s.osd.hellos = auth.NewLimiter(60, 15*time.Minute)
 	if s.st != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		s.loadModules(ctx)
@@ -231,6 +233,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.integrationRoutes(mux)
 	s.mcpRoutes(mux)
 	s.moduleRoutes(mux)
+	s.osdeployRoutes(mux)
 
 	// Signed in. allowPending lets a user with a forced password change reach these,
 	// allowTOTPEnrol a local user who must still set up required two-factor authentication.

@@ -26,6 +26,7 @@ agents:
 	GOOS=linux   GOARCH=amd64 $(GOBUILD) -o dist/linux-amd64/fleetwarden-agent ./cmd/fleetwarden-agent
 	GOOS=linux   GOARCH=arm64 $(GOBUILD) -o dist/linux-arm64/fleetwarden-agent ./cmd/fleetwarden-agent
 	GOOS=windows GOARCH=amd64 $(GOBUILD) -o dist/windows-amd64/fleetwarden-agent.exe ./cmd/fleetwarden-agent
+	GOOS=windows GOARCH=amd64 $(GOBUILD) -o dist/windows-amd64/fleetwarden-pe.exe ./cmd/fleetwarden-pe
 
 # The load test tool (docs/load-test.md); not part of any package.
 loadtest:
