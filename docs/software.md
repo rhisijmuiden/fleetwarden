@@ -86,6 +86,36 @@ The builder is a step-by-step page at `/software/packages/new` (or
    or supersedes cannot be deleted.
 7. **Self-service**: offer the package in the tray app catalog.
 
+## Microsoft 365 Apps
+
+Pick **Microsoft 365 Apps** as the source in the package builder, or start
+from one of the templates (Apps for enterprise, Apps for business, Outlook
+only, Apps with Visio). Devices install straight from Microsoft's Office CDN:
+the agent downloads the Office Deployment Tool (`setup.exe` from
+`officecdn.microsoft.com`), checks that it carries a valid signature of
+Microsoft Corporation, and runs `setup.exe /configure` with a
+`configuration.xml` that FleetWarden builds. Nothing is stored on your server.
+
+- **Products**: one suite (enterprise or business, also the EEA editions
+  without Teams) plus Visio and Project.
+- **Apps**: click an app to leave it out (for example only Outlook).
+- **Channel, architecture, languages**: the language of Windows (with English
+  as fallback) and/or fixed languages such as `nl-nl`.
+- **Updates**: *Microsoft, automatically* lets Office update itself on its
+  channel. *FleetWarden, controlled* turns automatic updates off and brings
+  devices to a build you pin, or to the newest build of the channel once it
+  has been out for a waiting period (default 7 days). FleetWarden reads
+  Microsoft's list of builds every 6 hours; when the target changes, devices
+  in ongoing deployments of the package get the update.
+- **Options**: remove older MSI Office first, shared computer activation
+  (Remote Desktop), close open Office apps.
+
+Detection checks `ProductReleaseIds` (and in controlled mode
+`VersionToReport`) under
+`HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration`. Uninstalling
+Microsoft 365 Apps from the inventory runs Office's own removal unattended.
+Changing the apps or languages applies to new installs.
+
 ## Deploying
 
 Choose **Deploy** next to a package and pick groups, devices or both:
@@ -109,6 +139,31 @@ do that.
 result per device, the installer log, and to **Retry** failed devices or
 **Cancel** the rest. A device's **Software** tab shows its own jobs and has
 **Install software** for one device.
+
+## Software sets
+
+**Software > Sets** bundles packages that belong together, such as
+*Standard workstation*, and links them to groups. A set keeps one ongoing
+deployment per package (named *Set: package*): devices that join a group get
+the whole set, in the order of the list, and a new version of a package goes
+out again. The card shows how many devices have everything and how many have
+a failure.
+
+- Taking a package or group out of a set stops the jobs that have not started
+  yet. Installed software stays on the devices; use **Uninstall** for that.
+- Deleting a set stops its deployments the same way. A package that is in a
+  set can't be deleted, and a set's deployments can only be stopped by
+  changing the set.
+- A set holds at most 50 packages and 100 groups. You need the **Deploy and
+  uninstall software** permission, and you can only link groups you may manage.
+
+## Fixing vulnerabilities from the library
+
+When an open CVE on a device is fixed by a newer version of a package in the
+library (matched by winget ID or program name, and not pinned to an older
+version), the library shows *Fixes N CVEs on N devices* next to the package.
+**Roll out fix** installs the package on exactly those devices. Vulnerabilities
+can also do this automatically; see docs/vulnerabilities.md.
 
 ## Uninstalling
 

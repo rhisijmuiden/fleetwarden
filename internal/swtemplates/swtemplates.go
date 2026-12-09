@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
+	"github.com/rhisijmuiden/fleetwarden/internal/m365"
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
 )
 
@@ -77,6 +78,8 @@ type Template struct {
 	Requirements   agentproto.Requirements `json:"requirements"`
 	TimeoutMinutes int                     `json:"timeoutMinutes,omitempty"`
 	Options        []Option                `json:"options,omitempty"`
+	// Office is the Microsoft 365 Apps configuration of source m365.
+	Office *m365.Config `json:"office,omitempty"`
 }
 
 //go:embed builtin.json
@@ -142,6 +145,16 @@ func (t *Template) Check() error {
 	}
 	switch t.Source {
 	case store.SourceWinget, store.SourceURL, store.SourceUpload, store.SourceScript:
+		t.Office = nil
+	case store.SourceM365:
+		if t.Office == nil {
+			return invalid("a Microsoft 365 template needs its configuration")
+		}
+		c := *t.Office
+		c.Normalize()
+		if err := c.Check(); err != nil {
+			return invalid("Microsoft 365: %s", err)
+		}
 	default:
 		return invalid("unknown source %q", t.Source)
 	}
@@ -248,6 +261,13 @@ func (t Template) Package(values map[string]string) (store.SoftwarePackage, erro
 	if t.Source == store.SourceScript {
 		p.InstallerKind = agentproto.KindScript
 	}
+	if t.Office != nil {
+		c := *t.Office
+		c.Products = append([]string{}, c.Products...)
+		c.Languages = append([]string{}, c.Languages...)
+		c.ExcludeApps = append([]string{}, c.ExcludeApps...)
+		p.Office, p.InstallerKind, p.AnyHash = &c, agentproto.KindODT, true
+	}
 	return p, nil
 }
 
@@ -257,7 +277,8 @@ func FromPackage(key string, p store.SoftwarePackage) Template {
 		Source: p.Source, WingetID: p.WingetID, DownloadURL: p.DownloadURL, FileName: p.FileName, InstallerKind: p.InstallerKind,
 		InstallArgs: p.InstallArgs, InstallCommand: p.InstallCommand, Script: p.Script, PreScript: p.PreScript, PostScript: p.PostScript,
 		UninstallArgs: p.UninstallArgs, DetectName: p.DetectName, ProductCode: p.ProductCode, SuccessCodes: p.SuccessCodes,
-		RebootCodes: p.RebootCodes, DetectRules: p.DetectRules, Requirements: p.Requirements, TimeoutMinutes: p.TimeoutMinutes}
+		RebootCodes: p.RebootCodes, DetectRules: p.DetectRules, Requirements: p.Requirements, TimeoutMinutes: p.TimeoutMinutes,
+		Office: officeTemplate(p.Office)}
 }
 
 // Export is the file format of exported templates.
@@ -269,3 +290,14 @@ type Export struct {
 
 // ExportFormat names the export file format.
 const ExportFormat = "fleetwarden-software-templates"
+
+// officeTemplate copies a package's Office config without the build the
+// server picked.
+func officeTemplate(c *m365.Config) *m365.Config {
+	if c == nil {
+		return nil
+	}
+	x := *c
+	x.Target = ""
+	return &x
+}

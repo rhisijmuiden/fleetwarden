@@ -1027,3 +1027,58 @@ func (s *Store) PurgeVulnExceptions(ctx context.Context) error {
 	_, err := s.pool.Exec(ctx, "DELETE FROM vuln_exceptions WHERE expires_at < now() - interval '30 days'")
 	return err
 }
+
+// ProgramVulnRow is an open vulnerability of an installed program.
+type ProgramVulnRow struct {
+	DeviceID string
+	GroupID  int64
+	Platform string
+	CVE      string
+	Severity string
+	KEV      bool
+	Product  string
+	Fixed    string
+	FixRef   []string
+}
+
+// OpenProgramVulns lists the open program vulnerabilities in a scope (the
+// ones a software package can fix).
+func (s *Store) OpenProgramVulns(ctx context.Context, sc Scope) ([]ProgramVulnRow, error) {
+	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.group_id, d.platform, dv.cve_id, `+vulnSeverity+`, v.kev, dv.product,
+		dv.fixed_version, dv.fix_ref
+		FROM device_vulnerabilities dv JOIN devices d ON d.id = dv.device_id JOIN vulnerabilities v ON v.cve_id = dv.cve_id
+		WHERE dv.kind = 'program' AND NOT v.rejected AND ($1 OR d.group_id = ANY($2)) AND `+vulnOpen, sc.All, sc.groups())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ProgramVulnRow
+	for rows.Next() {
+		var r ProgramVulnRow
+		if err := rows.Scan(&r.DeviceID, &r.GroupID, &r.Platform, &r.CVE, &r.Severity, &r.KEV, &r.Product, &r.Fixed, &r.FixRef); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// DevicesWithRecentPackageJob returns the devices that got a job for a
+// package since a time (to not start an automatic fix twice).
+func (s *Store) DevicesWithRecentPackageJob(ctx context.Context, packageID int64, since time.Time) (map[string]bool, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT j.device_id::text FROM software_jobs j JOIN software_deployments x ON x.id = j.deployment_id
+		WHERE x.package_id = $1 AND x.action = 'install' AND (j.created_at >= $2 OR j.finished_at IS NULL)`, packageID, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}

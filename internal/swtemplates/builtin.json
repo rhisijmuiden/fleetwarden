@@ -448,5 +448,161 @@
     "requirements": {
       "minOsBuild": 19041
     }
+  },
+  {
+    "key": "m365-apps-enterprise",
+    "name": "Microsoft 365 Apps for enterprise",
+    "publisher": "Microsoft",
+    "category": "office",
+    "description": {
+      "en": "Word, Excel, PowerPoint, Outlook, OneNote and Access in the language of Windows, Monthly Enterprise Channel, older MSI Office removed first.",
+      "nl": "Word, Excel, PowerPoint, Outlook, OneNote en Access in de taal van Windows, Monthly Enterprise Channel, oudere MSI-Office eerst verwijderd."
+    },
+    "source": "m365",
+    "office": {
+      "channel": "MonthlyEnterprise",
+      "arch": "64",
+      "languages": [
+        "MatchOS"
+      ],
+      "removeMsi": true,
+      "updates": "microsoft",
+      "products": [
+        "O365ProPlusRetail"
+      ],
+      "excludeApps": [
+        "Groove",
+        "Lync",
+        "Publisher"
+      ]
+    },
+    "timeoutMinutes": 120,
+    "requirements": {
+      "minFreeMb": 10240
+    },
+    "website": "https://learn.microsoft.com/microsoft-365-apps/deploy/overview-office-deployment-tool",
+    "notes": {
+      "en": "Installs from Microsoft's Office CDN with the Office Deployment Tool; nothing is stored on the server. Users sign in with their Microsoft 365 account to activate.",
+      "nl": "Installeert vanaf het Office CDN van Microsoft met de Office Deployment Tool; er staat niets op de server. Gebruikers activeren door in te loggen met hun Microsoft 365-account."
+    }
+  },
+  {
+    "key": "m365-apps-business",
+    "name": "Microsoft 365 Apps for business",
+    "publisher": "Microsoft",
+    "category": "office",
+    "description": {
+      "en": "The apps of Microsoft 365 Business Standard and Premium, Current Channel.",
+      "nl": "De apps van Microsoft 365 Business Standard en Premium, Current Channel."
+    },
+    "source": "m365",
+    "office": {
+      "channel": "Current",
+      "arch": "64",
+      "languages": [
+        "MatchOS"
+      ],
+      "removeMsi": true,
+      "updates": "microsoft",
+      "products": [
+        "O365BusinessRetail"
+      ],
+      "excludeApps": [
+        "Groove",
+        "Lync",
+        "Publisher"
+      ]
+    },
+    "timeoutMinutes": 120,
+    "requirements": {
+      "minFreeMb": 10240
+    },
+    "website": "https://learn.microsoft.com/microsoft-365-apps/deploy/overview-office-deployment-tool",
+    "notes": {
+      "en": "Installs from Microsoft's Office CDN with the Office Deployment Tool; nothing is stored on the server. Users sign in with their Microsoft 365 account to activate.",
+      "nl": "Installeert vanaf het Office CDN van Microsoft met de Office Deployment Tool; er staat niets op de server. Gebruikers activeren door in te loggen met hun Microsoft 365-account."
+    }
+  },
+  {
+    "key": "m365-outlook-only",
+    "name": "Microsoft 365 Apps: Outlook only",
+    "publisher": "Microsoft",
+    "category": "office",
+    "description": {
+      "en": "Only classic Outlook from Microsoft 365 Apps for enterprise.",
+      "nl": "Alleen de klassieke Outlook uit Microsoft 365 Apps for enterprise."
+    },
+    "source": "m365",
+    "office": {
+      "channel": "MonthlyEnterprise",
+      "arch": "64",
+      "languages": [
+        "MatchOS"
+      ],
+      "removeMsi": true,
+      "updates": "microsoft",
+      "products": [
+        "O365ProPlusRetail"
+      ],
+      "excludeApps": [
+        "Access",
+        "Excel",
+        "Groove",
+        "Lync",
+        "OneNote",
+        "OutlookForWindows",
+        "PowerPoint",
+        "Publisher",
+        "Teams",
+        "Word"
+      ]
+    },
+    "timeoutMinutes": 120,
+    "requirements": {
+      "minFreeMb": 10240
+    },
+    "website": "https://learn.microsoft.com/microsoft-365-apps/deploy/overview-office-deployment-tool",
+    "notes": {
+      "en": "Installs from Microsoft's Office CDN with the Office Deployment Tool; nothing is stored on the server. Users sign in with their Microsoft 365 account to activate.",
+      "nl": "Installeert vanaf het Office CDN van Microsoft met de Office Deployment Tool; er staat niets op de server. Gebruikers activeren door in te loggen met hun Microsoft 365-account."
+    }
+  },
+  {
+    "key": "m365-apps-visio",
+    "name": "Microsoft 365 Apps with Visio",
+    "publisher": "Microsoft",
+    "category": "office",
+    "description": {
+      "en": "Microsoft 365 Apps for enterprise plus Visio Plan 2 (needs a Visio licence).",
+      "nl": "Microsoft 365 Apps for enterprise plus Visio Plan 2 (vereist een Visio-licentie)."
+    },
+    "source": "m365",
+    "office": {
+      "channel": "MonthlyEnterprise",
+      "arch": "64",
+      "languages": [
+        "MatchOS"
+      ],
+      "removeMsi": true,
+      "updates": "microsoft",
+      "products": [
+        "O365ProPlusRetail",
+        "VisioProRetail"
+      ],
+      "excludeApps": [
+        "Groove",
+        "Lync",
+        "Publisher"
+      ]
+    },
+    "timeoutMinutes": 120,
+    "requirements": {
+      "minFreeMb": 10240
+    },
+    "website": "https://learn.microsoft.com/microsoft-365-apps/deploy/overview-office-deployment-tool",
+    "notes": {
+      "en": "Installs from Microsoft's Office CDN with the Office Deployment Tool; nothing is stored on the server. Users sign in with their Microsoft 365 account to activate.",
+      "nl": "Installeert vanaf het Office CDN van Microsoft met de Office Deployment Tool; er staat niets op de server. Gebruikers activeren door in te loggen met hun Microsoft 365-account."
+    }
   }
 ]
