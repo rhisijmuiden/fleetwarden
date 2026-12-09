@@ -2,10 +2,8 @@
 /* House styles, each in its own folder under branding/. Pulse is the default;
  * the others apply when <html data-style="..."> names them (Administration > House style). */
 @import "../../branding/pulse/theme.css";
-@import "../../branding/ijmond360/theme.css";
 @import "../../branding/classic/theme.css";
 @import "@fontsource-variable/inter/opsz.css";
-@import "@fontsource-variable/epilogue";
 @import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

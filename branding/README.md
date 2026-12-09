@@ -7,14 +7,12 @@ an administrator can switch to another style at runtime under
 | Folder | House style |
 | --- | --- |
 | `pulse/` | **Pulse** (default): electric blue, a lime signal colour, an ink-blue menu and one colour per module. See [pulse/BRAND.md](pulse/BRAND.md) |
-| `ijmond360/` | IJmond360, taken from the TV Station Manager project and ijmond360.nl |
 | `classic/` | Classic: the original FleetWarden style, neutral greys and one blue accent |
 
 ## How styles are wired in
 
 The web UI imports every style's `theme.css`. Pulse sets the `--fw-*` tokens on
-`:root`; the other styles scope theirs to `<html data-style="ijmond360">` or
-`data-style="classic"` and fall back to Pulse for tokens they do not set. The
+`:root`; Classic scopes its tokens to `<html data-style="classic">` and falls back to Pulse for tokens they do not set. The
 chosen style is stored with the branding settings (`style`) and set on `<html>`
 by `web/src/branding.tsx`.
 

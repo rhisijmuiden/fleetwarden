@@ -11,9 +11,10 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   verloop, een limegroene signaalkleur voor alles wat live is, een
   inktblauw menu en een eigen kleur per module. Ook e-mails, PDF-rapporten en
   de Windows-traypopup gebruiken hem.
-- Keuze van de huisstijl onder Administratie > Huisstijl: Pulse (standaard),
-  IJmond360 of Classic (de oorspronkelijke look), te wisselen zonder nieuwe
-  build. Je eigen naam, logo en kleuren gaan nog steeds voor.
+- Keuze van de huisstijl onder Administratie > Huisstijl: Pulse (standaard)
+  of Classic (de oorspronkelijke look), te wisselen zonder nieuwe build. Je
+  eigen naam, logo en kleuren gaan nog steeds voor. De IJmond360-stijl is
+  verwijderd; installaties die hem gebruikten gaan over op Pulse.
 - Het dashboard is nu een controlepaneel: score voor de vlootgezondheid,
   kerncijfers met iconen, tegels onder "Wat wil je doen?" die direct naar elk
   onderdeel van FleetWarden springen, een lijst van wat om aandacht vraagt met

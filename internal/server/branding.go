@@ -21,7 +21,7 @@ type brandingSettings struct {
 	PrimaryColor     string `json:"primaryColor"`
 	PrimaryColorDark string `json:"primaryColorDark"`
 	SidebarColor     string `json:"sidebarColor"`
-	// Style is the house style (a folder in branding/): pulse (default), ijmond360 or classic.
+	// Style is the house style (a folder in branding/): pulse (default) or classic.
 	Style string `json:"style"`
 }
 
@@ -29,7 +29,6 @@ type brandingSettings struct {
 // used for e-mails, PDF reports and agents when no white-label colour is set.
 var houseStyles = map[string]string{
 	"pulse":     "#2e5bff",
-	"ijmond360": "#713c80",
 	"classic":   "#2f5bea",
 }
 
