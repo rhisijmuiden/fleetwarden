@@ -31,10 +31,12 @@ func TestCompile(t *testing.T) {
 		answers  map[string]json.RawMessage
 		module   bool
 	}{
-		"unknown field":  {"windows", map[string]json.RawMessage{"power": json.RawMessage(`{"evil":1}`)}, true},
-		"wrong platform": {"linux", map[string]json.RawMessage{"power": json.RawMessage(`{"monitorAc":1}`)}, true},
-		"empty baseline": {"windows", map[string]json.RawMessage{"securityBaseline": json.RawMessage(`{}`)}, true},
-		"module off":     {"windows", map[string]json.RawMessage{"securityBaseline": json.RawMessage(`{"firewallOn":true}`)}, false},
+		"unknown field":   {"windows", map[string]json.RawMessage{"power": json.RawMessage(`{"evil":1}`)}, true},
+		"wrong platform":  {"linux", map[string]json.RawMessage{"power": json.RawMessage(`{"monitorAc":1}`)}, true},
+		"empty baseline":  {"windows", map[string]json.RawMessage{"securityBaseline": json.RawMessage(`{}`)}, true},
+		"module off":      {"windows", map[string]json.RawMessage{"securityBaseline": json.RawMessage(`{"firewallOn":true}`)}, false},
+		"bitlocker off":   {"windows", map[string]json.RawMessage{"bitlocker": json.RawMessage(`{"encryptOs":true}`)}, false},
+		"bitlocker linux": {"linux", map[string]json.RawMessage{"bitlocker": json.RawMessage(`{"encryptOs":true}`)}, true},
 	}
 	for name, c := range cases {
 		_, err := Compile(c.platform, c.answers, func(m string) bool { return c.module || m != ModuleSecurity })
@@ -42,7 +44,7 @@ func TestCompile(t *testing.T) {
 		if !errors.As(err, &se) {
 			t.Errorf("%s: %v", name, err)
 		}
-		if name == "module off" && !errors.Is(err, ErrModuleOff) {
+		if (name == "module off" || name == "bitlocker off") && !errors.Is(err, ErrModuleOff) {
 			t.Errorf("module off: %v", err)
 		}
 	}

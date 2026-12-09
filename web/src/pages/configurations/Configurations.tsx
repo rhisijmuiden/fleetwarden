@@ -98,7 +98,7 @@ function NewDialog({ open, onClose, types }: { open: boolean; onClose: () => voi
 }
 
 // Types that are made through Endpoint Management policies only.
-const policyOnlyTypes: ConfigType[] = ["devicecontrol", "workstation"];
+const policyOnlyTypes: ConfigType[] = ["devicecontrol", "workstation", "bitlocker"];
 
 export function Configurations() {
   const { t, i18n } = useTranslation();

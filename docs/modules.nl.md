@@ -29,6 +29,7 @@ Specifieke gevolgen:
 | Overname op afstand | Open overnamesessies en terminals stoppen direct; chat stopt. |
 | Beheer zonder overname | Processen, services, logboeken en bestanden zijn niet te openen. |
 | Configuratiebeheer | Agents pauzeren het afdwingen; wat is toegepast blijft staan. |
+| Endpoint Management | De policywizards verdwijnen; configuraties van bestaande policies blijven staan en worden afgedwongen (dat vraagt Configuratiebeheer). |
 | Drivers en firmware | Geen driver- of BIOS-installaties in patchvensters; catalogussynchronisatie stopt. |
 | Beveiliging | CVE-matching, oplossingen en beveiligingsscans stoppen; BitLocker-sleutels blijven bewaard maar verborgen. |
 | OS-installatie | Opstartmedia krijgen geen antwoord meer (lopende installaties mislukken), de pagina verdwijnt; bronnen, profielen en registraties blijven bewaard. |

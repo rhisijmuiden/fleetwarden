@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import type { TFunction } from "i18next";
-import { BatteryCharging, Globe, HardDrive, LayoutTemplate, Monitor, Printer, ShieldCheck, ShieldUser, Usb, Wand2, type LucideIcon } from "lucide-react";
+import { BatteryCharging, Globe, HardDrive, LayoutTemplate, LockKeyhole, Monitor, Printer, ShieldCheck, ShieldUser, Usb, Wand2, type LucideIcon } from "lucide-react";
 import type {
   AccessLevels,
   AdminSettings,
+  BitLockerSettings,
   BrowserSettings,
   DeviceControlSettings,
   DriveSettings,
@@ -15,7 +16,7 @@ import type {
   WorkstationStep,
 } from "../../api";
 import { AdminsForm, BrowserForm, DrivesForm, PowerForm, PrintersForm, defaultSettings } from "../configurations/forms";
-import { DeviceControlForm, SecurityBaselineForm, WorkstationForm, baselineKeys } from "./forms";
+import { BitLockerForm, DeviceControlForm, SecurityBaselineForm, WorkstationForm, baselineKeys } from "./forms";
 
 // The wizard steps of Endpoint Management. Keys and modules match the
 // server's steps (internal/epm); the server says which modules are on.
@@ -58,6 +59,20 @@ export const stepDefs: StepDef[] = [
     summary: (v, t) => baselineKeys.filter((k) => (v as SecurityBaselineSettings)[k]).map((k) => t(`endpoint.sb.${k}`)),
   },
   {
+    key: "bitlocker",
+    icon: LockKeyhole,
+    defaults: () => ({ encryptOs: true, encryptFixed: true, method: "xts_aes256", usedSpaceOnly: true }) satisfies BitLockerSettings,
+    Form: ({ value, onChange }) => <BitLockerForm value={value as BitLockerSettings} onChange={onChange} />,
+    summary: (v, t) => {
+      const b = v as BitLockerSettings;
+      const out: string[] = [];
+      if (b.encryptOs) out.push(t("endpoint.bl.encryptOs"));
+      if (b.encryptFixed) out.push(t("endpoint.bl.encryptFixed"));
+      out.push(b.method === "xts_aes128" ? "XTS-AES 128" : "XTS-AES 256");
+      return out;
+    },
+  },
+  {
     key: "workstation",
     icon: Monitor,
     defaults: () =>
@@ -72,6 +87,7 @@ export const stepDefs: StepDef[] = [
       if (w.look?.taskbarAlign) out.push(t("endpoint.ws.sumTaskbar", { align: t(`endpoint.ws.align.${w.look.taskbarAlign}`).toLowerCase() }));
       if (w.look?.hideWidgets) out.push(t("endpoint.ws.hideWidgets"));
       if (w.look?.disableCopilot) out.push(t("endpoint.ws.disableCopilot"));
+      if (w.look?.shortcuts?.length) out.push(t("endpoint.ws.sumShortcuts", { count: w.look.shortcuts.length }));
       return out;
     },
   },
@@ -120,6 +136,6 @@ export type Template = { key: string; icon: LucideIcon; steps: PolicyStepKey[]; 
 export const templates: Template[] = [
   { key: "deviceControl", icon: Usb, steps: ["deviceControl"], platforms: ["windows", "linux"] },
   { key: "workstation", icon: LayoutTemplate, steps: ["workstation", "deviceControl", "securityBaseline", "power"], platforms: ["windows"] },
-  { key: "security", icon: ShieldCheck, steps: ["securityBaseline", "deviceControl"], platforms: ["windows"] },
+  { key: "security", icon: ShieldCheck, steps: ["securityBaseline", "bitlocker", "deviceControl"], platforms: ["windows"] },
   { key: "blank", icon: Wand2, steps: [], platforms: ["windows", "linux"] },
 ];

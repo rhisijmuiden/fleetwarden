@@ -33,6 +33,7 @@ Een policy wijzigen opent dezelfde wizard. Het platform kan niet veranderen.
 | --- | --- | --- | --- |
 | Apparaatbeheer | Endpointbeheer | Windows, Linux | `devicecontrol` |
 | Beveiligingsbasis | Beveiliging | Windows | `registry` |
+| BitLocker | Beveiliging | Windows | `bitlocker` |
 | Bureaublad en taakbalk | Endpointbeheer | Windows | `desktop`, `workstation` |
 | Energie | Endpointbeheer | Windows | `power` |
 | Browser | Browserbeheer | Windows, Linux | `browser` |
@@ -78,6 +79,25 @@ van Defender, mogelijk ongewenste apps blokkeren, cloudbeveiliging,
 SmartScreen, de firewall op elk profiel, LLMNR uit en SMBv1-delen uit (na een
 herstart).
 
+### BitLocker
+
+Versleutelt de systeemschijf met de TPM (gebruikers merken niets bij het
+opstarten) en eventueel de andere interne schijven, die automatisch ontgrendelen
+zodra Windows gestart is. Kies XTS-AES 256 (standaard) of 128, en of alleen de
+gebruikte ruimte versleuteld wordt (veel sneller; prima op nieuwe pc's). De
+agent zet ook de policies voor de versleutelingsmethode
+(`EncryptionMethodWithXtsOs`/`Fdv`).
+
+Iedere schijf krijgt een herstelwachtwoord; de agent stuurt direct na een
+wijziging een beveiligingsrapport, zodat de sleutel binnen een minuut in
+FleetWarden staat (Beveiliging). Een schijf die Windows al zonder beveiliging
+versleutelde ("wacht op activering") krijgt de TPM en een herstelwachtwoord en
+wordt aangezet. Een pc zonder gebruiksklare TPM meldt een fout op de
+configuratie. Andere schijven volgen zodra de systeemschijf versleuteld is.
+
+FleetWarden ontsleutelt nooit: de bouwsteen weghalen stopt alleen het
+afdwingen.
+
 ### Bureaublad en taakbalk
 
 Achtergrond en schermvergrendeling (policies), en het uiterlijk van het
@@ -88,6 +108,12 @@ Configuratiescherm). Thema, taakbalk en iconen zijn gebruikersvoorkeuren: de
 agent zet ze terug als een gebruiker ze wijzigt. Taakbalkwijzigingen zie je bij
 de volgende aanmelding. *Copilot uitzetten* zet ook
 `RemoveMicrosoftCopilotApp`, die de app verwijdert waar Windows dat toestaat.
+
+Snelkoppelingen komen op het openbare bureaublad (iedere gebruiker): een
+`.url`-bestand voor een webadres, een `.lnk` voor een programma (volledig pad,
+`%ProgramFiles%\...` werkt, met optionele parameters en pictogram). De agent
+markeert zijn snelkoppelingen en verwijdert alleen die van hemzelf als ze uit
+de policy gaan; een gewijzigde snelkoppeling wordt teruggezet.
 
 ## Configuraties van een policy
 

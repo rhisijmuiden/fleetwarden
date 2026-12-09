@@ -500,7 +500,13 @@
     "invalid_cache_ahead": "Choose between 0 and 72 hours.",
     "invalid_cache_size": "Choose at least 10 GB.",
     "invalid_cache_cleanup": "Choose 1 day or more.",
-    "invalid_cache_bandwidth": "Enter 0 (no limit) or a positive number."
+    "invalid_cache_bandwidth": "Enter 0 (no limit) or a positive number.",
+    "too_many_shortcuts": "At most 30 desktop shortcuts.",
+    "invalid_shortcut_name": "A shortcut name may not be empty or contain \\ / : * ? \" < > |.",
+    "invalid_shortcut_target": "A shortcut opens an http(s) address or a full path such as C:\\Program Files\\App\\app.exe or %ProgramFiles%\\App\\app.exe.",
+    "duplicate_shortcut": "Two shortcuts have the same name.",
+    "invalid_bitlocker_method": "Unknown encryption method.",
+    "bitlocker_needs_os": "Encrypting the other drives needs the system drive to be encrypted too."
   },
   "login": {
     "title": "Sign in",
@@ -2646,7 +2652,8 @@
       "admins": "Local administrators",
       "firewall": "Firewall",
       "devicecontrol": "Device control",
-      "workstation": "Desktop look"
+      "workstation": "Desktop look",
+      "bitlocker": "BitLocker"
     },
     "typeHints": {
       "browser": "Start page, home button, password manager and forced extensions for Chrome, Edge and Firefox.",
@@ -2659,7 +2666,8 @@
       "admins": "Accounts and groups that are added to the local Administrators group.",
       "firewall": "Windows Firewall rules that allow or block traffic by port, address or program.",
       "devicecontrol": "USB storage, phones and CD/DVD: allowed, read-only, blocked or BitLocker only. Made by Endpoint Management.",
-      "workstation": "Theme, taskbar, search, widgets and desktop icons. Made by Endpoint Management."
+      "workstation": "Theme, taskbar, search, widgets and desktop icons. Made by Endpoint Management.",
+      "bitlocker": "Encrypt the system drive and other internal drives with BitLocker. Made by Endpoint Management."
     },
     "cols": {
       "name": "Configuration",
@@ -6055,7 +6063,7 @@
       },
       "security": {
         "title": "Security baseline",
-        "text": "Defender, SmartScreen, firewall and old protocols off, plus USB control."
+        "text": "Defender, SmartScreen, firewall and old protocols off, BitLocker and USB control."
       },
       "blank": {
         "title": "Start from scratch",
@@ -6094,6 +6102,10 @@
       "admins": {
         "title": "Local administrators",
         "text": "Accounts and groups in the local Administrators group."
+      },
+      "bitlocker": {
+        "title": "BitLocker",
+        "text": "Encrypt the system drive and the other internal drives; recovery keys are stored in FleetWarden."
       }
     },
     "wizard": {
@@ -6216,10 +6228,32 @@
       "hint": "Theme, taskbar and icons are put back when a user changes them. Taskbar changes show at the next sign-in.",
       "sumWallpaper": "Company wallpaper",
       "sumLock": "Lock after {{count}} min",
-      "sumTaskbar": "Taskbar {{align}}"
+      "sumTaskbar": "Taskbar {{align}}",
+      "shortcutsTitle": "Desktop shortcuts",
+      "shortcutsText": "Shortcuts on the desktop of every user: a web address or a program. Shortcuts that are taken out of the policy are removed again.",
+      "shortcutName": "Name",
+      "shortcutNamePlaceholder": "Intranet",
+      "shortcutTarget": "Web address or program",
+      "shortcutArgs": "Arguments (optional)",
+      "shortcutIcon": "Icon (optional)",
+      "shortcutIconPlaceholder": "Icon: C:\\path\\app.exe,0",
+      "shortcutAdd": "Add shortcut",
+      "sumShortcuts_one": "{{count}} desktop shortcut",
+      "sumShortcuts_other": "{{count}} desktop shortcuts"
     },
     "sum": {
       "settings": "{{count}} settings"
+    },
+    "bl": {
+      "encryptOs": "Encrypt the system drive",
+      "encryptOsHint": "With the TPM, so users notice nothing at start-up. PCs without a ready TPM report an error.",
+      "encryptFixed": "Encrypt the other internal drives",
+      "encryptFixedHint": "Data drives such as D: unlock automatically once Windows has started.",
+      "usedSpaceOnly": "Encrypt used space only",
+      "usedSpaceOnlyHint": "Much faster. Safe on new PCs; on used PCs deleted files stay readable on the free space until overwritten.",
+      "method": "Encryption",
+      "hint": "Every drive gets a recovery password. The agent sends it straight to FleetWarden; you find it under Security. Encryption runs in the background, users can keep working.",
+      "never": "FleetWarden never decrypts a drive. Removing this step stops enforcing it; drives stay encrypted."
     }
   }
 }
