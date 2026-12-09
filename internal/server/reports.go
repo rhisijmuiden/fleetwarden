@@ -755,7 +755,7 @@ func (s *Server) buildReport(ctx context.Context, kind string, in reportInput, l
 // reports each starts with its own heading.
 func (s *Server) document(ctx context.Context, title, scope, lang string, outs []reportOutput) reports.Document {
 	b := s.loadBranding(ctx)
-	doc := reports.Document{Title: title, Subtitle: scope, Product: b.ProductName, Color: b.PrimaryColor, Lang: lang, Generated: s.now().In(time.Local)}
+	doc := reports.Document{Title: title, Subtitle: scope, Product: b.ProductName, Color: b.Accent(), Lang: lang, Generated: s.now().In(time.Local)}
 	if a, err := s.st.GetAsset(ctx, "logo"); err == nil {
 		doc.Logo = a.Data
 	}

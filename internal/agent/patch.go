@@ -108,6 +108,7 @@ type patchState struct {
 	pending  []pendingMsg            // messages that could not be sent yet
 	scanning bool
 	cfg      agentproto.PatchConfig
+	cfgSet   bool // cfg came from the server
 }
 
 type pendingMsg struct {
@@ -184,7 +185,7 @@ func (a *Agent) handlePatchConfig(e *agentproto.Envelope) {
 		return
 	}
 	a.patch.mu.Lock()
-	a.patch.cfg = c
+	a.patch.cfg, a.patch.cfgSet = c, true
 	a.patch.mu.Unlock()
 	if err := a.patchBackend().Configure(c); err != nil {
 		a.Log.Warn("patch settings", "err", err)
@@ -200,6 +201,11 @@ func (a *Agent) patchConfig() agentproto.PatchConfig {
 	a.patch.mu.Lock()
 	defer a.patch.mu.Unlock()
 	return a.patch.cfg
+}
+
+// patchPaused reports whether the emergency stop is on.
+func (a *Agent) patchPaused() bool {
+	return time.Now().Before(a.patchConfig().PausedUntil)
 }
 
 // handlePatchScan scans in the background; a scan during a job is skipped
@@ -227,6 +233,15 @@ func (a *Agent) handlePatchScan(ctx context.Context) {
 func (a *Agent) scanAndSend(ctx context.Context) {
 	sctx, cancel := context.WithTimeout(ctx, patchScanTimeout)
 	defer cancel()
+	// Group Policy may have rewritten what the agent set: apply it again.
+	a.patch.mu.Lock()
+	cfg, set := a.patch.cfg, a.patch.cfgSet
+	a.patch.mu.Unlock()
+	if set {
+		if err := a.patchBackend().Configure(cfg); err != nil {
+			a.Log.Warn("patch settings", "err", err)
+		}
+	}
 	res, err := a.patchBackend().Scan(sctx)
 	if ctx.Err() != nil {
 		return
@@ -329,6 +344,10 @@ func (a *Agent) runPatchJob(ctx context.Context, job agentproto.PatchInstall) {
 	if len(job.Updates) > 0 || len(job.Drivers) > 0 {
 		if !r.askUser(ctx, PromptInstall) {
 			return // the agent stops; the next start reports the job as interrupted
+		}
+		if a.patchPaused() {
+			finish(agentproto.PatchFailed, "paused: updates are on an emergency stop")
+			return
 		}
 		r.report(agentproto.PatchInstalling, "")
 		var lastProgress time.Time

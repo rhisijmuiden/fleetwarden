@@ -68,7 +68,60 @@
     "vulnSummary": "{{cves}} open · {{critical}} kritiek · {{kev}} misbruikt · {{devices}} apparaten",
     "vulnDevices_one": "{{count}} apparaat",
     "vulnDevices_other": "{{count}} apparaten",
-    "allVulnerabilities": "Alle kwetsbaarheden"
+    "allVulnerabilities": "Alle kwetsbaarheden",
+    "live": "Live overzicht",
+    "greeting": {
+      "night": "Goedenacht, {{name}}",
+      "morning": "Goedemorgen, {{name}}",
+      "afternoon": "Goedemiddag, {{name}}",
+      "evening": "Goedenavond, {{name}}"
+    },
+    "needsCount_one": "Je vloot in één oogopslag. Vandaag vraagt 1 ding om aandacht.",
+    "needsCount_other": "Je vloot in één oogopslag. Vandaag vragen {{count}} dingen om aandacht.",
+    "allGood": "Je vloot in één oogopslag. Er vraagt nu niets om aandacht.",
+    "health": "Vlootgezondheid",
+    "healthGood": "Gezond",
+    "healthFair": "Aandacht nodig",
+    "healthPoor": "Risico",
+    "ofFleet": "{{pct}}% van de vloot",
+    "openCves": "Open CVE's",
+    "exploited_one": "{{count}} actief misbruikt",
+    "exploited_other": "{{count}} actief misbruikt",
+    "platform": {
+      "windows": "Windows",
+      "linux": "Linux",
+      "macos": "macOS",
+      "darwin": "macOS"
+    },
+    "platforms": "Besturingssystemen",
+    "actions": "Wat wil je doen?",
+    "actionsHint": "Spring direct naar een onderdeel van FleetWarden.",
+    "actPatch": "Apparaten patchen",
+    "actPatchDesc_one": "{{count}} apparaat mist beveiligingsupdates",
+    "actPatchDesc_other": "{{count}} apparaten missen beveiligingsupdates",
+    "actPatchOk": "Alle apparaten zijn bijgewerkt",
+    "actSoftware": "Software uitrollen",
+    "actSoftwareDesc": "Apps installeren, bijwerken of verwijderen",
+    "actRemote": "Scherm overnemen",
+    "actRemoteDesc": "Bureaublad, terminal en bestanden",
+    "actVulns": "Kwetsbaarheden oplossen",
+    "actVulnsDesc": "{{count}} open, {{kev}} misbruikt",
+    "actVulnsNone": "CVE's in alle software",
+    "actConfig": "Configuratie uitrollen",
+    "actConfigDesc": "Instellingen, scripts en beleid",
+    "actAssets": "Assets & licenties",
+    "actAssetsDesc": "Garantie, licenties en eigenaren",
+    "attention": "Vraagt om aandacht",
+    "fix": "Oplossen",
+    "review": "Bekijken",
+    "needKev_one": "{{count}} actief misbruikte kwetsbaarheid",
+    "needKev_other": "{{count}} actief misbruikte kwetsbaarheden",
+    "needPatches_one": "{{count}} apparaat mist beveiligingsupdates",
+    "needPatches_other": "{{count}} apparaten missen beveiligingsupdates",
+    "needAlerts_one": "{{count}} open melding",
+    "needAlerts_other": "{{count}} open meldingen",
+    "needOffline_one": "{{count}} apparaat is offline",
+    "needOffline_other": "{{count}} apparaten zijn offline"
   },
   "placeholder": {
     "comingIn": "Komt in fase {{phase}}",
@@ -153,7 +206,8 @@
     "invalid_mail_config": "De mailinstellingen zijn onvolledig.",
     "mail_send_failed": "De testmail kon niet worden verstuurd.",
     "name_too_long": "De naam mag maximaal 40 tekens hebben.",
-    "invalid_color": "Gebruik een kleur zoals #713C80.",
+    "invalid_color": "Gebruik een kleur zoals #2E5BFF.",
+    "invalid_style": "Kies een van de huisstijlen.",
     "file_too_large": "Het bestand is groter dan 512 KB.",
     "unsupported_image": "Gebruik een PNG-, SVG-, JPEG-, WebP- of ICO-afbeelding.",
     "invalid_channel": "Onbekend updatekanaal.",
@@ -426,7 +480,10 @@
     "invalid_search": "Onbekende instelling voor het zoekvak.",
     "platform_cannot_change": "Het platform van een policy kan niet veranderen.",
     "totp_setup_required": "Stel eerst tweestapsverificatie in.",
-    "totp_required": "Je beheerder verplicht tweestapsverificatie; je kunt het niet uitzetten."
+    "totp_required": "Je beheerder verplicht tweestapsverificatie; je kunt het niet uitzetten.",
+    "updates_paused": "Updates staan op een noodstop. Hervat de updates eerst.",
+    "invalid_pin_version": "Vul een functieversie in, zoals 24H2.",
+    "invalid_days": "Kies tussen 1 en 35 dagen."
   },
   "login": {
     "title": "Inloggen",
@@ -665,7 +722,15 @@
     "preview": "Voorbeeld",
     "previewButton": "Hoofdknop",
     "previewSecondary": "Secundair",
-    "previewLink": "Linkkleur"
+    "previewLink": "Linkkleur",
+    "style": "Huisstijl",
+    "styleHint": "Het uiterlijk van de hele interface, e-mails en PDF-rapporten. Je eigen naam, logo en kleuren hieronder gaan altijd voor.",
+    "styleDefault": "Standaard",
+    "styleApply": "Deze stijl gebruiken",
+    "styles": {
+      "pulse": "Fris en energiek: elektrisch blauw, een limegroene signaalkleur en een eigen kleur per module.",
+      "classic": "De oorspronkelijke FleetWarden-look: rustig grijs met één blauw accent."
+    }
   },
   "updates": {
     "title": "Updates",
@@ -1349,8 +1414,10 @@
     "subtitle": "Ontbrekende updates, goedkeuringen en onderhoudsvensters voor Windows, Debian en Proxmox.",
     "tabs": {
       "overview": "Overzicht",
+      "devices": "Apparaten",
       "updates": "Updates",
-      "policies": "Beleid"
+      "policies": "Beleid",
+      "settings": "Overname-instellingen"
     },
     "noPolicyTitle": "Nog geen patchbeleid",
     "noPolicyText": "Apparaten worden pas gepatcht als hun groep een patchbeleid heeft.",
@@ -1504,7 +1571,8 @@
     "sources": {
       "windows-update": "Windows Update",
       "wsus": "WSUS",
-      "apt": "apt"
+      "apt": "apt",
+      "microsoft-update": "Microsoft Update"
     },
     "cluster": "Proxmox-cluster {{name}}",
     "currentJob": "Huidige taak",
@@ -3092,7 +3160,8 @@
       "no_fix": "Nog geen oplossing beschikbaar",
       "no_permission": "Je mag geen software uitrollen",
       "catalog_not_loaded": "De winget-catalogus is nog niet geladen",
-      "failed": "Kon niet worden gestart"
+      "failed": "Kon niet worden gestart",
+      "paused": "Updates staan op een noodstop"
     },
     "kev": "Misbruikt",
     "kevHint": "In de catalogus Known Exploited Vulnerabilities van CISA",
@@ -4882,7 +4951,7 @@
       "drivers": "Eigen driver- en BIOS-repository uit de catalogi van Dell, HP en Lenovo.",
       "devicemgmt": "BIOS-wachtwoorden, BIOS-instellingen en flashen.",
       "security": "CVE's voor alle gescande software, automatisch oplossen, BitLocker-sleutels, Defender en firewall.",
-      "osdeploy": "Installeer Windows 10/11 en Windows Server vanaf een opstartmedium, met de agent meteen aangemeld.",
+      "osdeploy": "Installeer Windows en Linux op nieuwe of gewiste apparaten.",
       "power": "Wake-on-LAN via andere agents en energieschema's.",
       "assets": "Assetregister, licenties en garantiewaarschuwingen.",
       "selfservice": "Softwarecatalogus en hulpvragen vanuit de tray-app, servicedesktickets.",
@@ -4902,7 +4971,7 @@
       "drivers": "Geen driver- of firmware-installaties in patchvensters; catalogussynchronisatie stopt.",
       "devicemgmt": "BIOS-beheer stopt.",
       "security": "CVE-matching, oplossingen en beveiligingsscans stoppen. Opgeslagen BitLocker-herstelsleutels blijven bewaard maar verborgen.",
-      "osdeploy": "Opstartmedia krijgen geen antwoord meer en lopende installaties mislukken; bronnen, profielen en registraties blijven bewaard.",
+      "osdeploy": "OS-installaties stoppen.",
       "power": "Energieschema's stoppen en de knoppen voor wekken/herstarten verdwijnen.",
       "assets": "Het assetregister, licenties en garantiewaarschuwingen verdwijnen.",
       "selfservice": "De tray-app biedt geen catalogus of hulpvragen meer; ticketsynchronisatie stopt.",
@@ -5390,6 +5459,438 @@
       "error": "Deze regel kon niet worden opgeslagen.",
       "hostname_registered": "Deze computernaam hoort bij een andere geregistreerde machine.",
       "forbidden": "Hiervoor heb je toegang tot alle groepen nodig."
+    }
+  },
+  "areas": {
+    "barLabel": "Modules",
+    "more": "Meer",
+    "startPage": "Startpagina",
+    "manageModules": "Modules aan- of uitzetten",
+    "module": "Module",
+    "howItWorks": "Zo werkt het",
+    "howItWorksHint": "Volg de eerste keer de stappen op volgorde; elke stap brengt je naar de plek waar je het doet.",
+    "pages": "Pagina's in deze module",
+    "askAdmin": "Een beheerder doet deze stap.",
+    "updates": {
+      "label": "Updates",
+      "title": "Windows- en Linux-updates",
+      "tagline": "Hoe patchen werkt, stap voor stap",
+      "intro": "FleetWarden neemt Windows Update en apt over: apparaten scannen op ontbrekende updates, jij bepaalt wat is goedgekeurd, en updates worden geïnstalleerd in je eigen onderhoudsvensters met de herstartregels die jij instelt.",
+      "steps": {
+        "policy": {
+          "title": "Maak een patchbeleid",
+          "text": "Stel het onderhoudsvenster, goedkeuringsregels per categorie en het herstartgedrag in.",
+          "action": "Beleid openen"
+        },
+        "groups": {
+          "title": "Koppel het aan groepen",
+          "text": "Apparaten volgen het beleid van hun groep. Zonder beleid wordt niets geïnstalleerd.",
+          "action": "Groepen openen"
+        },
+        "scan": {
+          "title": "Laat apparaten scannen",
+          "text": "Agents scannen standaard elke 6 uur op ontbrekende updates; stel het interval hier in.",
+          "action": "Scaninstellingen"
+        },
+        "approve": {
+          "title": "Keur updates goed",
+          "text": "Regels keuren de meeste updates automatisch goed; de rest keur je met de hand goed of af.",
+          "action": "Updates openen"
+        },
+        "follow": {
+          "title": "Volg de resultaten",
+          "text": "Zie welke apparaten bijgewerkt zijn, welke een herstart nodig hebben en wat mislukte.",
+          "action": "Overzicht openen"
+        }
+      }
+    },
+    "software": {
+      "label": "Software",
+      "title": "Software-uitrol",
+      "tagline": "Van pakket tot geïnstalleerd, stap voor stap",
+      "intro": "Installeer en verwijder software op Windows- en Linux-apparaten: uit de winget-catalogus, je eigen installers of apt-pakketten, voor groepen die automatisch bijgewerkt blijven.",
+      "steps": {
+        "add": {
+          "title": "Voeg een pakket toe",
+          "text": "Kies een app uit de winget-catalogus, upload je eigen MSI/EXE/DEB of geef een apt-pakket op.",
+          "action": "Bibliotheek openen"
+        },
+        "deploy": {
+          "title": "Rol het uit",
+          "text": "Kies groepen of apparaten; houd groepen bij zodat nieuwe apparaten het ook krijgen.",
+          "action": "Kies een pakket"
+        },
+        "follow": {
+          "title": "Volg de resultaten",
+          "text": "Zie per apparaat wat geïnstalleerd, overgeslagen of mislukt is, met het installatielog.",
+          "action": "Uitrollen openen"
+        },
+        "catalog": {
+          "title": "Bied het aan in self-service",
+          "text": "Gebruikers installeren goedgekeurde apps zelf vanuit de tray-app.",
+          "action": "Catalogus openen"
+        }
+      }
+    },
+    "remote": {
+      "label": "Overname",
+      "title": "Overname op afstand",
+      "tagline": "Hulp op het scherm, stap voor stap",
+      "intro": "Neem een Windows-bureaublad over in de browser, open een terminal op Linux, chat met de gebruiker of werk onbeheerd, met toestemmingsregels per groep en een volledig sessielog.",
+      "steps": {
+        "consent": {
+          "title": "Stel toestemming in per groep",
+          "text": "Vragen, melden of direct verbinden; servers verbinden meestal direct.",
+          "action": "Groepen openen"
+        },
+        "connection": {
+          "title": "Kies de verbinding",
+          "text": "Rechtstreeks (WebRTC) waar het kan, anders via de server.",
+          "action": "Instellingen openen"
+        },
+        "connect": {
+          "title": "Maak verbinding met een apparaat",
+          "text": "Open een apparaat en kies Overname, Terminal of Chat.",
+          "action": "Apparaten openen"
+        },
+        "log": {
+          "title": "Bekijk het sessielog",
+          "text": "Elke sessie wordt gelogd met wie, wanneer, hoe lang en waarom hij eindigde.",
+          "action": "Sessies openen"
+        }
+      },
+      "sessions": "Sessies"
+    },
+    "configurations": {
+      "label": "Configuraties",
+      "title": "Configuratiebeheer",
+      "tagline": "Instellingen afdwingen op apparaten, stap voor stap",
+      "intro": "Dwing browserbeleid, schijf- en printerkoppelingen, Windows-instellingen en scripts af op apparaten, ook zonder domein. Agents passen ze opnieuw toe zodat ze blijven zoals jij ze instelt.",
+      "steps": {
+        "create": {
+          "title": "Maak een configuratie",
+          "text": "Eén instelling of koppeling, voor Windows of Linux.",
+          "action": "Nieuwe configuratie"
+        },
+        "profile": {
+          "title": "Bundel ze in een profiel",
+          "text": "Een profiel bundelt configuraties die bij elkaar horen, zoals een standaardwerkplek.",
+          "action": "Profielen openen"
+        },
+        "assign": {
+          "title": "Koppel aan groepen",
+          "text": "Apparaten in de groepen krijgen het profiel en houden het.",
+          "action": "Profiel koppelen"
+        },
+        "follow": {
+          "title": "Controleer de resultaten",
+          "text": "Zie per configuratie waar hij is toegepast en waar het misging.",
+          "action": "Configuraties openen"
+        }
+      },
+      "profiles": "Profielen"
+    },
+    "drivers": {
+      "label": "Drivers",
+      "title": "Drivers en firmware",
+      "tagline": "Je eigen driverrepository, stap voor stap",
+      "intro": "Houd drivers en BIOS bij uit de catalogi van Dell, HP en Lenovo en je eigen pakketten. Er wordt niets geïnstalleerd tot jij het in je repository goedkeurt.",
+      "steps": {
+        "vendors": {
+          "title": "Zet fabrikantcatalogi aan",
+          "text": "Kies welke fabrikanten FleetWarden controleert voor jouw modellen.",
+          "action": "Fabrikantcatalogi"
+        },
+        "approve": {
+          "title": "Keur goed voor de repository",
+          "text": "Beschikbare drivers worden in je repository gedownload als je ze goedkeurt.",
+          "action": "Beschikbare drivers"
+        },
+        "policy": {
+          "title": "Sta ze toe in het patchbeleid",
+          "text": "Drivers en firmware worden in het patchvenster geïnstalleerd als het beleid dat toestaat.",
+          "action": "Beleid openen"
+        },
+        "follow": {
+          "title": "Volg de repository",
+          "text": "Zie wat er in de repository staat en op hoeveel apparaten het is geïnstalleerd.",
+          "action": "Repository openen"
+        }
+      }
+    },
+    "security": {
+      "label": "Beveiliging",
+      "title": "Beveiliging",
+      "tagline": "Van CVE tot oplossing, stap voor stap",
+      "intro": "FleetWarden vergelijkt alle gescande software met bekende kwetsbaarheden (NVD, CISA KEV en leveranciers), rolt oplossingen uit en houdt BitLocker, Defender en de firewall in de gaten.",
+      "steps": {
+        "status": {
+          "title": "Bekijk de beveiligingsstatus",
+          "text": "Agents melden BitLocker, Defender en firewall; herstelsleutels worden versleuteld bewaard.",
+          "action": "Overzicht openen"
+        },
+        "sources": {
+          "title": "Controleer de CVE-bronnen",
+          "text": "FleetWarden synchroniseert de kwetsbaarheidsbronnen dagelijks.",
+          "action": "Bronnen openen"
+        },
+        "fix": {
+          "title": "Rol oplossingen uit",
+          "text": "Kies een CVE en rol de update of nieuwe versie uit die hem oplost.",
+          "action": "Kwetsbaarheden openen"
+        },
+        "alerts": {
+          "title": "Krijg meldingen",
+          "text": "Meldingsregels waarschuwen je voor nieuwe kritieke CVE's of onbeschermde apparaten.",
+          "action": "Meldingsregels openen"
+        }
+      },
+      "sources": "CVE-bronnen"
+    },
+    "power": {
+      "label": "Energie",
+      "title": "Energiebeheer",
+      "tagline": "Wekken, herstarten en afsluiten, stap voor stap",
+      "intro": "Wek apparaten met Wake-on-LAN via andere agents in hetzelfde netwerk, en herstart of sluit ze af volgens een schema.",
+      "steps": {
+        "prepare": {
+          "title": "Bereid Wake-on-LAN voor",
+          "text": "Agents zetten Wake-on-LAN aan in Windows waar de hardware het toelaat.",
+          "action": "Instellingen openen"
+        },
+        "schedule": {
+          "title": "Maak een schema",
+          "text": "Wek, herstart of sluit groepen af op vaste tijden.",
+          "action": "Schema's openen"
+        },
+        "now": {
+          "title": "Doe het meteen",
+          "text": "Selecteer apparaten en wek, herstart of sluit ze nu af.",
+          "action": "Apparaten openen"
+        },
+        "history": {
+          "title": "Bekijk de geschiedenis",
+          "text": "Elke energieactie met het resultaat.",
+          "action": "Geschiedenis openen"
+        }
+      }
+    },
+    "assets": {
+      "label": "Assets",
+      "title": "Assetbeheer",
+      "tagline": "Register, licenties en garantie, stap voor stap",
+      "intro": "Houd per apparaat eigenaar, locatie, aanschaf en garantie bij, vergelijk softwarelicenties met wat er geïnstalleerd is, en krijg een waarschuwing voordat de garantie afloopt.",
+      "steps": {
+        "data": {
+          "title": "Vul assetgegevens in",
+          "text": "Bewerk apparaten één voor één, in bulk of importeer een CSV.",
+          "action": "Apparaten openen"
+        },
+        "licences": {
+          "title": "Voeg licenties toe",
+          "text": "FleetWarden telt installaties tegen je licenties.",
+          "action": "Licenties openen"
+        },
+        "alerts": {
+          "title": "Garantiewaarschuwingen",
+          "text": "Krijg een melding voordat garantie of een licentie verloopt.",
+          "action": "Meldingsregels openen"
+        }
+      }
+    },
+    "selfservice": {
+      "label": "Selfservice",
+      "title": "Self-service en tickets",
+      "tagline": "Hulp voor gebruikers vanuit de tray, stap voor stap",
+      "intro": "Gebruikers installeren goedgekeurde software en vragen hulp vanuit de tray-app; verzoeken komen hier of in je servicedesk binnen, met de apparaatgegevens erbij.",
+      "steps": {
+        "settings": {
+          "title": "Stel de tray in",
+          "text": "Kies wat gebruikers zien en waar hulpvragen naartoe gaan.",
+          "action": "Instellingen openen"
+        },
+        "catalog": {
+          "title": "Vul de catalogus",
+          "text": "Kies welke software gebruikers zelf mogen installeren, met of zonder goedkeuring.",
+          "action": "Catalogus openen"
+        },
+        "integrate": {
+          "title": "Koppel je servicedesk",
+          "text": "TOPdesk, Freshservice, Jira, ServiceNow en meer, of je eigen API.",
+          "action": "Koppelingen openen"
+        },
+        "handle": {
+          "title": "Handel verzoeken af",
+          "text": "Keur installaties goed en beantwoord hulpvragen, met overname één klik verderop.",
+          "action": "Hulpvragen openen"
+        }
+      }
+    },
+    "osdeploy": {
+      "label": "OS-installatie",
+      "title": "OS-installatie",
+      "tagline": "Windows installeren vanaf een FleetWarden-opstartmedium",
+      "intro": "Installeer Windows en Windows Server onbeheerd vanaf een USB-stick of ISO. De nieuwe machine meldt zich zelf aan en krijgt zijn groep, beleid en software.",
+      "steps": {
+        "sources": {
+          "title": "Windows-image toevoegen",
+          "text": "Upload een Windows- of Windows Server-ISO, of wijs FleetWarden er een aan.",
+          "action": "Windows-images"
+        },
+        "profiles": {
+          "title": "Profiel maken",
+          "text": "Kies editie, taal, schijfindeling en de groep waar de machine in komt.",
+          "action": "Profielen"
+        },
+        "media": {
+          "title": "Opstartmedium maken",
+          "text": "Download de opstart-ISO of zet hem op een USB-stick.",
+          "action": "Opstartmedia"
+        },
+        "deploy": {
+          "title": "Machines installeren",
+          "text": "Start een machine op vanaf het medium en volg de installatie hier.",
+          "action": "Installaties"
+        }
+      }
+    },
+    "endpoint": {
+      "label": "Endpoint",
+      "title": "Endpointbeheer",
+      "tagline": "Policysets bouwen met een wizard",
+      "intro": "Bouw policies uit bouwstenen: USB- en apparaatbeheer, BitLocker, een beveiligingsbasis, het uiterlijk van de standaardwerkplek, energie, browser, schijven en printers. Bouwstenen van modules die uit staan worden niet aangeboden. FleetWarden maakt van een policy configuraties die agents afdwingen en herstellen.",
+      "steps": {
+        "create": {
+          "title": "Start de wizard",
+          "text": "Kies een sjabloon zoals Standaardwerkplek, of begin leeg, en beantwoord de vragen per bouwsteen.",
+          "action": "Nieuwe policy"
+        },
+        "assign": {
+          "title": "Kies de groepen",
+          "text": "In de wizard kies je de apparaatgroepen. Apparaten die in een groep komen krijgen de policy automatisch.",
+          "action": "Groepen openen"
+        },
+        "follow": {
+          "title": "Controleer de naleving",
+          "text": "Zie per policy en per apparaat waar hij is toegepast, mislukt of hersteld.",
+          "action": "Policies openen"
+        }
+      },
+      "policies": "Policies"
+    }
+  },
+  "wu": {
+    "pause": {
+      "button": "Noodstop",
+      "title": "Alle update-installaties stoppen",
+      "text": "Gebruik dit als een update problemen geeft. Er gaat niets verloren: goedkeuringen, beleid en scans blijven zoals ze zijn.",
+      "effects": {
+        "jobs": "Er starten geen nieuwe updatetaken, niet in het onderhoudsvenster en niet met de hand. Taken die wachten installeren niet.",
+        "windows": "De eigen updates van Windows worden ook gepauzeerd, ook op apparaten die FleetWarden niet overneemt.",
+        "scans": "Scans gaan door, zodat je blijft zien wat er ontbreekt."
+      },
+      "days": "Pauzeren voor",
+      "dayOption_one": "{{count}} dag",
+      "dayOption_other": "{{count}} dagen",
+      "reason": "Reden",
+      "reasonHint": "Zichtbaar voor andere beheerders, bijvoorbeeld het KB-nummer dat problemen geeft.",
+      "confirm_one": "Stoppen voor {{count}} dag",
+      "confirm_other": "Stoppen voor {{count}} dagen",
+      "activeTitle": "Noodstop: er worden geen updates geïnstalleerd tot {{date}}",
+      "activeText": "Gestart door {{by}} op {{at}}.",
+      "resume": "Updates hervatten"
+    },
+    "devices": {
+      "search": "Apparaten zoeken",
+      "allPlatforms": "Alle platforms",
+      "filter": {
+        "all": "Alle",
+        "missing": "Ontbrekende updates",
+        "upToDate": "Bijgewerkt",
+        "conflict": "Conflicten"
+      },
+      "empty": "Geen apparaten gevonden.",
+      "device": "Apparaat",
+      "build": "Versie en build",
+      "source": "Bron",
+      "missing": "Ontbreekt",
+      "status": "Status",
+      "lastScan": "Laatste scan",
+      "noPolicy": "geen patchbeleid",
+      "critical": "Kritiek",
+      "securityCount": "Beveiliging en cumulatief",
+      "other": "Overig",
+      "state": {
+        "running": "Taak bezig",
+        "scanError": "Scan mislukt",
+        "notScanned": "Nog niet gescand",
+        "reboot": "Herstart nodig",
+        "missing": "Updates ontbreken",
+        "upToDate": "Bijgewerkt"
+      },
+      "policyLine": "Patchbeleid: {{name}}",
+      "noPolicyLine": "Geen patchbeleid: updates worden getoond maar niet automatisch geïnstalleerd.",
+      "scanNow": "Nu scannen",
+      "none": "Er ontbreekt niets.",
+      "notScannedYet": "Dit apparaat is nog niet gescand.",
+      "kb": {
+        "approved": "Goedgekeurd",
+        "scheduled": "Goedgekeurd vanaf {{date}}",
+        "waiting": "Wacht op goedkeuring",
+        "declined": "Afgewezen"
+      }
+    },
+    "source": {
+      "windows-update": "Windows Update",
+      "microsoft-update": "Microsoft Update",
+      "wsus": "WSUS",
+      "apt": "apt",
+      "fake": "Test"
+    },
+    "conflict": {
+      "wsus": {
+        "label": "WSUS",
+        "text": "Er is een WSUS-server ingesteld via Groepsbeleid. Windows vraagt updates aan WSUS, niet aan Microsoft."
+      },
+      "intune": {
+        "label": "Intune",
+        "text": "Intune (MDM) stelt Windows Update-beleid in op dit apparaat."
+      },
+      "deferral": {
+        "label": "Uitstel",
+        "text": "Windows Update for Business-beleid stelt updates uit of pauzeert ze."
+      },
+      "gpo-auto": {
+        "label": "Groepsbeleid",
+        "text": "Groepsbeleid stelt automatische installatie in, waardoor updates buiten FleetWarden om kunnen worden geïnstalleerd."
+      }
+    },
+    "settings": {
+      "scope": "Deze instellingen gelden voor Windows-apparaten in een groep met een patchbeleid. Of de eigen automatische installaties van Windows uit gaan, stel je per beleid in.",
+      "policiesLink": "Naar het beleid",
+      "takeoverTitle": "Overname",
+      "takeoverText": "Hoe ver FleetWarden Windows Update uit handen van Windows en de gebruiker neemt.",
+      "microsoftUpdate": "Ook andere Microsoft-producten bijwerken",
+      "microsoftUpdateHint": "Registreert Microsoft Update, zodat ook updates voor Office (MSI), .NET, Visual C++ en SQL Server-tools verschijnen en worden geïnstalleerd.",
+      "hide": "Windows Update verbergen voor gebruikers",
+      "hideHint": "Gebruikers kunnen in Instellingen niet meer zoeken naar updates, installeren of pauzeren. FleetWarden beslist.",
+      "pinTitle": "Windows-versie",
+      "pinText": "Houd apparaten op één functieversie. Nieuwere versies worden pas aangeboden als je hier de versie wijzigt; functie-updates hebben daarnaast goedkeuring in het beleid nodig.",
+      "pin": "Apparaten op één versie houden",
+      "pinHint": "Zet het beleid voor de doelversie op de apparaten.",
+      "product": "Product",
+      "version": "Versie",
+      "versionHint": "Bijvoorbeeld 24H2. Apparaten op een oudere versie kunnen bijwerken tot deze.",
+      "conflictsTitle": "Conflicten",
+      "conflictsText": "Wat FleetWarden doet als WSUS, Intune of uitstelbeleid ook Windows Update beheren.",
+      "conflicts": {
+        "report": "Melden",
+        "reportHint": "Toon het conflict op het tabblad Apparaten en laat de instellingen met rust.",
+        "override": "Overrulen",
+        "overrideHint": "Wijs Windows weer naar Microsoft en verwijder uitstelbeleid. Wordt teruggezet als je terugschakelt."
+      },
+      "intuneNote": "Intune-beleid kan niet vanaf het apparaat worden overruled; dat wordt altijd alleen gemeld.",
+      "saved": "Opgeslagen. Apparaten krijgen de instellingen binnen een minuut."
     }
   }
 }

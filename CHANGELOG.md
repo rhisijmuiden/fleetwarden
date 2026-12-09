@@ -18,6 +18,28 @@ published as `X.Y.Z-test.N` before a release.
   becomes configurations and a profile that agents enforce and repair; the
   overview shows compliance per policy and device. See
   docs/endpoint-management.md.
+- Module bar at the top: a tab per module that is on, with a menu of its
+  pages and a start page that explains the process step by step with a link
+  to each step. The menu on the left keeps dashboard, devices, groups,
+  reports, alerts and administration.
+- New default house style **Pulse**: electric blue with a blue-cyan gradient,
+  a lime signal colour for live state, an ink-blue menu and one colour per
+  module. E-mails, PDF reports and the Windows tray pop-up use it too.
+- House style picker under Administration > Branding: Pulse (default) or
+  Classic (the original look), switchable without a rebuild. Your own name,
+  logo and colours still win. The IJmond360 style is removed; installations
+  that used it switch to Pulse.
+- The dashboard is now a control panel: fleet health score, key figures with
+  icons, "What do you want to do?" tiles that jump into each part of
+  FleetWarden, a list of what needs your attention with a button to act on it,
+  and the operating system mix.
+- Windows Update takeover: new Updates tabs *Devices* (version, build,
+  source, conflicts and missing critical/security/other updates per device,
+  with per-update approval status) and *Takeover settings* (also update other
+  Microsoft products via Microsoft Update, hide Windows Update from users,
+  keep devices on one Windows version, report or override WSUS and deferral
+  policies). An *Emergency stop* pauses every update install for 1-35 days.
+  See docs/patching.md.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,

@@ -103,7 +103,7 @@ $scan = (& $exe patch-scan) -join "`n" | ConvertFrom-Json
 if ($LASTEXITCODE) { throw "patch-scan failed (exit $LASTEXITCODE)" }
 Write-Host "patch scan: source $($scan.source), $(@($scan.updates).Count) updates, reboot pending $($scan.rebootPending), $([int]$sw.Elapsed.TotalSeconds)s"
 foreach ($u in @($scan.updates) | Select-Object -First 10) { Write-Host "  [$($u.category)] $($u.title)" }
-if ($scan.source -notin 'windows-update', 'wsus') { throw "unexpected update source '$($scan.source)'" }
+if ($scan.source -notin 'windows-update', 'microsoft-update', 'wsus') { throw "unexpected update source '$($scan.source)'" }
 
 # Reinstall without settings (the update path) keeps the configuration.
 Invoke-Msi "/i `"$msi`" REINSTALL=ALL REINSTALLMODE=vomus" "$env:RUNNER_TEMP\repair.log"

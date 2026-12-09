@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import defaultLogo from "../../branding/ijmond360/logo.svg";
 import { get, type Branding } from "./api";
+import { defaultStyle, houseStyle } from "./houseStyles";
 
 type BrandingState = {
   branding: Branding;
@@ -13,12 +13,13 @@ const fallback: Branding = {
   primaryColor: "",
   primaryColorDark: "",
   sidebarColor: "",
+  style: defaultStyle,
   hasLogo: false,
   hasFavicon: false,
   revision: 0,
 };
 
-const BrandingContext = createContext<BrandingState>({ branding: fallback, logoUrl: defaultLogo, reload: () => {} });
+const BrandingContext = createContext<BrandingState>({ branding: fallback, logoUrl: houseStyle(defaultStyle).logo, reload: () => {} });
 
 // Mixes a hex colour with black (amount > 0) or white (amount < 0).
 export function shade(hex: string, amount: number): string {
@@ -44,17 +45,21 @@ export function contrastText(hex: string): string {
 }
 
 function applyBranding(b: Branding) {
-  // White-label colours override the default theme tokens from the active house style (branding/ijmond360/theme.css).
+  const hs = houseStyle(b.style);
+  document.documentElement.dataset.style = hs.key;
+  // White-label colours override the tokens of the chosen house style (branding/<style>/theme.css).
+  // The [data-style] selectors make them at least as specific as the style's own rules; this
+  // <style> element comes last in <head>, so it wins.
   let css = "";
   if (b.primaryColor) {
-    css += `:root{--fw-primary:${b.primaryColor};--fw-primary-hover:${shade(b.primaryColor, 0.15)};--fw-primary-contrast:${contrastText(b.primaryColor)}}`;
+    css += `:root[data-style]{--fw-primary:${b.primaryColor};--fw-primary-hover:${shade(b.primaryColor, 0.15)};--fw-primary-contrast:${contrastText(b.primaryColor)}}`;
   }
   const dark = b.primaryColorDark || b.primaryColor;
   if (dark) {
-    css += `:root[data-theme="dark"]{--fw-primary:${dark};--fw-primary-hover:${shade(dark, -0.15)};--fw-primary-contrast:${contrastText(dark)}}`;
+    css += `:root[data-style][data-theme="dark"]{--fw-primary:${dark};--fw-primary-hover:${shade(dark, -0.15)};--fw-primary-contrast:${contrastText(dark)}}`;
   }
   if (b.sidebarColor) {
-    css += `:root,:root[data-theme="dark"]{--fw-sidebar:${b.sidebarColor};--fw-sidebar-active:${shade(b.sidebarColor, -0.12)}}`;
+    css += `:root[data-style],:root[data-style][data-theme="dark"]{--fw-sidebar:${b.sidebarColor};--fw-sidebar-active:${shade(b.sidebarColor, -0.12)}}`;
   }
   let style = document.getElementById("fw-branding") as HTMLStyleElement | null;
   if (!style) {
@@ -68,7 +73,7 @@ function applyBranding(b: Branding) {
     ? `/api/v1/branding/favicon?v=${b.revision}`
     : b.hasLogo
       ? `/api/v1/branding/logo?v=${b.revision}`
-      : defaultLogo;
+      : hs.logo;
   document.querySelector<HTMLLinkElement>("#favicon")?.setAttribute("href", icon);
 }
 
@@ -84,7 +89,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(reload, [reload]);
   const value = useMemo(
-    () => ({ branding, reload, logoUrl: branding.hasLogo ? `/api/v1/branding/logo?v=${branding.revision}` : defaultLogo }),
+    () => ({ branding, reload, logoUrl: branding.hasLogo ? `/api/v1/branding/logo?v=${branding.revision}` : houseStyle(branding.style).logo }),
     [branding, reload],
   );
   return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>;
