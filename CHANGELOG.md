@@ -14,6 +14,9 @@ published as `X.Y.Z-test.N` before a release.
   Updates either by Microsoft on the channel, or controlled by FleetWarden: a
   pinned build or the newest build after a waiting period. Four new templates.
   See docs/software.md.
+- OS deployment: Windows Server roles and features from the profile are
+  installed through the Windows Server module after the new server's first
+  inventory.
 - Software templates and package builder (Software > Library > Add package):
   20 built-in tested templates with settable options, own templates with
   import/export, and a step-by-step builder for winget, upload (MSI/EXE/ZIP),
