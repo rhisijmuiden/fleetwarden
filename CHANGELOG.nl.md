@@ -7,6 +7,9 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- OS-installatie: Windows Server-rollen en -onderdelen uit het profiel
+  worden na de eerste inventarisatie van de nieuwe server via de Windows
+  Server-module geïnstalleerd.
 - Endpointbeheer (Beheer > Endpointbeheer): bouw policies met een wizard uit
   bouwstenen: apparaatbeheer (USB-opslag, telefoons en cd/dvd toegestaan,
   alleen-lezen, geblokkeerd of alleen met BitLocker To Go; muis en toetsenbord

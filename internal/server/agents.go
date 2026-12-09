@@ -561,6 +561,7 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		if validKind(inv.OS.Kind) == "server" && s.mods.On(modules.WindowsServer) {
 			if d, err := s.st.DeviceByID(ctx, c.deviceID); err == nil && isWindowsServer(d) {
 				s.sendServerConfig(ctx, d.ID)
+				s.osdPostInstall(ctx, d.ID)
 			}
 		}
 		if err := s.saveVolumes(ctx, c.deviceID, inv.Volumes); err != nil {

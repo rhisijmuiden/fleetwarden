@@ -17,12 +17,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/auth"
 	"github.com/rhisijmuiden/fleetwarden/internal/osdeploy"
 	"github.com/rhisijmuiden/fleetwarden/internal/osdproto"
@@ -671,8 +673,6 @@ type osdProfileReq struct {
 	ProductKey     *string `json:"productKey"`
 }
 
-var featureRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
-
 func (s *Server) handleSaveOSDProfile(w http.ResponseWriter, r *http.Request) {
 	var cur store.OSDProfile
 	if r.PathValue("id") != "" {
@@ -701,12 +701,18 @@ func (s *Server) handleSaveOSDProfile(w http.ResponseWriter, r *http.Request) {
 		DomainPasswordEnc: cur.DomainPasswordEnc, AdminPasswordEnc: cur.AdminPasswordEnc, ProductKeyEnc: cur.ProductKeyEnc}
 	for _, f := range req.ServerFeatures {
 		if f = strings.TrimSpace(f); f != "" {
-			if !featureRe.MatchString(f) {
+			if !agentproto.ValidFeatureName(f) {
 				apiError(w, http.StatusBadRequest, "invalid_feature")
 				return
 			}
-			p.ServerFeatures = append(p.ServerFeatures, f)
+			if !slices.ContainsFunc(p.ServerFeatures, func(x string) bool { return strings.EqualFold(x, f) }) {
+				p.ServerFeatures = append(p.ServerFeatures, f)
+			}
 		}
+	}
+	if len(p.ServerFeatures) > agentproto.MaxActionFeatures {
+		apiError(w, http.StatusBadRequest, "invalid_feature")
+		return
 	}
 	seal := func(v *string, dst *string, check func(string) bool) bool {
 		if v == nil {

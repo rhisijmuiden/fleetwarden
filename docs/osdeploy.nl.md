@@ -54,7 +54,7 @@ De client op het medium werkt zichzelf bij: als de server een nieuwere client he
 
 ## Profielen
 
-- **Windows-image en editie.** Windows Server-edities zijn gemarkeerd. Daarbij krijgt de ingebouwde Administrator hetzelfde wachtwoord als de lokale beheerder. Rollen en onderdelen in het profiel installeert de Windows Server-module zodra de agent zich heeft aangemeld.
+- **Windows-image en editie.** Windows Server-edities zijn gemarkeerd. Daarbij krijgt de ingebouwde Administrator hetzelfde wachtwoord als de lokale beheerder. Rollen en onderdelen in het profiel installeert de Windows Server-module (met beheertools) na de eerste inventarisatie van de nieuwe server; de installatie toont dan "server roles and features queued". Daarvoor moet de Windows Server-module aan staan; komt er binnen 7 dagen geen inventarisatie, dan vervallen de rollen en staat dat bij de installatie.
 - **Hostnaamsjabloon**, ingevuld voor de wizard: `{serial}`, `{mac}` (laatste zes hexcijfers), `{model}`, `{rand}` (vier tekens), bijvoorbeeld `LT-{serial}`. Namen worden ingekort tot 15 tekens.
 - **Domeinkoppeling.** FQDN, optioneel een OU (`OU=Laptops,DC=corp,DC=example,DC=com`) en een koppelaccount (`CORP\joiner` of `joiner@corp.example.com`). **Gebruik een account dat alleen computerobjecten in die OU mag aanmaken.** Het wachtwoord gaat in `unattend.xml` naar de machine. Windows wist het tijdens Setup en FleetWarden verwijdert het antwoordbestand daarna.
 - **Lokale beheerder.** *Willekeurig per machine* (aangeraden): elke machine krijgt een eigen wachtwoord, dat je onder *Installaties* kunt tonen (daarvoor is het recht *security.keys* nodig, net als voor BitLocker-sleutels). Of één *vast* wachtwoord.

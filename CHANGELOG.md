@@ -7,6 +7,9 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- OS deployment: Windows Server roles and features from the profile are
+  installed through the Windows Server module after the new server's first
+  inventory.
 - Endpoint management (Management > Endpoint management): build policies with
   a wizard from building blocks: device control (USB storage, phones and
   CD/DVD allowed, read-only, blocked or BitLocker To Go only; mice and
