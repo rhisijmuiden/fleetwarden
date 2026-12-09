@@ -128,6 +128,7 @@ eerste login kies je je eigen wachtwoord. Kwijt? Voer
 - Drivers en firmware (eigen repository): [docs/drivers.nl.md](docs/drivers.nl.md)
 - Configuraties (beleid, koppelingen, Windows-instellingen, scripts): [docs/configurations.nl.md](docs/configurations.nl.md)
 - Beveiligingsstatus en BitLocker-herstelsleutels: [docs/security.nl.md](docs/security.nl.md)
+- Apparaatbeheer (BIOS-wachtwoorden): [docs/device-management.nl.md](docs/device-management.nl.md)
 - Kwetsbaarheden (CVE's): [docs/vulnerabilities.nl.md](docs/vulnerabilities.nl.md)
 - Software uitrollen: [docs/software.nl.md](docs/software.nl.md)
 - Selfservice vanuit de tray-app: [docs/selfservice.nl.md](docs/selfservice.nl.md)

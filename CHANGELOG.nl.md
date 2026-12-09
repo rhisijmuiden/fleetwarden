@@ -7,6 +7,9 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- OS-installatie: Windows Server-rollen en -onderdelen uit het profiel
+  worden na de eerste inventarisatie van de nieuwe server via de Windows
+  Server-module geïnstalleerd.
 - Softwaresjablonen en pakketbouwer (Software > Bibliotheek > Pakket
   toevoegen): 20 ingebouwde geteste sjablonen met instelbare opties, eigen
   sjablonen met importeren/exporteren, en een stapsgewijze bouwer voor winget-,
@@ -70,6 +73,15 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   herhaalpogingen), distributieservers kopiëren ze en de agent geeft ze met
   CopyToCache aan Windows. Optioneel "alleen uit de cache" voor locaties met
   een trage verbinding.
+- Apparaatbeheer (BIOS) voor zakelijke Dell-, HP- en Lenovo-apparaten, via de
+  WMI-koppeling van de fabrikant: op slot zetten (BIOS-beheerderswachtwoord),
+  wijzigen, open zetten en een met de hand gezet wachtwoord overnemen.
+  Wachtwoordbeleid per apparaatgroep: niet beheerd, uniek per apparaat
+  (eventueel elke N dagen gewijzigd), één gedeeld groepswachtwoord of open.
+  Wachtwoorden worden versleuteld bewaard, tonen wordt gelogd (recht
+  bios.passwords); wijzigen vraagt bios.manage. BIOS-instellingen zijn per
+  apparaat te zien. Lenovo kan geen eerste wachtwoord vanuit Windows zetten.
+  Zie docs/device-management.nl.md.
 - Modules: zet onderdelen van FleetWarden aan of uit onder Administratie >
   Modules (Windows Update, Linux-updates, software-uitrol, overname op
   afstand, beheer zonder overname, configuraties, drivers, beveiliging,
