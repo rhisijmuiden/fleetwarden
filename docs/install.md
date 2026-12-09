@@ -35,8 +35,9 @@ curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/fleetwarden/test/insta
 
 The installer says whether it runs on a virtual machine, a physical machine or
 a container, warns when memory or disk is below the recommendation, installs
-PostgreSQL and the newest server package of the channel, and prints the
-one-time `admin` password at the end.
+PostgreSQL and the newest server package of the channel, and ends with the
+URL, the username `admin` and a generated one-time password (see
+[First sign-in](#first-sign-in)).
 
 Options:
 
@@ -132,6 +133,26 @@ Open the URL, sign in and choose your own password; the password then
 disappears from the console. Afterwards put the container behind your
 reverse proxy ([reverse-proxy.md](reverse-proxy.md)) and add the proxy's IP
 under **Administration > Reverse proxy > Trusted proxies**.
+
+## First sign-in
+
+Both install paths work the same way:
+
+1. Sign in with `admin` and the one-time password. You must choose your own
+   password straight away; the one-time password stops working.
+2. You are then offered two-factor authentication (an authenticator app).
+   Choose **Set up two-factor authentication** or **Not now**. It is off by
+   default, so the first set-up is not in the way, but it is strongly
+   recommended: as long as it is off, every page shows a warning with a
+   **Set up now** button.
+3. Once the set-up is done, an administrator can require it for every local
+   account under **Administration > Authentication > Two-factor
+   authentication**. Accounts without it must set it up at their next
+   sign-in and can no longer turn it off. Microsoft Entra ID accounts use
+   the MFA of your tenant.
+
+Lost the password or the authenticator of `admin`? Run
+`sudo fleetwarden-server reset-admin` for a new one-time password.
 
 The container listens on port 8080 on every interface, because the reverse
 proxy usually runs elsewhere. Only allow port 8080 from the proxy (Proxmox

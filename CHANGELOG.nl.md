@@ -7,6 +7,13 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Tweestapsverificatie kan verplicht worden voor alle lokale accounts
+  (Administratie > Authenticatie, standaard uit). Accounts zonder moeten het
+  bij de volgende aanmelding instellen en kunnen het niet uitzetten. Zolang
+  2FA voor je account uit staat, toont elke pagina een opvallend advies met een
+  knop "Nu instellen"; bij de eerste aanmelding kies je nu of later.
+- install.sh eindigt met de URL, gebruikersnaam en het eenmalige wachtwoord
+  als laatste regels op het scherm.
 - MCP-server voor AI-assistenten zoals Claude (`/mcp`, standaard uit):
   37 tools om apparaten, updates, kwetsbaarheden, beveiliging, meldingen,
   software en assets op te zoeken en te beheren. Assistenten handelen als een
