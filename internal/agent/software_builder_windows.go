@@ -162,7 +162,32 @@ func fileVersion(path string) string {
 	if err := windows.VerQueryValue(unsafe.Pointer(&buf[0]), `\`, unsafe.Pointer(&info), &n); err != nil || info == nil {
 		return ""
 	}
-	return fmt.Sprintf("%d.%d.%d.%d", info.FileVersionMS>>16, info.FileVersionMS&0xffff, info.FileVersionLS>>16, info.FileVersionLS&0xffff)
+	fixed := fmt.Sprintf("%d.%d.%d.%d", info.FileVersionMS>>16, info.FileVersionMS&0xffff, info.FileVersionLS>>16, info.FileVersionLS&0xffff)
+	// Windows' version lie reports 6.2 in the fixed info of system files such
+	// as kernel32.dll to processes without a supportedOS manifest (the agent
+	// service). The string FileVersion is not shimmed, and the lie only ever
+	// lowers a version, so take the higher of the two.
+	if str := stringFileVersion(buf); str != "" && compareVersions(str, fixed) > 0 {
+		return str
+	}
+	return fixed
+}
+
+// stringFileVersion reads StringFileInfo\<lang><codepage>\FileVersion and
+// keeps its leading numeric part ("10.0.26100.1 (WinBuild...)" -> "10.0.26100.1",
+// "1, 2, 3, 4" -> "1.2.3.4").
+func stringFileVersion(buf []byte) string {
+	var tr *[2]uint16
+	var n uint32
+	if err := windows.VerQueryValue(unsafe.Pointer(&buf[0]), `\VarFileInfo\Translation`, unsafe.Pointer(&tr), &n); err != nil || tr == nil || n < 4 {
+		return ""
+	}
+	var p *uint16
+	sub := fmt.Sprintf(`\StringFileInfo\%04x%04x\FileVersion`, tr[0], tr[1])
+	if err := windows.VerQueryValue(unsafe.Pointer(&buf[0]), sub, unsafe.Pointer(&p), &n); err != nil || p == nil || n == 0 {
+		return ""
+	}
+	return leadingVersion(windows.UTF16PtrToString(p))
 }
 
 func (winSoftware) Unmet(r agentproto.Requirements) string {

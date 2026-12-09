@@ -281,3 +281,16 @@ func TestUninstallTargetsPrefix(t *testing.T) {
 		t.Errorf("product code: %+v", got)
 	}
 }
+
+func TestLeadingVersion(t *testing.T) {
+	for in, want := range map[string]string{
+		"10.0.26100.1 (WinBuild.160101.0800)": "10.0.26100.1",
+		"1, 2, 3, 4":                          "1.2.3.4",
+		"v1.2":                                "",
+		"8.9.":                                "8.9",
+	} {
+		if got := leadingVersion(in); got != want {
+			t.Errorf("leadingVersion(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

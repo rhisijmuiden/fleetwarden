@@ -352,3 +352,15 @@ func unzip(file, dir string) error {
 	}
 	return nil
 }
+
+// leadingVersion keeps the numeric dotted prefix of a version string, reading
+// commas as dots; "" when it does not start with a digit.
+func leadingVersion(s string) string {
+	s = strings.ReplaceAll(strings.TrimSpace(s), ", ", ".")
+	s = strings.ReplaceAll(s, ",", ".")
+	end := 0
+	for end < len(s) && (s[end] == '.' || (s[end] >= '0' && s[end] <= '9')) {
+		end++
+	}
+	return strings.Trim(s[:end], ".")
+}
