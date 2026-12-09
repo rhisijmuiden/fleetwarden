@@ -338,7 +338,7 @@ func (s *Server) mcpAuthenticate(w http.ResponseWriter, r *http.Request, m mcpSe
 	p := &mcpPrincipal{user: u, token: t, level: lvl}
 	role := auth.Role(u.Role)
 	for _, tool := range mcpTools() {
-		if tool.level <= lvl && !slices.Contains(m.DisabledTools, tool.name) && (tool.perm == "" || role.Has(tool.perm)) {
+		if tool.level <= lvl && s.mcpToolOn(tool.name) && !slices.Contains(m.DisabledTools, tool.name) && (tool.perm == "" || role.Has(tool.perm)) {
 			p.tools = append(p.tools, tool)
 		}
 	}
