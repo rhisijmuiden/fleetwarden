@@ -16,6 +16,13 @@ published as `X.Y.Z-test.N` before a release.
   password per machine, product key and drivers. WinPE drivers go into the
   medium, Windows drivers are matched by manufacturer and model. The agent is
   installed during setup with a one-time token and enrolls in the right group.
+- Two-factor authentication can be required for all local accounts
+  (Administration > Authentication, off by default). Accounts without it must
+  set it up at their next sign-in and cannot turn it off. While 2FA is off for
+  your account, every page shows a prominent recommendation with a
+  "Set up now" button; the first sign-in offers it now or later.
+- install.sh ends with the URL, username and one-time password as the last
+  lines on screen.
 - MCP server for AI assistants such as Claude (`/mcp`, off by default):
   37 tools to look up and manage devices, updates, vulnerabilities, security,
   alerts, software and assets. Assistants act as a FleetWarden user (role and

@@ -53,7 +53,8 @@ export type User = {
   lastLoginAt: string | null;
 };
 
-export type Me = User & { permissions: Permission[] };
+// totpRequired: an administrator requires 2FA and this account has not set it up yet.
+export type Me = User & { permissions: Permission[]; totpRequired: boolean };
 
 export type VersionInfo = {
   version: string;
@@ -89,6 +90,8 @@ export type AuthSettings = {
   redirectUri: string;
   breakGlassNetworks: string[];
   clientIp: string;
+  requireTotp: boolean;
+  localWithoutTotp: number;
 };
 
 export type RoleMapping = {
@@ -134,7 +137,13 @@ export type Platform = "windows" | "linux";
 export type RemoteConsentSetting = "auto" | "direct" | "notify" | "ask";
 
 /** A chat between a technician and the user signed on to a device. */
-export type ChatMessage = { id: number; sender: "tech" | "user"; name: string; body: string; createdAt: string };
+export type ChatMessage = {
+  id: number;
+  sender: "tech" | "user";
+  name: string;
+  body: string;
+  createdAt: string;
+};
 export type Chat = {
   id: number;
   deviceId: string;
@@ -1207,7 +1216,13 @@ export type DistributionStatus = {
   misses: number;
   refused: number;
   updatable: boolean;
-  update?: { state: string; message: string; fromVersion: string; toVersion: string; updatedAt: string };
+  update?: {
+    state: string;
+    message: string;
+    fromVersion: string;
+    toVersion: string;
+    updatedAt: string;
+  };
   bandwidthKbps: number;
   reportedAt: string;
   recent?: { sha256: string; device: string; bytes: number; at: string }[];
@@ -1244,7 +1259,12 @@ export type DistributionList = {
   serverUrl: string;
   port: number;
 };
-export type DistributionToken = { server: DistributionServer; token: string; expires: string; command: string };
+export type DistributionToken = {
+  server: DistributionServer;
+  token: string;
+  expires: string;
+  command: string;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -1771,8 +1791,18 @@ export type DeviceDrivers = {
 // ---- power management ----
 
 export type PowerActionKind = "wake" | "restart" | "shutdown";
-export type PowerState = "sent" | "waiting-user" | "postponed" | "skipped" | "completed" | "failed";
-export type PowerTrigger = "manual" | "schedule" | "patch-window" | "after-patch";
+export type PowerState =
+  | "sent"
+  | "waiting-user"
+  | "postponed"
+  | "skipped"
+  | "completed"
+  | "failed";
+export type PowerTrigger =
+  | "manual"
+  | "schedule"
+  | "patch-window"
+  | "after-patch";
 
 export type PowerSchedule = {
   id: number;
@@ -1797,7 +1827,11 @@ export type PowerSchedule = {
   nextRun: string | null;
 };
 
-export type PowerSchedules = { schedules: PowerSchedule[]; defaults: PowerSchedule; serverTimeZone: string };
+export type PowerSchedules = {
+  schedules: PowerSchedule[];
+  defaults: PowerSchedule;
+  serverTimeZone: string;
+};
 
 export type PowerAction = {
   id: number;
@@ -1832,7 +1866,11 @@ export type PowerDevice = {
   relays: string[];
 };
 
-export type WakeSettings = { serverWake: boolean; port: number; prepareWake: boolean };
+export type WakeSettings = {
+  serverWake: boolean;
+  port: number;
+  prepareWake: boolean;
+};
 
 export type PowerRequest = {
   action: PowerActionKind;
@@ -1845,7 +1883,11 @@ export type PowerRequest = {
   deviceIds?: string[];
 };
 
-export type BulkPowerResult = { sent: number; skipped: number; actions: PowerAction[] };
+export type BulkPowerResult = {
+  sent: number;
+  skipped: number;
+  actions: PowerAction[];
+};
 
 // ---- asset management ----
 
@@ -2339,7 +2381,12 @@ export type McpSettings = {
 
 export type McpSettingsView = McpSettings & { url: string; tools: McpTool[] };
 
-export type McpInfo = { enabled: boolean; maxLevel: McpLevel; oauth: boolean; url: string };
+export type McpInfo = {
+  enabled: boolean;
+  maxLevel: McpLevel;
+  oauth: boolean;
+  url: string;
+};
 
 export type McpToken = {
   id: number;
@@ -2359,4 +2406,9 @@ export type McpToken = {
 
 export type McpTokenCreated = McpToken & { secret: string };
 
-export type McpConsent = { clientName: string; redirectHost: string; requested: McpLevel; maxLevel: McpLevel };
+export type McpConsent = {
+  clientName: string;
+  redirectHost: string;
+  requested: McpLevel;
+  maxLevel: McpLevel;
+};

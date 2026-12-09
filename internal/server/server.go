@@ -226,12 +226,13 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.mcpRoutes(mux)
 	s.osdeployRoutes(mux)
 
-	// Signed in. allowPending lets a user with a forced password change reach these.
-	mux.Handle("GET /api/v1/auth/me", s.authed("", allowPending, s.handleMe))
-	mux.Handle("POST /api/v1/me/password", s.authed("", allowPending, s.handleChangePassword))
-	mux.Handle("PUT /api/v1/me/language", s.authed("", allowPending, s.handleSetLanguage))
-	mux.Handle("POST /api/v1/me/totp/setup", s.authed("", 0, s.handleTOTPSetup))
-	mux.Handle("POST /api/v1/me/totp/enable", s.authed("", 0, s.handleTOTPEnable))
+	// Signed in. allowPending lets a user with a forced password change reach these,
+	// allowTOTPEnrol a local user who must still set up required two-factor authentication.
+	mux.Handle("GET /api/v1/auth/me", s.authed("", allowPending|allowTOTPEnrol, s.handleMe))
+	mux.Handle("POST /api/v1/me/password", s.authed("", allowPending|allowTOTPEnrol, s.handleChangePassword))
+	mux.Handle("PUT /api/v1/me/language", s.authed("", allowPending|allowTOTPEnrol, s.handleSetLanguage))
+	mux.Handle("POST /api/v1/me/totp/setup", s.authed("", allowTOTPEnrol, s.handleTOTPSetup))
+	mux.Handle("POST /api/v1/me/totp/enable", s.authed("", allowTOTPEnrol, s.handleTOTPEnable))
 	mux.Handle("POST /api/v1/me/totp/disable", s.authed("", 0, s.handleTOTPDisable))
 
 	mux.Handle("GET /api/v1/roles", s.authed(auth.PermUsersManage, 0, s.handleRoles))
