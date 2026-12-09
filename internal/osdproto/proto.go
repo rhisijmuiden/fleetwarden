@@ -44,6 +44,9 @@ type Config struct {
 	Accent      string `json:"accent,omitempty"`
 	ProductName string `json:"productName,omitempty"`
 	Language    string `json:"language,omitempty"` // en or nl
+	// AllowShell offers a command prompt on the error screen. Off by default:
+	// after a failure the disk may already hold the answer file.
+	AllowShell bool `json:"allowShell,omitempty"`
 }
 
 // Disk is one disk WinPE sees.

@@ -152,6 +152,7 @@ func New(cfg config.Server, d Deps) *Server {
 		mcpRegs:  auth.NewLimiter(20, time.Hour),
 		now:      time.Now,
 	}
+	s.osd.hellos = auth.NewLimiter(60, 15*time.Minute)
 	if s.st != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		s.applyProxySettings(s.loadProxySettings(ctx))

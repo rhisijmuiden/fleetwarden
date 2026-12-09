@@ -4878,7 +4878,11 @@
         "zip": "Formatteer een USB-stick als FAT32 en pak de ZIP erop uit. Machines starten er in UEFI-modus van op.",
         "pxeTitle": "Via het netwerk (PXE)",
         "pxe": "Start de inhoud van de ISO met iPXE en wimboot vanaf je PXE-server."
-      }
+      },
+      "trustLabel": "Geregistreerde machines installeren unattended",
+      "trustHint": "Een machine waarvan het MAC-adres, serienummer of UUID geregistreerd is, start meteen. Uit: elke machine wacht op goedkeuring. Wie dit medium én een geregistreerd serienummer heeft, kan dan een installatie krijgen, dus bewaar media goed.",
+      "shellLabel": "Opdrachtprompt op het foutscherm",
+      "shellHint": "Voor probleemoplossing. Standaard uit: na een fout kan het antwoordbestand met wachtwoorden al op de schijf staan."
     },
     "sources": {
       "title": "Windows-images",
@@ -5009,7 +5013,9 @@
       "not_active": "Deze installatie is al afgelopen.",
       "still_active": "Annuleer de installatie voordat je hem verwijdert.",
       "invalid_csv": "Het bestand is geen CSV met een kopregel waarin hostname staat.",
-      "error": "Deze regel kon niet worden opgeslagen."
+      "error": "Deze regel kon niet worden opgeslagen.",
+      "hostname_registered": "Deze computernaam hoort bij een andere geregistreerde machine.",
+      "forbidden": "Hiervoor heb je toegang tot alle groepen nodig."
     }
   }
 }

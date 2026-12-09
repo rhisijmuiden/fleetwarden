@@ -334,6 +334,8 @@ type OSDMedia struct {
 	ServerURL   string     `json:"serverUrl"`
 	AutoApprove bool       `json:"autoApprove"`
 	Wizard      bool       `json:"wizard"`
+	TrustRegs   bool       `json:"trustRegistrations"`
+	AllowShell  bool       `json:"allowShell"`
 	CAPEM       string     `json:"caPem"`
 	DriverIDs   []int64    `json:"driverIds"`
 	State       string     `json:"state"`
@@ -354,7 +356,7 @@ func (m OSDMedia) Usable(now time.Time) bool {
 }
 
 const osdMediaCols = `m.id, m.name, m.source_id, COALESCE(s.name, ''), m.key_prefix, m.key_enc, m.server_url, m.auto_approve, m.wizard,
-	m.ca_pem, m.driver_ids, m.state, m.error, m.iso_size, m.iso_sha256, m.created_by, m.created_at, m.built_at, m.expires_at,
+	m.trust_registrations, m.allow_shell, m.ca_pem, m.driver_ids, m.state, m.error, m.iso_size, m.iso_sha256, m.created_by, m.created_at, m.built_at, m.expires_at,
 	m.revoked_at, m.last_used_at`
 
 const osdMediaFrom = ` FROM osd_media m LEFT JOIN osd_sources s ON s.id = m.source_id`
@@ -362,7 +364,7 @@ const osdMediaFrom = ` FROM osd_media m LEFT JOIN osd_sources s ON s.id = m.sour
 func scanOSDMedia(row pgx.Row) (OSDMedia, error) {
 	var m OSDMedia
 	err := row.Scan(&m.ID, &m.Name, &m.SourceID, &m.SourceName, &m.KeyPrefix, &m.KeyEnc, &m.ServerURL, &m.AutoApprove, &m.Wizard,
-		&m.CAPEM, &m.DriverIDs, &m.State, &m.Error, &m.ISOSize, &m.ISOSHA256, &m.CreatedBy, &m.CreatedAt, &m.BuiltAt, &m.ExpiresAt,
+		&m.TrustRegs, &m.AllowShell, &m.CAPEM, &m.DriverIDs, &m.State, &m.Error, &m.ISOSize, &m.ISOSHA256, &m.CreatedBy, &m.CreatedAt, &m.BuiltAt, &m.ExpiresAt,
 		&m.RevokedAt, &m.LastUsedAt)
 	if m.DriverIDs == nil {
 		m.DriverIDs = []int64{}
@@ -392,9 +394,10 @@ func (s *Store) CreateOSDMedia(ctx context.Context, m OSDMedia, key string) (OSD
 	}
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO osd_media (name, source_id, key_hash, key_prefix, key_enc, server_url, auto_approve, wizard,
-		ca_pem, driver_ids, created_by, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+		ca_pem, driver_ids, created_by, expires_at, trust_registrations, allow_shell)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
 		m.Name, m.SourceID, HashToken(key), m.KeyPrefix, m.KeyEnc, m.ServerURL, m.AutoApprove, m.Wizard, m.CAPEM, m.DriverIDs,
-		m.CreatedBy, m.ExpiresAt).Scan(&id)
+		m.CreatedBy, m.ExpiresAt, m.TrustRegs, m.AllowShell).Scan(&id)
 	if err != nil {
 		return m, mapErr(err)
 	}
@@ -402,9 +405,10 @@ func (s *Store) CreateOSDMedia(ctx context.Context, m OSDMedia, key string) (OSD
 }
 
 // UpdateOSDMedia changes the settings that need no new build.
-func (s *Store) UpdateOSDMedia(ctx context.Context, id int64, name string, autoApprove, wizard bool, expires *time.Time) error {
-	return execOne(ctx, s, "UPDATE osd_media SET name = $2, auto_approve = $3, wizard = $4, expires_at = $5 WHERE id = $1",
-		id, name, autoApprove, wizard, expires)
+// Settings that change config.json (allow_shell) need a rebuild to reach the medium.
+func (s *Store) UpdateOSDMedia(ctx context.Context, id int64, name string, autoApprove, wizard, trustRegs bool, expires *time.Time) error {
+	return execOne(ctx, s, `UPDATE osd_media SET name = $2, auto_approve = $3, wizard = $4, expires_at = $5, trust_registrations = $6
+		WHERE id = $1`, id, name, autoApprove, wizard, expires, trustRegs)
 }
 
 // SetOSDMediaBuilding marks a medium as being built again.
@@ -686,11 +690,33 @@ func (s *Store) CompleteOSDByToken(ctx context.Context, tokenID int64, deviceID 
 // ExpireOSDDeployments ends deployments nobody touched for a while: waiting
 // machines after a day, installs that stopped reporting after a week.
 func (s *Store) ExpireOSDDeployments(ctx context.Context, now time.Time) (int64, error) {
-	tag, err := s.pool.Exec(ctx, `UPDATE osd_deployments SET state = CASE WHEN state IN ('wizard', 'pending') THEN 'canceled' ELSE 'failed' END,
+	tag, err := s.pool.Exec(ctx, `WITH ended AS (
+		UPDATE osd_deployments SET state = CASE WHEN state IN ('wizard', 'pending') THEN 'canceled' ELSE 'failed' END,
 		message = 'timed out', finished_at = $1, updated_at = $1
 		WHERE (state IN ('wizard', 'pending') AND updated_at < $1 - interval '1 day')
-		   OR (state IN ('approved', 'installing', 'rebooting') AND updated_at < $1 - interval '7 days')`, now)
-	return tag.RowsAffected(), err
+		   OR (state IN ('approved', 'installing', 'rebooting') AND updated_at < $1 - interval '7 days')
+		RETURNING token_id)
+		UPDATE enrollment_tokens SET revoked_at = $1 WHERE revoked_at IS NULL AND id IN (SELECT token_id FROM ended)`, now)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+// RecentOSDInstall reports whether a machine with one of these identifiers
+// restarted into Windows setup or completed since a time.
+func (s *Store) RecentOSDInstall(ctx context.Context, hw osdproto.Hardware, since time.Time) (bool, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM osd_deployments WHERE state IN ('rebooting', 'completed') AND updated_at >= $4
+		AND ((uuid <> '' AND uuid = $1) OR (serial <> '' AND lower(serial) = lower($2)) OR (mac <> '' AND mac = ANY($3)))`,
+		hw.UUID, hw.Serial, hw.MACs, since).Scan(&n)
+	return n > 0, err
+}
+
+// UseOSDRegistration marks a one-time registration as used.
+func (s *Store) UseOSDRegistration(ctx context.Context, id int64) error {
+	_, err := s.pool.Exec(ctx, "UPDATE osd_registrations SET used_at = now() WHERE id = $1 AND once AND used_at IS NULL", id)
+	return err
 }
 
 // DeleteOSDDeployment removes a finished deployment from the list.

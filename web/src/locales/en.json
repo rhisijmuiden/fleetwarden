@@ -4878,7 +4878,11 @@
         "zip": "Format a USB stick as FAT32 and unzip the ZIP onto it. Machines boot it in UEFI mode.",
         "pxeTitle": "Over the network (PXE)",
         "pxe": "Boot the ISO contents with iPXE and wimboot from your PXE server."
-      }
+      },
+      "trustLabel": "Registered machines install unattended",
+      "trustHint": "A machine whose MAC address, serial number or UUID is registered starts at once. Off: every machine waits for approval. Anyone holding this medium and a registered serial number can then get an install, so keep media safe.",
+      "shellLabel": "Command prompt on the error screen",
+      "shellHint": "For troubleshooting. Off by default: after an error the disk may already hold the answer file with passwords."
     },
     "sources": {
       "title": "Windows images",
@@ -5009,7 +5013,9 @@
       "not_active": "This installation has already ended.",
       "still_active": "Cancel the installation before you remove it.",
       "invalid_csv": "The file is not a CSV with a header row that includes hostname.",
-      "error": "This row could not be saved."
+      "error": "This row could not be saved.",
+      "hostname_registered": "This computer name belongs to another registered machine.",
+      "forbidden": "You need access to all groups for this."
     }
   }
 }

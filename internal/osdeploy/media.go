@@ -98,6 +98,10 @@ func (t Tools) ImportISO(ctx context.Context, iso, dir string) (ImportResult, er
 	if _, err := run(ctx, t.SevenZip, args...); err != nil {
 		return res, err
 	}
+	// A crafted ISO must not leave links that point outside the folder.
+	if err := onlyPlainFiles(dir); err != nil {
+		return res, err
+	}
 	// 7-Zip keeps the case of the ISO; some ISOs use upper case names.
 	if err := normalizeCase(dir); err != nil {
 		return res, err
@@ -128,6 +132,19 @@ func (t Tools) ImportISO(ctx context.Context, iso, dir string) (ImportResult, er
 	}
 	res.SHA256 = sum
 	return res, nil
+}
+
+// onlyPlainFiles fails when dir holds anything but regular files and folders.
+func onlyPlainFiles(dir string) error {
+	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && !d.Type().IsRegular() {
+			return fmt.Errorf("the ISO contains a link or special file (%s); use an original Windows ISO", filepath.Base(p))
+		}
+		return nil
+	})
 }
 
 // normalizeCase renames the top levels the medium builder looks for to lower case.

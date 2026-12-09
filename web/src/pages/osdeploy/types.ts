@@ -109,6 +109,8 @@ export type OSDMedia = {
   serverUrl: string;
   autoApprove: boolean;
   wizard: boolean;
+  trustRegistrations: boolean;
+  allowShell: boolean;
   caPem: string;
   driverIds: number[];
   state: OSDMediaState;

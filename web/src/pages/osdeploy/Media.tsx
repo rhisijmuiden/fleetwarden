@@ -254,6 +254,8 @@ function CreateDialog({ sources, drivers, serverUrl, onClose, onSaved }: { sourc
     serverUrl,
     wizard: true,
     autoApprove: false,
+    trustRegistrations: true,
+    allowShell: false,
     expiresInDays: 0,
     caPem: "",
     driverIds: [] as number[],
@@ -311,6 +313,7 @@ function CreateDialog({ sources, drivers, serverUrl, onClose, onSaved }: { sourc
             {(id) => <Input id={id} type="number" min={0} max={3650} value={f.expiresInDays} onChange={(e) => set({ expiresInDays: Math.max(0, Number(e.target.value) || 0) })} />}
           </Field>
         </div>
+        <Switch checked={f.trustRegistrations} onChange={(v) => set({ trustRegistrations: v })} label={t("osd.media.trustLabel")} description={t("osd.media.trustHint")} />
         <Switch checked={f.wizard} onChange={(v) => set({ wizard: v })} label={t("osd.media.wizardLabel")} description={t("osd.media.wizardHint")} />
         <Switch checked={f.autoApprove} onChange={(v) => set({ autoApprove: v })} label={t("osd.media.autoApproveLabel")} description={t("osd.media.autoApproveHint")} />
         {f.autoApprove && (
@@ -330,6 +333,7 @@ function CreateDialog({ sources, drivers, serverUrl, onClose, onSaved }: { sourc
           </button>
           {advanced && (
             <div className="space-y-4 border-t border-line px-3 py-3">
+              <Switch checked={f.allowShell} onChange={(v) => set({ allowShell: v })} label={t("osd.media.shellLabel")} description={t("osd.media.shellHint")} />
               <div className="space-y-1.5">
                 <p className="text-sm font-medium">{t("osd.media.peDrivers")}</p>
                 <p className="text-xs text-muted">{t("osd.media.peDriversHint")}</p>
@@ -362,6 +366,7 @@ function EditDialog({ m, onClose, onSaved }: { m: OSDMedia; onClose: () => void;
   const [name, setName] = useState(m.name);
   const [autoApprove, setAutoApprove] = useState(m.autoApprove);
   const [wizard, setWizard] = useState(m.wizard);
+  const [trustRegistrations, setTrust] = useState(m.trustRegistrations);
   // 0 keeps the current expiry, -1 removes it, n sets it to n days from now.
   const [expiry, setExpiry] = useState<"keep" | "never" | "set">("keep");
   const [days, setDays] = useState(30);
@@ -372,7 +377,7 @@ function EditDialog({ m, onClose, onSaved }: { m: OSDMedia; onClose: () => void;
     e.preventDefault();
     setBusy(true);
     setError(null);
-    put<OSDMedia>(`/osdeploy/media/${m.id}`, { name, autoApprove, wizard, expiresInDays: expiry === "keep" ? 0 : expiry === "never" ? -1 : Math.max(1, days) })
+    put<OSDMedia>(`/osdeploy/media/${m.id}`, { name, autoApprove, wizard, trustRegistrations, expiresInDays: expiry === "keep" ? 0 : expiry === "never" ? -1 : Math.max(1, days) })
       .then(onSaved)
       .catch((err) => setError(errorText(err)))
       .finally(() => setBusy(false));
@@ -396,6 +401,7 @@ function EditDialog({ m, onClose, onSaved }: { m: OSDMedia; onClose: () => void;
       <form id="osd-media-edit" onSubmit={submit} className="space-y-4">
         {error && <Alert tone="danger">{error}</Alert>}
         <Field label={t("osd.fields.name")}>{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} required />}</Field>
+        <Switch checked={trustRegistrations} onChange={setTrust} label={t("osd.media.trustLabel")} description={t("osd.media.trustHint")} />
         <Switch checked={wizard} onChange={setWizard} label={t("osd.media.wizardLabel")} description={t("osd.media.wizardHint")} />
         <Switch checked={autoApprove} onChange={setAutoApprove} label={t("osd.media.autoApproveLabel")} description={t("osd.media.autoApproveHint")} />
         {autoApprove && !m.autoApprove && <Alert tone="warning">{t("osd.media.autoApproveWarn")}</Alert>}

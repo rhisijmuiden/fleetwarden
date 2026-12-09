@@ -248,6 +248,11 @@ func TestOSDeployChunkedUploadAndCSV(t *testing.T) {
 	}
 
 	src, _, _ := osdSetup(t, e, admin)
+	for _, bad := range []string{"http://fw.example.com", "https://fw.example.com/?a&calc.exe", "https://fw.example.com/%PATH%"} {
+		if code := admin.do("POST", "/api/v1/osdeploy/media", osdMediaReq{Name: "Bad", SourceID: src.ID, ServerURL: bad}, nil); code != 400 {
+			t.Errorf("medium with %s: %d", bad, code)
+		}
+	}
 	group := int64(1)
 	var prof store.OSDProfile
 	admin.do("POST", "/api/v1/osdeploy/profiles", osdProfileReq{Name: "Std", SourceID: src.ID, ImageIndex: 1, GroupID: &group,

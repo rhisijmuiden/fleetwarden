@@ -141,7 +141,7 @@ func (r *Runner) Run(ctx context.Context) error {
 			if msg == "" {
 				msg = st.State
 			}
-			if ui.Failure(msg) == "shell" {
+			if ui.Failure(msg) == "shell" && r.Cfg.AllowShell {
 				_ = r.Sys.Shell()
 			}
 			return errors.New(msg)
@@ -175,7 +175,9 @@ func (r *Runner) retry(ctx context.Context, fn func() error) error {
 		case "retry":
 			continue
 		case "shell":
-			_ = r.Sys.Shell()
+			if r.Cfg.AllowShell {
+				_ = r.Sys.Shell()
+			}
 			continue
 		default:
 			return err
@@ -257,7 +259,7 @@ func (r *Runner) install(ctx context.Context, plan *osdproto.Plan, hw osdproto.H
 	}
 
 	step = "download"
-	image := filepath.Join(work, plan.Image.Name)
+	image := filepath.Join(work, safeName(plan.Image.Name, "install.wim"))
 	lastPct := -1
 	err = r.Client.Download(ctx, plan.Image, image, func(done, total int64) {
 		pct := 0
@@ -319,7 +321,7 @@ func (r *Runner) install(ctx context.Context, plan *osdproto.Plan, hw osdproto.H
 			return err
 		}
 	}
-	if err := r.Client.Download(ctx, plan.AgentMSI, filepath.Join(scripts, plan.AgentMSI.Name), nil); err != nil {
+	if err := r.Client.Download(ctx, plan.AgentMSI, filepath.Join(scripts, safeName(plan.AgentMSI.Name, "fleetwarden-agent.msi")), nil); err != nil {
 		return err
 	}
 	files := map[string]string{
@@ -342,6 +344,15 @@ func (r *Runner) install(ctx context.Context, plan *osdproto.Plan, hw osdproto.H
 	r.report(ctx, osdproto.Progress{Step: step, Percent: 100, Done: true})
 	ui.Countdown(ui.T("restarting"), 10)
 	return nil
+}
+
+// safeName keeps a file name from the server inside its folder.
+func safeName(name, def string) string {
+	name = filepath.Base(strings.ReplaceAll(name, `\`, "/"))
+	if name == "." || name == ".." || name == "/" || name == "" || strings.ContainsAny(name, `:/\`) {
+		return def
+	}
+	return name
 }
 
 // Unzip extracts a zip, refusing paths outside dir and more than limit bytes.

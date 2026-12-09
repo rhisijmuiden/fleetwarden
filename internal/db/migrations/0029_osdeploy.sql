@@ -82,6 +82,11 @@ CREATE TABLE osd_media (
     server_url   text NOT NULL,
     auto_approve boolean NOT NULL DEFAULT false,
     wizard       boolean NOT NULL DEFAULT true,
+    -- Registered machines install without approval (the point of
+    -- registering them); off makes every machine wait for a technician.
+    trust_registrations boolean NOT NULL DEFAULT true,
+    -- Offer a command prompt on the client's error screen.
+    allow_shell  boolean NOT NULL DEFAULT false,
     ca_pem       text NOT NULL DEFAULT '',
     driver_ids   bigint[] NOT NULL DEFAULT '{}',
     state        text NOT NULL DEFAULT 'building' CHECK (state IN ('building', 'ready', 'failed')),

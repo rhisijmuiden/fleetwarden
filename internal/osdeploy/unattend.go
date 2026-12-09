@@ -223,7 +223,8 @@ func splitDomainUser(v, domain string) (string, string) {
 
 // ---- scripts ----
 
-var safeScriptArg = regexp.MustCompile(`^[A-Za-z0-9:/._\-?=&%\[\]@]+$`)
+// No & or %: in a cmd script & starts a new command and %VAR% expands.
+var safeScriptArg = regexp.MustCompile(`^[A-Za-z0-9:/._\-?=\[\]@]+$`)
 
 // InstallScriptName is the agent install script in Windows\Setup\Scripts.
 const InstallScriptName = "fleetwarden-install.cmd"
@@ -252,13 +253,24 @@ func InstallScript(server, token string) (string, error) {
 		`echo %DATE% %TIME% msiexec exit code %FWRC% >> "%FWLOG%"`,
 		`if "%FWRC%"=="0" echo done> "%FWDIR%\fleetwarden-agent.done"`,
 		`if "%FWRC%"=="3010" echo done> "%FWDIR%\fleetwarden-agent.done"`,
+		// SetupComplete.cmd does not run on every machine (OEM product keys,
+		// failed setup), so a startup task cleans up as well.
+		`schtasks.exe /create /f /ru SYSTEM /sc onstart /tn "FleetWarden deployment cleanup" /tr "cmd.exe /c \"%FWDIR%\` + InstallScriptName + `\" cleanup-task" >nul 2>&1`,
 		`:cleanup`,
-		`if /i not "%~1"=="cleanup" exit /b 0`,
+		`if /i "%~1"=="cleanup" goto clean`,
+		`if /i not "%~1"=="cleanup-task" exit /b 0`,
+		// At startup the task waits until Windows setup and OOBE are over:
+		// they still need the answer file.
+		`reg.exe query "HKLM\SYSTEM\Setup" /v SystemSetupInProgress 2>nul | find "0x1" >nul && exit /b 0`,
+		`reg.exe query "HKLM\SYSTEM\Setup" /v OOBEInProgress 2>nul | find "0x1" >nul && exit /b 0`,
+		`:clean`,
 		`del /f /q "%FWDIR%\` + AgentMSIName + `" >nul 2>&1`,
 		`del /f /q "%FWDIR%\fleetwarden-agent.done" >nul 2>&1`,
 		`del /f /q "%WINDIR%\Panther\unattend.xml" >nul 2>&1`,
 		`del /f /q "%WINDIR%\Panther\Unattend\unattend.xml" >nul 2>&1`,
 		`del /f /q "%WINDIR%\System32\Sysprep\unattend.xml" >nul 2>&1`,
+		`del /f /q "%WINDIR%\Temp\fleetwarden-agent-install.log" >nul 2>&1`,
+		`schtasks.exe /delete /f /tn "FleetWarden deployment cleanup" >nul 2>&1`,
 		`echo %DATE% %TIME% cleaned up >> "%FWLOG%"`,
 		`(goto) 2>nul & del /f /q "%~f0"`,
 	}

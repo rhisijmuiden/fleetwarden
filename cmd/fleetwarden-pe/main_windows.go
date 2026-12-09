@@ -28,6 +28,7 @@ func platformRun(ctx context.Context, cfg osdproto.Config) int {
 		lang = "nl"
 	}
 	ui := peclient.NewConsole(os.Stdin, os.Stdout, lang, cfg.Accent)
+	ui.Shell = cfg.AllowShell
 	sys := &peclient.WinPE{DriverDir: filepath.Join(base, "drivers"), Work: os.TempDir(), Log: logf}
 	cl := peclient.NewClient(cfg)
 	r := &peclient.Runner{Cfg: cfg, Client: cl, Sys: sys, UI: ui, SelfUpdate: func(ctx context.Context, sha string) error {

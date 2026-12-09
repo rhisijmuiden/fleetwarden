@@ -47,6 +47,7 @@ type osdState struct {
 	uploadMu sync.Mutex
 	tools    osdeploy.Tools
 	once     sync.Once
+	hellos   *auth.Limiter // hellos per address
 	// The shipped client's hash, by modification time (guarded by uploadMu).
 	clientSHA string
 	clientMod time.Time
@@ -886,14 +887,18 @@ func (s *Server) handleListOSDMedia(w http.ResponseWriter, r *http.Request) {
 }
 
 type osdMediaReq struct {
-	Name          string  `json:"name"`
-	SourceID      int64   `json:"sourceId"`
-	ServerURL     string  `json:"serverUrl"`
-	AutoApprove   bool    `json:"autoApprove"`
-	Wizard        bool    `json:"wizard"`
-	CAPEM         string  `json:"caPem"`
-	DriverIDs     []int64 `json:"driverIds"`
-	ExpiresInDays int     `json:"expiresInDays"` // 0: never
+	Name        string `json:"name"`
+	SourceID    int64  `json:"sourceId"`
+	ServerURL   string `json:"serverUrl"`
+	AutoApprove bool   `json:"autoApprove"`
+	Wizard      bool   `json:"wizard"`
+	// TrustRegistrations: registered machines start without approval. A
+	// pointer so an older client that omits it keeps the default (true).
+	TrustRegistrations *bool   `json:"trustRegistrations"`
+	AllowShell         bool    `json:"allowShell"`
+	CAPEM              string  `json:"caPem"`
+	DriverIDs          []int64 `json:"driverIds"`
+	ExpiresInDays      int     `json:"expiresInDays"` // 0: never
 }
 
 const osdKeyPrefix = "fwb_"
@@ -904,7 +909,14 @@ func (s *Server) handleCreateOSDMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m := store.OSDMedia{Name: cleanText(req.Name, 120), AutoApprove: req.AutoApprove, Wizard: req.Wizard,
-		CAPEM: strings.TrimSpace(req.CAPEM), DriverIDs: uniqueIDs(req.DriverIDs)}
+		CAPEM: strings.TrimSpace(req.CAPEM), DriverIDs: uniqueIDs(req.DriverIDs), TrustRegs: req.TrustRegistrations == nil || *req.TrustRegistrations,
+		AllowShell: req.AllowShell}
+	// A boot key reaches every profile, so only users without a group
+	// restriction make media.
+	if !s.scope(r).All {
+		apiError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	if m.Name == "" {
 		apiError(w, http.StatusBadRequest, "name_required")
 		return
@@ -919,7 +931,8 @@ func (s *Server) handleCreateOSDMedia(w http.ResponseWriter, r *http.Request) {
 	if m.ServerURL == "" {
 		m.ServerURL = s.baseURL(r)
 	}
-	if u, err := url.Parse(m.ServerURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || !safeArg.MatchString(m.ServerURL) {
+	if u, err := url.Parse(m.ServerURL); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || !safeArg.MatchString(m.ServerURL) ||
+		strings.ContainsAny(m.ServerURL, "&%") || u.RawQuery != "" || u.Fragment != "" {
 		apiError(w, http.StatusBadRequest, "invalid_server_url")
 		return
 	}
@@ -996,7 +1009,11 @@ func (s *Server) handleUpdateOSDMedia(w http.ResponseWriter, r *http.Request) {
 	} else if req.ExpiresInDays < 0 {
 		exp = nil
 	}
-	if err := s.st.UpdateOSDMedia(r.Context(), id, name, req.AutoApprove, req.Wizard, exp); err != nil {
+	trust := cur.TrustRegs
+	if req.TrustRegistrations != nil {
+		trust = *req.TrustRegistrations
+	}
+	if err := s.st.UpdateOSDMedia(r.Context(), id, name, req.AutoApprove, req.Wizard, trust, exp); err != nil {
 		s.storeError(w, r, err)
 		return
 	}
@@ -1088,6 +1105,10 @@ func (s *Server) handleDownloadOSDMedia(w http.ResponseWriter, r *http.Request) 
 		apiError(w, http.StatusNotFound, "not_found")
 		return
 	}
+	if !s.scope(r).All {
+		apiError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	format := r.URL.Query().Get("format")
 	if format != "zip" {
 		format = "iso"
@@ -1159,7 +1180,7 @@ func (s *Server) buildOSDMedia(ctx context.Context, id int64) (int64, string, er
 	}
 	b := s.loadBranding(ctx)
 	cfg, _ := json.MarshalIndent(osdproto.Config{Server: m.ServerURL, BootKey: key, MediaID: m.ID, Name: m.Name, CAPEM: m.CAPEM,
-		Accent: b.PrimaryColor, ProductName: b.ProductName}, "", "  ")
+		Accent: b.PrimaryColor, ProductName: b.ProductName, AllowShell: m.AllowShell}, "", "  ")
 	drivers, err := s.st.OSDDriversByIDs(ctx, m.DriverIDs)
 	if err != nil {
 		return 0, "", err
@@ -1247,7 +1268,10 @@ func (s *Server) osdRegistration(ctx context.Context, r *http.Request, req osdRe
 		return reg, "invalid_hostname"
 	}
 	p, err := s.st.OSDProfileByID(ctx, reg.ProfileID)
-	if err != nil {
+	sc := s.scope(r)
+	// The profile carries secrets (domain join, administrator password), so
+	// a technician may only use profiles of the groups they manage.
+	if err != nil || (!sc.All && (p.GroupID == nil || !sc.Allows(*p.GroupID))) {
 		return reg, "invalid_profile"
 	}
 	group := p.GroupID
@@ -1257,7 +1281,6 @@ func (s *Server) osdRegistration(ctx context.Context, r *http.Request, req osdRe
 		}
 		group = reg.GroupID
 	}
-	sc := s.scope(r)
 	if group == nil && !sc.All {
 		return reg, "group_required"
 	}
@@ -1490,7 +1513,7 @@ func (s *Server) handleApproveOSDDeployment(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	p, err := s.st.OSDProfileByID(r.Context(), req.ProfileID)
-	if err != nil {
+	if sc := s.scope(r); err != nil || (!sc.All && (p.GroupID == nil || !sc.Allows(*p.GroupID))) {
 		apiError(w, http.StatusBadRequest, "invalid_profile")
 		return
 	}

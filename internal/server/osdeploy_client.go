@@ -77,10 +77,13 @@ func osdCode() string {
 
 func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) {
+	if s.agentFails.Blocked(ip) || s.osd.hellos.Blocked(ip) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
+	// Every hello counts, valid key or not: a stolen key must not allow
+	// trying registered serial numbers and MAC addresses at speed.
+	s.osd.hellos.Fail(ip)
 	var req osdproto.HelloRequest
 	if !readOSDJSON(w, r, &req) {
 		return
@@ -115,7 +118,7 @@ func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 	case rerr != nil && !errors.Is(rerr, store.ErrNotFound):
 		s.internalError(w, r, rerr)
 		return
-	case rerr == nil && !recent:
+	case rerr == nil && !recent && m.TrustRegs:
 		p, err := s.st.OSDProfileByID(ctx, reg.ProfileID)
 		if err != nil {
 			s.internalError(w, r, err)
@@ -131,12 +134,22 @@ func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 			d.State, d.Message = osdproto.StatePending, "the registration and its profile have no group"
 		}
 		resp.Known, resp.Hostname = true, reg.Hostname
-	case recent:
+	case rerr == nil || recent:
 		// Booted the medium again right after an install (the stick is still
-		// in): no automatic reinstall.
-		d.State, d.Message = osdproto.StatePending, "installed recently; approve to install again"
+		// in), or a medium that does not trust registrations: a technician
+		// approves, with the registration's choices filled in.
+		d.State = osdproto.StatePending
+		if recent {
+			d.Message = "installed recently; approve to install again"
+		}
 		if rerr == nil {
 			d.RegistrationID, d.Hostname = &reg.ID, reg.Hostname
+			if p, err := s.st.OSDProfileByID(ctx, reg.ProfileID); err == nil {
+				d.ProfileID, d.ProfileName, d.GroupID = &p.ID, p.Name, p.GroupID
+				if reg.GroupID != nil {
+					d.GroupID = reg.GroupID
+				}
+			}
 		}
 	case m.Wizard:
 		d.State = osdproto.StateWizard
@@ -171,6 +184,9 @@ func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 	s.auditAs(r, nil, "osdeploy", "osdeploy.hello", d.Hostname, true, map[string]any{"deployment": d.ID, "media": m.Name,
 		"mac": d.MAC, "serial": d.Serial, "model": d.Model, "state": d.State})
 	resp.Session, resp.DeploymentID, resp.State, resp.Message = session, d.ID, d.State, d.Message
+	if d.State == osdproto.StateApproved && d.RegistrationID != nil {
+		_ = s.st.UseOSDRegistration(ctx, *d.RegistrationID)
+	}
 	if d.State == osdproto.StateApproved {
 		plan, err := s.osdPlan(ctx, r, d)
 		if err != nil {
@@ -189,19 +205,8 @@ func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 // osdRecentInstall reports whether the machine finished Windows setup or
 // restarted into it in the last day.
 func (s *Server) osdRecentInstall(ctx context.Context, hw osdproto.Hardware) bool {
-	list, err := s.st.ListOSDDeployments(ctx, store.OSDDeploymentQuery{Scope: store.Scope{All: true}, Limit: 200})
-	if err != nil {
-		return false
-	}
-	for _, d := range list {
-		if s.now().Sub(d.UpdatedAt) > 24*time.Hour {
-			break
-		}
-		if (d.State == osdproto.StateRebooting || d.State == osdproto.StateCompleted) && sameMachine(d, hw) {
-			return true
-		}
-	}
-	return false
+	recent, err := s.st.RecentOSDInstall(ctx, hw, s.now().Add(-24*time.Hour))
+	return err != nil || recent // when unsure, do not reinstall on its own
 }
 
 func sameMachine(d store.OSDDeployment, hw osdproto.Hardware) bool {
@@ -225,11 +230,13 @@ func (s *Server) cancelOSDDuplicates(ctx context.Context, hw osdproto.Hardware) 
 		return
 	}
 	for _, d := range list {
-		if d.State == osdproto.StateRebooting || !sameMachine(d, hw) {
+		// Only waiting ones: an install in progress is never cut off by
+		// another hello, which anyone with the medium could send.
+		if (d.State != osdproto.StateWizard && d.State != osdproto.StatePending) || !sameMachine(d, hw) {
 			continue
 		}
 		_ = s.st.SetOSDState(ctx, d.ID, osdproto.StateCanceled, "the machine started the boot medium again",
-			[]string{osdproto.StateWizard, osdproto.StatePending, osdproto.StateApproved, osdproto.StateInstalling})
+			[]string{osdproto.StateWizard, osdproto.StatePending})
 		if d.TokenID != nil {
 			_ = s.st.RevokeToken(ctx, *d.TokenID)
 		}
@@ -288,6 +295,14 @@ func (s *Server) handleOSDRequest(w http.ResponseWriter, r *http.Request) {
 	if !osdproto.ValidHostname(hostname) {
 		apiError(w, http.StatusBadRequest, "invalid_hostname")
 		return
+	}
+	if regs, err := s.st.ListOSDRegistrations(r.Context(), store.Scope{All: true}); err == nil {
+		for _, reg := range regs {
+			if strings.EqualFold(reg.Hostname, hostname) && (d.RegistrationID == nil || *d.RegistrationID != reg.ID) {
+				apiError(w, http.StatusConflict, "hostname_registered")
+				return
+			}
+		}
 	}
 	p, err := s.st.OSDProfileByID(r.Context(), req.ProfileID)
 	if err != nil || !p.InWizard || p.GroupID == nil {
