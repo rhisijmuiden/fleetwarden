@@ -1661,7 +1661,9 @@
     "shutdownAfter": "Gewekte apparaten daarna weer afsluiten",
     "shutdownAfterHint": "Apparaten die voor het venster zijn gewekt, worden weer afgesloten zodra hun updates zijn geïnstalleerd (nooit terwijl iemand is aangemeld).",
     "restartPlanned": "herstart om {{time}}",
-    "restartLatest": "Uiterlijk {{time}}"
+    "restartLatest": "Uiterlijk {{time}}",
+    "deadlineSummary": "herstart binnen {{hours}} uur",
+    "lockedSummary": "scherm op slot"
   },
   "software": {
     "title": "Software",

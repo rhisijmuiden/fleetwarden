@@ -1661,7 +1661,9 @@
     "shutdownAfter": "Shut down woken devices afterwards",
     "shutdownAfterHint": "Devices that were woken for the window are shut down again once their updates are installed (never while someone is logged on).",
     "restartPlanned": "restart at {{time}}",
-    "restartLatest": "At the latest {{time}}"
+    "restartLatest": "At the latest {{time}}",
+    "deadlineSummary": "restart within {{hours}} h",
+    "lockedSummary": "locked screen"
   },
   "software": {
     "title": "Software",

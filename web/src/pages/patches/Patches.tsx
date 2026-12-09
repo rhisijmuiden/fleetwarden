@@ -402,7 +402,14 @@ function Policies() {
                     </td>
                     <td className="px-3 py-3">
                       {t(`patches.reboot.${p.reboot}`)}
-                      {p.notifyUsers && (
+                      {p.reboot === "deadline" && (
+                        <div className="text-xs text-muted">
+                          {t("patches.deadlineSummary", { hours: p.userScreen.restartMaxHours })}
+                          {p.userScreen.screen !== "off" && ` · ${t(`userScreen.modes.${p.userScreen.screen}`)}`}
+                          {p.userScreen.screen === "fullscreen" && p.userScreen.lock !== "never" && ` · ${t("patches.lockedSummary")}`}
+                        </div>
+                      )}
+                      {p.notifyUsers && p.reboot !== "deadline" && (
                         <div className="text-xs text-muted">
                           {t("patches.postponeSummary", {
                             count: p.maxPostpones,
