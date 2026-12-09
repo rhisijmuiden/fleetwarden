@@ -251,7 +251,7 @@ export function PolicyDialog({ policy, onClose, onSaved }: { policy: BIOSPolicy;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const needShared = mode === "shared" && !policy.hasSharedPassword;
-  const sharedBad = shared !== "" && !biosPasswordRE.test(shared);
+  const sharedBad = shared !== "" && (!biosPasswordRE.test(shared) || shared.length < 8);
   const valid = !sharedBad && (!needShared || shared !== "") && rotateDays >= 0 && rotateDays <= 3650;
   const save = () => {
     setBusy(true);

@@ -422,7 +422,9 @@
     "shared_password_required": "Enter a group password for this policy.",
     "invalid_mode": "Unknown policy.",
     "invalid_rotate_days": "Use 0 to 3650 days.",
-    "invalid_bios_action": "Unknown BIOS action."
+    "invalid_bios_action": "Unknown BIOS action.",
+    "state_unknown": "FleetWarden does not know yet whether this BIOS has a password. Read the BIOS first.",
+    "shared_password_short": "A group password needs at least 8 characters."
   },
   "login": {
     "title": "Sign in",
@@ -4737,13 +4739,13 @@
     "policy": {
       "title": "BIOS password policy of {{group}}",
       "mode": "Policy",
-      "sharedHint": "4 to 32 characters. Older Lenovo models accept at most 12 letters and digits.",
+      "sharedHint": "8 to 32 characters. Older Lenovo models accept at most 12 letters and digits.",
       "rotateDays": "Change the password every … days",
       "rotateDaysHint": "0 means never; FleetWarden only changes it by hand.",
       "shared": "Group password",
       "newShared": "New group password",
       "newSharedHint": "Leave empty to keep the current password. A new one is set on every device.",
-      "sharedInvalid": "Use 4 to 32 characters: letters, digits and ! # $ % * + - . = ? @ _",
+      "sharedInvalid": "Use 8 to 32 characters: letters, digits and ! # $ % * + - . = ? @ _",
       "lenovoNote": "Lenovo devices without a BIOS password are skipped: Lenovo only allows the first supervisor password in the BIOS setup. Set it there, then use Take over password.",
       "openWarning": "Devices in this group lose their BIOS password. Anyone at the device can then change BIOS settings and the boot order.",
       "noneModeHint": "FleetWarden leaves the BIOS password alone. You can still lock or unlock devices one by one.",

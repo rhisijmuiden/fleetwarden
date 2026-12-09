@@ -7,6 +7,14 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Device management (BIOS) for Dell, HP and Lenovo business devices, through
+  the vendor's WMI interface: lock (set a BIOS administrator password), change,
+  unlock and take over a password set by hand. Password policy per device
+  group: not managed, unique per device (optionally changed every N days), one
+  shared group password, or open. Passwords are stored encrypted, showing one
+  is audited (permission bios.passwords); changes need bios.manage. BIOS
+  settings are shown per device. Lenovo cannot set a first password from
+  Windows. See docs/device-management.md.
 - MCP server for AI assistants such as Claude (`/mcp`, off by default):
   37 tools to look up and manage devices, updates, vulnerabilities, security,
   alerts, software and assets. Assistants act as a FleetWarden user (role and

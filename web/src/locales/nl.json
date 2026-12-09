@@ -422,7 +422,9 @@
     "shared_password_required": "Vul een groepswachtwoord in voor dit beleid.",
     "invalid_mode": "Onbekend beleid.",
     "invalid_rotate_days": "Gebruik 0 tot 3650 dagen.",
-    "invalid_bios_action": "Onbekende BIOS-actie."
+    "invalid_bios_action": "Onbekende BIOS-actie.",
+    "state_unknown": "FleetWarden weet nog niet of dit BIOS een wachtwoord heeft. Lees het BIOS eerst.",
+    "shared_password_short": "Een groepswachtwoord heeft minstens 8 tekens nodig."
   },
   "login": {
     "title": "Inloggen",
@@ -4737,13 +4739,13 @@
     "policy": {
       "title": "BIOS-wachtwoordbeleid van {{group}}",
       "mode": "Beleid",
-      "sharedHint": "4 tot 32 tekens. Oudere Lenovo-modellen accepteren maximaal 12 letters en cijfers.",
+      "sharedHint": "8 tot 32 tekens. Oudere Lenovo-modellen accepteren maximaal 12 letters en cijfers.",
       "rotateDays": "Wijzig het wachtwoord elke … dagen",
       "rotateDaysHint": "0 betekent nooit; FleetWarden wijzigt het dan alleen met de hand.",
       "shared": "Groepswachtwoord",
       "newShared": "Nieuw groepswachtwoord",
       "newSharedHint": "Laat leeg om het huidige wachtwoord te houden. Een nieuw wachtwoord wordt op elk apparaat ingesteld.",
-      "sharedInvalid": "Gebruik 4 tot 32 tekens: letters, cijfers en ! # $ % * + - . = ? @ _",
+      "sharedInvalid": "Gebruik 8 tot 32 tekens: letters, cijfers en ! # $ % * + - . = ? @ _",
       "lenovoNote": "Lenovo-apparaten zonder BIOS-wachtwoord worden overgeslagen: Lenovo staat het eerste supervisorwachtwoord alleen in de BIOS-setup toe. Stel het daar in en kies daarna Wachtwoord overnemen.",
       "openWarning": "Apparaten in deze groep verliezen hun BIOS-wachtwoord. Iedereen bij het apparaat kan dan BIOS-instellingen en de opstartvolgorde wijzigen.",
       "noneModeHint": "FleetWarden laat het BIOS-wachtwoord met rust. Je kunt apparaten nog steeds een voor een op slot of open zetten.",

@@ -31,7 +31,7 @@ func TestBIOSWindows(t *testing.T) {
 	}
 	res := runBIOSAction(ctx, agentproto.BIOSAction{ID: 1, Action: agentproto.BIOSSetPassword, New: "bcdf2345ghjk"})
 	t.Logf("set password: %+v", res)
-	if (res.OK || res.Code != agentproto.BIOSCodeNoInterface) {
+	if res.OK || res.Code != agentproto.BIOSCodeNoInterface {
 		t.Errorf("set password on a machine without an interface: %+v", res)
 	}
 }

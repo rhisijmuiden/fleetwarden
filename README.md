@@ -78,6 +78,7 @@ Every page also exists in Dutch (`.nl.md`).
 - Drivers and firmware (own repository): [docs/drivers.md](docs/drivers.md)
 - Configurations (policies, mappings, Windows settings, scripts): [docs/configurations.md](docs/configurations.md)
 - Security status and BitLocker recovery keys: [docs/security.md](docs/security.md)
+- Device management (BIOS passwords): [docs/device-management.md](docs/device-management.md)
 - Vulnerabilities (CVEs): [docs/vulnerabilities.md](docs/vulnerabilities.md)
 - Software deployment: [docs/software.md](docs/software.md)
 - Self-service from the tray app: [docs/selfservice.md](docs/selfservice.md)

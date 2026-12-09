@@ -97,11 +97,8 @@ func (a *Agent) handleBIOSAction(e *agentproto.Envelope) {
 	a.bios.running[act.ID] = true
 	a.bios.mu.Unlock()
 	go func() {
-		defer func() {
-			a.bios.mu.Lock()
-			delete(a.bios.running, act.ID)
-			a.bios.mu.Unlock()
-		}()
+		// The ID stays in running: an action is never run twice by this
+		// process, even when the server sends it again after a reconnect.
 		status(agentproto.BIOSActionRunning, "", "")
 		run := a.BIOSRun
 		if run == nil {

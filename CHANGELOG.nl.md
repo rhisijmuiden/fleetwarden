@@ -7,6 +7,15 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Apparaatbeheer (BIOS) voor zakelijke Dell-, HP- en Lenovo-apparaten, via de
+  WMI-koppeling van de fabrikant: op slot zetten (BIOS-beheerderswachtwoord),
+  wijzigen, open zetten en een met de hand gezet wachtwoord overnemen.
+  Wachtwoordbeleid per apparaatgroep: niet beheerd, uniek per apparaat
+  (eventueel elke N dagen gewijzigd), één gedeeld groepswachtwoord of open.
+  Wachtwoorden worden versleuteld bewaard, tonen wordt gelogd (recht
+  bios.passwords); wijzigen vraagt bios.manage. BIOS-instellingen zijn per
+  apparaat te zien. Lenovo kan geen eerste wachtwoord vanuit Windows zetten.
+  Zie docs/device-management.nl.md.
 - MCP-server voor AI-assistenten zoals Claude (`/mcp`, standaard uit):
   37 tools om apparaten, updates, kwetsbaarheden, beveiliging, meldingen,
   software en assets op te zoeken en te beheren. Assistenten handelen als een

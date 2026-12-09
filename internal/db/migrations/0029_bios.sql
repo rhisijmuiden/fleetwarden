@@ -46,6 +46,10 @@ CREATE TABLE bios_passwords (
     serial         text NOT NULL DEFAULT '',
     password       text NOT NULL, -- sealed
     source         text NOT NULL CHECK (source IN ('unique', 'shared', 'entered')),
+    -- The device group when the password was stored: a shared password
+    -- stays visible to that group's users only, also after the device
+    -- moved to another group.
+    group_id       bigint REFERENCES device_groups (id) ON DELETE SET NULL,
     shared_version int NOT NULL DEFAULT 0,
     state          text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'active', 'retired', 'failed')),
     created_at     timestamptz NOT NULL DEFAULT now(),
@@ -76,6 +80,10 @@ CREATE TABLE bios_actions (
     new_password_id     bigint REFERENCES bios_passwords (id) ON DELETE SET NULL,
     current_password_id bigint REFERENCES bios_passwords (id) ON DELETE SET NULL,
     requested_by text NOT NULL,
+    -- How often the action went out. An action sent again (the agent
+    -- restarted before its answer arrived) may have run already: a refused
+    -- password then means the new one is set, so the outcome is unknown.
+    sent_count   int NOT NULL DEFAULT 0,
     created_at   timestamptz NOT NULL DEFAULT now(),
     started_at   timestamptz,
     finished_at  timestamptz

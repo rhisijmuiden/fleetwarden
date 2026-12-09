@@ -355,3 +355,48 @@ func TestBIOSPolicyAction(t *testing.T) {
 		}
 	}
 }
+
+// An action sent twice (the agent restarted before its answer arrived) that
+// comes back refused may have run the first time: its new password stays
+// and the outcome is unknown, and the policy leaves the device alone.
+func TestBIOSResentActionUnknown(t *testing.T) {
+	e := newEnv(t)
+	admin, _ := e.signedInAdmin()
+	_, info := e.createToken(admin, 1)
+	a := newTestAgent(t, e, info.Token, "PC-RESENT", true)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := a.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var list deviceList
+	admin.do("GET", "/api/v1/devices?search=PC-RESENT", nil, &list)
+	id := list.Items[0].ID
+	yes := true
+	if err := e.st.SaveBIOS(ctx, store.BIOSUpdate{DeviceID: id, CollectedAt: time.Now(), Vendor: "dell", Interface: agentproto.BIOSInterfaceDell,
+		Admin: &yes, CanSetFirst: true, Report: json.RawMessage(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
+	sealed := func(v string) string { s, _ := e.srv.box.Seal(v); return s }
+	if _, err := e.st.ClaimBIOSPassword(ctx, id, store.NewBIOSPassword{Sealed: sealed("Old12345"), Source: "unique"}); err != nil {
+		t.Fatal(err)
+	}
+	act, err := e.st.CreateBIOSAction(ctx, store.BIOSActionCreate{DeviceID: id, Action: "rotate", Trigger: "manual", RequestedBy: "t",
+		New: &store.NewBIOSPassword{Sealed: sealed("New12345"), Source: "unique"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.st.MarkBIOSActionSent(ctx, act.ID)
+	e.st.MarkBIOSActionSent(ctx, act.ID)
+	got, done, err := e.st.FinishBIOSAction(ctx, id, act.ID, false, agentproto.BIOSCodeAccessDenied, "Access denied")
+	if err != nil || !done || got.State != "unknown" {
+		t.Fatalf("finish: %v %v %+v", err, done, got)
+	}
+	np, _ := e.st.BIOSPasswordByID(ctx, *got.NewPasswordID)
+	if np.State != "pending" {
+		t.Errorf("new password: %s", np.State)
+	}
+	if a, _ := biosPolicyAction(store.BIOSPolicyDevice{Mode: "unique", Admin: &yes, HasActive: true, ActiveSource: "shared", HasPending: true}, time.Now()); a != "" {
+		t.Errorf("policy acts on a device with a pending password: %q", a)
+	}
+}

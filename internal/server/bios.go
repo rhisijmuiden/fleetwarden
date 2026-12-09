@@ -180,7 +180,13 @@ func (s *Server) sendBIOSAction(ctx context.Context, a store.BIOSAction) bool {
 			return false
 		}
 	}
-	return s.hub.send(a.DeviceID, agentproto.TypeBIOSAction, msg)
+	if !s.hub.send(a.DeviceID, agentproto.TypeBIOSAction, msg) {
+		return false
+	}
+	if err := s.st.MarkBIOSActionSent(ctx, a.ID); err != nil {
+		s.log.Warn("bios action sent", "action", a.ID, "err", err)
+	}
+	return true
 }
 
 // biosOnConnect sends the actions that waited for the device.
@@ -208,7 +214,7 @@ func (s *Server) biosTick(ctx context.Context) {
 // cannot be helped automatically (a password FleetWarden does not know, a
 // Lenovo without a first password).
 func biosPolicyAction(d store.BIOSPolicyDevice, now time.Time) (action, source string) {
-	if d.Admin == nil {
+	if d.Admin == nil || d.HasPending {
 		return "", ""
 	}
 	locked := *d.Admin
@@ -422,8 +428,13 @@ func (s *Server) handleSaveBIOSPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	var sealed *string
 	if req.SharedPassword != "" {
+		// A group password is shared by many devices: at least 8 characters.
 		if !biosPasswordRE.MatchString(req.SharedPassword) {
 			apiError(w, http.StatusBadRequest, "invalid_bios_password")
+			return
+		}
+		if len(req.SharedPassword) < 8 {
+			apiError(w, http.StatusBadRequest, "shared_password_short")
 			return
 		}
 		if s.box == nil {
@@ -564,7 +575,11 @@ func (s *Server) handleBIOSAction(w http.ResponseWriter, r *http.Request) {
 	c := store.BIOSActionCreate{DeviceID: d.ID, Action: req.Action, Trigger: "manual", RequestedBy: u.Username}
 	switch req.Action {
 	case biosActionLock:
-		if db.Admin != nil && *db.Admin {
+		if db.Admin == nil {
+			apiError(w, http.StatusConflict, "state_unknown")
+			return
+		}
+		if *db.Admin {
 			apiError(w, http.StatusConflict, "already_locked")
 			return
 		}
@@ -593,7 +608,10 @@ func (s *Server) handleBIOSAction(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, r, err)
 			return
 		}
-		if source == "shared" {
+		// Recording the group's password without asking the device is for
+		// users who may see it anyway; others get a real takeover, so the
+		// answer tells nothing about the group's password.
+		if source == "shared" && canSeeBIOSPasswords(r) {
 			if shared, err := s.box.Open(pol.SharedSealed()); err == nil && shared == req.Password {
 				// The device has the group's password already: record it.
 				if _, err := s.st.ClaimBIOSPassword(ctx, d.ID, store.NewBIOSPassword{Sealed: sealed, Source: "shared",
