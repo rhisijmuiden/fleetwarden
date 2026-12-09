@@ -14,6 +14,10 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   bewaakt services elke minuut, start gestopte services opnieuw en de nieuwe
   meldingsregel *Watched service down* meldt de services die eruit blijven
   liggen. Zie docs/windows-server.nl.md.
+- Modulebalk bovenaan: een tab per module die aan staat, met een menu van de
+  pagina's en een startpagina die het proces stap voor stap uitlegt met een
+  link naar elke stap. Het menu links houdt dashboard, apparaten, groepen,
+  rapporten, meldingen en administratie.
 - Nieuwe standaardhuisstijl **Pulse**: elektrisch blauw met een blauw-cyaan
   verloop, een limegroene signaalkleur voor alles wat live is, een
   inktblauw menu en een eigen kleur per module. Ook e-mails, PDF-rapporten en
