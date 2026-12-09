@@ -64,7 +64,7 @@ type EnrollResponse struct {
 type File struct {
 	SHA256 string `json:"sha256"`
 	Size   int64  `json:"size"`
-	Kind   string `json:"kind"`           // software, driver, agent
+	Kind   string `json:"kind"`           // software, driver, agent, wu
 	Name   string `json:"name,omitempty"` // agent packages: the file name agents ask for
 }
 
@@ -157,7 +157,7 @@ var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 func ValidSHA(v string) bool { return sha256Hex.MatchString(v) }
 
 // ServedPrefixes are the agent download paths a distribution server answers.
-var ServedPrefixes = []string{"/agent/v1/software/", "/agent/v1/repository/", "/agent/v1/files/"}
+var ServedPrefixes = []string{"/agent/v1/software/", "/agent/v1/repository/", "/agent/v1/files/", "/agent/v1/wucache/"}
 
 // Served reports whether an agent path may be fetched from a distribution server.
 func Served(path string) bool {

@@ -29,6 +29,12 @@ published as `X.Y.Z-test.N` before a release.
   keep devices on one Windows version, report or override WSUS and deferral
   policies). An *Emergency stop* pauses every update install for 1-35 days.
   See docs/patching.md.
+- Windows Update server cache: choose under Updates > Server cache whether
+  devices download updates from Microsoft or from the FleetWarden server. The
+  server fetches approved updates once (ahead of the maintenance window,
+  SHA-1 checked, size/age limits, bandwidth limit, retries), distribution
+  servers copy them, and the agent hands them to Windows with CopyToCache.
+  Optional "only from the cache" for sites with a slow connection.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,
