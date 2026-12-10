@@ -530,6 +530,7 @@
     "invalid_template_file": "Dit is geen sjabloonbestand van FleetWarden.",
     "too_many_templates": "Je hebt het maximum van 500 eigen sjablonen bereikt.",
     "builtin_template": "Ingebouwde sjablonen kun je niet verwijderen.",
+    "invalid_user_screen": "Controleer wat de gebruiker ziet: een deadline van 1 tot 72 uur, een waarschuwing korter dan de deadline en een aftelling niet langer dan de waarschuwing.",
     "not_a_server": "Dit apparaat is geen Windows Server.",
     "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
     "invalid_server_action": "Onbekende serveractie.",
@@ -544,7 +545,13 @@
     "managed_by_set": "Deze uitrol hoort bij een softwareset; wijzig de set.",
     "nothing_to_fix": "Dit pakket lost nu geen open CVE's op.",
     "invalid_device_kind": "Kies alle apparaten, werkplekken of servers.",
-    "step_wrong_kind": "Deze bouwsteen is niet voor dit soort apparaat"
+    "step_wrong_kind": "Deze bouwsteen is niet voor dit soort apparaat",
+    "no_setting_changes": "Het apparaat heeft de BIOS-instellingen van de groep al, of geen van de verschillen kan worden aangepast.",
+    "password_unknown": "Het BIOS heeft een wachtwoord dat FleetWarden niet kent. Neem het eerst over.",
+    "invalid_vendor": "Kies Dell, HP of Lenovo.",
+    "invalid_bios_setting": "Een naam of waarde van een instelling is ongeldig (geen komma's, puntkomma's of dubbele punten).",
+    "duplicate_bios_setting": "Een instelling staat twee keer bij dezelfde fabrikant.",
+    "too_many_settings": "Een groep kan hooguit 200 BIOS-instellingen hebben."
   },
   "login": {
     "title": "Inloggen",
@@ -1583,12 +1590,14 @@
     "reboot": {
       "never": "Nooit herstarten",
       "automatic": "Automatisch herstarten",
-      "prompt": "Gebruiker vragen, daarna herstarten"
+      "prompt": "Gebruiker vragen, daarna herstarten",
+      "deadline": "Gebruiker kiest, herstart uiterlijk op de deadline"
     },
     "rebootHints": {
       "never": "Het apparaat meldt dat het een herstart nodig heeft; je herstart het zelf.",
       "automatic": "Herstart direct na het installeren. Een ingelogde gebruiker ziet eerst een aftelling.",
-      "prompt": "De gebruiker mag de herstart uitstellen; na de laatste keer herstart het apparaat toch."
+      "prompt": "De gebruiker mag de herstart uitstellen; na de laatste keer herstart het apparaat toch.",
+      "deadline": "Na de installatie kiest de gebruiker wanneer de computer herstart, tot het maximum hieronder. Voor de herstart komt een waarschuwing en aan het eind blijft een aftelling in beeld. \"Nu herstarten\" kan altijd."
     },
     "postponeSummary": "maximaal {{count}}× {{minutes}} min uitstellen",
     "deletePolicy": "Patchbeleid verwijderen",
@@ -1671,7 +1680,11 @@
     "wakeForWindow": "Apparaten wekken voor het venster",
     "wakeForWindowHint": "Apparaten die uit staan als het venster opent, worden gewekt met Wake-on-LAN, zodat ze vannacht hun updates krijgen.",
     "shutdownAfter": "Gewekte apparaten daarna weer afsluiten",
-    "shutdownAfterHint": "Apparaten die voor het venster zijn gewekt, worden weer afgesloten zodra hun updates zijn geïnstalleerd (nooit terwijl iemand is aangemeld)."
+    "shutdownAfterHint": "Apparaten die voor het venster zijn gewekt, worden weer afgesloten zodra hun updates zijn geïnstalleerd (nooit terwijl iemand is aangemeld).",
+    "restartPlanned": "herstart om {{time}}",
+    "restartLatest": "Uiterlijk {{time}}",
+    "deadlineSummary": "herstart binnen {{hours}} uur",
+    "lockedSummary": "scherm op slot"
   },
   "software": {
     "title": "Software",
@@ -5089,7 +5102,8 @@
     "tabs": {
       "overview": "Overzicht",
       "policies": "Wachtwoordbeleid",
-      "passwords": "Wachtwoorden"
+      "passwords": "Wachtwoorden",
+      "settings": "BIOS-instellingen"
     },
     "tiles": {
       "manageable": "Beheerbaar",
@@ -5146,13 +5160,15 @@
       "dell-wmi": "Dell BIOS WMI",
       "hp-wmi": "HP BIOS WMI",
       "lenovo-wmi": "Lenovo BIOS WMI",
-      "none": "Geen"
+      "none": "Geen",
+      "firmware-attributes": "Linux firmware-attributes"
     },
     "actions": {
       "lock": "Op slot zetten",
       "rotate": "Wachtwoord wijzigen",
       "unlock": "Open zetten",
-      "takeover": "Wachtwoord overnemen"
+      "takeover": "Wachtwoord overnemen",
+      "settings": "Instellingen toepassen"
     },
     "actionState": {
       "queued": "Wacht op apparaat",
@@ -5163,12 +5179,14 @@
     },
     "code": {
       "access_denied": "Het BIOS weigerde het huidige wachtwoord.",
-      "not_supported": "Het BIOS staat deze wijziging vanuit Windows niet toe.",
+      "not_supported": "Het BIOS staat deze wijziging vanuit het besturingssysteem niet toe.",
       "first_password": "Lenovo: stel het eerste supervisorwachtwoord in de BIOS-setup in en neem het daarna over.",
       "busy": "Start het apparaat eerst opnieuw om eerdere BIOS-wijzigingen toe te passen.",
       "no_interface": "Het apparaat heeft geen BIOS-beheerkoppeling.",
       "invalid_password": "Het BIOS accepteerde het wachtwoord niet.",
-      "expired": "Het apparaat maakte binnen 7 dagen geen verbinding."
+      "expired": "Het apparaat maakte binnen 7 dagen geen verbinding.",
+      "invalid_value": "Het BIOS accepteerde de waarde niet.",
+      "unknown_setting": "Het BIOS kent deze instelling niet."
     },
     "col": {
       "state": "BIOS-wachtwoord",
@@ -5196,12 +5214,20 @@
       "unknownHint": "Iemand heeft het in de BIOS-setup ingesteld, of het stond er al voordat FleetWarden het apparaat beheerde. Kies Wachtwoord overnemen en vul het huidige wachtwoord eenmalig in; FleetWarden vervangt het dan door een wachtwoord dat het zelf beheert.",
       "lenovoTitle": "Lenovo: eerste wachtwoord met de hand",
       "lenovoHint": "Lenovo staat niet toe dat het eerste supervisorwachtwoord vanuit Windows wordt ingesteld. Stel er een in via de BIOS-setup (F1 bij het opstarten) en kies daarna Wachtwoord overnemen op deze pagina.",
-      "history": "Wachtwoordwijzigingen",
+      "history": "BIOS-wijzigingen",
       "byPolicy": "Groepsbeleid",
       "policy": "groepsbeleid",
       "started": "{{action}} is gestart.",
       "queued": "{{action}} wacht tot het apparaat verbinding maakt.",
-      "claimed": "Het apparaat heeft het groepswachtwoord al; het is opgeslagen als het wachtwoord in gebruik."
+      "claimed": "Het apparaat heeft het groepswachtwoord al; het is opgeslagen als het wachtwoord in gebruik.",
+      "pendingReboot": "BIOS-wijzigingen wachten op een herstart van het apparaat.",
+      "groupSettings": "Instellingen van de groep",
+      "groupSettingsDiffer_one": "{{count}} instelling wijkt af van wat {{group}} vraagt.",
+      "groupSettingsDiffer_other": "{{count}} instellingen wijken af van wat {{group}} vraagt.",
+      "groupSettingsOk": "Het apparaat heeft de BIOS-instellingen die {{group}} vraagt.",
+      "groupSettingsEdit": "Instellingen bewerken",
+      "applySettings": "Instellingen toepassen",
+      "settingsResult": "{{ok}} van {{count}} gewijzigd"
     },
     "dialog": {
       "lock": {
@@ -5270,7 +5296,10 @@
       "noRotate": "nooit automatisch gewijzigd",
       "sharedVersion": "wachtwoordversie {{count}}",
       "updated": "gewijzigd door {{who}}, {{when}}",
-      "saved": "Beleid van {{group}} opgeslagen."
+      "saved": "Beleid van {{group}} opgeslagen.",
+      "settingsRules_one": "{{count}} BIOS-instelling",
+      "settingsRules_other": "{{count}} BIOS-instellingen",
+      "repairOn": "automatisch hersteld"
     },
     "policy": {
       "title": "BIOS-wachtwoordbeleid van {{group}}",
@@ -5298,6 +5327,49 @@
       "value": "Waarde",
       "options": "Mogelijke waarden",
       "readOnly": "alleen-lezen"
+    },
+    "groupSettings": {
+      "title": "BIOS-instellingen per groep",
+      "hint": "De instellingen die de apparaten van een groep moeten hebben. Namen en waarden verschillen per fabrikant, dus elke instelling hoort bij Dell, HP of Lenovo. Kies een naam uit wat de apparaten van de groep melden, of typ er een.",
+      "group": "Apparaatgroep",
+      "repair": "Apparaten die afwijken automatisch aanpassen",
+      "repairHint": "FleetWarden wijzigt de instellingen met het BIOS-wachtwoord dat het bewaart, hooguit één keer per dag per apparaat. De meeste wijzigingen gelden na de volgende herstart.",
+      "invalidRule": "Vul bij elke instelling een naam en waarde in; komma's, puntkomma's en dubbele punten mogen niet.",
+      "saved": "BIOS-instellingen van {{group}} opgeslagen.",
+      "empty": "Nog geen BIOS-instellingen voor deze groep.",
+      "vendor": "Fabrikant",
+      "name": "Instelling",
+      "namePlaceholder": "Bijvoorbeeld UsbBootSupport",
+      "value": "Waarde",
+      "remove": "Instelling verwijderen",
+      "add": "Instelling toevoegen",
+      "editorHint": "Lijstinstellingen zoals een opstartvolgorde kun je hier niet instellen. Lenovo: zet BIOSUpdateByEndUsers op Enable, zodat BIOS-updates ook op vergrendelde apparaten installeren.",
+      "devicesTitle": "Apparaten in deze groep",
+      "devicesSummary_one": "{{count}} beheerbaar apparaat, {{differs}} wijken af.",
+      "devicesSummary_other": "{{count}} beheerbare apparaten, {{differs}} wijken af.",
+      "devicesNoRules": "Voeg instellingen toe om de apparaten ermee te vergelijken.",
+      "noDevices": "Nog geen apparaat in deze groep heeft een BIOS-beheerinterface gemeld.",
+      "passwordUnknown": "Wachtwoord onbekend",
+      "problems_one": "{{count}} niet in te stellen",
+      "problems_other": "{{count}} niet in te stellen",
+      "differsCount_one": "{{count}} wijkt af",
+      "differsCount_other": "{{count}} wijken af",
+      "deviceState": {
+        "ok": "In orde",
+        "none": "Geen instellingen voor deze fabrikant"
+      },
+      "hide": "Verbergen",
+      "show": "Details",
+      "want": "Gewenst",
+      "have": "Apparaat",
+      "status": "Status",
+      "state": {
+        "ok": "In orde",
+        "differs": "Wijkt af",
+        "missing": "Niet op dit apparaat",
+        "readonly": "Alleen-lezen",
+        "invalid": "Waarde niet beschikbaar"
+      }
     }
   },
   "osd": {
@@ -6099,6 +6171,11 @@
           "title": "Zoek een wachtwoord op",
           "text": "Het tonen van een opgeslagen wachtwoord komt in het auditlog.",
           "action": "Wachtwoorden"
+        },
+        "settings": {
+          "title": "Stel de BIOS-instellingen per groep in",
+          "text": "Geef aan welke instellingen de apparaten moeten hebben; FleetWarden laat zien wie afwijkt en kan ze aanpassen.",
+          "action": "BIOS-instellingen"
         }
       }
     },
@@ -6778,5 +6855,50 @@
         "missing": "Niet geïnstalleerd"
       }
     }
+  },
+  "userScreen": {
+    "title": "Wat de gebruiker ziet",
+    "hint": "Meldingen op de computers in de groepen met dit beleid (Windows, via de tray-app).",
+    "notifyActivity": "Gebruiker melden wat FleetWarden doet",
+    "notifyActivityHint": "Een korte melding rechtsonder als software wordt geïnstalleerd of verwijderd, of als updates zonder voortgangsscherm worden geïnstalleerd.",
+    "screen": "Voortgangsscherm tijdens updates",
+    "modes": {
+      "off": "Uit",
+      "window": "Venster",
+      "fullscreen": "Volledig scherm"
+    },
+    "modeHints": {
+      "off": "Alleen de vragen vóór installeren en herstarten.",
+      "window": "Een voortgangsvenster rechtsonder met balk, percentage en resterende tijd.",
+      "fullscreen": "Vult het scherm met wat er gebeurt, de voortgang en de resterende tijd. De gebruiker kan het verkleinen, tenzij het op slot staat."
+    },
+    "lock": "Volledig scherm op slot",
+    "locks": {
+      "never": "Nooit",
+      "feature": "Bij functie-updates (Windows-upgrades)",
+      "reboot": "Bij updates die een herstart nodig hebben",
+      "always": "Bij elke updatetaak"
+    },
+    "lockHints": {
+      "never": "De gebruiker kan het scherm altijd verkleinen en doorwerken.",
+      "feature": "Grote Windows-upgrades zetten het scherm op slot tot ze klaar zijn; andere updates niet.",
+      "reboot": "Updates en firmware die een herstart nodig hebben zetten het scherm op slot tot ze klaar zijn.",
+      "always": "Elke updatetaak zet het scherm op slot tot hij klaar is."
+    },
+    "lockNote": "Een scherm op slot kan niet worden verkleind of gesloten tot de taak klaar is. Het gaat van slot als de taak klaar of mislukt is, of als de agent stopt.",
+    "deadlineTitle": "Herstartdeadline",
+    "maxHours": "Maximaal uitstellen (uren)",
+    "maxHoursHint": "Daarna herstart de computer hoe dan ook.",
+    "warnMinutes": "Waarschuwing (minuten vooraf)",
+    "warnMinutesHint": "Een melding die de gebruiker kan wegklikken.",
+    "finalMinutes": "Aftelling (laatste minuten)",
+    "finalMinutesHint": "Blijft in beeld tot de herstart.",
+    "flow": {
+      "pick": "Updates klaar: de gebruiker kiest een tijd binnen {{hours}} uur, of herstart meteen.",
+      "warn": "{{minutes}} min vooraf: een melding die weg te klikken is.",
+      "final": "Laatste {{minutes}} min: een aftelling rechtsonder die blijft staan.",
+      "restart": "Herstart op de gekozen tijd, uiterlijk na {{hours}} uur."
+    },
+    "finalTooLong": "De aftelling kan niet langer zijn dan de waarschuwing."
   }
 }

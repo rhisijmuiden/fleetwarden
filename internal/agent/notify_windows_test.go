@@ -4,11 +4,14 @@ package agent
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -93,4 +96,103 @@ func TestTrayApp(t *testing.T) {
 	if ans.Postpone || took > 40*time.Second {
 		t.Fatalf("the tray app did not answer at the end of its countdown (answer %+v after %s)", ans, took)
 	}
+}
+
+// TestTrayAppUserScreens sends the real tray app a progress screen (window,
+// locked full screen, done), activity notifications and every phase of a
+// restart plan, and checks that it keeps running (a XAML or layout error
+// ends the app).
+func TestTrayAppUserScreens(t *testing.T) {
+	exe := os.Getenv("FW_TRAY_EXE")
+	if exe == "" {
+		t.Skip("FW_TRAY_EXE not set")
+	}
+	h, name := testPipe(t)
+	cmd := exec.Command(exe, "--pipe", name)
+	var stderr lockedBuffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- cmd.Wait() }()
+	defer cmd.Process.Kill()
+	for i := 0; ; i++ {
+		if c, _ := h.snapshot(); len(c) == 1 {
+			break
+		}
+		if i > 300 {
+			t.Fatal("the tray app did not connect")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	alive := func(step string) {
+		t.Helper()
+		select {
+		case err := <-exited:
+			t.Fatalf("the tray app stopped after %s: %v\n%s", step, err, stderr.String())
+		case <-time.After(1500 * time.Millisecond):
+		}
+		if out := stderr.String(); strings.Contains(out, "FleetWardenTray") {
+			t.Fatalf("the tray app reported an error after %s:\n%s", step, out)
+		}
+	}
+	now := time.Now().UTC()
+	st := ProgressState{ID: "7", Mode: "window", Phase: PhaseDownloading, Percent: 12, Index: 1, Total: 2, Title: "KB5072033", Updates: 2,
+		StartedAt: now.Format(time.RFC3339), ProductName: "FleetWarden CI", AccentColor: "#12A150"}
+	h.Progress(&st)
+	alive("a progress window")
+	st.Mode, st.Lock, st.Phase, st.Percent, st.EtaSeconds, st.RebootLikely = "fullscreen", true, PhaseInstalling, 57, 420, true
+	h.Progress(&st)
+	alive("a locked full screen")
+	st.Phase, st.Percent, st.Installed, st.RebootRequired, st.Lock = PhaseDone, 100, 2, true, false
+	h.Progress(&st)
+	alive("a finished full screen")
+	h.Progress(nil)
+	h.Activity(Activity{ID: "software-1", Kind: "software", Action: "install", Name: "7-Zip", State: "running"})
+	alive("an activity notification")
+	h.Activity(Activity{ID: "software-1", Kind: "software", Action: "install", Name: "7-Zip", State: "done"})
+	alive("a finished activity")
+	by := now.Add(12 * time.Hour)
+	for _, ph := range []struct {
+		phase string
+		at    time.Time
+	}{{RestartAsk, by}, {RestartPlanned, by}, {RestartWarn, now.Add(30 * time.Minute)}, {RestartFinal, now.Add(5 * time.Minute)}} {
+		h.RestartPlan(&RestartPlan{ID: "7", Phase: ph.phase, At: ph.at.Format(time.RFC3339), By: by.Format(time.RFC3339), WarnMinutes: 30, FinalMinutes: 5, Updates: 2, ProductName: "FleetWarden CI"})
+		alive("restart plan " + ph.phase)
+	}
+	// Times past local midnight and days ahead read "tomorrow 00:23" and
+	// "Fri 11 Dec 00:23"; the restart time of a warning can be tomorrow.
+	y, mo, d := time.Now().Date()
+	midnight := time.Date(y, mo, d+1, 0, 23, 0, 0, time.Local)
+	for _, ph := range []struct {
+		phase  string
+		at, by time.Time
+	}{
+		{RestartAsk, midnight, midnight.Add(24 * time.Hour)}, {RestartWarn, midnight, midnight.Add(24 * time.Hour)},
+		{RestartFinal, midnight, midnight}, {RestartWarn, midnight.Add(48 * time.Hour), midnight.Add(48 * time.Hour)},
+	} {
+		h.RestartPlan(&RestartPlan{ID: "8", Phase: ph.phase, At: ph.at.UTC().Format(time.RFC3339), By: ph.by.UTC().Format(time.RFC3339), WarnMinutes: 30, FinalMinutes: 5, Updates: 1})
+		alive("restart plan " + ph.phase + " at " + ph.at.Format(time.RFC3339))
+	}
+	h.RestartPlan(nil)
+	alive("the end of the restart plan")
+}
+
+// lockedBuffer collects a child's output while the test reads it.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
 }

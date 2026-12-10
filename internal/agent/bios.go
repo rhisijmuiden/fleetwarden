@@ -60,8 +60,9 @@ func (a *Agent) handleBIOSAction(e *agentproto.Envelope) {
 	if err := e.Decode(&act); err != nil || act.ID <= 0 {
 		return
 	}
+	var results []agentproto.BIOSSettingResult
 	status := func(state, code, msg string) {
-		st := agentproto.BIOSActionStatus{ID: act.ID, State: state, Code: code, Message: msg}
+		st := agentproto.BIOSActionStatus{ID: act.ID, State: state, Code: code, Message: msg, Results: results}
 		if !a.bios.deliver(agentproto.TypeBIOSActionStatus, st) && state != agentproto.BIOSActionRunning {
 			// The outcome must reach the server, or it cannot tell which
 			// password the BIOS has: keep it for the next session.
@@ -80,6 +81,22 @@ func (a *Agent) handleBIOSAction(e *agentproto.Envelope) {
 		if !biosPasswordRE.MatchString(act.Current) {
 			status(agentproto.BIOSActionFailed, agentproto.BIOSCodeInvalid, "invalid password")
 			return
+		}
+		act.New = ""
+	case agentproto.BIOSSetSettings:
+		if act.Current != "" && !biosPasswordRE.MatchString(act.Current) {
+			status(agentproto.BIOSActionFailed, agentproto.BIOSCodeInvalid, "invalid password")
+			return
+		}
+		if len(act.Settings) == 0 || len(act.Settings) > 200 {
+			status(agentproto.BIOSActionFailed, "", "no settings")
+			return
+		}
+		for _, st := range act.Settings {
+			if !agentproto.BIOSSettingNameRE.MatchString(st.Name) || !agentproto.BIOSSettingValueRE.MatchString(st.Value) {
+				status(agentproto.BIOSActionFailed, agentproto.BIOSCodeInvalidValue, "invalid setting "+truncate(st.Name, 100))
+				return
+			}
 		}
 		act.New = ""
 	default:
@@ -107,6 +124,10 @@ func (a *Agent) handleBIOSAction(e *agentproto.Envelope) {
 		ctx, cancel := context.WithTimeout(a.runCtx(), 5*time.Minute)
 		res := run(ctx, act)
 		cancel()
+		for i := range res.Results {
+			res.Results[i].Message = truncate(scrubSecrets(res.Results[i].Message, act.Current), 300)
+		}
+		results = res.Results
 		if res.OK {
 			a.Log.Info("bios action done", "action", act.Action)
 			status(agentproto.BIOSActionCompleted, "", truncate(res.Message, 500))

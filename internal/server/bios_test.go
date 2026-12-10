@@ -24,6 +24,14 @@ type fakeBIOS struct {
 	runs     []agentproto.BIOSAction
 	failNext string        // answer the next action with this code
 	hold     chan struct{} // when set, actions wait until it is closed
+	values   map[string]string
+}
+
+func (f *fakeBIOS) value(name, def string) string {
+	if v, ok := f.values[name]; ok {
+		return v
+	}
+	return def
 }
 
 func (f *fakeBIOS) collect(context.Context) (agentproto.BIOSReport, error) {
@@ -34,8 +42,9 @@ func (f *fakeBIOS) collect(context.Context) (agentproto.BIOSReport, error) {
 	iface := map[string]string{"dell": agentproto.BIOSInterfaceDell, "hp": agentproto.BIOSInterfaceHP, "lenovo": agentproto.BIOSInterfaceLenovo}[f.vendor]
 	return agentproto.BIOSReport{Vendor: f.vendor, Interface: iface, AdminPassword: &set, PowerOnPassword: &off, CanSetFirst: f.firstOK,
 		PasswordMinLength: 4, PasswordMaxLength: 32, Settings: []agentproto.BIOSSetting{
-			{Name: "UsbBootSupport", Value: "Enabled", Options: []string{"Disabled", "Enabled"}},
-			{Name: "AssetTag", Value: "IJM-0042"},
+			{Name: "UsbBootSupport", Value: f.value("UsbBootSupport", "Enabled"), Options: []string{"Disabled", "Enabled"}},
+			{Name: "AssetTag", Value: f.value("AssetTag", "IJM-0042")},
+			{Name: "SecureBoot", Value: "Enabled", Options: []string{"Disabled", "Enabled"}, ReadOnly: true},
 		}}, nil
 }
 
@@ -56,6 +65,17 @@ func (f *fakeBIOS) run(_ context.Context, a agentproto.BIOSAction) agent.BIOSRes
 	}
 	if a.Current != f.password {
 		return agent.BIOSResult{Code: agentproto.BIOSCodeAccessDenied, Message: "Access denied"}
+	}
+	if a.Action == agentproto.BIOSSetSettings {
+		if f.values == nil {
+			f.values = map[string]string{}
+		}
+		var res []agentproto.BIOSSettingResult
+		for _, st := range a.Settings {
+			f.values[st.Name] = st.Value
+			res = append(res, agentproto.BIOSSettingResult{Name: st.Name, OK: true, Message: "changed"})
+		}
+		return agent.BIOSResult{OK: true, Message: "changed", Results: res}
 	}
 	if f.password == "" && !f.firstOK {
 		return agent.BIOSResult{Code: agentproto.BIOSCodeFirstPassword, Message: "first"}
@@ -134,7 +154,7 @@ func TestBIOSPasswords(t *testing.T) {
 	v := biosView(t, admin, d.ID)
 	var rep agentproto.BIOSReport
 	_ = json.Unmarshal(v.Report, &rep)
-	if rep.Interface != agentproto.BIOSInterfaceDell || rep.AdminPassword == nil || *rep.AdminPassword || len(rep.Settings) != 2 || v.HasActive ||
+	if rep.Interface != agentproto.BIOSInterfaceDell || rep.AdminPassword == nil || *rep.AdminPassword || len(rep.Settings) != 3 || v.HasActive ||
 		v.Policy.Mode != "none" || !v.CanPasswords {
 		t.Fatalf("view: %+v report %+v", v, rep)
 	}
@@ -388,7 +408,7 @@ func TestBIOSResentActionUnknown(t *testing.T) {
 	}
 	e.st.MarkBIOSActionSent(ctx, act.ID)
 	e.st.MarkBIOSActionSent(ctx, act.ID)
-	got, done, err := e.st.FinishBIOSAction(ctx, id, act.ID, false, agentproto.BIOSCodeAccessDenied, "Access denied")
+	got, done, err := e.st.FinishBIOSAction(ctx, id, act.ID, false, agentproto.BIOSCodeAccessDenied, "Access denied", nil)
 	if err != nil || !done || got.State != "unknown" {
 		t.Fatalf("finish: %v %v %+v", err, done, got)
 	}

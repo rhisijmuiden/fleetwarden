@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -108,6 +109,7 @@ type patchJob struct {
 	Job       agentproto.PatchInstall `json:"job"`
 	Status    agentproto.PatchStatus  `json:"status"`
 	BootTime  time.Time               `json:"bootTime"`
+	Plan      *restartPlanFile        `json:"plan,omitempty"`
 	UpdatedAt time.Time               `json:"updatedAt"`
 }
 
@@ -326,23 +328,42 @@ type patchRun struct {
 	st    agentproto.PatchStatus
 	boot  time.Time
 	asked int // prompts shown, for prompt IDs
+	// track drives the progress screen (nil without one).
+	track *progressTracker
+	// plan is the restart plan of the deadline policy.
+	plan *restartPlanFile
+}
+
+// restartPlanFile is the restart plan as kept in the job file, so it
+// survives a restart of the agent.
+type restartPlanFile struct {
+	By    time.Time `json:"by"`
+	At    time.Time `json:"at"`
+	Asked bool      `json:"asked"` // the user answered the first question
 }
 
 func (r *patchRun) report(state, msg string) {
 	r.st.State, r.st.Message = state, msg
+	if r.track != nil && state == agentproto.PatchInstalling {
+		r.st.Percent = r.track.Percent()
+	}
+	if r.plan != nil {
+		r.st.RestartBy, r.st.RestartAt = r.plan.By.UTC(), r.plan.At.UTC()
+	}
 	st := r.st
 	st.Results = append([]agentproto.PatchResult(nil), r.st.Results...)
 	r.a.patch.mu.Lock()
 	r.a.patch.last = &st
 	r.a.patch.mu.Unlock()
 	if !agentproto.PatchFinished(state) {
-		_ = writeJSONFile(filepath.Join(r.a.stateDir(), patchJobFile), patchJob{Job: r.job, Status: st, BootTime: r.boot, UpdatedAt: time.Now().UTC()})
+		_ = writeJSONFile(filepath.Join(r.a.stateDir(), patchJobFile), patchJob{Job: jobWithoutSecrets(r.job), Status: st, BootTime: r.boot, Plan: r.plan,
+			UpdatedAt: time.Now().UTC()})
 	}
 	r.a.emit(agentproto.TypePatchStatus, st)
 }
 
-func (a *Agent) runPatchJob(ctx context.Context, job agentproto.PatchInstall) {
-	ctx, cancel := context.WithTimeout(ctx, patchJobTimeout)
+func (a *Agent) runPatchJob(base context.Context, job agentproto.PatchInstall) {
+	ctx, cancel := context.WithTimeout(base, patchJobTimeout)
 	defer cancel()
 	r := &patchRun{a: a, job: job, st: agentproto.PatchStatus{RunID: job.RunID}, boot: a.bootTime()}
 	finished := false
@@ -359,7 +380,7 @@ func (a *Agent) runPatchJob(ctx context.Context, job agentproto.PatchInstall) {
 		r.report(state, msg)
 		finished = true
 		a.Log.Info("patch job finished", "run", job.RunID, "state", state, "message", msg)
-		a.scanAndSend(ctx)
+		a.scanAndSend(base)
 	}
 	be := a.patchBackend()
 	a.Log.Info("patch job", "run", job.RunID, "updates", len(job.Updates), "drivers", len(job.Drivers), "reboot", job.Reboot)
@@ -372,6 +393,7 @@ func (a *Agent) runPatchJob(ctx context.Context, job agentproto.PatchInstall) {
 			finish(agentproto.PatchFailed, "paused: updates are on an emergency stop")
 			return
 		}
+		r.startScreen()
 		r.report(agentproto.PatchInstalling, "")
 		var lastProgress time.Time
 		progress := func(msg string) {
@@ -385,18 +407,29 @@ func (a *Agent) runPatchJob(ctx context.Context, job agentproto.PatchInstall) {
 		var err error
 		a.installMu.Lock()
 		ids, cleanup := job.Updates, func() {}
+		updShare := 1.0
+		if len(job.Drivers) > 0 && len(ids) > 0 {
+			updShare = 0.85
+		}
 		if len(job.Cache) > 0 && len(ids) > 0 {
 			var failed []agentproto.PatchResult
+			r.step(PatchStep{Phase: PhasePreparing, Total: len(ids), Ceiling: 0.02, Expect: time.Minute})
 			ids, failed, cleanup = a.stageCached(ctx, be, job, progress)
 			results = append(results, failed...)
 		}
 		if len(ids) > 0 {
 			var res []agentproto.PatchResult
-			res, reboot, err = be.Install(ctx, ids, progress)
+			r.segment(0, updShare)
+			res, reboot, err = r.install(ctx, be, ids, progress)
 			results = append(results, res...)
 		}
 		cleanup()
 		if err == nil && len(job.Drivers) > 0 && ctx.Err() == nil {
+			r.segment(1-updShare, 1)
+			if len(ids) == 0 {
+				r.segment(0, 1)
+			}
+			r.step(PatchStep{Phase: PhaseDrivers, Total: len(job.Drivers), From: 0, To: 1, Ceiling: 1, Expect: time.Duration(len(job.Drivers)) * 90 * time.Second})
 			dres, dreboot := a.installDrivers(ctx, job.Drivers, progress)
 			results = append(results, dres...)
 			reboot = reboot || dreboot
@@ -407,6 +440,10 @@ func (a *Agent) runPatchJob(ctx context.Context, job agentproto.PatchInstall) {
 		}
 		r.st.Results = results
 		r.st.RebootRequired = reboot || be.RebootPending(ctx)
+		r.endScreen(err)
+		if err == nil {
+			r.st.Percent = 100
+		}
 		if err != nil {
 			finish(agentproto.PatchFailed, err.Error())
 			return
@@ -428,15 +465,220 @@ func (a *Agent) runPatchJob(ctx context.Context, job agentproto.PatchInstall) {
 		finish(outcome, msg)
 		return
 	}
-	if !r.askUser(ctx, PromptReboot) {
+	if scr := a.screens(); job.Deadline != nil && job.Deadline.Valid() && scr != nil && scr.UserPresent() {
+		now := time.Now()
+		r.plan = &restartPlanFile{By: now.Add(time.Duration(job.Deadline.MaxMinutes) * a.minute())}
+		r.plan.At = r.plan.By
+		if !r.waitRestart(base, msg) {
+			return // the job file keeps the plan for the next start
+		}
+	} else if !r.askUser(ctx, PromptReboot) {
 		return
 	}
+	r.restartNow(base, msg, finish)
+}
+
+// restartNow restarts the device to finish the job.
+func (r *patchRun) restartNow(ctx context.Context, msg string, finish func(state, msg string)) {
 	r.report(agentproto.PatchRebooting, msg)
-	if err := be.Reboot(ctx, "Restarting to finish installing updates"); err != nil {
+	if err := r.a.patchBackend().Reboot(ctx, "Restarting to finish installing updates"); err != nil {
 		finish(agentproto.PatchFailed, "restart failed: "+err.Error())
 		return
 	}
 	// The device restarts; the next start reports the outcome.
+}
+
+// install runs the update backend, with detailed steps when it has them.
+func (r *patchRun) install(ctx context.Context, be PatchBackend, ids []string, progress func(string)) ([]agentproto.PatchResult, bool, error) {
+	if pi, ok := be.(ProgressInstaller); ok {
+		return pi.InstallSteps(ctx, ids, func(s PatchStep) {
+			r.step(s)
+			msg := s.Phase
+			if s.Total > 0 {
+				msg = fmt.Sprintf("%s %d of %d", s.Phase, max(s.Index, 1), s.Total)
+			}
+			progress(msg)
+		})
+	}
+	r.step(PatchStep{Phase: PhaseInstalling, Total: len(ids), From: 0, To: 1, Ceiling: 1, Expect: time.Duration(len(ids)) * 2 * time.Minute})
+	return be.Install(ctx, ids, progress)
+}
+
+func (r *patchRun) step(s PatchStep) {
+	if r.track != nil {
+		r.track.setStep(s)
+	}
+}
+
+func (r *patchRun) segment(from, to float64) {
+	if r.track != nil {
+		r.track.segment(from, to)
+	}
+}
+
+// startScreen shows the progress screen (or an activity notification) when
+// the policy asks for it and a user is logged on.
+func (r *patchRun) startScreen() {
+	scr := r.a.screens()
+	if scr == nil {
+		return
+	}
+	cfg := r.a.patchConfig()
+	n := len(r.job.Updates) + len(r.job.Drivers)
+	id := strconv.FormatInt(r.job.RunID, 10)
+	if sc := r.job.Screen; sc != nil && (sc.Mode == agentproto.ScreenWindow || sc.Mode == agentproto.ScreenFullscreen) {
+		st := ProgressState{ID: id, Mode: sc.Mode, Lock: sc.Lock && sc.Mode == agentproto.ScreenFullscreen, Phase: PhasePreparing,
+			Updates: n, ProductName: cfg.ProductName, AccentColor: cfg.AccentColor}
+		r.track = newProgressTracker(st, scr.Progress, nil)
+		go r.track.run(time.Second)
+		r.track.push()
+		return
+	}
+	if cfg.NotifyActivity {
+		scr.Activity(Activity{ID: "updates-" + id, Kind: "updates", Action: "update", Count: n, State: "running", ProductName: cfg.ProductName, AccentColor: cfg.AccentColor})
+	}
+}
+
+// endScreen shows the outcome on the progress screen and takes it away a
+// little later.
+func (r *patchRun) endScreen(err error) {
+	scr := r.a.screens()
+	if scr == nil {
+		return
+	}
+	installed, failed := 0, 0
+	for _, res := range r.st.Results {
+		if res.OK {
+			installed++
+		} else {
+			failed++
+		}
+	}
+	phase := PhaseDone
+	if err != nil || (failed > 0 && installed == 0) {
+		phase = PhaseFailed
+	}
+	if r.track != nil {
+		r.track.finish(phase, installed, failed, r.st.RebootRequired && r.job.Reboot != agentproto.RebootNever)
+		id := r.track.st.ID
+		time.AfterFunc(2*time.Minute, func() {
+			if h, ok := scr.(interface{ progressID() string }); ok && h.progressID() != id {
+				return
+			}
+			scr.Progress(nil)
+		})
+		return
+	}
+	cfg := r.a.patchConfig()
+	if cfg.NotifyActivity {
+		state := "done"
+		if phase == PhaseFailed {
+			state = "failed"
+		}
+		scr.Activity(Activity{ID: "updates-" + strconv.FormatInt(r.job.RunID, 10), Kind: "updates", Action: "update", Count: installed + failed,
+			State: state, ProductName: cfg.ProductName, AccentColor: cfg.AccentColor})
+	}
+}
+
+// waitRestart carries out the deadline policy: the user picks when to
+// restart, up to the deadline; a warning comes WarnMinutes before the
+// restart and a countdown that stays on screen FinalMinutes before it. It
+// returns true when the device must restart now, false when the agent
+// stops.
+func (r *patchRun) waitRestart(ctx context.Context, msg string) bool {
+	scr := r.a.screens()
+	if scr == nil {
+		return true
+	}
+	d := *r.job.Deadline
+	minute := r.a.minute()
+	cfg := r.a.patchConfig()
+	id := strconv.FormatInt(r.job.RunID, 10)
+	defer scr.RestartPlan(nil)
+drain:
+	for {
+		select {
+		case <-scr.RestartAnswers():
+		default:
+			break drain
+		}
+	}
+	shown := ""
+	var shownAt time.Time
+	var reported time.Time
+	r.st.PostponedUntil = r.plan.At.UTC()
+	r.report(agentproto.PatchPostponed, msg)
+	reported = time.Now()
+	for {
+		now := time.Now()
+		at := r.plan.At
+		if !at.After(now) {
+			return true
+		}
+		if !scr.UserPresent() {
+			r.a.Log.Info("restart plan: nobody is logged on, restarting now", "run", r.job.RunID)
+			return true
+		}
+		warnAt := at.Add(-time.Duration(d.WarnMinutes) * minute)
+		finalAt := at.Add(-time.Duration(d.FinalMinutes) * minute)
+		phase := RestartPlanned
+		switch {
+		case !now.Before(finalAt):
+			phase = RestartFinal
+		case !now.Before(warnAt):
+			phase = RestartWarn
+		case !r.plan.Asked:
+			phase = RestartAsk
+		}
+		if phase != shown || !at.Equal(shownAt) {
+			shown, shownAt = phase, at
+			scr.RestartPlan(&RestartPlan{ID: id, Phase: phase, At: at.UTC().Format(time.RFC3339), By: r.plan.By.UTC().Format(time.RFC3339),
+				WarnMinutes: d.WarnMinutes, FinalMinutes: d.FinalMinutes, Updates: len(r.job.Updates) + len(r.job.Drivers),
+				ProductName: cfg.ProductName, AccentColor: cfg.AccentColor})
+		}
+		if time.Since(reported) > 30*time.Minute {
+			r.report(agentproto.PatchPostponed, msg) // keeps the open job fresh on the server
+			reported = time.Now()
+		}
+		next := now.Add(minute)
+		for _, t := range []time.Time{warnAt, finalAt, at} {
+			if t.After(now) && t.Before(next) {
+				next = t
+			}
+		}
+		tm := time.NewTimer(time.Until(next))
+		select {
+		case ans := <-scr.RestartAnswers():
+			tm.Stop()
+			if ans.ID != id {
+				continue
+			}
+			switch {
+			case ans.Now:
+				r.a.Log.Info("restart plan: the user restarts now", "run", r.job.RunID)
+				return true
+			case ans.Ack:
+				r.plan.Asked = true
+			case !ans.At.IsZero():
+				t := ans.At
+				if t.After(r.plan.By) {
+					t = r.plan.By
+				}
+				if t.After(time.Now()) {
+					r.plan.At, r.plan.Asked = t, true
+					r.st.PostponedUntil = t.UTC()
+					r.st.Postpones++
+					r.a.Log.Info("restart plan: the user picked a time", "run", r.job.RunID, "at", t.UTC())
+				}
+			}
+			r.report(agentproto.PatchPostponed, msg)
+			reported = time.Now()
+		case <-tm.C:
+		case <-ctx.Done():
+			tm.Stop()
+			return false
+		}
+	}
 }
 
 // askUser shows a prompt when someone is logged on: before installing when
@@ -504,8 +746,12 @@ func (a *Agent) resumePatchJob(ctx context.Context) {
 	st.PostponedUntil = time.Time{}
 	booted := a.bootTime()
 	restarted := !booted.IsZero() && !j.BootTime.IsZero() && booted.After(j.BootTime.Add(time.Minute))
+	if j.Plan != nil && !restarted && st.State == agentproto.PatchPostponed && j.Job.Deadline != nil && j.Job.Deadline.Valid() {
+		a.resumeRestartPlan(ctx, j)
+		return
+	}
 	switch {
-	case st.State == agentproto.PatchRebooting && restarted:
+	case (st.State == agentproto.PatchRebooting || j.Plan != nil) && restarted:
 		st.RebootRequired = a.patchBackend().RebootPending(ctx)
 		failed := 0
 		for _, r := range st.Results {
@@ -528,6 +774,40 @@ func (a *Agent) resumePatchJob(ctx context.Context) {
 	a.emit(agentproto.TypePatchStatus, st)
 	a.Log.Info("patch job outcome after restart", "run", st.RunID, "state", st.State)
 	go a.scanAndSend(ctx)
+}
+
+// resumeRestartPlan picks up a restart plan after the agent restarted
+// (without the device restarting).
+func (a *Agent) resumeRestartPlan(ctx context.Context, j patchJob) {
+	a.patch.mu.Lock()
+	if a.patch.running {
+		a.patch.mu.Unlock()
+		return
+	}
+	a.patch.running = true
+	a.patch.mu.Unlock()
+	go func() {
+		r := &patchRun{a: a, job: j.Job, st: j.Status, boot: j.BootTime, plan: j.Plan}
+		finished := false
+		defer func() {
+			if finished {
+				_ = os.Remove(filepath.Join(a.stateDir(), patchJobFile))
+			}
+			a.patch.mu.Lock()
+			a.patch.running = false
+			a.patch.last = nil
+			a.patch.mu.Unlock()
+		}()
+		finish := func(state, msg string) {
+			r.report(state, msg)
+			finished = true
+		}
+		a.Log.Info("restart plan resumed", "run", j.Job.RunID, "at", j.Plan.At.UTC())
+		if !r.waitRestart(ctx, j.Status.Message) {
+			return
+		}
+		r.restartNow(ctx, j.Status.Message, finish)
+	}()
 }
 
 func (a *Agent) bootTime() time.Time {
@@ -620,4 +900,17 @@ func (a *Agent) stageCached(ctx context.Context, be PatchBackend, job agentproto
 		}
 	}
 	return ids, failed, cleanup
+}
+
+// jobWithoutSecrets is a job as it may be written to disk: without BIOS
+// passwords (a resumed job never installs again).
+func jobWithoutSecrets(job agentproto.PatchInstall) agentproto.PatchInstall {
+	if len(job.Drivers) == 0 {
+		return job
+	}
+	job.Drivers = slices.Clone(job.Drivers)
+	for i := range job.Drivers {
+		job.Drivers[i].BIOSPassword = ""
+	}
+	return job
 }

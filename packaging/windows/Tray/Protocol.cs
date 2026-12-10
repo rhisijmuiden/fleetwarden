@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
@@ -27,6 +28,12 @@ namespace FleetWarden.Tray
         // Chat: the user's message (op "chat") and the chat the agent shows.
         [DataMember(Name = "text", EmitDefaultValue = false)] public string Text;
         [DataMember(Name = "chat", EmitDefaultValue = false)] public ChatState Chat;
+        // Progress screen, activity notifications and the restart plan
+        // (internal/agent/userscreen.go); "restart" answers carry Op and At.
+        [DataMember(Name = "progress", EmitDefaultValue = false)] public ProgressState Progress;
+        [DataMember(Name = "activity", EmitDefaultValue = false)] public ActivityNote Activity;
+        [DataMember(Name = "restart", EmitDefaultValue = false)] public RestartPlan Restart;
+        [DataMember(Name = "at", EmitDefaultValue = false)] public string At;
 
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(TrayMessage));
 
@@ -67,6 +74,74 @@ namespace FleetWarden.Tray
         [DataMember(Name = "accentColor")] public string AccentColor;
         [DataMember(Name = "apps", EmitDefaultValue = false)] public string[] Apps;
         [DataMember(Name = "operator", EmitDefaultValue = false)] public string Operator;
+    }
+
+    // ProgressState is the progress screen of a running update job.
+    [DataContract]
+    public sealed class ProgressState
+    {
+        public const string Window = "window", Fullscreen = "fullscreen";
+        public const string Preparing = "preparing", Downloading = "downloading", Installing = "installing", Drivers = "drivers", Done = "done", Failed = "failed";
+
+        [DataMember(Name = "id")] public string Id;
+        [DataMember(Name = "mode")] public string Mode;
+        [DataMember(Name = "lock", EmitDefaultValue = false)] public bool Lock;
+        [DataMember(Name = "phase")] public string Phase;
+        [DataMember(Name = "percent")] public double Percent;
+        [DataMember(Name = "index", EmitDefaultValue = false)] public int Index;
+        [DataMember(Name = "total", EmitDefaultValue = false)] public int Total;
+        [DataMember(Name = "title", EmitDefaultValue = false)] public string Title;
+        [DataMember(Name = "etaSeconds", EmitDefaultValue = false)] public int EtaSeconds;
+        [DataMember(Name = "rebootLikely", EmitDefaultValue = false)] public bool RebootLikely;
+        [DataMember(Name = "rebootRequired", EmitDefaultValue = false)] public bool RebootRequired;
+        [DataMember(Name = "updates")] public int Updates;
+        [DataMember(Name = "installed", EmitDefaultValue = false)] public int Installed;
+        [DataMember(Name = "failed", EmitDefaultValue = false)] public int FailedCount;
+        [DataMember(Name = "startedAt", EmitDefaultValue = false)] public string StartedAt;
+        [DataMember(Name = "productName", EmitDefaultValue = false)] public string ProductName;
+        [DataMember(Name = "accentColor", EmitDefaultValue = false)] public string AccentColor;
+
+        public bool Finished => Phase == Done || Phase == Failed;
+    }
+
+    // ActivityNote is a short notification about what FleetWarden does.
+    [DataContract]
+    public sealed class ActivityNote
+    {
+        public const string Running = "running", Done = "done", Failed = "failed", Skipped = "skipped";
+
+        [DataMember(Name = "id")] public string Id;
+        [DataMember(Name = "kind")] public string Kind;     // software, updates
+        [DataMember(Name = "action")] public string Action; // install, uninstall, update
+        [DataMember(Name = "name", EmitDefaultValue = false)] public string Name;
+        [DataMember(Name = "count", EmitDefaultValue = false)] public int Count;
+        [DataMember(Name = "state")] public string State;
+        [DataMember(Name = "productName", EmitDefaultValue = false)] public string ProductName;
+        [DataMember(Name = "accentColor", EmitDefaultValue = false)] public string AccentColor;
+    }
+
+    // RestartPlan is the restart of the deadline policy. Times are RFC 3339.
+    [DataContract]
+    public sealed class RestartPlan
+    {
+        public const string Ask = "ask", Planned = "planned", Warn = "warn", Final = "final";
+
+        [DataMember(Name = "id")] public string Id;
+        [DataMember(Name = "phase")] public string Phase;
+        [DataMember(Name = "at")] public string At;
+        [DataMember(Name = "by")] public string By;
+        [DataMember(Name = "warnMinutes")] public int WarnMinutes;
+        [DataMember(Name = "finalMinutes")] public int FinalMinutes;
+        [DataMember(Name = "updates", EmitDefaultValue = false)] public int Updates;
+        [DataMember(Name = "productName", EmitDefaultValue = false)] public string ProductName;
+        [DataMember(Name = "accentColor", EmitDefaultValue = false)] public string AccentColor;
+
+        public DateTime AtTime => Parse(At);
+        public DateTime ByTime => Parse(By);
+
+        static DateTime Parse(string s) =>
+            DateTime.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var t)
+                ? DateTime.SpecifyKind(t, DateTimeKind.Utc) : DateTime.UtcNow;
     }
 
     // A program to close before an update and open again afterwards.
@@ -157,6 +232,12 @@ namespace FleetWarden.Tray
         [DataMember(Name = "helpRequests")] public HelpTicket[] HelpRequests;
         [DataMember(Name = "ticket", EmitDefaultValue = false)] public TicketForm Ticket;
         [DataMember(Name = "chat", EmitDefaultValue = false)] public ChatState Chat;
+        // Progress screen, activity notifications and the restart plan
+        // (internal/agent/userscreen.go); "restart" answers carry Op and At.
+        [DataMember(Name = "progress", EmitDefaultValue = false)] public ProgressState Progress;
+        [DataMember(Name = "activity", EmitDefaultValue = false)] public ActivityNote Activity;
+        [DataMember(Name = "restart", EmitDefaultValue = false)] public RestartPlan Restart;
+        [DataMember(Name = "at", EmitDefaultValue = false)] public string At;
     }
 
     // ChatState is a chat with the IT department (internal/agentproto/chat.go).

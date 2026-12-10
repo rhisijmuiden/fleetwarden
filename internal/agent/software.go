@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -171,9 +172,18 @@ func (a *Agent) runSoftwareJob(ctx context.Context, job agentproto.SoftwareJob) 
 		a.mu.Unlock()
 	}()
 	a.Log.Info("software job", "job", job.JobID, "action", job.Action, "name", job.Name)
+	a.softwareActivity(job, "running")
 	state, msg := a.doSoftwareJob(ctx, r, dir, minutes)
 	if a.runCtx().Err() != nil {
 		return // the agent stops; the next start reports the job as interrupted
+	}
+	switch state {
+	case agentproto.SoftwareCompleted:
+		a.softwareActivity(job, "done")
+	case agentproto.SoftwareSkipped:
+		a.softwareActivity(job, "skipped")
+	default:
+		a.softwareActivity(job, "failed")
 	}
 	r.st.Output = tailString(r.st.Output, softwareOutputMax)
 	r.report(state, msg)
@@ -441,4 +451,17 @@ func tailString(s string, n int) string {
 		s = "…" + s
 	}
 	return s
+}
+
+// softwareActivity tells the logged-on user what happens with a program
+// when the policy asks for notifications. Browser updates have their own
+// prompt and are left out.
+func (a *Agent) softwareActivity(job agentproto.SoftwareJob, state string) {
+	scr := a.screens()
+	cfg := a.patchConfig()
+	if scr == nil || !cfg.NotifyActivity || job.Action == agentproto.ActionBrowsers {
+		return
+	}
+	scr.Activity(Activity{ID: "software-" + strconv.FormatInt(job.JobID, 10), Kind: "software", Action: job.Action, Name: job.Name,
+		State: state, ProductName: cfg.ProductName, AccentColor: cfg.AccentColor})
 }

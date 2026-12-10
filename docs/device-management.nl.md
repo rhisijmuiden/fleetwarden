@@ -17,8 +17,14 @@ Er hoeft geen tool van de fabrikant geïnstalleerd te zijn.
 | HP | WMI `root\HP\InstrumentedBIOS` | zakelijke modellen (EliteBook, ProBook, EliteDesk, Z) | ja, tenzij HP Sure Admin aan staat |
 | Lenovo | WMI `root\wmi` (`Lenovo_*`) | ThinkPad, ThinkCentre, ThinkStation | **nee**: alleen wijzigen en verwijderen |
 
+Op **Linux** gebruikt de agent `/sys/class/firmware-attributes`, dat de
+kerneldrivers `dell-wmi-sysman` (Dell), `thinklmi` (Lenovo) en `hp-bioscfg` (HP)
+leveren op dezelfde zakelijke modellen (Dell vanaf kernel 5.11, Lenovo 5.14, HP 6.6).
+De koppeling heet dan *Linux firmware-attributes*. Ook vanuit Linux kan Lenovo
+geen eerste wachtwoord zetten.
+
 Virtuele machines, consumentenmodellen en andere merken tonen **Niet
-ondersteund**. Linux wordt nog niet ondersteund.
+ondersteund**.
 
 De agent leest het BIOS na elke inventarisatie en als je op **Nu lezen** klikt.
 
@@ -85,11 +91,59 @@ wachtwoorden beschikbaar: probeer eerst het wachtwoord in gebruik, dan het
 wachtwoord dat werd ingesteld, en neem het apparaat over met het wachtwoord dat
 werkt.
 
+## BIOS-instellingen per groep
+
+Onder **Apparaatbeheer > BIOS-instellingen** geef je per apparaatgroep aan
+welke BIOS-instellingen de apparaten moeten hebben. Namen en waarden verschillen
+per merk, dus elke instelling hoort bij Dell, HP of Lenovo; de editor stelt de
+namen en waarden voor die de apparaten van de groep melden, en je kunt ook
+andere typen.
+
+FleetWarden vergelijkt elk apparaat met zijn groep: *In orde*, *Wijkt af*,
+*Niet op dit apparaat*, *Alleen-lezen* of *Waarde niet beschikbaar*. Namen
+worden vergeleken zonder op hoofdletters, spaties en underscores te letten,
+zodat de Windows- en Linux-schrijfwijze allebei werken.
+
+- **Instellingen toepassen** op het BIOS-tabblad van een apparaat wijzigt de
+  instellingen die afwijken.
+- Met **Apparaten die afwijken automatisch aanpassen** aan doet FleetWarden
+  dat zelf bij online apparaten, hooguit één keer per dag per apparaat.
+
+Bij een apparaat met BIOS-wachtwoord moet FleetWarden dat wachtwoord kennen
+(neem het eerst over). De uitkomst staat per instelling in de geschiedenis van
+het apparaat. De meeste merken passen wijzigingen toe bij de volgende herstart.
+Waarden met komma's, puntkomma's of dubbele punten (zoals een opstartvolgorde)
+kun je niet instellen.
+
+## BIOS-updates op vergrendelde apparaten
+
+BIOS-updates (Drivers > fabrikantcatalogi) installeren ook op apparaten met een
+BIOS-wachtwoord als FleetWarden het wachtwoord kent:
+
+- **Dell**: het updatepakket krijgt het wachtwoord mee (`/p=`).
+- **HP**: de agent maakt met de `HpqPswd`-tool uit de SoftPaq HP's versleutelde
+  wachtwoordbestand en geeft dat aan de flashtool (`-p`). Een SoftPaq zonder die
+  tool mislukt met een duidelijke melding.
+- **Lenovo**: de flashtool neemt geen wachtwoord aan. Zet `BIOSUpdateByEndUsers`
+  als groepsinstelling op `Enable`, dan installeren updates terwijl het
+  supervisorwachtwoord blijft staan.
+
+Het wachtwoord gaat alleen in de patchopdracht naar dat apparaat; de agent
+bewaart of logt het nooit. De tools van Dell en HP nemen het alleen op hun
+opdrachtregel aan, dus het kan in procesauditing verschijnen (event 4688 met
+opdrachtregels, Sysmon, EDR). Elke overdracht staat in het auditlog
+(*bios.password.update*); wijzig het wachtwoord daarna als je EDR
+opdrachtregels bewaart.
+
+Een instellingenwijziging stopt bij het eerste geweigerde wachtwoord, en
+automatisch herstel wacht tot het wachtwoord gewijzigd is (neem het over),
+zodat een fout wachtwoord niet steeds opnieuw geprobeerd wordt.
+
 ## Beperkingen
 
 - HP Sure Admin (Enhanced BIOS Authentication) blokkeert wachtwoordwijzigingen
   vanuit Windows; de actie mislukt met *toegang geweigerd*.
 - Lenovo geeft *System busy* als eerdere BIOS-wijzigingen op een herstart
   wachten.
-- BIOS-instellingen worden alleen getoond. Instellingen per groep afdwingen en
-  een BIOS met wachtwoord flashen komen hierna.
+- Alleen Dell, HP en Lenovo; echte BIOS-wijzigingen zijn niet in CI te testen
+  (de Windows-testrunner is een virtuele machine zonder fabrikantkoppeling).

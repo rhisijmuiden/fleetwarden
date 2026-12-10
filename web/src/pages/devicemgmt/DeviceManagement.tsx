@@ -7,15 +7,16 @@ import { useAuth } from "../../auth";
 import { useGroups } from "../../components/GroupScope";
 import { Alert, Badge, Button, Card, Input, PageHeader, Select, Spinner, formatDate, useErrorText } from "../../components/ui";
 import { PlatformBadge, timeAgo } from "../devices/util";
+import { GroupSettings } from "./Settings";
 import { BIOSStateBadge, PasswordStateBadge, PolicyBadge, PolicyDialog, RevealDialog, stateTone, vendorName } from "./util";
 
-type Tab = "overview" | "policies" | "passwords";
+type Tab = "overview" | "policies" | "settings" | "passwords";
 
 export function DeviceManagement() {
   const { t } = useTranslation();
   const { can } = useAuth();
   const [params, setParams] = useSearchParams();
-  const tabs: Tab[] = can("bios.passwords") ? ["overview", "policies", "passwords"] : ["overview", "policies"];
+  const tabs: Tab[] = can("bios.passwords") ? ["overview", "policies", "settings", "passwords"] : ["overview", "policies", "settings"];
   const tab: Tab = tabs.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "overview";
   return (
     <div className="space-y-6">
@@ -33,7 +34,7 @@ export function DeviceManagement() {
           </button>
         ))}
       </div>
-      {tab === "policies" ? <Policies /> : tab === "passwords" ? <Passwords /> : <Overview />}
+      {tab === "policies" ? <Policies /> : tab === "settings" ? <GroupSettings /> : tab === "passwords" ? <Passwords /> : <Overview />}
     </div>
   );
 }
@@ -277,7 +278,18 @@ function Policies() {
               <li key={p.groupId} className="flex flex-wrap items-center gap-4 px-5 py-3.5 text-sm">
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">{p.groupName}</div>
-                  <div className="text-xs text-muted">{t("bios.policies.devices", { count: p.devices })}</div>
+                  <div className="text-xs text-muted">
+                    {t("bios.policies.devices", { count: p.devices })}
+                    {p.settingRules > 0 && (
+                      <>
+                        {" · "}
+                        <Link to="/device-management?tab=settings" className="hover:underline">
+                          {t("bios.policies.settingsRules", { count: p.settingRules })}
+                        </Link>
+                        {p.settingsRepair && ` (${t("bios.policies.repairOn")})`}
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div className="text-xs text-muted">
                   {p.mode === "unique" && (p.rotateDays ? t("bios.policies.rotateEvery", { count: p.rotateDays }) : t("bios.policies.noRotate"))}

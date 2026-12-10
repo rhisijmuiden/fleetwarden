@@ -394,6 +394,43 @@ func (wuaBackend) Scan(ctx context.Context) (agentproto.PatchScanResult, error) 
 }
 
 func (wuaBackend) Install(ctx context.Context, ids []string, progress func(string)) ([]agentproto.PatchResult, bool, error) {
+	return wuaInstall(ctx, ids, progress, nil)
+}
+
+// InstallSteps installs like Install and reports the download and install
+// progress of Windows Update (asynchronous WUA calls that are polled).
+func (wuaBackend) InstallSteps(ctx context.Context, ids []string, step func(PatchStep)) ([]agentproto.PatchResult, bool, error) {
+	return wuaInstall(ctx, ids, func(string) {}, step)
+}
+
+// wuaItem is an update in the install collection.
+type wuaItem struct {
+	id           string
+	title        string
+	size         int64
+	downloaded   bool
+	rebootLikely bool
+}
+
+// Rough speeds for the time estimate of the progress screen.
+const (
+	wuaDownloadRate = 20 << 20 // bytes per second
+	wuaInstallRate  = 2 << 20  // bytes per second of the download size
+	wuaInstallBase  = 45 * time.Second
+)
+
+func (it wuaItem) downloadTime() time.Duration {
+	if it.downloaded {
+		return 0
+	}
+	return 5*time.Second + time.Duration(it.size/wuaDownloadRate)*time.Second
+}
+
+func (it wuaItem) installTime() time.Duration {
+	return wuaInstallBase + time.Duration(it.size/wuaInstallRate)*time.Second
+}
+
+func wuaInstall(ctx context.Context, ids []string, progress func(string), step func(PatchStep)) ([]agentproto.PatchResult, bool, error) {
 	want := map[string]bool{}
 	for _, id := range ids {
 		want[strings.ToLower(id)] = true
@@ -416,7 +453,7 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 			return err
 		}
 		defer coll.Release()
-		var order []string
+		var order []wuaItem
 		for i := 0; i < count(ups); i++ {
 			u, err := dispProp(ups, "Item", i)
 			if err != nil {
@@ -432,7 +469,8 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 					_, _ = oleutil.CallMethod(u, "AcceptEula")
 				}
 				if _, err := oleutil.CallMethod(coll, "Add", u); err == nil {
-					order = append(order, id)
+					d := describeUpdate(u)
+					order = append(order, wuaItem{id: id, title: d.Title, size: d.SizeBytes, downloaded: boolProp(u, "IsDownloaded"), rebootLikely: d.RebootRequired})
 					delete(want, id)
 				}
 			}
@@ -444,7 +482,31 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 		if len(order) == 0 {
 			return nil
 		}
-		progress(fmt.Sprintf("downloading %d update(s)", len(order)))
+		// The share of the download in the whole job, by expected time.
+		var dlTime, inTime time.Duration
+		rebootLikely := false
+		for _, it := range order {
+			dlTime += it.downloadTime()
+			inTime += it.installTime()
+			rebootLikely = rebootLikely || it.rebootLikely
+		}
+		dlShare := 0.0
+		if dlTime+inTime > 0 {
+			dlShare = float64(dlTime) / float64(dlTime+inTime)
+		}
+		n := len(order)
+		report := func(phase string, from, to float64, pct int64, idx int64, expect func(wuaItem) time.Duration) {
+			if step == nil {
+				return
+			}
+			i := int(min(max(idx, 0), int64(n-1)))
+			frac := float64(pct) / 100
+			step(PatchStep{Phase: phase, Index: i + 1, Total: n, Title: order[i].title, From: from, To: to,
+				Fraction: frac, Ceiling: min(1, max(frac, float64(i+1)/float64(n))), Expect: max(expect(order[i]), 5*time.Second), RebootLikely: rebootLikely})
+		}
+
+		progress(fmt.Sprintf("downloading %d update(s)", n))
+		report(PhaseDownloading, 0, dlShare, 0, 0, wuaItem.downloadTime)
 		dl, err := dispCall(session, "CreateUpdateDownloader")
 		if err != nil {
 			return err
@@ -453,12 +515,16 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 		if _, err := oleutil.PutProperty(dl, "Updates", coll); err != nil {
 			return err
 		}
-		dres, err := dispCall(dl, "Download")
+		dres, err := wuaRun(ctx, dl, "Download", step != nil, func(p *ole.IDispatch) {
+			report(PhaseDownloading, 0, dlShare, intProp(p, "PercentComplete"), intProp(p, "CurrentUpdateIndex"), wuaItem.downloadTime)
+		})
 		if err != nil {
 			return fmt.Errorf("download: %w", err)
 		}
 		dres.Release()
-		progress(fmt.Sprintf("installing %d update(s)", len(order)))
+
+		progress(fmt.Sprintf("installing %d update(s)", n))
+		report(PhaseInstalling, dlShare, 1, 0, 0, wuaItem.installTime)
 		inst, err := dispCall(session, "CreateUpdateInstaller")
 		if err != nil {
 			return err
@@ -468,16 +534,18 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 		if _, err := oleutil.PutProperty(inst, "Updates", coll); err != nil {
 			return err
 		}
-		ires, err := dispCall(inst, "Install")
+		ires, err := wuaRun(ctx, inst, "Install", step != nil, func(p *ole.IDispatch) {
+			report(PhaseInstalling, dlShare, 1, intProp(p, "PercentComplete"), intProp(p, "CurrentUpdateIndex"), wuaItem.installTime)
+		})
 		if err != nil {
 			return fmt.Errorf("install: %w", err)
 		}
 		defer ires.Release()
 		reboot = boolProp(ires, "RebootRequired")
-		for i, id := range order {
+		for i, it := range order {
 			r, err := dispCall(ires, "GetUpdateResult", i)
 			if err != nil {
-				results = append(results, agentproto.PatchResult{ID: id, Error: err.Error()})
+				results = append(results, agentproto.PatchResult{ID: it.id, Error: err.Error()})
 				continue
 			}
 			code := int(intProp(r, "ResultCode"))
@@ -486,7 +554,7 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 				reboot = true
 			}
 			r.Release()
-			res := agentproto.PatchResult{ID: id, OK: wuaResultOK(code)}
+			res := agentproto.PatchResult{ID: it.id, OK: wuaResultOK(code)}
 			if !res.OK {
 				res.Error = wuaResultText(code, hr)
 			}

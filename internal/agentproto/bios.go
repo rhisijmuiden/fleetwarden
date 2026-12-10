@@ -1,6 +1,9 @@
 package agentproto
 
-import "time"
+import (
+	"regexp"
+	"time"
+)
 
 // Device management: the BIOS of Dell, HP and Lenovo business devices,
 // through the management interface the vendor builds into the firmware
@@ -28,7 +31,10 @@ const (
 	BIOSInterfaceDell   = "dell-wmi"   // root\dcim\sysman (Dell, 2018 and later)
 	BIOSInterfaceHP     = "hp-wmi"     // root\HP\InstrumentedBIOS
 	BIOSInterfaceLenovo = "lenovo-wmi" // root\wmi Lenovo_* classes
-	BIOSInterfaceNone   = ""
+	// BIOSInterfaceSysfs is Linux: /sys/class/firmware-attributes of the
+	// dell-wmi-sysman, thinklmi or hp-bioscfg kernel driver.
+	BIOSInterfaceSysfs = "firmware-attributes"
+	BIOSInterfaceNone  = ""
 )
 
 // BIOSReport is the BIOS management state of a device.
@@ -53,6 +59,9 @@ type BIOSReport struct {
 	CanSetFirst bool `json:"canSetFirst"`
 	// Settings are the BIOS settings the interface exposes.
 	Settings []BIOSSetting `json:"settings"`
+	// PendingReboot reports BIOS changes that apply at the next restart
+	// (Linux; Windows does not tell).
+	PendingReboot bool `json:"pendingReboot,omitempty"`
 	// Errors are the parts the agent could not read (English).
 	Errors []string `json:"errors,omitempty"`
 }
@@ -72,7 +81,25 @@ const (
 	BIOSSetPassword = "password.set"
 	// BIOSClearPassword removes the administrator password Current.
 	BIOSClearPassword = "password.clear"
+	// BIOSSetSettings changes BIOS settings. Current is the administrator
+	// password, or empty when there is none.
+	BIOSSetSettings = "settings.set"
 )
+
+// BIOSSettingValue is a BIOS setting to change.
+type BIOSSettingValue struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// BIOSSettingResult is the outcome of one setting change. Code is one of
+// the BIOS action failure codes.
+type BIOSSettingResult struct {
+	Name    string `json:"name"`
+	OK      bool   `json:"ok"`
+	Code    string `json:"code,omitempty"`
+	Message string `json:"message,omitempty"`
+}
 
 // BIOSAction asks the agent to run one action. The answer is a
 // BIOSActionStatus with the same ID.
@@ -81,6 +108,8 @@ type BIOSAction struct {
 	Action  string `json:"action"`
 	Current string `json:"current,omitempty"`
 	New     string `json:"new,omitempty"`
+	// Settings are the changes of a settings.set action.
+	Settings []BIOSSettingValue `json:"settings,omitempty"`
 }
 
 // BIOS action states, the same as security actions.
@@ -100,6 +129,8 @@ type BIOSActionStatus struct {
 	State   string `json:"state"`
 	Code    string `json:"code,omitempty"`
 	Message string `json:"message,omitempty"`
+	// Results are the outcomes per setting of a settings.set action.
+	Results []BIOSSettingResult `json:"results,omitempty"`
 }
 
 // BIOS action failure codes.
@@ -110,4 +141,14 @@ const (
 	BIOSCodeBusy          = "busy"
 	BIOSCodeNoInterface   = "no_interface"
 	BIOSCodeInvalid       = "invalid_password"
+	BIOSCodeInvalidValue  = "invalid_value"   // the firmware refused the value
+	BIOSCodeUnknownName   = "unknown_setting" // the firmware has no such setting
+)
+
+// BIOSSettingNameRE and BIOSSettingValueRE are what a BIOS setting name and
+// value may hold: no separators the vendor interfaces use (Lenovo splits
+// on commas, semicolons and colons) and no control characters.
+var (
+	BIOSSettingNameRE  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _\-./()&+']{0,99}$`)
+	BIOSSettingValueRE = regexp.MustCompile(`^[^,;:\x00-\x1f\x7f"<>]{0,200}$`)
 )

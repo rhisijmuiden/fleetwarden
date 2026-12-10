@@ -7,6 +7,22 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Wat de gebruiker ziet (patchbeleid): een voortgangsscherm tijdens updates
+  (venster of volledig scherm met de huidige update, percentage, fase,
+  resterende tijd en of er een herstart volgt; volledig scherm kan op slot
+  bij functie-updates, updates die een herstart nodig hebben of elke taak),
+  korte meldingen als FleetWarden software installeert of verwijdert, en een
+  nieuwe herstartinstelling "Gebruiker kiest, herstart uiterlijk op de
+  deadline": de gebruiker kiest een tijd tot een maximum (standaard 12 uur),
+  krijgt 30 minuten vooraf een waarschuwing en de laatste 5 minuten een
+  aftelling die in beeld blijft, en kan altijd meteen herstarten. Alles in te
+  stellen per beleid. Zie docs/patching.nl.md.
+- Apparaatbeheer: BIOS-instellingen per apparaatgroep (per merk), met welke
+  apparaten afwijken, **Instellingen toepassen** per apparaat en optioneel
+  automatisch herstel (hooguit één keer per dag per apparaat). BIOS-updates
+  installeren nu ook op vergrendelde Dell- en HP-apparaten met het wachtwoord
+  dat FleetWarden bewaart. Linux-apparaten worden beheerd via
+  /sys/class/firmware-attributes (kerneldrivers van Dell, Lenovo en HP).
 - Softwaresets (Software > Sets): bundel pakketten zoals "Standaard
   werkplek", koppel ze aan groepen, en apparaten die erbij komen krijgen de
   hele set op volgorde, met per set hoe compleet hij is. De bibliotheek toont

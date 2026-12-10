@@ -21,6 +21,8 @@ namespace FleetWarden.Tray
         // FleetWardenTray.exe                 runs in the tray (started at logon and by the agent)
         // FleetWardenTray.exe --demo [install|reboot|restart|shutdown|browser|remote|banner] [--lang en|nl] [--dark] [--screenshot file.png]
         //                                     shows an example pop-up, or saves it as an image
+        // FleetWardenTray.exe --demo progress|progress-full|progress-lock|progress-done|activity|activity-done|restart-ask|restart-warn|restart-final ...
+        //                                     the progress screen, activity notifications and restart plan with example data
         // FleetWardenTray.exe --demo selfservice [--page software|updates|help] ...
         //                                     the self-service window with example data
         // FleetWardenTray.exe --pipe name     uses another pipe (tests); its server need not be a service
@@ -44,8 +46,16 @@ namespace FleetWarden.Tray
             }
 
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            if (demo == null)
+            {
+                // A glitch in a pop-up must not take the tray away from the
+                // user: report it and keep running.
+                app.DispatcherUnhandledException += (s, e) => { Crash.Report(e.Exception, false); e.Handled = true; };
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash.Report(e.ExceptionObject as Exception, true);
+            }
             if (demo == "selfservice") return SelfServiceDemo.Run(app, ssPage, screenshot);
             if (demo == "chat") return ChatDemo(app, screenshot);
+            if (demo != null && (demo.StartsWith("progress") || demo.StartsWith("activity") || demo.StartsWith("restart-"))) return UserScreenDemo.Run(app, demo, screenshot);
             if (demo != null) return Demo(app, demo, screenshot);
 
             using (var single = new Mutex(true, @"Local\FleetWarden.Tray" + (pipe == null ? "" : "." + pipe), out var first))
@@ -138,11 +148,11 @@ namespace FleetWarden.Tray
             return code;
         }
 
-        static void Save(Window w, string path)
+        internal static void Save(Window w, string path, int margin = 32)
         {
             const double scale = 2;
             var root = (FrameworkElement)w.Content;
-            var bmp = new RenderTargetBitmap((int)Math.Ceiling(root.ActualWidth * scale) + 32 * (int)scale, (int)Math.Ceiling(root.ActualHeight * scale) + 32 * (int)scale, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            var bmp = new RenderTargetBitmap((int)Math.Ceiling(root.ActualWidth * scale) + margin * (int)scale, (int)Math.Ceiling(root.ActualHeight * scale) + margin * (int)scale, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
             bmp.Render(w);
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(bmp));
@@ -172,6 +182,13 @@ namespace FleetWarden.Tray
         readonly System.Collections.Generic.Dictionary<string, RemoteBanner> banners = new System.Collections.Generic.Dictionary<string, RemoteBanner>();
         string product = "FleetWarden", accent;
         bool connected;
+        // Progress screen, activity notifications and the restart plan.
+        ProgressWindow progressWin;
+        readonly System.Collections.Generic.Dictionary<string, ActivityToast> toasts = new System.Collections.Generic.Dictionary<string, ActivityToast>();
+        RestartWindow restartWin;
+        RestartPlan plan;
+        string dismissed; // phase and time of a warning the user closed
+        readonly Forms.ToolStripMenuItem progressItem, restartInfo, restartNow, restartChange;
 
         public TrayController(Dispatcher dispatcher, string pipe)
         {
@@ -185,9 +202,20 @@ namespace FleetWarden.Tray
             selfService.Click += (s, e) => OpenSelfService();
             chatItem = new Forms.ToolStripMenuItem(SsText.MenuChat) { Visible = false };
             chatItem.Click += (s, e) => chat?.Bring();
+            progressItem = new Forms.ToolStripMenuItem(UText.ShowProgress) { Visible = false };
+            progressItem.Click += (s, e) => progressWin?.Bring();
+            restartInfo = new Forms.ToolStripMenuItem("") { Visible = false, Enabled = false };
+            restartNow = new Forms.ToolStripMenuItem(UText.TrayRestartNow) { Visible = false };
+            restartNow.Click += (s, e) => { if (plan != null) SendRestart(plan.Id, "now", null); };
+            restartChange = new Forms.ToolStripMenuItem(UText.TrayChange) { Visible = false };
+            restartChange.Click += (s, e) => { if (plan != null) ShowRestartWindow(plan, RestartPlan.Ask, true); };
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add(selfService);
             menu.Items.Add(chatItem);
+            menu.Items.Add(progressItem);
+            menu.Items.Add(restartInfo);
+            menu.Items.Add(restartNow);
+            menu.Items.Add(restartChange);
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add(status);
             menu.Items.Add(show);
@@ -240,6 +268,7 @@ namespace FleetWarden.Tray
                     chat?.CloseQuietly();
                     chat = null;
                     chatItem.Visible = false;
+                    ClearUserScreens();
                     UpdateStatus();
                 }));
                 Thread.Sleep(TimeSpan.FromSeconds(5));
@@ -299,6 +328,32 @@ namespace FleetWarden.Tray
                 case "chat" when m.Chat != null:
                     ui.BeginInvoke(new Action(() => ShowChat(m.Chat)));
                     break;
+                case "progress" when m.Progress != null && !string.IsNullOrEmpty(m.Progress.Id):
+                    ui.BeginInvoke(new Action(() => ShowProgress(m.Progress)));
+                    break;
+                case "progress-end":
+                    ui.BeginInvoke(new Action(() =>
+                    {
+                        if (progressWin != null && progressWin.State.Id == m.Id) { progressWin.CloseQuietly(); progressWin = null; }
+                        UpdateStatus();
+                    }));
+                    break;
+                case "activity" when m.Activity != null && !string.IsNullOrEmpty(m.Activity.Id):
+                    ui.BeginInvoke(new Action(() => ShowActivity(m.Activity)));
+                    break;
+                case "restart-plan" when m.Restart != null && !string.IsNullOrEmpty(m.Restart.Id):
+                    ui.BeginInvoke(new Action(() => ShowRestart(m.Restart)));
+                    break;
+                case "restart-plan-end":
+                    ui.BeginInvoke(new Action(() =>
+                    {
+                        if (plan == null || plan.Id != m.Id) return;
+                        plan = null;
+                        restartWin?.CloseQuietly();
+                        restartWin = null;
+                        UpdateStatus();
+                    }));
+                    break;
                 case "launch-apps":
                     Task.Run(() => closer.Launch(m.Id));
                     break;
@@ -348,6 +403,102 @@ namespace FleetWarden.Tray
             window = w;
             w.Show();
             UpdateStatus();
+        }
+
+        void ShowProgress(ProgressState p)
+        {
+            if (progressWin != null && progressWin.State.Id == p.Id)
+            {
+                var hidden = !progressWin.IsVisible;
+                var wasMode = progressWin.State.Mode;
+                if (wasMode == ProgressState.Fullscreen && p.Mode == ProgressState.Fullscreen && progressWin.IsFull == false && !p.Lock)
+                    p.Mode = ProgressState.Window; // the user shrank it
+                progressWin.Apply(p);
+                if (hidden && (p.Lock || p.Finished)) progressWin.Bring();
+            }
+            else
+            {
+                progressWin?.CloseQuietly();
+                var w = new ProgressWindow(p);
+                w.Closed += (s, e) => { if (progressWin == w) { progressWin = null; UpdateStatus(); } };
+                progressWin = w;
+                w.Show();
+            }
+            UpdateStatus();
+        }
+
+        void ShowActivity(ActivityNote a)
+        {
+            if (toasts.TryGetValue(a.Id, out var t))
+            {
+                if (a.State == ActivityNote.Skipped) { t.CloseQuietly(); return; }
+                t.Apply(a);
+                return;
+            }
+            if (a.State == ActivityNote.Skipped) return;
+            var w = new ActivityToast(a);
+            w.Closed += (s, e) => { if (toasts.TryGetValue(a.Id, out var cur) && cur == w) toasts.Remove(a.Id); };
+            toasts[a.Id] = w;
+            w.Show();
+        }
+
+        // ShowRestart follows the agent's restart plan: a question, nothing
+        // (planned), a warning the user may close, and the final countdown.
+        void ShowRestart(RestartPlan p)
+        {
+            plan = p;
+            var quiet = p.Phase == RestartPlan.Planned || (p.Phase == RestartPlan.Warn && dismissed == p.Phase + "@" + p.At);
+            if (!quiet) ShowRestartWindow(p, p.Phase, false);
+            else if (restartWin != null && !restartWin.Local)
+            {
+                restartWin.CloseQuietly();
+                restartWin = null;
+            }
+            UpdateStatus();
+        }
+
+        // ShowRestartWindow shows the plan in a phase; local is the question
+        // opened again from the tray menu to pick another time.
+        void ShowRestartWindow(RestartPlan p, string phase, bool local)
+        {
+            if (restartWin != null)
+            {
+                restartWin.Local = local && restartWin.Local;
+                restartWin.Apply(p, phase);
+                return;
+            }
+            RestartWindow w = null;
+            w = new RestartWindow(p,
+                () => SendRestart(p.Id, "now", null),
+                at => SendRestart(p.Id, "at", at),
+                () => { if (!w.Local && w.Plan.Phase == RestartPlan.Ask) SendRestart(w.Plan.Id, "ack", null); }) { Local = local };
+            w.Closed += (s, e) =>
+            {
+                if (restartWin != w) return;
+                restartWin = null;
+                if (plan != null && plan.Phase == RestartPlan.Warn) dismissed = plan.Phase + "@" + plan.At;
+                UpdateStatus();
+            };
+            restartWin = w;
+            w.Show();
+        }
+
+        void SendRestart(string id, string op, DateTime? at)
+        {
+            var m = new TrayMessage { Type = "restart", Id = id, Op = op };
+            if (at.HasValue) m.At = at.Value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+            Task.Run(() => Send(m));
+        }
+
+        void ClearUserScreens()
+        {
+            progressWin?.CloseQuietly();
+            progressWin = null;
+            foreach (var t in new System.Collections.Generic.List<ActivityToast>(toasts.Values)) t.CloseQuietly();
+            toasts.Clear();
+            restartWin?.CloseQuietly();
+            restartWin = null;
+            plan = null;
         }
 
         void ShowBanner(string id, Prompt p)
@@ -446,9 +597,15 @@ namespace FleetWarden.Tray
             RemoteBanner banner = null;
             foreach (var b in banners.Values) { banner = b; break; }
             var text = !connected ? Strings.TrayDisconnected : window != null ? Strings.TrayWaiting(window.Prompt)
-                : banner != null ? Strings.TrayRemote(banner.Prompt) : Strings.TrayConnected;
+                : banner != null ? Strings.TrayRemote(banner.Prompt)
+                : progressWin != null && !progressWin.State.Finished ? UText.TrayProgress(progressWin.State)
+                : plan != null ? UText.TrayPlanned(plan) : Strings.TrayConnected;
             status.Text = text;
             show.Visible = window != null;
+            progressItem.Visible = progressWin != null;
+            restartInfo.Visible = restartNow.Visible = plan != null;
+            restartChange.Visible = plan != null && plan.Phase != RestartPlan.Final && plan.ByTime > DateTime.UtcNow.AddMinutes(15);
+            if (plan != null) restartInfo.Text = UText.TrayPlanned(plan);
             var tip = product + " – " + text;
             icon.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip; // NotifyIcon's limit
         }
@@ -457,6 +614,26 @@ namespace FleetWarden.Tray
         {
             icon.Visible = false;
             icon.Dispose();
+        }
+    }
+
+    // Crash writes unexpected errors to stderr (read by the agent's tests)
+    // and to %LOCALAPPDATA%\FleetWarden\tray-errors.log for support.
+    static class Crash
+    {
+        public static void Report(Exception e, bool fatal)
+        {
+            var line = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) + (fatal ? " fatal " : " unhandled ") + e;
+            try { Console.Error.WriteLine("FleetWardenTray " + line); Console.Error.Flush(); } catch (Exception) { }
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FleetWarden");
+                Directory.CreateDirectory(dir);
+                var file = Path.Combine(dir, "tray-errors.log");
+                if (File.Exists(file) && new FileInfo(file).Length > 256 * 1024) File.Delete(file);
+                File.AppendAllText(file, line + Environment.NewLine);
+            }
+            catch (Exception) { }
         }
     }
 
