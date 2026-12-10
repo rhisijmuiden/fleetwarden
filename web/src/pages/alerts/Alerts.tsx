@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
+import { useModules } from "../../modules";
 import {
+  Activity,
   BellRing,
   BrickWall,
   Bug,
@@ -105,6 +107,8 @@ function RuleIcon({ kind }: { kind: AlertKind }) {
       return <ShieldAlert className="size-4" />;
     case "firewall":
       return <BrickWall className="size-4" />;
+    case "service":
+      return <Activity className="size-4" />;
     default:
       return <Lock className="size-4" />;
   }
@@ -399,6 +403,7 @@ function RuleForm({
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
+  const { on: modOn } = useModules();
   const errorText = useErrorText();
   const groups = useGroups();
   const [d, setD] = useState<Draft | null>(initial);
@@ -479,6 +484,7 @@ function RuleForm({
               <option value="offline">{t("alerts.rules.kindOffline")}</option>
               <option value="disk">{t("alerts.rules.kindDisk")}</option>
               <option value="warranty">{t("alerts.rules.kindWarranty")}</option>
+              {modOn("windows-server") && <option value="service">{t("alerts.rules.kinds.service")}</option>}
               <optgroup label={t("alerts.rules.kindSecurity")}>
                 {securityAlertKinds.map((k) => (
                   <option key={k} value={k}>

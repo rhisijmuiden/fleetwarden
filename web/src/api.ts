@@ -28,6 +28,8 @@ export type Permission =
   | "assets.manage"
   | "vulns.manage"
   | "security.keys"
+  | "bios.manage"
+  | "bios.passwords"
   | "selfservice.manage"
   | "selfservice.handle"
   | "osdeploy.manage"
@@ -70,6 +72,7 @@ export type Branding = {
   primaryColor: string;
   primaryColorDark: string;
   sidebarColor: string;
+  style: string; // house style key: pulse or classic
   hasLogo: boolean;
   hasFavicon: boolean;
   revision: number;
@@ -432,7 +435,20 @@ export type PatchCategory =
   | "other";
 export type ApprovalMode = "auto" | "manual" | "never";
 export type Approval = { mode: ApprovalMode; delayDays: number };
-export type RebootPolicy = "never" | "automatic" | "prompt";
+export type RebootPolicy = "never" | "automatic" | "prompt" | "deadline";
+
+export type UserScreenMode = "off" | "window" | "fullscreen";
+export type UserScreenLock = "never" | "feature" | "reboot" | "always";
+
+// What the logged-on user sees (per patch policy).
+export type UserScreen = {
+  notifyActivity: boolean;
+  screen: UserScreenMode;
+  lock: UserScreenLock;
+  restartMaxHours: number;
+  restartWarnMinutes: number;
+  restartFinalMinutes: number;
+};
 
 export type PatchPolicy = {
   id: number;
@@ -455,6 +471,7 @@ export type PatchPolicy = {
   wakeForWindow: boolean;
   shutdownAfter: boolean;
   scanHours: number;
+  userScreen: UserScreen;
   createdAt: string;
   updatedAt: string;
   groups: { id: number; name: string }[];
@@ -510,6 +527,9 @@ export type PatchRun = {
   rebootRequired: boolean;
   postpones: number;
   postponedUntil: string | null;
+  progress: number;
+  restartAt: string | null;
+  restartBy: string | null;
   requestedBy: string;
   startedAt: string;
   updatedAt: string;
@@ -553,6 +573,89 @@ export type PatchStats = {
   scanErrors: number;
   runsOpen: number;
   runsFailed: number;
+};
+
+export type WUConflict = "wsus" | "intune" | "deferral" | "gpo-auto";
+
+export type PatchDeviceRow = {
+  id: string;
+  hostname: string;
+  platform: Platform;
+  online: boolean;
+  groupId: number;
+  groupName: string;
+  policyId: number | null;
+  policyName: string;
+  scanAt: string | null;
+  scanError: string;
+  source: string;
+  osBuild: string;
+  osVersion: string;
+  conflicts: WUConflict[];
+  rebootPending: boolean;
+  critical: number;
+  security: number;
+  other: number;
+  runState: PatchState | "";
+  lastRunState: PatchState | "";
+  lastRunAt: string | null;
+};
+
+export type WUSettings = {
+  microsoftUpdate: boolean;
+  hideCheckForUpdates: boolean;
+  pinProduct: "" | "Windows 11" | "Windows 10";
+  pinVersion: string;
+  conflicts: "report" | "override";
+  source: "microsoft" | "cache";
+  cacheOnly: boolean;
+  cacheAheadHours: number;
+  cacheMaxGb: number;
+  cacheCleanupDays: number;
+  cacheBandwidthKbps: number;
+};
+
+export type WUCacheUpdate = {
+  updateId: string;
+  title: string;
+  kb: string;
+  category: string;
+  devices: number;
+  files: number;
+  ready: number;
+  failed: number;
+  pending: number;
+  bytes: number;
+  error: string;
+  neededAt: string | null;
+};
+
+export type WUCacheDist = {
+  id: number;
+  name: string;
+  online: boolean;
+  files: number;
+  pendingFiles: number;
+  pendingBytes: number;
+  lastSyncAt: string | null;
+  syncError: string;
+  inSync: boolean;
+};
+
+export type WUCacheView = {
+  enabled: boolean;
+  stats: { files: number; ready: number; queued: number; downloading: number; failed: number; bytes: number; bytesServed: number };
+  maxBytes: number;
+  updates: WUCacheUpdate[];
+  distributionServers: WUCacheDist[];
+};
+
+export type PatchPause = {
+  until: string | null;
+  at: string | null;
+  by: string;
+  reason: string;
+  active: boolean;
 };
 
 export type PatchSummary = {
@@ -771,7 +874,7 @@ export type RestoreView = {
 
 // ---- software deployment ----
 
-export type PackageSource = "winget" | "upload" | "apt";
+export type PackageSource = "winget" | "upload" | "apt" | "url" | "script" | "m365";
 export type InstallerKind =
   | "msi"
   | "exe"
@@ -779,7 +882,109 @@ export type InstallerKind =
   | "nullsoft"
   | "burn"
   | "apt"
-  | "deb";
+  | "deb"
+  | "zip"
+  | "script"
+  | "odt";
+
+export type DetectRuleType = "program" | "file" | "registry" | "msi" | "script";
+export type DetectOp = "" | "eq" | "ge" | "has";
+
+export type DetectRule = {
+  type: DetectRuleType;
+  name?: string;
+  path?: string;
+  key?: string;
+  value?: string;
+  data?: string;
+  productCode?: string;
+  version?: string;
+  op?: DetectOp;
+  script?: string;
+};
+
+export type PackageRequirements = { arch?: string[]; minOsBuild?: number; minFreeMb?: number };
+
+export type Supersede = { packageId: number; uninstall: boolean };
+
+export type I18nText = { en?: string; nl?: string };
+
+// What a library package fixes: open program CVEs on devices.
+export type PackageFix = { packageId: number; cves: number; devices: number; severity: string; kev: boolean; top: string[] };
+
+export type SetCompliance = { devices: number; compliant: number; pending: number; failed: number };
+export type SoftwareSetView = {
+  id: number;
+  name: string;
+  description: string;
+  packageIds: number[];
+  groupIds: number[];
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  packages: { id: number; name: string; platform: Platform; source: PackageSource }[];
+  groups: { id: number; name: string }[];
+  compliance: SetCompliance;
+  deployments: Deployment[];
+};
+
+// Microsoft 365 Apps from the Office CDN (Office Deployment Tool).
+export type OfficeUpdates = "microsoft" | "fleetwarden";
+export type OfficeConfig = {
+  products: string[];
+  channel: string;
+  arch: "64" | "32";
+  languages: string[];
+  excludeApps: string[];
+  removeMsi: boolean;
+  sharedComputer: boolean;
+  forceAppShutdown: boolean;
+  updates: OfficeUpdates;
+  version: string;
+  delayDays: number;
+  target?: string;
+};
+export type OfficeRelease = { version: string; name: string; available: string };
+export type OfficeReleasesView = {
+  channels: { channel: string; releases: OfficeRelease[] }[];
+  fetchedAt: string | null;
+  error: string;
+  products: string[];
+  apps: string[];
+};
+
+export type TemplateOption = {
+  key: string;
+  type: "bool" | "select" | "text";
+  label: I18nText;
+  hint?: I18nText;
+  default: string;
+  choices?: { value: string; label: I18nText }[];
+  args?: string;
+};
+
+export type SoftwareTemplate = {
+  key: string;
+  name: string;
+  publisher: string;
+  category: string;
+  description: I18nText;
+  notes?: I18nText;
+  website?: string;
+  builtin: boolean;
+  source: PackageSource;
+  wingetId?: string;
+  downloadUrl?: string;
+  installerKind?: InstallerKind;
+  installArgs?: string;
+  detectName?: string;
+  detectRules?: DetectRule[];
+  requirements: PackageRequirements;
+  options?: TemplateOption[];
+  office?: OfficeConfig;
+};
+
+export type TemplateExport = { format: string; version: number; templates: SoftwareTemplate[] };
 
 export type SoftwarePackage = {
   id: number;
@@ -800,6 +1005,21 @@ export type SoftwarePackage = {
   productCode: string;
   anyHash: boolean;
   timeoutMinutes: number;
+  category: string;
+  templateKey: string;
+  downloadUrl: string;
+  installCommand: string;
+  script: string;
+  preScript: string;
+  postScript: string;
+  uninstallArgs: string;
+  successCodes: number[];
+  rebootCodes: number[];
+  detectRules: DetectRule[];
+  requirements: PackageRequirements;
+  dependencies: number[];
+  supersedes: Supersede[];
+  office?: OfficeConfig | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -1387,7 +1607,8 @@ export type AlertKind =
   | "threat"
   | "antivirus"
   | "firewall"
-  | "encryption";
+  | "encryption"
+  | "service";
 
 export const securityAlertKinds: AlertKind[] = [
   "threat",
@@ -1440,7 +1661,10 @@ export type ConfigType =
   | "desktop"
   | "power"
   | "admins"
-  | "firewall";
+  | "firewall"
+  | "devicecontrol"
+  | "workstation"
+  | "bitlocker";
 export type StartupMode = "" | "newtab" | "restore" | "urls";
 
 export type BrowserSettings = {
@@ -1535,7 +1759,50 @@ export type FirewallRule = {
   profiles?: FirewallProfile[];
 };
 export type FirewallSettings = { rules: FirewallRule[] };
+// Endpoint Management: device control and the look of the workstation.
+export type DeviceAccess = "" | "readonly" | "block" | "encrypted";
+export type StorageClass = "removableStorage" | "phones" | "optical";
+export type DeviceControlSettings = {
+  removableStorage?: DeviceAccess;
+  phones?: DeviceAccess;
+  optical?: DeviceAccess;
+  blockExecute?: boolean;
+  disableAutorun?: boolean;
+};
+export type DesktopIconKey = "thisPc" | "recycleBin" | "userFiles" | "network" | "controlPanel";
+export type WorkstationSettings = {
+  theme?: "" | "light" | "dark";
+  taskbarAlign?: "" | "left" | "center";
+  search?: "" | "hidden" | "icon" | "box";
+  hideTaskView?: boolean;
+  hideWidgets?: boolean;
+  disableCopilot?: boolean;
+  showExtensions?: boolean;
+  icons?: Partial<Record<DesktopIconKey, boolean>>;
+  shortcuts?: Shortcut[];
+};
+export type Shortcut = { name: string; target: string; arguments?: string; icon?: string };
+export type BitLockerSettings = {
+  encryptOs?: boolean;
+  encryptFixed?: boolean;
+  method?: "xts_aes128" | "xts_aes256";
+  usedSpaceOnly?: boolean;
+};
+export type SecurityBaselineSettings = {
+  defenderRealtime?: boolean;
+  puaProtection?: boolean;
+  cloudProtection?: boolean;
+  smartScreen?: boolean;
+  firewallOn?: boolean;
+  disableLlmnr?: boolean;
+  disableSmb1?: boolean;
+};
+export type WorkstationStep = DesktopSettings & { look: WorkstationSettings };
+
 export type ConfigSettings =
+  | DeviceControlSettings
+  | BitLockerSettings
+  | WorkstationSettings
   | BrowserSettings
   | RegistrySettings
   | ScriptSettings
@@ -1566,6 +1833,7 @@ export type Configuration = {
   applied: number;
   failed: number;
   repaired: number;
+  policyId: number | null; // made by an Endpoint Management policy
 };
 
 export type ConfigProfile = {
@@ -1580,6 +1848,7 @@ export type ConfigProfile = {
   createdAt: string;
   updatedAt: string;
   devices: number;
+  policyId: number | null;
 };
 
 export type ConfigList = {
@@ -1642,6 +1911,65 @@ export type ConfigRun = {
 export type DeviceConfigsView = {
   items: DeviceConfigState[];
   runs: ConfigRun[];
+};
+
+// ---- endpoint management ----
+
+export type PolicyStepKey = string;
+// PolicyDeviceKind is the kind of device a policy targets; "" is every device.
+export type PolicyDeviceKind = "" | "workstation" | "server";
+export type PolicyStep = { key: PolicyStepKey; module: string; platforms: Platform[]; kinds: PolicyDeviceKind[]; available: boolean };
+export type AccessLevels = Record<string, Partial<Record<StorageClass, DeviceAccess[]>>>;
+
+export type EndpointPolicy = {
+  id: number;
+  name: string;
+  description: string;
+  platform: Platform;
+  deviceKind: PolicyDeviceKind;
+  template: string;
+  answers: Record<PolicyStepKey, unknown>; // empty for users who may not see settings
+  enabled: boolean;
+  groupIds: number[];
+  priority: number;
+  createdBy: string;
+  updatedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  profileId: number | null;
+  configIds: number[];
+  devices: number;
+  compliant: number;
+  failed: number;
+  repaired: number;
+};
+
+export type EndpointPolicyList = { items: EndpointPolicy[]; steps: PolicyStep[]; levels: AccessLevels };
+
+export type PolicyDeviceState = {
+  deviceId: string;
+  hostname: string;
+  groupId: number;
+  online: boolean;
+  state: "compliant" | "failed" | "pending" | "disabled";
+  applied: number;
+  total: number;
+  repaired: number;
+  message: string;
+  reportedAt: string | null;
+};
+
+export type EndpointPolicyView = { policy: EndpointPolicy; devices: PolicyDeviceState[]; steps: PolicyStep[]; levels: AccessLevels };
+
+export type PolicyPreviewItem = { key: string; step: PolicyStepKey; name: string; type: ConfigType; settings: unknown };
+
+export type ServerHardeningSettings = {
+  smbSigning?: boolean;
+  ntlmv2Only?: boolean;
+  restrictAnonymous?: boolean;
+  legacyTlsOff?: boolean;
+  rdpNla?: boolean;
+  spoolerOff?: boolean;
 };
 
 // ---- drivers and firmware ----
@@ -2041,6 +2369,9 @@ export type VulnSettings = {
   debian: boolean;
   msrc: boolean;
   msrcMonths: number;
+  autoFix: boolean;
+  autoFixSeverity: "critical" | "high" | "medium";
+  autoFixKev: boolean;
 };
 
 export type VulnStatus = {
@@ -2406,11 +2737,237 @@ export type McpToken = {
 
 export type McpTokenCreated = McpToken & { secret: string };
 
+// ---- device management (BIOS) ----
+
+export type BIOSInterface = "" | "dell-wmi" | "hp-wmi" | "lenovo-wmi" | "firmware-attributes";
+export type BIOSState = "unreported" | "unsupported" | "open" | "known" | "unknown";
+export type BIOSPolicyMode = "none" | "unique" | "shared" | "open";
+export type BIOSActionName = "lock" | "rotate" | "unlock" | "takeover" | "settings";
+export type BIOSActionState = "queued" | "running" | "completed" | "failed" | "unknown";
+export type BIOSFilter = "" | "manageable" | "open" | "known" | "unknown" | "unsupported" | "unreported" | "failed";
+
+export type BIOSStats = {
+  devices: number;
+  reported: number;
+  manageable: number;
+  locked: number;
+  open: number;
+  known: number;
+  unknown: number;
+  unsupported: number;
+};
+
+export type BIOSRow = {
+  deviceId: string;
+  hostname: string;
+  groupId: number;
+  groupName: string;
+  platform: string;
+  kind: DeviceKind;
+  manufacturer: string;
+  model: string;
+  bios: string;
+  lastSeenAt: string | null;
+  collectedAt: string | null;
+  vendor: string;
+  interface: BIOSInterface;
+  adminPassword: boolean | null;
+  powerOnPassword: boolean | null;
+  state: BIOSState;
+  policy: BIOSPolicyMode;
+  lastAction: BIOSActionName | "";
+  lastActionState: BIOSActionState | "";
+};
+
+export type BIOSSetting = { name: string; value: string; options?: string[]; readOnly?: boolean };
+
+export type BIOSReport = {
+  collectedAt: string;
+  vendor: string;
+  interface: BIOSInterface;
+  adminPassword?: boolean;
+  powerOnPassword?: boolean;
+  passwordMinLength?: number;
+  passwordMaxLength?: number;
+  canSetFirst: boolean;
+  settings: BIOSSetting[];
+  pendingReboot?: boolean;
+  errors?: string[];
+};
+
+export type BIOSPolicy = {
+  groupId: number;
+  groupName: string;
+  mode: BIOSPolicyMode;
+  hasSharedPassword: boolean;
+  sharedVersion: number;
+  rotateDays: number;
+  settingsRepair: boolean;
+  settingRules: number;
+  updatedAt: string;
+  updatedBy: string;
+  devices: number;
+};
+
+export type BIOSVendor = "dell" | "hp" | "lenovo";
+export type BIOSSettingRule = { vendor: BIOSVendor; name: string; value: string };
+export type BIOSSettingStatus = "ok" | "differs" | "missing" | "readonly" | "invalid";
+export type BIOSSettingState = { name: string; want: string; have: string; status: BIOSSettingStatus; options?: string[] };
+export type BIOSSettingValue = { name: string; value: string };
+export type BIOSSettingResult = { name: string; ok: boolean; code?: string; message?: string };
+
+export type BIOSDeviceSettings = {
+  deviceId: string;
+  hostname: string;
+  vendor: string;
+  state: "ok" | "differs" | "none";
+  differs: number;
+  problems: number;
+  locked: boolean;
+  passwordKnown: boolean;
+  settings: BIOSSettingState[];
+};
+
+export type BIOSSettingsView = {
+  groupId: number;
+  groupName: string;
+  settingsRepair: boolean;
+  rules: BIOSSettingRule[];
+  devices: BIOSDeviceSettings[];
+  known: Partial<Record<BIOSVendor, { name: string; options?: string[] }[]>>;
+};
+
+export type BIOSPassword = {
+  id: number;
+  deviceId: string | null;
+  hostname: string;
+  serial: string;
+  groupName: string;
+  source: "unique" | "shared" | "entered";
+  sharedVersion: number;
+  state: "pending" | "active" | "retired" | "failed";
+  createdAt: string;
+  activatedAt: string | null;
+  retiredAt: string | null;
+  revealedAt: string | null;
+  revealedBy: string;
+};
+
+export type BIOSAction = {
+  id: number;
+  deviceId: string;
+  action: BIOSActionName;
+  trigger: "manual" | "policy";
+  state: BIOSActionState;
+  code: string;
+  message: string;
+  requestedBy: string;
+  settings: BIOSSettingValue[];
+  results: BIOSSettingResult[];
+  createdAt: string;
+  finishedAt: string | null;
+};
+
+export type DeviceBIOS = {
+  reported: boolean;
+  collectedAt: string | null;
+  receivedAt: string | null;
+  report: BIOSReport | null;
+  policy: BIOSPolicy;
+  hasActivePassword: boolean;
+  canPasswords: boolean;
+  passwords: BIOSPassword[];
+  actions: BIOSAction[];
+  settings: BIOSSettingState[];
+};
+
 export type McpConsent = {
   clientName: string;
   redirectHost: string;
   requested: McpLevel;
   maxLevel: McpLevel;
+};
+
+// ---- Windows Server ----
+
+export type ServerFeatureType = "role" | "role-service" | "feature";
+export type ServerFeatureState = "installed" | "available" | "removed" | "install-pending" | "uninstall-pending";
+
+export type ServerFeature = {
+  name: string;
+  displayName: string;
+  type: ServerFeatureType;
+  parent?: string;
+  depth: number;
+  state: ServerFeatureState;
+};
+
+export type PendingReason = "cbs" | "windows-update" | "file-rename" | "computer-rename";
+
+export type ServerReport = {
+  collectedAt: string;
+  features: ServerFeature[];
+  pendingReboot: boolean;
+  pendingReasons?: PendingReason[];
+  services: { name: string; displayName?: string; state: string; startType?: string }[];
+  errors?: string[];
+};
+
+export type WatchedService = {
+  name: string;
+  restart: boolean;
+  displayName: string;
+  state: "" | "running" | "stopped" | "failed" | "restart_failed" | "missing" | "starting" | "stopping" | "paused";
+  lastEvent: string;
+  lastMessage: string;
+  changedAt: string | null;
+};
+
+export type ServerActionName = "features.install" | "features.remove";
+
+export type ServerAction = {
+  id: number;
+  deviceId: string;
+  action: ServerActionName;
+  names: string[];
+  managementTools: boolean;
+  restart: boolean;
+  state: "queued" | "running" | "completed" | "failed";
+  message: string;
+  restartNeeded: boolean;
+  requestedBy: string;
+  createdAt: string;
+  finishedAt: string | null;
+};
+
+export type DeviceServer = {
+  reported: boolean;
+  collectedAt: string | null;
+  receivedAt: string | null;
+  report: ServerReport | null;
+  watched: WatchedService[];
+  actions: ServerAction[];
+};
+
+export type ServerFilter = "" | "reboot" | "services" | "unreported";
+
+export type ServerRow = {
+  deviceId: string;
+  hostname: string;
+  groupId: number;
+  groupName: string;
+  osName: string;
+  osVersion: string;
+  osBuild: string;
+  domain: string;
+  lastSeenAt: string | null;
+  bootTime: string | null;
+  collectedAt: string | null;
+  roles: string[];
+  features: number;
+  pendingReboot: boolean;
+  watched: number;
+  servicesDown: number;
 };
 
 // ---- browser module ----

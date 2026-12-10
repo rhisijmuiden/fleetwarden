@@ -8,10 +8,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
@@ -25,6 +27,9 @@ type unixConfig struct {
 	Root string
 	// ScriptDir holds scripts while they run.
 	ScriptDir string
+	// Run runs a command after device control files changed; nil runs it
+	// for real (tests record it).
+	Run func(name string, args ...string)
 }
 
 func newPlatformConfigBackend(log *slog.Logger) ConfigBackend {
@@ -99,7 +104,15 @@ func (u *unixConfig) RegistryStore(string, string) (PolicyStore, error) { return
 
 // Network drives and printers are Windows only for now.
 func (u *unixConfig) DriveStore(ConfigUser) (PolicyStore, error) { return nil, nil }
-func (u *unixConfig) SystemStore(string) (PolicyStore, error)    { return nil, nil }
+
+// SystemStore holds the device control files; other system settings are
+// Windows only.
+func (u *unixConfig) SystemStore(kind string) (PolicyStore, error) {
+	if kind == SystemFiles {
+		return &fileStore{u: u}, nil
+	}
+	return nil, nil
+}
 
 func (u *unixConfig) PrinterStore(*ConfigUser) (PolicyStore, error) { return nil, nil }
 
@@ -150,4 +163,97 @@ func (u *unixConfig) RunScript(ctx context.Context, s agentproto.ScriptConfig, u
 		run.ExitCode = -1
 	}
 	return run
+}
+
+// managedFiles are the only paths the file store writes.
+var managedFiles = map[string]bool{deviceModprobeFile: true, deviceUdevFile: true}
+
+// fileStore keeps whole files. After a change it reloads udev and unloads
+// storage drivers that are blocked now (in use, they stay until the device is
+// unplugged or the system restarts).
+type fileStore struct {
+	u       *unixConfig
+	changed bool
+}
+
+func (f *fileStore) path(name string) (string, error) {
+	p, ok := strings.CutPrefix(name, "file:")
+	if !ok || !managedFiles[p] {
+		return "", fmt.Errorf("%s is not a file FleetWarden manages", name)
+	}
+	return f.u.p(p), nil
+}
+
+func (f *fileStore) Matches(name string, v any) (bool, bool, error) {
+	p, err := f.path(name)
+	if err != nil {
+		return false, false, err
+	}
+	raw, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	want, _ := v.(string)
+	return string(raw) == want, true, nil
+}
+
+func (f *fileStore) Set(name string, v any) error {
+	p, err := f.path(name)
+	if err != nil {
+		return err
+	}
+	content, ok := v.(string)
+	if !ok {
+		return errors.New("not file content")
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return err
+	}
+	tmp := p + ".fleetwarden-tmp"
+	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
+		return err
+	}
+	f.changed = true
+	return os.Rename(tmp, p)
+}
+
+func (f *fileStore) Delete(name string) error {
+	p, err := f.path(name)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	f.changed = true
+	return nil
+}
+
+func (f *fileStore) Close() error {
+	if !f.changed {
+		return nil
+	}
+	run := f.u.Run
+	if run == nil && f.u.Root != "" {
+		return nil // a test below a temporary root
+	}
+	if run == nil {
+		run = func(name string, args ...string) {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			_ = exec.CommandContext(ctx, name, args...).Run()
+		}
+	}
+	run("udevadm", "control", "--reload-rules")
+	if raw, err := os.ReadFile(f.u.p(deviceModprobeFile)); err == nil {
+		for _, l := range strings.Split(string(raw), "\n") {
+			if m, ok := strings.CutPrefix(l, "blacklist "); ok {
+				run("modprobe", "-r", strings.TrimSpace(m))
+			}
+		}
+	}
+	return nil
 }

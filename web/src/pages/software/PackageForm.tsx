@@ -1,19 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Box, Check, FileUp, Globe, Search, Terminal } from "lucide-react";
-import {
-  get,
-  post,
-  put,
-  uploadFile,
-  type CatalogPackage,
-  type CatalogSearch,
-  type InstallerKind,
-  type PackageSource,
-  type PackagesView,
-  type SoftwarePackage,
-  type UploadResult,
-} from "../../api";
+import { get, post, put, uploadFile, type CatalogPackage, type CatalogSearch, type InstallerKind, type PackageSource, type PackagesView, type SoftwarePackage, type UploadResult } from "../../api";
 import { Alert, Badge, Button, Field, Input, Modal, Select, Spinner, Switch, useErrorText } from "../../components/ui";
 import { formatSize } from "./util";
 
@@ -59,8 +47,7 @@ export function PackageForm({ view, pkg, onClose, onSaved }: { view: PackagesVie
     }
   };
 
-  const ready =
-    draft && draft.name && (draft.source !== "winget" || draft.wingetId) && (draft.source !== "upload" || draft.fileSha256) && (draft.source !== "apt" || draft.aptPackage);
+  const ready = draft && draft.name && (draft.source !== "winget" || draft.wingetId) && (draft.source !== "upload" || draft.fileSha256) && (draft.source !== "apt" || draft.aptPackage);
   return (
     <Modal
       open
@@ -132,7 +119,7 @@ function SourcePicker({ onPick }: { onPick: (s: PackageSource) => void }) {
   );
 }
 
-function WingetPart({ draft, set, catalogEmpty, editing }: { draft: Draft; set: (p: Partial<Draft>) => void; catalogEmpty: boolean; editing: boolean }) {
+export function WingetPart({ draft, set, catalogEmpty, editing }: { draft: Draft; set: (p: Partial<Draft>) => void; catalogEmpty: boolean; editing: boolean }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const [q, setQ] = useState("");
@@ -221,14 +208,7 @@ function WingetPart({ draft, set, catalogEmpty, editing }: { draft: Draft; set: 
       {catalogEmpty && <Alert tone="info">{t("software.form.catalogEmpty")}</Alert>}
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-        <Input
-          autoFocus
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("software.form.searchCatalog")}
-          className="pl-9"
-          aria-label={t("software.form.searchCatalog")}
-        />
+        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("software.form.searchCatalog")} className="pl-9" aria-label={t("software.form.searchCatalog")} />
       </div>
       {loading && <Spinner />}
       {hits && hits.length === 0 && !loading && <p className="text-sm text-muted">{t("software.form.noHits")}</p>}
@@ -236,11 +216,7 @@ function WingetPart({ draft, set, catalogEmpty, editing }: { draft: Draft; set: 
         <ul className="max-h-80 divide-y divide-line overflow-auto rounded-md border border-line">
           {hits.map((h) => (
             <li key={h.id}>
-              <button
-                type="button"
-                onClick={() => set({ wingetId: h.id, name: h.name })}
-                className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-surface-muted"
-              >
+              <button type="button" onClick={() => set({ wingetId: h.id, name: h.name })} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-surface-muted">
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{h.name}</span>
                   <span className="block truncate font-mono text-xs text-muted">{h.id}</span>
@@ -255,7 +231,7 @@ function WingetPart({ draft, set, catalogEmpty, editing }: { draft: Draft; set: 
   );
 }
 
-function UploadPart({ draft, set, view }: { draft: Draft; set: (p: Partial<Draft>) => void; view: PackagesView }) {
+export function UploadPart({ draft, set, view }: { draft: Draft; set: (p: Partial<Draft>) => void; view: PackagesView }) {
   const { t, i18n } = useTranslation();
   const errorText = useErrorText();
   const input = useRef<HTMLInputElement>(null);
@@ -272,7 +248,7 @@ function UploadPart({ draft, set, view }: { draft: Draft; set: (p: Partial<Draft
     setProgress(0);
     try {
       const r = await uploadFile<UploadResult>("/software/uploads", f, setProgress);
-      const base = r.name.replace(/\.(msi|exe|deb)$/i, "");
+      const base = r.name.replace(/\.(msi|exe|deb|zip)$/i, "");
       set({
         fileSha256: r.sha256,
         fileName: r.name,
@@ -322,7 +298,7 @@ function UploadPart({ draft, set, view }: { draft: Draft; set: (p: Partial<Draft
             {draft.fileSha256 ? t("software.form.replaceFile") : t("software.form.chooseFile")}
           </Button>
         )}
-        <input ref={input} type="file" accept=".msi,.exe,.deb" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+        <input ref={input} type="file" accept=".msi,.exe,.deb,.zip" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
       </div>
     </div>
   );
@@ -330,7 +306,7 @@ function UploadPart({ draft, set, view }: { draft: Draft; set: (p: Partial<Draft
 
 function CommonFields({ draft, set, view }: { draft: Draft; set: (p: Partial<Draft>) => void; view: PackagesView }) {
   const { t } = useTranslation();
-  const kinds = (view.kinds[draft.platform ?? "windows"] ?? []).filter((k) => k !== "apt") as InstallerKind[];
+  const kinds = (view.kinds[draft.platform ?? "windows"] ?? []).filter((k) => k !== "apt" && k !== "script" && k !== "odt") as InstallerKind[];
   const kind = draft.installerKind || "";
   const defaultArgs = kind ? view.defaultArgs[kind] : "";
   const argsHint =
@@ -381,13 +357,7 @@ function CommonFields({ draft, set, view }: { draft: Draft; set: (p: Partial<Dra
           {draft.platform === "windows" && (
             <Field label={t("software.form.productCode")} hint={t("software.form.productCodeHint")}>
               {(id) => (
-                <Input
-                  id={id}
-                  value={draft.productCode ?? ""}
-                  onChange={(e) => set({ productCode: e.target.value })}
-                  placeholder="{00000000-0000-0000-0000-000000000000}"
-                  className="font-mono"
-                />
+                <Input id={id} value={draft.productCode ?? ""} onChange={(e) => set({ productCode: e.target.value })} placeholder="{00000000-0000-0000-0000-000000000000}" className="font-mono" />
               )}
             </Field>
           )}

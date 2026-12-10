@@ -7,6 +7,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
+	"github.com/rhisijmuiden/fleetwarden/internal/m365"
 )
 
 // ---- software library ----
@@ -16,48 +19,99 @@ const (
 	SourceWinget = "winget"
 	SourceUpload = "upload"
 	SourceApt    = "apt"
+	// SourceURL downloads from a vendor link (templates).
+	SourceURL = "url"
+	// SourceScript is a PowerShell script without a file.
+	SourceScript = "script"
+	// SourceM365 is Microsoft 365 Apps from the Office CDN (ODT).
+	SourceM365 = "m365"
 )
+
+// Supersede names an older package that a package replaces.
+type Supersede struct {
+	PackageID int64 `json:"packageId"`
+	// Uninstall removes the older program before the install.
+	Uninstall bool `json:"uninstall"`
+}
 
 // SoftwarePackage is a program in the library.
 type SoftwarePackage struct {
-	ID             int64     `json:"id"`
-	Name           string    `json:"name"`
-	Publisher      string    `json:"publisher"`
-	Description    string    `json:"description"`
-	Platform       string    `json:"platform"`
-	Source         string    `json:"source"`
-	WingetID       string    `json:"wingetId"`
-	Version        string    `json:"version"`
-	FileSHA256     string    `json:"fileSha256"`
-	FileName       string    `json:"fileName"`
-	FileSize       int64     `json:"fileSize"`
-	InstallerKind  string    `json:"installerKind"`
-	InstallArgs    string    `json:"installArgs"`
-	AptPackage     string    `json:"aptPackage"`
-	DetectName     string    `json:"detectName"`
-	ProductCode    string    `json:"productCode"`
-	AnyHash        bool      `json:"anyHash"`
-	TimeoutMinutes int       `json:"timeoutMinutes"`
-	CreatedBy      string    `json:"createdBy"`
-	CreatedAt      time.Time `json:"createdAt"`
-	UpdatedAt      time.Time `json:"updatedAt"`
+	ID             int64                   `json:"id"`
+	Name           string                  `json:"name"`
+	Publisher      string                  `json:"publisher"`
+	Description    string                  `json:"description"`
+	Platform       string                  `json:"platform"`
+	Source         string                  `json:"source"`
+	WingetID       string                  `json:"wingetId"`
+	Version        string                  `json:"version"`
+	FileSHA256     string                  `json:"fileSha256"`
+	FileName       string                  `json:"fileName"`
+	FileSize       int64                   `json:"fileSize"`
+	InstallerKind  string                  `json:"installerKind"`
+	InstallArgs    string                  `json:"installArgs"`
+	AptPackage     string                  `json:"aptPackage"`
+	DetectName     string                  `json:"detectName"`
+	ProductCode    string                  `json:"productCode"`
+	AnyHash        bool                    `json:"anyHash"`
+	TimeoutMinutes int                     `json:"timeoutMinutes"`
+	Category       string                  `json:"category"`
+	TemplateKey    string                  `json:"templateKey"`
+	DownloadURL    string                  `json:"downloadUrl"`
+	InstallCommand string                  `json:"installCommand"`
+	Script         string                  `json:"script"`
+	PreScript      string                  `json:"preScript"`
+	PostScript     string                  `json:"postScript"`
+	UninstallArgs  string                  `json:"uninstallArgs"`
+	SuccessCodes   []int                   `json:"successCodes"`
+	RebootCodes    []int                   `json:"rebootCodes"`
+	DetectRules    []agentproto.DetectRule `json:"detectRules"`
+	Requirements   agentproto.Requirements `json:"requirements"`
+	Dependencies   []int64                 `json:"dependencies"`
+	Supersedes     []Supersede             `json:"supersedes"`
+	// Office is the Microsoft 365 Apps configuration of SourceM365.
+	Office    *m365.Config `json:"office"`
+	CreatedBy string       `json:"createdBy"`
+	CreatedAt time.Time    `json:"createdAt"`
+	UpdatedAt time.Time    `json:"updatedAt"`
 	// Installed counts the devices (in the caller's scope) that have it.
 	Installed int `json:"installed"`
 }
 
 const packageCols = `p.id, p.name, p.publisher, p.description, p.platform, p.source, p.winget_id, p.version, p.file_sha256, p.file_name,
 	p.file_size, p.installer_kind, p.install_args, p.apt_package, p.detect_name, p.product_code, p.any_hash, p.timeout_minutes,
-	p.created_by, p.created_at, p.updated_at`
+	p.created_by, p.created_at, p.updated_at, p.category, p.template_key, p.download_url, p.install_command, p.script, p.pre_script,
+	p.post_script, p.uninstall_args, p.success_codes, p.reboot_codes, p.detect_rules, p.requirements, p.dependencies, p.supersedes, p.office`
 
 func scanPackage(row pgx.Row, extra ...any) (SoftwarePackage, error) {
 	var p SoftwarePackage
 	var timeout int16
 	dst := []any{&p.ID, &p.Name, &p.Publisher, &p.Description, &p.Platform, &p.Source, &p.WingetID, &p.Version, &p.FileSHA256,
 		&p.FileName, &p.FileSize, &p.InstallerKind, &p.InstallArgs, &p.AptPackage, &p.DetectName, &p.ProductCode, &p.AnyHash, &timeout,
-		&p.CreatedBy, &p.CreatedAt, &p.UpdatedAt}
+		&p.CreatedBy, &p.CreatedAt, &p.UpdatedAt, &p.Category, &p.TemplateKey, &p.DownloadURL, &p.InstallCommand, &p.Script, &p.PreScript,
+		&p.PostScript, &p.UninstallArgs, &p.SuccessCodes, &p.RebootCodes, &p.DetectRules, &p.Requirements, &p.Dependencies, &p.Supersedes, &p.Office}
 	err := row.Scan(append(dst, extra...)...)
 	p.TimeoutMinutes = int(timeout)
+	p.normalize()
 	return p, mapErr(err)
+}
+
+// normalize turns nil lists into empty ones (for JSON and the database).
+func (p *SoftwarePackage) normalize() {
+	if p.SuccessCodes == nil {
+		p.SuccessCodes = []int{}
+	}
+	if p.RebootCodes == nil {
+		p.RebootCodes = []int{}
+	}
+	if p.DetectRules == nil {
+		p.DetectRules = []agentproto.DetectRule{}
+	}
+	if p.Dependencies == nil {
+		p.Dependencies = []int64{}
+	}
+	if p.Supersedes == nil {
+		p.Supersedes = []Supersede{}
+	}
 }
 
 // ListSoftwarePackages returns the library with install counts within a scope.
@@ -98,8 +152,11 @@ func (s *Store) SoftwarePackageByWinget(ctx context.Context, wingetID string) (S
 }
 
 func packageArgs(p SoftwarePackage) []any {
+	p.normalize()
 	return []any{p.Name, p.Publisher, p.Description, p.Platform, p.Source, p.WingetID, p.Version, p.FileSHA256, p.FileName, p.FileSize,
-		p.InstallerKind, p.InstallArgs, p.AptPackage, p.DetectName, p.ProductCode, p.AnyHash, int16(p.TimeoutMinutes)}
+		p.InstallerKind, p.InstallArgs, p.AptPackage, p.DetectName, p.ProductCode, p.AnyHash, int16(p.TimeoutMinutes),
+		p.Category, p.TemplateKey, p.DownloadURL, p.InstallCommand, p.Script, p.PreScript, p.PostScript, p.UninstallArgs,
+		p.SuccessCodes, p.RebootCodes, p.DetectRules, p.Requirements, p.Dependencies, p.Supersedes, p.Office}
 }
 
 // CreateSoftwarePackage adds a package; ErrConflict when the name exists for the platform.
@@ -107,7 +164,10 @@ func (s *Store) CreateSoftwarePackage(ctx context.Context, p SoftwarePackage) (S
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO software_packages (name, publisher, description, platform, source, winget_id, version,
 		file_sha256, file_name, file_size, installer_kind, install_args, apt_package, detect_name, product_code, any_hash, timeout_minutes,
-		created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
+		category, template_key, download_url, install_command, script, pre_script, post_script, uninstall_args, success_codes, reboot_codes,
+		detect_rules, requirements, dependencies, supersedes, office, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
+		$26, $27, $28, $29, $30, $31, $32, $33) RETURNING id`,
 		append(packageArgs(p), p.CreatedBy)...).Scan(&id)
 	if err != nil {
 		return p, mapErr(err)
@@ -119,12 +179,21 @@ func (s *Store) CreateSoftwarePackage(ctx context.Context, p SoftwarePackage) (S
 func (s *Store) UpdateSoftwarePackage(ctx context.Context, p SoftwarePackage) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE software_packages SET name = $2, publisher = $3, description = $4, platform = $5, source = $6,
 		winget_id = $7, version = $8, file_sha256 = $9, file_name = $10, file_size = $11, installer_kind = $12, install_args = $13,
-		apt_package = $14, detect_name = $15, product_code = $16, any_hash = $17, timeout_minutes = $18, updated_at = now()
+		apt_package = $14, detect_name = $15, product_code = $16, any_hash = $17, timeout_minutes = $18, category = $19, template_key = $20,
+		download_url = $21, install_command = $22, script = $23, pre_script = $24, post_script = $25, uninstall_args = $26,
+		success_codes = $27, reboot_codes = $28, detect_rules = $29, requirements = $30, dependencies = $31, supersedes = $32, office = $33, updated_at = now()
 		WHERE id = $1`, append([]any{p.ID}, packageArgs(p)...)...)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
 	return mapErr(err)
+}
+
+// PackageInUseError: other packages depend on or replace the package.
+type PackageInUseError struct{ Packages []string }
+
+func (e *PackageInUseError) Error() string {
+	return "the package is used by " + strings.Join(e.Packages, ", ")
 }
 
 // DeleteSoftwarePackage removes a package; its jobs that did not start are cancelled.
@@ -134,6 +203,16 @@ func (s *Store) DeleteSoftwarePackage(ctx context.Context, id int64) error {
 		return err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
+	var users []string
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(array_agg(name ORDER BY name), '{}') FROM (
+		SELECT name FROM software_packages
+		WHERE id <> $1 AND ($1 = ANY(dependencies) OR supersedes @> jsonb_build_array(jsonb_build_object('packageId', $1::bigint)))
+		UNION ALL SELECT name FROM software_sets WHERE $1 = ANY(package_ids)) u`, id).Scan(&users); err != nil {
+		return err
+	}
+	if len(users) > 0 {
+		return &PackageInUseError{Packages: users}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE software_jobs j SET state = 'cancelled', message = 'the package was deleted', updated_at = now(),
 		finished_at = now() FROM software_deployments x WHERE x.id = j.deployment_id AND x.package_id = $1 AND j.state = 'pending'`, id); err != nil {
 		return err
@@ -200,8 +279,10 @@ type Deployment struct {
 	RequestedBy      string     `json:"requestedBy"`
 	CreatedAt        time.Time  `json:"createdAt"`
 	CancelledAt      *time.Time `json:"cancelledAt"`
-	Groups           []GroupRef `json:"groups"`
-	Counts           JobCounts  `json:"counts"`
+	// SetID is the software set that keeps this deployment.
+	SetID  *int64     `json:"setId"`
+	Groups []GroupRef `json:"groups"`
+	Counts JobCounts  `json:"counts"`
 }
 
 // JobCounts counts the jobs of a deployment by outcome.
@@ -217,7 +298,7 @@ type JobCounts struct {
 }
 
 const deploymentCols = `x.id, x.name, x.action, x.package_id, x.platform, x.uninstall_name, x.uninstall_version, x.uninstall_args,
-	x.uninstall_purge, x.browsers, x.group_ids, x.ongoing, x.start_at, x.expire_days, x.requested_by, x.created_at, x.cancelled_at,
+	x.uninstall_purge, x.browsers, x.group_ids, x.ongoing, x.start_at, x.expire_days, x.requested_by, x.created_at, x.cancelled_at, x.set_id,
 	COALESCE((SELECT json_agg(json_build_object('id', g.id, 'name', g.name) ORDER BY lower(g.name)) FROM device_groups g
 		WHERE g.id = ANY(x.group_ids)), '[]')`
 
@@ -237,7 +318,7 @@ func scanDeployment(row pgx.Row) (Deployment, error) {
 	var groups []byte
 	c := &x.Counts
 	err := row.Scan(&x.ID, &x.Name, &x.Action, &x.PackageID, &x.Platform, &x.UninstallName, &x.UninstallVersion, &x.UninstallArgs,
-		&x.UninstallPurge, &x.Browsers, &x.GroupIDs, &x.Ongoing, &x.StartAt, &expire, &x.RequestedBy, &x.CreatedAt, &x.CancelledAt, &groups,
+		&x.UninstallPurge, &x.Browsers, &x.GroupIDs, &x.Ongoing, &x.StartAt, &expire, &x.RequestedBy, &x.CreatedAt, &x.CancelledAt, &x.SetID, &groups,
 		&c.Total, &c.Pending, &c.Running, &c.Completed, &c.Skipped, &c.Failed, &c.Cancelled, &c.Reboot)
 	if err != nil {
 		return x, mapErr(err)
@@ -277,10 +358,10 @@ func (s *Store) CreateDeployment(ctx context.Context, d NewDeployment) (int64, i
 		d.Browsers = []string{}
 	}
 	err = tx.QueryRow(ctx, `INSERT INTO software_deployments (name, action, package_id, platform, uninstall_name, uninstall_version,
-		uninstall_args, uninstall_purge, browsers, group_ids, ongoing, start_at, expire_days, requested_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+		uninstall_args, uninstall_purge, browsers, group_ids, ongoing, start_at, expire_days, requested_by, set_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
 		d.Name, d.Action, d.PackageID, d.Platform, d.UninstallName, d.UninstallVersion, d.UninstallArgs, d.UninstallPurge, d.Browsers, d.GroupIDs,
-		d.Ongoing, d.StartAt, int16(d.ExpireDays), d.RequestedBy).Scan(&id)
+		d.Ongoing, d.StartAt, int16(d.ExpireDays), d.RequestedBy, d.SetID).Scan(&id)
 	if err != nil {
 		return 0, 0, mapErr(err)
 	}
@@ -435,6 +516,18 @@ func (s *Store) RetrySoftwareJobs(ctx context.Context, id int64, sc Scope) (int,
 		FROM devices d, software_deployments x
 		WHERE d.id = j.device_id AND x.id = j.deployment_id AND x.cancelled_at IS NULL AND j.deployment_id = $1
 		AND j.state IN ('failed', 'expired') AND ($2 OR d.group_id = ANY($3))`, id, sc.All, sc.groups())
+	return int(tag.RowsAffected()), err
+}
+
+// RequeuePackageJobs puts the finished jobs of ongoing deployments of a
+// package back in the queue after the package changed (a new version or
+// Office build); the agent's detection skips devices that already have it.
+func (s *Store) RequeuePackageJobs(ctx context.Context, packageID int64) (int, error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE software_jobs j SET state = 'pending', message = '', exit_code = NULL, output = '',
+		created_at = now(), sent_at = NULL, updated_at = now(), finished_at = NULL
+		FROM software_deployments x
+		WHERE x.id = j.deployment_id AND x.package_id = $1 AND x.action = 'install' AND x.ongoing AND x.cancelled_at IS NULL
+		AND j.state IN ('completed', 'skipped')`, packageID)
 	return int(tag.RowsAffected()), err
 }
 
@@ -759,4 +852,30 @@ func (s *Store) DeviceSoftwareLike(ctx context.Context, deviceID, prefix string)
 		out = append(out, n)
 	}
 	return out, rows.Err()
+}
+
+// DevicesWithSoftwarePrefix lists the devices in a scope that have a
+// program whose name starts with prefix (ignoring case), once per device.
+func (s *Store) DevicesWithSoftwarePrefix(ctx context.Context, sc Scope, prefix, platform string) ([]InstalledDevice, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT ON (d.id) d.id::text, d.hostname, d.group_id, s.version FROM device_software s
+		JOIN devices d ON d.id = s.device_id
+		WHERE ($1 OR d.group_id = ANY($2)) AND lower(s.name) LIKE lower($3) || '%' AND ($4 = '' OR d.platform = $4)
+		ORDER BY d.id, s.version DESC`, sc.All, sc.groups(), likeEscapeText(prefix), platform)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []InstalledDevice{}
+	for rows.Next() {
+		var i InstalledDevice
+		if err := rows.Scan(&i.DeviceID, &i.Hostname, &i.GroupID, &i.Version); err != nil {
+			return nil, err
+		}
+		out = append(out, i)
+	}
+	return out, rows.Err()
+}
+
+func likeEscapeText(v string) string {
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(v)
 }

@@ -169,7 +169,7 @@ func TestSoftwareDeployment(t *testing.T) {
 	e.srv.winget = &catalog.Winget{Dir: t.TempDir(), BaseURL: cdnTS.URL}
 
 	var pv packagesView
-	if code := admin.do("GET", "/api/v1/software/packages", nil, &pv); code != 200 || pv.Catalog.Packages != 0 || len(pv.Kinds["windows"]) != 5 {
+	if code := admin.do("GET", "/api/v1/software/packages", nil, &pv); code != 200 || pv.Catalog.Packages != 0 || len(pv.Kinds["windows"]) != 8 {
 		t.Fatalf("packages: %d %+v", code, pv)
 	}
 	if code := admin.do("POST", "/api/v1/software/packages", map[string]any{"name": "Test Tool", "source": "winget", "wingetId": "Test.Tool"}, nil); code != 400 {

@@ -73,7 +73,7 @@ function NewDialog({ open, onClose, types }: { open: boolean; onClose: () => voi
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        {(types?.[platform] ?? []).map((type) => {
+        {(types?.[platform] ?? []).filter((type) => !policyOnlyTypes.includes(type)).map((type) => {
           const Icon = typeIcons[type];
           return (
             <button
@@ -96,6 +96,9 @@ function NewDialog({ open, onClose, types }: { open: boolean; onClose: () => voi
     </Modal>
   );
 }
+
+// Types that are made through Endpoint Management policies only.
+const policyOnlyTypes: ConfigType[] = ["devicecontrol", "workstation", "bitlocker"];
 
 export function Configurations() {
   const { t, i18n } = useTranslation();
@@ -254,6 +257,7 @@ export function ConfigEditor() {
       createdAt: "",
       updatedAt: "",
       devices: 0,
+      policyId: null,
       applied: 0,
       failed: 0,
       repaired: 0,
@@ -483,7 +487,14 @@ export function ConfigDetail() {
             )}
           </div>
         </div>
-        {manage && (
+        {manage && c.policyId && (
+          <Link to={`/endpoint-management/${c.policyId}`}>
+            <Button variant="secondary" icon={<Pencil className="size-4" />}>
+              {t("endpoint.openPolicy")}
+            </Button>
+          </Link>
+        )}
+        {manage && !c.policyId && (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={<Play className="size-4" />} loading={busy} onClick={apply} disabled={!c.enabled || c.devices === 0}>
               {t("configs.applyNow")}
@@ -501,6 +512,7 @@ export function ConfigDetail() {
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
+      {c.policyId && <Alert tone="info">{t("endpoint.managedConfig")}</Alert>}
       {c.repaired > 0 && (
         <Alert tone="warning" title={t("configs.repairedTitle", { count: c.repaired })}>
           {repairedDomain ? t("configs.repairedDomain") : t("configs.repairedHint")}

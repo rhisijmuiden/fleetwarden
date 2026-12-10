@@ -12,7 +12,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -54,6 +53,7 @@ func (s *Server) softwareTick(ctx context.Context) {
 			}
 		}()
 	}
+	s.m365Tick()
 	if _, err := s.st.ExpandDeployments(ctx); err != nil {
 		s.log.Warn("software deployments", "err", err)
 	}
@@ -110,42 +110,15 @@ func (s *Server) buildSoftwareJob(ctx context.Context, d store.DueJob) (agentpro
 		return job, errors.New("the package was deleted")
 	}
 	job.Name, job.TimeoutMinutes = p.Name, p.TimeoutMinutes
-	switch p.Source {
-	case store.SourceWinget:
-		rctx, cancel := context.WithTimeout(ctx, time.Minute)
-		defer cancel()
-		m, err := s.winget.Manifest(rctx, p.WingetID, p.Version)
-		if err != nil {
-			return job, fmt.Errorf("winget catalog: %w", err)
-		}
-		c, err := m.Resolve(d.Arch)
-		if err != nil {
-			return job, err
-		}
-		in := c.Installer
-		if p.InstallArgs != "" {
-			in.Args = p.InstallArgs
-		}
-		in.AnyHash = p.AnyHash
-		det := c.Detect
-		if p.DetectName != "" {
-			det.Name = p.DetectName
-		}
-		if p.ProductCode != "" {
-			det.ProductCode = p.ProductCode
-		}
-		job.Installer, job.Detect = &in, &det
-	case store.SourceUpload:
-		job.Installer = &agentproto.Installer{Kind: p.InstallerKind, File: p.FileSHA256, SHA256: p.FileSHA256, Size: p.FileSize,
-			FileName: p.FileName, Args: p.InstallArgs}
-		if p.DetectName != "" || p.ProductCode != "" {
-			job.Detect = &agentproto.Detect{Name: p.DetectName, ProductCode: p.ProductCode, Version: p.Version}
-		}
-	case store.SourceApt:
-		job.Installer = &agentproto.Installer{Kind: agentproto.KindApt, Package: p.AptPackage, Args: p.InstallArgs}
-		job.Detect = &agentproto.Detect{Name: p.AptPackage, Version: p.Version}
-	default:
-		return job, fmt.Errorf("unknown package source %q", p.Source)
+	rctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	in, det, err := s.packageInstaller(rctx, *p, d.Arch)
+	if err != nil {
+		return job, err
+	}
+	job.Installer, job.Detect = &in, det
+	if err := s.addBuilderParts(rctx, &job, *p, d.Arch); err != nil {
+		return job, err
 	}
 	return job, nil
 }
@@ -325,6 +298,8 @@ func kindFromName(name string) string {
 		return agentproto.KindEXE
 	case ".deb":
 		return agentproto.KindDeb
+	case ".zip":
+		return agentproto.KindZIP
 	}
 	return ""
 }
@@ -369,7 +344,22 @@ func (s *Server) softwareRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/software/installed", view(s.handleInstalledSoftware))
 	mux.Handle("GET /api/v1/software/installed/devices", view(s.handleInstalledDevices))
 	mux.Handle("GET /api/v1/software/browsers", view(s.handleBrowserReport))
+	mux.Handle("GET /api/v1/software/packages/{id}/superseded-devices", view(s.handleSupersededDevices))
+	mux.Handle("GET /api/v1/software/m365/releases", view(s.handleM365Releases))
+	mux.Handle("POST /api/v1/software/m365/preview", manage(s.handleM365Preview))
+	mux.Handle("GET /api/v1/software/templates", view(s.handleListSoftwareTemplates))
+	mux.Handle("POST /api/v1/software/templates", manage(s.handleSaveSoftwareTemplate))
+	mux.Handle("POST /api/v1/software/templates/import", manage(s.handleImportSoftwareTemplates))
+	mux.Handle("GET /api/v1/software/templates/export", manage(s.handleExportSoftwareTemplates))
+	mux.Handle("POST /api/v1/software/templates/{key}/package", manage(s.handleTemplatePackage))
+	mux.Handle("DELETE /api/v1/software/templates/{key}", manage(s.handleDeleteSoftwareTemplate))
 
+	mux.Handle("GET /api/v1/software/fixes", view(s.handlePackageFixes))
+	mux.Handle("POST /api/v1/software/packages/{id}/fix", deploy(s.handleRolloutPackageFix))
+	mux.Handle("GET /api/v1/software/sets", view(s.handleListSoftwareSets))
+	mux.Handle("POST /api/v1/software/sets", deploy(s.handleCreateSoftwareSet))
+	mux.Handle("PUT /api/v1/software/sets/{id}", deploy(s.handleUpdateSoftwareSet))
+	mux.Handle("DELETE /api/v1/software/sets/{id}", deploy(s.handleDeleteSoftwareSet))
 	mux.Handle("GET /api/v1/deployments", view(s.handleListDeployments))
 	mux.Handle("POST /api/v1/deployments", deploy(s.handleCreateDeployment))
 	mux.Handle("GET /api/v1/deployments/{id}", view(s.handleGetDeployment))
@@ -457,7 +447,7 @@ func (s *Server) validPackage(ctx context.Context, p *store.SoftwarePackage) str
 				p.Platform = "linux"
 			}
 		}
-		if !agentproto.ValidKind(p.Platform, p.InstallerKind) || p.InstallerKind == agentproto.KindApt {
+		if !agentproto.ValidKind(p.Platform, p.InstallerKind) || p.InstallerKind == agentproto.KindApt || p.InstallerKind == agentproto.KindScript || p.InstallerKind == agentproto.KindODT {
 			return "invalid_installer_kind"
 		}
 		if p.InstallerKind == agentproto.KindEXE && p.InstallArgs == "" {
@@ -473,10 +463,49 @@ func (s *Server) validPackage(ctx context.Context, p *store.SoftwarePackage) str
 		if p.DetectName == "" {
 			p.DetectName = p.AptPackage
 		}
+	case store.SourceURL:
+		p.Platform = "windows"
+		p.DownloadURL = strings.TrimSpace(p.DownloadURL)
+		p.WingetID, p.FileSHA256, p.FileSize, p.AptPackage, p.AnyHash = "", "", 0, "", true
+		p.FileName = safeFileName(p.FileName)
+		if !validDownloadURL(p.DownloadURL) {
+			return "invalid_download_url"
+		}
+		if !agentproto.ValidKind("windows", p.InstallerKind) || p.InstallerKind == agentproto.KindScript || p.InstallerKind == agentproto.KindODT {
+			return "invalid_installer_kind"
+		}
+		if p.InstallerKind == agentproto.KindEXE && p.InstallArgs == "" {
+			return "silent_args_required"
+		}
+	case store.SourceM365:
+		if bad := s.validM365(p); bad != "" {
+			return bad
+		}
+	case store.SourceScript:
+		p.Platform, p.InstallerKind = "windows", agentproto.KindScript
+		p.WingetID, p.FileSHA256, p.FileName, p.FileSize, p.AptPackage, p.AnyHash, p.DownloadURL = "", "", "", 0, "", false, ""
+		if strings.TrimSpace(p.Script) == "" {
+			return "invalid_script"
+		}
+		if p.DetectName == "" && p.ProductCode == "" && len(p.DetectRules) == 0 {
+			return "detection_required"
+		}
 	default:
 		return "invalid_source"
 	}
-	return ""
+	if p.Source != store.SourceURL {
+		p.DownloadURL = ""
+	}
+	if p.Source != store.SourceScript {
+		p.Script = ""
+	}
+	if p.Source != store.SourceM365 {
+		p.Office = nil
+	}
+	if p.InstallerKind != agentproto.KindZIP {
+		p.InstallCommand = ""
+	}
+	return s.validBuilder(ctx, p)
 }
 
 func (s *Server) handleCreatePackage(w http.ResponseWriter, r *http.Request) {
@@ -484,6 +513,7 @@ func (s *Server) handleCreatePackage(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &p) {
 		return
 	}
+	p.ID = 0
 	if bad := s.validPackage(r.Context(), &p); bad != "" {
 		apiError(w, http.StatusBadRequest, bad)
 		return
@@ -513,12 +543,16 @@ func (s *Server) handleUpdatePackage(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &p) {
 		return
 	}
+	p.ID = id
+	old, _ := s.st.SoftwarePackageByID(r.Context(), id)
 	if bad := s.validPackage(r.Context(), &p); bad != "" {
 		apiError(w, http.StatusBadRequest, bad)
 		return
 	}
-	p.ID = id
 	err := s.st.UpdateSoftwarePackage(r.Context(), p)
+	if err == nil && packageChangedForDevices(old, p) {
+		_, err = s.st.RequeuePackageJobs(r.Context(), id)
+	}
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		apiError(w, http.StatusNotFound, "not_found")
@@ -544,6 +578,11 @@ func (s *Server) handleDeletePackage(w http.ResponseWriter, r *http.Request) {
 	p, err := s.st.SoftwarePackageByID(r.Context(), id)
 	if err == nil {
 		err = s.st.DeleteSoftwarePackage(r.Context(), id)
+	}
+	var inUse *store.PackageInUseError
+	if errors.As(err, &inUse) {
+		apiErrorDetail(w, http.StatusConflict, "package_in_use", strings.Join(inUse.Packages, ", "))
+		return
 	}
 	if errors.Is(err, store.ErrNotFound) {
 		apiError(w, http.StatusNotFound, "not_found")
@@ -912,6 +951,10 @@ func (s *Server) handleGetDeployment(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCancelDeployment(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.deploymentInScope(w, r)
 	if !ok {
+		return
+	}
+	if d.SetID != nil && d.CancelledAt == nil {
+		apiError(w, http.StatusConflict, "managed_by_set")
 		return
 	}
 	u, _ := currentUser(r)

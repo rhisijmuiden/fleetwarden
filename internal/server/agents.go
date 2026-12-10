@@ -466,8 +466,14 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	if s.mods.On(modules.Security) {
 		go s.securityOnConnect(ctx, dev.ID)
 	}
+	if s.mods.On(modules.DeviceMgmt) {
+		go s.biosOnConnect(ctx, dev.ID)
+	}
 	if s.mods.On(modules.Power) {
 		go s.powerOnConnect(ctx, dev.ID)
+	}
+	if s.mods.On(modules.WindowsServer) {
+		go s.winServerOnConnect(ctx, dev)
 	}
 	for {
 		e, err := readEnvelope(ctx, ws)
@@ -554,6 +560,13 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		if err := s.saveInventory(ctx, c.deviceID, inv); err != nil {
 			return err
 		}
+		// A new server learns it is one with its first inventory.
+		if validKind(inv.OS.Kind) == "server" && s.mods.On(modules.WindowsServer) {
+			if d, err := s.st.DeviceByID(ctx, c.deviceID); err == nil && isWindowsServer(d) {
+				s.sendServerConfig(ctx, d.ID)
+				s.osdPostInstall(ctx, d.ID)
+			}
+		}
 		if err := s.saveVolumes(ctx, c.deviceID, inv.Volumes); err != nil {
 			return err
 		}
@@ -577,6 +590,16 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		return s.handleSecurityReportMsg(ctx, c, e)
 	case agentproto.TypeSecurityActionStatus:
 		return s.handleSecurityActionStatusMsg(ctx, c, e)
+	case agentproto.TypeBIOSReport:
+		return s.handleBIOSReportMsg(ctx, c, e)
+	case agentproto.TypeBIOSActionStatus:
+		return s.handleBIOSActionStatusMsg(ctx, c, e)
+	case agentproto.TypeServerReport:
+		return s.handleServerReportMsg(ctx, c, e)
+	case agentproto.TypeServerActionStatus:
+		return s.handleServerActionStatusMsg(ctx, c, e)
+	case agentproto.TypeServerServiceEvent:
+		return s.handleServerServiceEventMsg(ctx, c, e)
 	case agentproto.TypeManageResult:
 		return s.handleManageResultMsg(c, e)
 	case agentproto.TypeSelfServiceRequest:

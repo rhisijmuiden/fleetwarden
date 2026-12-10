@@ -79,8 +79,10 @@ type vulnSync struct {
 	mu       sync.Mutex
 	running  bool
 	matching bool
-	step     string // what the reader is doing, for the interface
-	lastRun  time.Time
+	// lastAutoFix is when automatic fixes were last looked for.
+	lastAutoFix time.Time
+	step        string // what the reader is doing, for the interface
+	lastRun     time.Time
 	// urls, client and firstYear are replaced by tests.
 	urls      *vulnURLs
 	client    *http.Client
@@ -136,6 +138,12 @@ type vulnSettings struct {
 	Debian     bool `json:"debian"`
 	MSRC       bool `json:"msrc"`
 	MSRCMonths int  `json:"msrcMonths"` // monthly Microsoft releases read
+	// AutoFix rolls out library packages that fix program CVEs at or above
+	// AutoFixSeverity (high or critical), and with AutoFixKEV every CVE on
+	// CISA's list of exploited vulnerabilities.
+	AutoFix         bool   `json:"autoFix"`
+	AutoFixSeverity string `json:"autoFixSeverity"`
+	AutoFixKEV      bool   `json:"autoFixKev"`
 }
 
 func defaultVulnSettings() vulnSettings {
@@ -147,6 +155,9 @@ func (s *Server) loadVulnSettings(ctx context.Context) vulnSettings {
 	_ = s.st.GetSetting(ctx, "vulnerabilities", &v)
 	if v.MSRCMonths < 3 || v.MSRCMonths > 36 {
 		v.MSRCMonths = 12
+	}
+	if v.AutoFixSeverity != "high" && v.AutoFixSeverity != "medium" {
+		v.AutoFixSeverity = "critical"
 	}
 	return v
 }
@@ -539,6 +550,9 @@ func (s *Server) startVulnMatch() {
 		}()
 		if err := s.matchDirtyDevices(s.bgCtx); err != nil && s.bgCtx.Err() == nil {
 			s.log.Warn("vulnerability matching", "err", err)
+		}
+		if err := s.autoFixVulns(s.bgCtx); err != nil && s.bgCtx.Err() == nil {
+			s.log.Warn("automatic vulnerability fix", "err", err)
 		}
 	}()
 }
@@ -1271,6 +1285,10 @@ func (s *Server) handleVulnFix(w http.ResponseWriter, r *http.Request) {
 		sort.Strings(upd)
 		_, err = s.startPatchRun(ctx, id, pol, upd, nil, "manual", u.Username)
 		switch {
+		case errors.Is(err, errUpdatesPaused):
+			skip(id, "", "paused")
+		case errors.Is(err, errWaitingForCache):
+			skip(id, "", "waiting_for_cache")
 		case errors.Is(err, store.ErrConflict):
 			skip(id, "", "run_open")
 		case errors.Is(err, errDeviceOffline):
@@ -1508,13 +1526,21 @@ func (s *Server) handlePutVulnSettings(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, "invalid_months")
 		return
 	}
+	if req.AutoFixSeverity == "" {
+		req.AutoFixSeverity = "critical"
+	}
+	if req.AutoFixSeverity != "critical" && req.AutoFixSeverity != "high" && req.AutoFixSeverity != "medium" {
+		apiError(w, http.StatusBadRequest, "bad_request")
+		return
+	}
 	old := s.loadVulnSettings(r.Context())
 	if err := s.st.PutSetting(r.Context(), "vulnerabilities", req); err != nil {
 		s.internalError(w, r, err)
 		return
 	}
 	s.audit(r, "vulnerabilities.settings", "", true, map[string]any{"enabled": req.Enabled, "nvd": req.NVD, "kev": req.KEV,
-		"debian": req.Debian, "msrc": req.MSRC, "msrcMonths": req.MSRCMonths})
+		"debian": req.Debian, "msrc": req.MSRC, "msrcMonths": req.MSRCMonths, "autoFix": req.AutoFix, "autoFixSeverity": req.AutoFixSeverity,
+		"autoFixKev": req.AutoFixKEV})
 	if req.Enabled && (!old.Enabled || req.MSRCMonths > old.MSRCMonths) {
 		s.startVulnSync(false)
 	}

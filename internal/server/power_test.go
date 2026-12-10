@@ -324,6 +324,10 @@ func TestPowerManagement(t *testing.T) {
 	// is shut down after its window job finished.
 	pol := allDayPolicy("Nightly")
 	pol["wakeForWindow"], pol["shutdownAfter"] = true, true
+	// Open the window an hour ago so it always has more than the half hour
+	// left that a wake needs, also when the test runs just before midnight.
+	localNow := time.Now().In(time.Local)
+	pol["windowStart"] = (localNow.Hour()*60 + localNow.Minute() + 1440 - 60) % 1440
 	var pv policyView
 	if code := admin.do("POST", "/api/v1/patches/policies", pol, &pv); code != 201 || !pv.WakeForWindow || !pv.ShutdownAfter {
 		t.Fatalf("policy: %d %+v", code, pv)

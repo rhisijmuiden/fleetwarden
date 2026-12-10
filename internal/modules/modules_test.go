@@ -13,18 +13,18 @@ func TestState(t *testing.T) {
 	if s.On("nope") {
 		t.Error("unknown key reported on")
 	}
-	s.Set(map[string]bool{Remote: false, Security: true, "nope": false, EndpointManagement: false})
+	s.Set(map[string]bool{Remote: false, Security: true, "nope": false, MacOS: false})
 	if s.On(Remote) || !s.On(Security) {
 		t.Errorf("remote=%v security=%v", s.On(Remote), s.On(Security))
 	}
 	// Planned modules stay on until they are built.
-	if !s.On(EndpointManagement) {
+	if !s.On(MacOS) {
 		t.Error("planned module switched off")
 	}
 	if !s.AnyOn(Remote, Security) || s.AnyOn(Remote) {
 		t.Error("AnyOn")
 	}
-	if en := s.Enabled(); slices.Contains(en, Remote) || !slices.Contains(en, EndpointManagement) || !slices.Contains(en, WindowsUpdate) {
+	if en := s.Enabled(); slices.Contains(en, Remote) || !slices.Contains(en, MacOS) || !slices.Contains(en, WindowsUpdate) {
 		t.Errorf("enabled: %v", en)
 	}
 	for _, d := range Available() {

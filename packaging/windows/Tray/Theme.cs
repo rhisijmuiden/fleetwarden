@@ -5,7 +5,7 @@ using Microsoft.Win32;
 
 namespace FleetWarden.Tray
 {
-    // IJmond360 house style (branding/ijmond360/tokens.json), light or dark like the
+    // Pulse house style (branding/pulse/tokens.json), light or dark like the
     // user's Windows apps. The accent follows the server's branding colour.
     public static class Theme
     {
@@ -38,29 +38,31 @@ namespace FleetWarden.Tray
                 }
                 catch (FormatException) { }
             }
-            return Hex(IsDark ? "#9A5BAE" : "#713C80");
+            return Hex(IsDark ? "#5B82FF" : "#2E5BFF");
         }
 
         public static void Apply(ResourceDictionary r, string accent)
         {
             var dark = IsDark;
             var a = Accent(accent);
-            r["Surface"] = Brush(dark ? "#18101C" : "#FFFFFF");
-            r["Surface2"] = Brush(dark ? "#221727" : "#F0ECF3");
-            r["Line"] = Brush(dark ? "#352840" : "#E3DCE8");
-            r["Fg"] = Brush(dark ? "#EFE9F2" : "#1B1320");
-            r["Muted"] = Brush(dark ? "#A396AA" : "#6B5F72");
-            r["Track"] = Brush(dark ? "#352840" : "#E3DCE8");
-            r["Inner"] = Brush("#2A1430");
-            r["Dots"] = Brush("#E92E7F");
+            r["Surface"] = Brush(dark ? "#0E1424" : "#FFFFFF");
+            r["Surface2"] = Brush(dark ? "#151D30" : "#EEF1F7");
+            r["Line"] = Brush(dark ? "#222C43" : "#E2E7F0");
+            r["Fg"] = Brush(dark ? "#E9EDF6" : "#0B1324");
+            r["Muted"] = Brush(dark ? "#8B95AD" : "#5B6579");
+            r["Track"] = Brush(dark ? "#222C43" : "#E2E7F0");
+            r["Inner"] = Brush("#0A1122");
+            r["Dots"] = Brush("#B6F23A");
             r["Accent"] = Freeze(new SolidColorBrush(a));
-            r["Success"] = Brush(dark ? "#1DB97A" : "#15A06A");
-            r["Warning"] = Brush(dark ? "#F5A524" : "#D98A00");
-            r["Danger"] = Brush(dark ? "#F0566A" : "#DC2F45");
-            r["Sidebar"] = Brush(dark ? "#120A15" : "#2A1430");
-            r["SidebarFg"] = Brush(dark ? "#DCCFE2" : "#DCCFE2");
-            r["SidebarActive"] = Brush(dark ? "#2A1830" : "#3E2147");
-            r["AccentFg"] = Freeze(new SolidColorBrush(Luminance(a) > 0.6 ? Hex("#1B1320") : Colors.White));
+            r["AccentSoft"] = Freeze(new SolidColorBrush(Color.FromArgb(dark ? (byte)0x40 : (byte)0x1F, a.R, a.G, a.B)));
+            r["AccentGlow"] = Freeze(new SolidColorBrush(Color.FromArgb(0x59, a.R, a.G, a.B)));
+            r["Success"] = Brush(dark ? "#2BD492" : "#0F9F6E");
+            r["Warning"] = Brush(dark ? "#FBB03B" : "#D97706");
+            r["Danger"] = Brush(dark ? "#FF5A6E" : "#E5364B");
+            r["Sidebar"] = Brush(dark ? "#050811" : "#0A1122");
+            r["SidebarFg"] = Brush(dark ? "#9AA5BD" : "#AEB8CC");
+            r["SidebarActive"] = Brush(dark ? "#141D33" : "#18233D");
+            r["AccentFg"] = Freeze(new SolidColorBrush(Luminance(a) > 0.6 ? Hex("#0B1324") : Colors.White));
         }
 
         static double Luminance(Color c) => (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;

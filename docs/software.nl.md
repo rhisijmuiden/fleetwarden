@@ -45,6 +45,85 @@ voor dat bestand kunnen ze downloaden. Ze zitten in de back-up (volledig en
 incrementeel), dus een herstel zet ze terug; de winget-catalogus niet, die
 wordt opnieuw gedownload.
 
+## Sjablonen
+
+Software > Bibliotheek > **Pakket toevoegen** opent de pakketbouwer. De eerste
+stap toont de sjablonengalerij: geteste recepten voor veelgebruikte
+programma's (Chrome, Firefox ESR, 7-Zip, Adobe Reader, Zoom, Teams, FortiClient
+VPN, Notepad++, VLC, Visual C++ runtime, .NET Desktop 8, Temurin JRE, Git,
+PuTTY, WinSCP, VS Code, KeePassXC, Greenshot, LibreOffice, PowerToys). Een
+sjabloon bevat de bron van het installatieprogramma, stille opties,
+detectieregels, verwijdergegevens en instelbare opties (bijvoorbeeld de taal
+van Firefox of het SSO-domein van Zoom). Ingebouwde sjablonen komen mee met
+FleetWarden-updates.
+
+- **Gebruiken** vult de bouwer vanuit het sjabloon met de gekozen opties.
+- **Opslaan als sjabloon** in de bouwer bewaart een eigen sjabloon. Een kopie
+  van een ingebouwd sjabloon laat het origineel staan en krijgt `-own` achter
+  de sleutel.
+- **Exporteren** downloadt je eigen sjablonen als JSON
+  (`fleetwarden-software-templates`, versie 1); **Importeren** leest zo'n
+  bestand in. Maximaal 500 eigen sjablonen.
+
+## De pakketbouwer
+
+De bouwer is een stapsgewijze pagina op `/software/packages/new` (of
+`/software/packages/<id>` om te bewerken):
+
+1. **Bron**: winget, een upload (MSI, EXE, ZIP), een download-URL (HTTPS,
+   alleen openbare adressen) of een PowerShell-script.
+2. **Bestanden**: bij een ZIP de opdracht die in de uitgepakte map draait
+   (`setup.cmd`, `install.ps1`, `setup.msi /qn`, ...). Paden buiten de map
+   worden geweigerd.
+3. **Installeren**: stille argumenten, scripts voor en na (PowerShell),
+   succescodes en codes die "herstart nodig" betekenen.
+4. **Detectie**: regels die *allemaal* moeten kloppen: geïnstalleerd programma
+   (naam en eventueel minimale versie), bestand (eventueel bestandsversie),
+   registerwaarde, MSI-productcode of een script dat met 0 eindigt. De agent
+   controleert de regels vóór het installeren (al geïnstalleerd = overgeslagen)
+   en erna (klopt de controle niet, dan mislukt de taak).
+5. **Vereisten**: architectuur (x64, x86, arm64), minimale Windows-build en
+   vrije schijfruimte. Apparaten die er niet aan voldoen melden "niet van
+   toepassing".
+6. **Afhankelijkheden en vervangt**: afhankelijkheden installeren eerst, op
+   volgorde, en worden overgeslagen als hun eigen detectie al klopt. Kringen
+   worden geweigerd. Een pakket kan oudere pakketten vervangen, eventueel door
+   ze eerst te verwijderen. **Apparaten met een oudere versie bijwerken** in de bibliotheek rolt het
+   nieuwe pakket uit naar alle apparaten die nog een vervangen pakket hebben.
+   Een pakket waarvan een ander pakket afhangt of dat vervangen wordt, kan niet
+   worden verwijderd.
+7. **Selfservice**: bied het pakket aan in de catalogus van de tray-app.
+
+## Microsoft 365 Apps
+
+Kies **Microsoft 365 Apps** als bron in de pakketbouwer, of begin met een van
+de sjablonen (Apps for enterprise, Apps for business, alleen Outlook, Apps
+met Visio). Apparaten installeren rechtstreeks vanaf het Office CDN van
+Microsoft: de agent downloadt de Office Deployment Tool (`setup.exe` van
+`officecdn.microsoft.com`), controleert dat die een geldige handtekening van
+Microsoft Corporation heeft en draait `setup.exe /configure` met een
+`configuration.xml` die FleetWarden opbouwt. Er staat niets op je server.
+
+- **Producten**: één suite (enterprise of business, ook de EER-edities
+  zonder Teams) plus Visio en Project.
+- **Apps**: klik op een app om hem weg te laten (bijvoorbeeld alleen Outlook).
+- **Kanaal, architectuur, talen**: de taal van Windows (met Engels als
+  terugval) en/of vaste talen zoals `nl-nl`.
+- **Updates**: *Microsoft, automatisch* laat Office zichzelf bijwerken op zijn
+  kanaal. *FleetWarden, gecontroleerd* zet automatische updates uit en brengt
+  apparaten naar een build die je vastzet, of naar de nieuwste build van het
+  kanaal zodra die een wachttijd uit is (standaard 7 dagen). FleetWarden leest
+  de lijst met builds van Microsoft elke 6 uur; verandert het doel, dan krijgen
+  apparaten in doorlopende uitrollen van het pakket de update.
+- **Opties**: eerst oudere MSI-Office verwijderen, gedeelde computeractivering
+  (Remote Desktop), open Office-apps sluiten.
+
+Detectie kijkt naar `ProductReleaseIds` (en in gecontroleerde modus
+`VersionToReport`) onder
+`HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration`. Microsoft 365
+Apps verwijderen vanuit de inventaris draait de eigen verwijdering van Office
+zonder vragen. Apps of talen wijzigen geldt voor nieuwe installaties.
+
 ## Uitrollen
 
 Kies **Uitrollen** naast een pakket en kies groepen, apparaten of allebei:
@@ -69,6 +148,34 @@ resultaat per apparaat en het installatielog te zien, mislukte apparaten
 **opnieuw** te proberen of de rest te **annuleren**. Het tabblad **Software**
 van een apparaat toont de eigen taken en heeft **Software installeren** voor
 één apparaat.
+
+## Softwaresets
+
+**Software > Sets** bundelt pakketten die bij elkaar horen, zoals *Standaard
+werkplek*, en koppelt ze aan groepen. Een set houdt per pakket één doorlopende
+uitrol bij (met de naam *Set: pakket*): apparaten die in een groep komen
+krijgen de hele set, in de volgorde van de lijst, en een nieuwe versie van een
+pakket gaat opnieuw uit. De kaart toont hoeveel apparaten alles hebben en
+hoeveel er een fout hebben.
+
+- Haal je een pakket of groep uit een set, dan stoppen de taken die nog niet
+  begonnen zijn. Geïnstalleerde software blijft op de apparaten staan; gebruik
+  daarvoor **Verwijderen**.
+- Een set verwijderen stopt de uitrollen op dezelfde manier. Een pakket dat in
+  een set zit kan niet worden verwijderd, en de uitrollen van een set stop je
+  alleen door de set aan te passen.
+- Een set heeft hooguit 50 pakketten en 100 groepen. Je hebt het recht
+  **Software uitrollen en verwijderen** nodig, en je kunt alleen groepen koppelen die je mag
+  beheren.
+
+## Kwetsbaarheden oplossen vanuit de bibliotheek
+
+Lost een nieuwere versie van een pakket in de bibliotheek een open CVE op een
+apparaat op (gekoppeld op winget-ID of programmanaam, en niet vastgezet op een
+oudere versie), dan toont de bibliotheek *Verhelpt N CVE's op N apparaten*
+naast het pakket. **Fix uitrollen** installeert het pakket op precies die
+apparaten. Kwetsbaarheden kan dit ook automatisch doen; zie
+docs/vulnerabilities.nl.md.
 
 ## Verwijderen
 

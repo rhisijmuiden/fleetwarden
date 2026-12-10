@@ -8,11 +8,15 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	ole "github.com/go-ole/go-ole"
@@ -210,17 +214,158 @@ func describeUpdate(u *ole.IDispatch) agentproto.PatchUpdate {
 		cats.Release()
 	}
 	out.Category = wuaCategory(classes, out.Title, intProp(u, "Type") == 2)
+	if wuListFiles.Load() {
+		out.Files = updateFiles(u)
+	}
 	return out
 }
 
-func (wuaBackend) Scan(ctx context.Context) (agentproto.PatchScanResult, error) {
-	res := agentproto.PatchScanResult{Source: wuaSource(), Updates: []agentproto.PatchUpdate{}}
+// wuListFiles is set while the server caches updates (PatchConfig.CacheUpdates).
+var wuListFiles atomic.Bool
+
+// maxUpdateFiles caps the files reported for one update.
+const maxUpdateFiles = 64
+
+// updateFiles lists the download files of an update and, for a bundle such
+// as a cumulative update, of each bundled update.
+func updateFiles(u *ole.IDispatch) []agentproto.UpdateFile {
+	var out []agentproto.UpdateFile
+	add := func(d *ole.IDispatch, leaf string) {
+		dc, err := dispProp(d, "DownloadContents")
+		if err != nil {
+			return
+		}
+		defer dc.Release()
+		for i := 0; i < count(dc) && len(out) < maxUpdateFiles; i++ {
+			c, err := dispProp(dc, "Item", i)
+			if err != nil {
+				continue
+			}
+			if url := strProp(c, "DownloadUrl"); url != "" {
+				out = append(out, agentproto.UpdateFile{URL: url, Leaf: leaf})
+			}
+			c.Release()
+		}
+	}
+	add(u, "")
+	if bundled, err := dispProp(u, "BundledUpdates"); err == nil {
+		for i := 0; i < count(bundled); i++ {
+			b, err := dispProp(bundled, "Item", i)
+			if err != nil {
+				continue
+			}
+			leaf := ""
+			if ident, err := dispProp(b, "Identity"); err == nil {
+				leaf = strings.ToLower(strProp(ident, "UpdateID"))
+				ident.Release()
+			}
+			if leaf != "" {
+				add(b, leaf)
+			}
+			b.Release()
+		}
+		bundled.Release()
+	}
+	return out
+}
+
+// Stage hands cached files to Windows Update (IUpdate2::CopyToCache), so the
+// install that follows does not download them. files maps update IDs to
+// leaf IDs (empty: the update itself) to the file paths.
+func (wuaBackend) Stage(ctx context.Context, files map[string]map[string][]string) map[string]error {
+	out := map[string]error{}
 	err := withCOM(ctx, func() error {
 		session, err := newWUASession()
 		if err != nil {
 			return err
 		}
 		defer session.Release()
+		ups, err := search(session)
+		if err != nil {
+			return err
+		}
+		defer ups.Release()
+		for i := 0; i < count(ups); i++ {
+			u, err := dispProp(ups, "Item", i)
+			if err != nil {
+				continue
+			}
+			id := ""
+			if ident, err := dispProp(u, "Identity"); err == nil {
+				id = strings.ToLower(strProp(ident, "UpdateID"))
+				ident.Release()
+			}
+			if leaves, ok := files[id]; ok {
+				out[id] = copyToCache(u, leaves)
+			}
+			u.Release()
+		}
+		return nil
+	})
+	for id := range files {
+		if _, ok := out[id]; !ok {
+			if err != nil {
+				out[id] = err
+			} else {
+				out[id] = errors.New("no longer offered by Windows Update")
+			}
+		}
+	}
+	return out
+}
+
+func copyToCache(u *ole.IDispatch, leaves map[string][]string) error {
+	put := func(d *ole.IDispatch, paths []string) error {
+		coll, err := createDispatch("Microsoft.Update.StringColl")
+		if err != nil {
+			return err
+		}
+		defer coll.Release()
+		for _, p := range paths {
+			if _, err := oleutil.CallMethod(coll, "Add", p); err != nil {
+				return err
+			}
+		}
+		if _, err := oleutil.CallMethod(d, "CopyToCache", coll); err != nil {
+			return fmt.Errorf("CopyToCache: %w", err)
+		}
+		return nil
+	}
+	var errs []error
+	if paths := leaves[""]; len(paths) > 0 {
+		errs = append(errs, put(u, paths))
+	}
+	if bundled, err := dispProp(u, "BundledUpdates"); err == nil {
+		defer bundled.Release()
+		for i := 0; i < count(bundled); i++ {
+			b, err := dispProp(bundled, "Item", i)
+			if err != nil {
+				continue
+			}
+			if ident, err := dispProp(b, "Identity"); err == nil {
+				if paths := leaves[strings.ToLower(strProp(ident, "UpdateID"))]; len(paths) > 0 {
+					errs = append(errs, put(b, paths))
+				}
+				ident.Release()
+			}
+			b.Release()
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (wuaBackend) Scan(ctx context.Context) (agentproto.PatchScanResult, error) {
+	res := agentproto.PatchScanResult{Source: wuaSource(false), Updates: []agentproto.PatchUpdate{}}
+	err := withCOM(ctx, func() error {
+		session, err := newWUASession()
+		if err != nil {
+			return err
+		}
+		defer session.Release()
+		if sm, err := createDispatch("Microsoft.Update.ServiceManager"); err == nil {
+			res.Source = wuaSource(microsoftUpdateRegistered(sm))
+			sm.Release()
+		}
 		ups, err := search(session)
 		if err != nil {
 			return err
@@ -240,6 +385,8 @@ func (wuaBackend) Scan(ctx context.Context) (agentproto.PatchScanResult, error) 
 	})
 	res.RebootPending = wuaRebootPending(ctx)
 	res.ScannedAt = time.Now().UTC()
+	res.OSBuild, res.OSVersion = windowsBuild()
+	res.Conflicts = wuConflicts(winReg{}, mdmUpdatePolicies())
 	if err != nil {
 		return res, fmt.Errorf("windows update scan: %w", err)
 	}
@@ -247,6 +394,43 @@ func (wuaBackend) Scan(ctx context.Context) (agentproto.PatchScanResult, error) 
 }
 
 func (wuaBackend) Install(ctx context.Context, ids []string, progress func(string)) ([]agentproto.PatchResult, bool, error) {
+	return wuaInstall(ctx, ids, progress, nil)
+}
+
+// InstallSteps installs like Install and reports the download and install
+// progress of Windows Update (asynchronous WUA calls that are polled).
+func (wuaBackend) InstallSteps(ctx context.Context, ids []string, step func(PatchStep)) ([]agentproto.PatchResult, bool, error) {
+	return wuaInstall(ctx, ids, func(string) {}, step)
+}
+
+// wuaItem is an update in the install collection.
+type wuaItem struct {
+	id           string
+	title        string
+	size         int64
+	downloaded   bool
+	rebootLikely bool
+}
+
+// Rough speeds for the time estimate of the progress screen.
+const (
+	wuaDownloadRate = 20 << 20 // bytes per second
+	wuaInstallRate  = 2 << 20  // bytes per second of the download size
+	wuaInstallBase  = 45 * time.Second
+)
+
+func (it wuaItem) downloadTime() time.Duration {
+	if it.downloaded {
+		return 0
+	}
+	return 5*time.Second + time.Duration(it.size/wuaDownloadRate)*time.Second
+}
+
+func (it wuaItem) installTime() time.Duration {
+	return wuaInstallBase + time.Duration(it.size/wuaInstallRate)*time.Second
+}
+
+func wuaInstall(ctx context.Context, ids []string, progress func(string), step func(PatchStep)) ([]agentproto.PatchResult, bool, error) {
 	want := map[string]bool{}
 	for _, id := range ids {
 		want[strings.ToLower(id)] = true
@@ -269,7 +453,7 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 			return err
 		}
 		defer coll.Release()
-		var order []string
+		var order []wuaItem
 		for i := 0; i < count(ups); i++ {
 			u, err := dispProp(ups, "Item", i)
 			if err != nil {
@@ -285,7 +469,8 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 					_, _ = oleutil.CallMethod(u, "AcceptEula")
 				}
 				if _, err := oleutil.CallMethod(coll, "Add", u); err == nil {
-					order = append(order, id)
+					d := describeUpdate(u)
+					order = append(order, wuaItem{id: id, title: d.Title, size: d.SizeBytes, downloaded: boolProp(u, "IsDownloaded"), rebootLikely: d.RebootRequired})
 					delete(want, id)
 				}
 			}
@@ -297,7 +482,31 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 		if len(order) == 0 {
 			return nil
 		}
-		progress(fmt.Sprintf("downloading %d update(s)", len(order)))
+		// The share of the download in the whole job, by expected time.
+		var dlTime, inTime time.Duration
+		rebootLikely := false
+		for _, it := range order {
+			dlTime += it.downloadTime()
+			inTime += it.installTime()
+			rebootLikely = rebootLikely || it.rebootLikely
+		}
+		dlShare := 0.0
+		if dlTime+inTime > 0 {
+			dlShare = float64(dlTime) / float64(dlTime+inTime)
+		}
+		n := len(order)
+		report := func(phase string, from, to float64, pct int64, idx int64, expect func(wuaItem) time.Duration) {
+			if step == nil {
+				return
+			}
+			i := int(min(max(idx, 0), int64(n-1)))
+			frac := float64(pct) / 100
+			step(PatchStep{Phase: phase, Index: i + 1, Total: n, Title: order[i].title, From: from, To: to,
+				Fraction: frac, Ceiling: min(1, max(frac, float64(i+1)/float64(n))), Expect: max(expect(order[i]), 5*time.Second), RebootLikely: rebootLikely})
+		}
+
+		progress(fmt.Sprintf("downloading %d update(s)", n))
+		report(PhaseDownloading, 0, dlShare, 0, 0, wuaItem.downloadTime)
 		dl, err := dispCall(session, "CreateUpdateDownloader")
 		if err != nil {
 			return err
@@ -306,12 +515,16 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 		if _, err := oleutil.PutProperty(dl, "Updates", coll); err != nil {
 			return err
 		}
-		dres, err := dispCall(dl, "Download")
+		dres, err := wuaRun(ctx, dl, "Download", step != nil, func(p *ole.IDispatch) {
+			report(PhaseDownloading, 0, dlShare, intProp(p, "PercentComplete"), intProp(p, "CurrentUpdateIndex"), wuaItem.downloadTime)
+		})
 		if err != nil {
 			return fmt.Errorf("download: %w", err)
 		}
 		dres.Release()
-		progress(fmt.Sprintf("installing %d update(s)", len(order)))
+
+		progress(fmt.Sprintf("installing %d update(s)", n))
+		report(PhaseInstalling, dlShare, 1, 0, 0, wuaItem.installTime)
 		inst, err := dispCall(session, "CreateUpdateInstaller")
 		if err != nil {
 			return err
@@ -321,16 +534,18 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 		if _, err := oleutil.PutProperty(inst, "Updates", coll); err != nil {
 			return err
 		}
-		ires, err := dispCall(inst, "Install")
+		ires, err := wuaRun(ctx, inst, "Install", step != nil, func(p *ole.IDispatch) {
+			report(PhaseInstalling, dlShare, 1, intProp(p, "PercentComplete"), intProp(p, "CurrentUpdateIndex"), wuaItem.installTime)
+		})
 		if err != nil {
 			return fmt.Errorf("install: %w", err)
 		}
 		defer ires.Release()
 		reboot = boolProp(ires, "RebootRequired")
-		for i, id := range order {
+		for i, it := range order {
 			r, err := dispCall(ires, "GetUpdateResult", i)
 			if err != nil {
-				results = append(results, agentproto.PatchResult{ID: id, Error: err.Error()})
+				results = append(results, agentproto.PatchResult{ID: it.id, Error: err.Error()})
 				continue
 			}
 			code := int(intProp(r, "ResultCode"))
@@ -339,7 +554,7 @@ func (wuaBackend) Install(ctx context.Context, ids []string, progress func(strin
 				reboot = true
 			}
 			r.Release()
-			res := agentproto.PatchResult{ID: id, OK: wuaResultOK(code)}
+			res := agentproto.PatchResult{ID: it.id, OK: wuaResultOK(code)}
 			if !res.OK {
 				res.Error = wuaResultText(code, hr)
 			}
@@ -395,9 +610,18 @@ const (
 	wuServerName = "WUServer"
 )
 
-// Configure turns Windows' own automatic updates off while FleetWarden takes
-// over, and restores them (only what it set itself) when it no longer does.
+// Configure applies the takeover: Windows' own automatic updates, the
+// Windows Update settings and the Microsoft Update service.
 func (wuaBackend) Configure(cfg agentproto.PatchConfig) error {
+	wuListFiles.Store(cfg.Managed && cfg.CacheUpdates)
+	errs := []error{configureAutoUpdate(cfg), configureWUSettings(cfg, time.Now())}
+	errs = append(errs, configureMicrosoftUpdate(cfg.Managed && cfg.MicrosoftUpdate))
+	return errors.Join(errs...)
+}
+
+// configureAutoUpdate turns Windows' own automatic updates off while FleetWarden takes
+// over, and restores them (only what it set itself) when it no longer does.
+func configureAutoUpdate(cfg agentproto.PatchConfig) error {
 	take := cfg.Managed && cfg.TakeOverWindowsUpdate
 	if take {
 		k, _, err := registry.CreateKey(registry.LOCAL_MACHINE, auPolicyKey, registry.SET_VALUE|registry.QUERY_VALUE)
@@ -427,8 +651,212 @@ func (wuaBackend) Configure(cfg agentproto.PatchConfig) error {
 	return k.DeleteValue(auMarker)
 }
 
-// wuaSource reports whether Windows gets updates from a WSUS server.
-func wuaSource() string {
+// ---- Windows Update settings ----
+
+const (
+	fwStateKey     = `SOFTWARE\FleetWarden`
+	fwOwnedValue   = "WindowsUpdateSettings" // JSON: the values FleetWarden replaced
+	fwMUAddedValue = "MicrosoftUpdateAdded"  // 1 when FleetWarden registered Microsoft Update
+	// microsoftUpdateID is the Microsoft Update service.
+	microsoftUpdateID = "7971f918-a847-4430-9279-4a52d1efe18d"
+)
+
+var wuSettingsMu sync.Mutex
+
+type winReg struct{}
+
+func (winReg) Get(key, name string) wuSaved {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, key, registry.QUERY_VALUE)
+	if err != nil {
+		return wuSaved{}
+	}
+	defer k.Close()
+	_, typ, err := k.GetValue(name, nil)
+	if err != nil {
+		return wuSaved{}
+	}
+	switch typ {
+	case registry.SZ, registry.EXPAND_SZ:
+		v, _, _ := k.GetStringValue(name)
+		return wuSaved{Exists: true, IsStr: true, Str: v}
+	case registry.DWORD, registry.QWORD:
+		v, _, _ := k.GetIntegerValue(name)
+		return wuSaved{Exists: true, DWord: uint32(v)}
+	}
+	return wuSaved{Exists: true}
+}
+
+func (winReg) Set(v wuRegValue) error {
+	if v.Delete {
+		k, err := registry.OpenKey(registry.LOCAL_MACHINE, v.Key, registry.SET_VALUE)
+		if err != nil {
+			return nil // no key, so no value
+		}
+		defer k.Close()
+		if err := k.DeleteValue(v.Name); err != nil && !errors.Is(err, registry.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	k, _, err := registry.CreateKey(registry.LOCAL_MACHINE, v.Key, registry.SET_VALUE)
+	if err != nil {
+		return err
+	}
+	defer k.Close()
+	if v.IsStr {
+		return k.SetStringValue(v.Name, v.Str)
+	}
+	return k.SetDWordValue(v.Name, v.DWord)
+}
+
+func (r winReg) Restore(key, name string, old wuSaved) error {
+	if !old.Exists {
+		return r.Set(wuRegValue{Key: key, Name: name, Delete: true})
+	}
+	return r.Set(wuRegValue{Key: key, Name: name, IsStr: old.IsStr, Str: old.Str, DWord: old.DWord})
+}
+
+func configureWUSettings(cfg agentproto.PatchConfig, now time.Time) error {
+	wuSettingsMu.Lock()
+	defer wuSettingsMu.Unlock()
+	owned := map[string]wuOwned{}
+	k, _, err := registry.CreateKey(registry.LOCAL_MACHINE, fwStateKey, registry.SET_VALUE|registry.QUERY_VALUE)
+	if err != nil {
+		return err
+	}
+	defer k.Close()
+	if raw, _, err := k.GetStringValue(fwOwnedValue); err == nil && raw != "" {
+		_ = json.Unmarshal([]byte(raw), &owned)
+	}
+	applyErr := applyWUSettings(winReg{}, owned, wuSettingValues(cfg, now))
+	if len(owned) == 0 {
+		_ = k.DeleteValue(fwOwnedValue)
+		return applyErr
+	}
+	raw, err := json.Marshal(owned)
+	if err != nil {
+		return err
+	}
+	return errors.Join(applyErr, k.SetStringValue(fwOwnedValue, string(raw)))
+}
+
+// configureMicrosoftUpdate registers the Microsoft Update service, or
+// removes it again when FleetWarden registered it.
+func configureMicrosoftUpdate(on bool) error {
+	k, _, err := registry.CreateKey(registry.LOCAL_MACHINE, fwStateKey, registry.SET_VALUE|registry.QUERY_VALUE)
+	if err != nil {
+		return err
+	}
+	defer k.Close()
+	added, _, _ := k.GetIntegerValue(fwMUAddedValue)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	return withCOM(ctx, func() error {
+		sm, err := createDispatch("Microsoft.Update.ServiceManager")
+		if err != nil {
+			return err
+		}
+		defer sm.Release()
+		_, _ = oleutil.PutProperty(sm, "ClientApplicationID", "FleetWarden")
+		registered := microsoftUpdateRegistered(sm)
+		switch {
+		case on && !registered:
+			// 7 = allow pending + online registration, and make it the AU service.
+			if _, err := oleutil.CallMethod(sm, "AddService2", microsoftUpdateID, 7, ""); err != nil {
+				return fmt.Errorf("register Microsoft Update: %w", err)
+			}
+			return k.SetDWordValue(fwMUAddedValue, 1)
+		case !on && registered && added == 1:
+			if _, err := oleutil.CallMethod(sm, "RemoveService", microsoftUpdateID); err != nil {
+				return fmt.Errorf("remove Microsoft Update: %w", err)
+			}
+			return k.DeleteValue(fwMUAddedValue)
+		case !on && !registered && added == 1:
+			return k.DeleteValue(fwMUAddedValue)
+		}
+		return nil
+	})
+}
+
+func microsoftUpdateRegistered(sm *ole.IDispatch) bool {
+	svcs, err := dispProp(sm, "Services")
+	if err != nil {
+		return false
+	}
+	defer svcs.Release()
+	for i := 0; i < count(svcs); i++ {
+		svc, err := dispProp(svcs, "Item", i)
+		if err != nil {
+			continue
+		}
+		id := strings.ToLower(strProp(svc, "ServiceID"))
+		svc.Release()
+		if id == microsoftUpdateID {
+			return true
+		}
+	}
+	return false
+}
+
+// windowsBuild returns the build (10.0.26100.2605) and feature version (24H2).
+func windowsBuild() (string, string) {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, registry.QUERY_VALUE)
+	if err != nil {
+		return "", ""
+	}
+	defer k.Close()
+	build, _, _ := k.GetStringValue("CurrentBuild")
+	major, _, err1 := k.GetIntegerValue("CurrentMajorVersionNumber")
+	minor, _, _ := k.GetIntegerValue("CurrentMinorVersionNumber")
+	ubr, _, err2 := k.GetIntegerValue("UBR")
+	display, _, _ := k.GetStringValue("DisplayVersion")
+	if build == "" {
+		return "", display
+	}
+	if err1 != nil {
+		major = 10
+	}
+	out := fmt.Sprintf("%d.%d.%s", major, minor, build)
+	if err2 == nil {
+		out += "." + strconv.FormatUint(ubr, 10)
+	}
+	return out, display
+}
+
+// mdmUpdatePolicies reports whether Intune (MDM) sets update policies.
+func mdmUpdatePolicies() bool {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, wuMDMPath, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	names, err := k.ReadValueNames(-1)
+	if err != nil {
+		return false
+	}
+	for _, n := range names {
+		// Intune writes *_ProviderSet / *_WinningProvider next to each policy.
+		if !strings.HasSuffix(n, "_ProviderSet") && !strings.HasSuffix(n, "_WinningProvider") && !strings.HasSuffix(n, "_LastWrite") {
+			return true
+		}
+	}
+	return false
+}
+
+// wuaSource reports where Windows gets updates: a WSUS server, Microsoft
+// Update (Windows and other Microsoft products, registered by FleetWarden or
+// anyone else) or Windows Update.
+func wuaSource(microsoftUpdate bool) string {
+	if src := wsusSource(); src != "" {
+		return src
+	}
+	if microsoftUpdate {
+		return "microsoft-update"
+	}
+	return "windows-update"
+}
+
+func wsusSource() string {
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, auPolicyKey, registry.QUERY_VALUE)
 	if err == nil {
 		defer k.Close()
@@ -441,5 +869,5 @@ func wuaSource() string {
 			}
 		}
 	}
-	return "windows-update"
+	return ""
 }

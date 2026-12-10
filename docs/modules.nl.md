@@ -29,6 +29,7 @@ Specifieke gevolgen:
 | Overname op afstand | Open overnamesessies en terminals stoppen direct; chat stopt. |
 | Beheer zonder overname | Processen, services, logboeken en bestanden zijn niet te openen. |
 | Configuratiebeheer | Agents pauzeren het afdwingen; wat is toegepast blijft staan. |
+| Endpoint Management | De policywizards verdwijnen; configuraties van bestaande policies blijven staan en worden afgedwongen (dat vraagt Configuratiebeheer). |
 | Browserbeheer | Browserprofielen worden niet meer verstuurd; agents halen de Edge- en Chrome-policies weg die FleetWarden had gezet. Profielen blijven bewaard. |
 | Drivers en firmware | Geen driver- of BIOS-installaties in patchvensters; catalogussynchronisatie stopt. |
 | Beveiliging | CVE-matching, oplossingen en beveiligingsscans stoppen; BitLocker-sleutels blijven bewaard maar verborgen. |
@@ -40,6 +41,19 @@ Specifieke gevolgen:
 
 Patchbeheer blijft in het menu zolang *Windows Update* of *Linux-updates* aan
 staat.
+
+## De modulebalk
+
+Elke module die aan staat heeft een tab in de balk bovenaan het scherm. Een tab
+opent een menu met de **startpagina** van de module en de pagina's ervan. De
+startpagina legt het proces stap voor stap uit (bijvoorbeeld *maak een
+patchbeleid*, *koppel het aan groepen*, *laat apparaten scannen*, *keur updates
+goed*, *volg de resultaten*); elke stap linkt naar de plek waar je hem doet.
+Stappen die een andere rol nodig hebben, melden dat een beheerder ze doet. Tabs
+die niet passen staan onder **Meer**.
+
+Het menu links houdt het dashboard, apparaten, groepen, rapporten, meldingen en
+administratie.
 
 ## Altijd aan
 
@@ -69,6 +83,8 @@ Een module heeft één key die overal wordt gebruikt:
   `internal/server/modules.go` (`moduleRules`). Achtergrondwerk stopt meteen
   als de module uit staat. De stand staat in de instelling `modules` (alleen
   modules die uit staan worden opgeslagen).
+- **Modulebalk**: gebieden, hun pagina's en de stappen van de startpagina staan
+  in `web/src/moduleNav.ts`; teksten onder `areas.<id>` in de vertalingen.
 - **Web**: `web/src/modules.tsx` exporteert `useModules()` met `on(key)`;
   menu-items (`nav.ts`) en routes (`App.tsx`) hebben een veld `module`. Namen en
   omschrijvingen staan onder `modules.names.<key>` en

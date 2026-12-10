@@ -57,8 +57,10 @@ func coreRule(prefix string) moduleRule { return rule(prefix) }
 // module framework. The first matching rule wins.
 var moduleRules = []moduleRule{
 	// Patch management serves both Windows Update and Linux updates.
+	rule("/api/v1/patches/windows", modules.WindowsUpdate),
 	rule("/api/v1/patches", modules.WindowsUpdate, modules.LinuxUpdates),
 	rule("/api/v1/devices/*/patches", modules.WindowsUpdate, modules.LinuxUpdates),
+	rule(agentproto.PathWUCache, modules.WindowsUpdate),
 	// The installed software is inventory: always on.
 	coreRule("/api/v1/software/installed"),
 	rule("/api/v1/software", modules.Software),
@@ -73,6 +75,7 @@ var moduleRules = []moduleRule{
 	rule("/api/v1/devices/*/manage", modules.Manage),
 	rule("/api/v1/transfers", modules.Manage),
 	rule(agentproto.PathTransfer, modules.Manage),
+	rule("/api/v1/endpoint", modules.EndpointManagement),
 	rule("/api/v1/configurations", modules.Configurations),
 	rule("/api/v1/config-profiles", modules.Configurations),
 	rule("/api/v1/devices/*/configurations", modules.Configurations),
@@ -82,12 +85,16 @@ var moduleRules = []moduleRule{
 	rule("/api/v1/devices/*/vulnerabilities", modules.Security),
 	rule("/api/v1/security", modules.Security),
 	rule("/api/v1/devices/*/security", modules.Security),
+	rule("/api/v1/servers", modules.WindowsServer),
+	rule("/api/v1/devices/*/server", modules.WindowsServer),
 	rule("/api/v1/power", modules.Power),
 	rule("/api/v1/devices/*/power", modules.Power),
 	rule("/api/v1/assets", modules.Assets),
 	rule("/api/v1/licenses", modules.Assets),
 	rule("/api/v1/devices/*/asset", modules.Assets),
 	rule("/api/v1/selfservice", modules.SelfService),
+	rule("/api/v1/bios", modules.DeviceMgmt),
+	rule("/api/v1/devices/*/bios", modules.DeviceMgmt),
 	rule("/api/v1/osdeploy", modules.OSDeploy),
 	rule(osdproto.PathPrefix, modules.OSDeploy),
 	rule("/api/v1/mcp", modules.MCP),
@@ -258,19 +265,16 @@ func (s *Server) modulesChanged(ctx context.Context, changed map[string]any) {
 	if on, ok := changed[modules.Remote].(bool); ok && !on {
 		s.endAllRemoteSessions(ctx)
 	}
+	if on, ok := changed[modules.WindowsServer].(bool); ok && on {
+		defer s.winServerModuleOn(ctx)
+	}
 	defaults := s.loadScanSettings(ctx)
 	devs, err := s.st.PatchDevices(ctx, s.hub.onlineIDs())
 	if err != nil {
 		return
 	}
-	policies, _ := s.loadPolicies(ctx)
-	b := s.loadBranding(ctx)
 	for _, d := range devs {
 		s.pushAgentConfig(d.ID, defaults.effective(d.InventoryMinutes, d.PatchScanMinutes))
-		pol := devicePolicy(d, policies)
-		if !s.patchModuleOn(d.Platform) {
-			pol = nil
-		}
-		s.pushPatchConfig(d.ID, pol, b.ProductName, b.PrimaryColor)
 	}
+	s.pushAllPatchConfigs(ctx)
 }

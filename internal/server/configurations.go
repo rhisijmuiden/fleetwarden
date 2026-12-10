@@ -77,10 +77,10 @@ func (s *Server) pushConfigPolicies(ctx context.Context, ids []string) {
 	}
 	cache := map[string]agentproto.ConfigPolicy{}
 	for _, t := range targets {
-		key := t.Platform + "/" + strconv.FormatInt(t.GroupID, 10)
+		key := t.Platform + "/" + t.Kind + "/" + strconv.FormatInt(t.GroupID, 10)
 		p, ok := cache[key]
 		if !ok {
-			p = configPolicyFor(configs, t.GroupID, t.Platform)
+			p = configPolicyFor(configs, t.GroupID, t.Platform, t.Kind)
 			// Browser profiles come last: they win over browser
 			// configurations that set the same policy.
 			p.Items = append(p.Items, browserProfileItems(browserProfiles, t.GroupID, t.Platform)...)
@@ -90,11 +90,12 @@ func (s *Server) pushConfigPolicies(ctx context.Context, ids []string) {
 	}
 }
 
-// configPolicyFor builds the policy of the devices of a group on a platform.
-func configPolicyFor(configs []store.Configuration, groupID int64, platform string) agentproto.ConfigPolicy {
+// configPolicyFor builds the policy of the devices of a group on a platform
+// and of one kind (workstation, server, hypervisor).
+func configPolicyFor(configs []store.Configuration, groupID int64, platform, kind string) agentproto.ConfigPolicy {
 	p := agentproto.ConfigPolicy{Items: []agentproto.ConfigItem{}, ReapplyMinutes: agentproto.DefaultReapplyMinutes}
 	for _, c := range configs {
-		if c.Platform != platform || !slices.Contains(c.GroupIDs, groupID) {
+		if c.Platform != platform || !slices.Contains(c.GroupIDs, groupID) || (c.DeviceKind != "" && c.DeviceKind != kind) {
 			continue
 		}
 		it, err := configItem(c)
@@ -138,6 +139,15 @@ func configItem(c store.Configuration) (agentproto.ConfigItem, error) {
 	case agentproto.ConfigFirewall:
 		it.Firewall = &agentproto.FirewallSettings{}
 		err = json.Unmarshal(c.Settings, it.Firewall)
+	case agentproto.ConfigDeviceControl:
+		it.DeviceControl = &agentproto.DeviceControlSettings{}
+		err = json.Unmarshal(c.Settings, it.DeviceControl)
+	case agentproto.ConfigWorkstation:
+		it.Workstation = &agentproto.WorkstationSettings{}
+		err = json.Unmarshal(c.Settings, it.Workstation)
+	case agentproto.ConfigBitLocker:
+		it.BitLocker = &agentproto.BitLockerSettings{}
+		err = json.Unmarshal(c.Settings, it.BitLocker)
 	default:
 		err = errors.New("unknown configuration type")
 	}
@@ -285,6 +295,24 @@ func validateConfig(c *store.Configuration) string {
 			return "invalid_settings"
 		}
 		bad, v = validFirewall(&p), p
+	case agentproto.ConfigDeviceControl:
+		var p agentproto.DeviceControlSettings
+		if dec.Decode(&p) != nil {
+			return "invalid_settings"
+		}
+		bad, v = validDeviceControl(&p, c.Platform), p
+	case agentproto.ConfigWorkstation:
+		var p agentproto.WorkstationSettings
+		if dec.Decode(&p) != nil {
+			return "invalid_settings"
+		}
+		bad, v = validWorkstation(&p), p
+	case agentproto.ConfigBitLocker:
+		var p agentproto.BitLockerSettings
+		if dec.Decode(&p) != nil {
+			return "invalid_settings"
+		}
+		bad, v = validBitLocker(&p), p
 	}
 	if bad != "" {
 		return bad
@@ -730,8 +758,13 @@ func (s *Server) configFromReq(w http.ResponseWriter, r *http.Request, req confi
 		return false
 	}
 	for _, id := range c.ProfileIDs {
-		if _, err := s.st.ConfigProfileByID(r.Context(), id, store.Scope{All: true}); err != nil {
+		p, err := s.st.ConfigProfileByID(r.Context(), id, store.Scope{All: true})
+		if err != nil {
 			apiError(w, http.StatusBadRequest, "unknown_profile")
+			return false
+		}
+		if p.PolicyID != nil && (c.PolicyID == nil || *c.PolicyID != *p.PolicyID) {
+			apiError(w, http.StatusConflict, "managed_by_policy")
 			return false
 		}
 	}
@@ -808,9 +841,19 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, configView{Configuration: c, Devices: devs})
 }
 
+// policyManaged answers 409 for configurations and profiles that belong to
+// an Endpoint Management policy: they change through the policy only.
+func policyManaged(w http.ResponseWriter, policyID *int64) bool {
+	if policyID != nil {
+		apiError(w, http.StatusConflict, "managed_by_policy")
+		return true
+	}
+	return false
+}
+
 func (s *Server) handleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.loadConfig(w, r)
-	if !ok {
+	if !ok || policyManaged(w, c.PolicyID) {
 		return
 	}
 	var req configReq
@@ -845,7 +888,7 @@ func (s *Server) handleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteConfig(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.loadConfig(w, r)
-	if !ok {
+	if !ok || policyManaged(w, c.PolicyID) {
 		return
 	}
 	if err := s.st.DeleteConfiguration(r.Context(), c.ID); err != nil && !errors.Is(err, store.ErrNotFound) {

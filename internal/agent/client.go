@@ -73,6 +73,17 @@ type Agent struct {
 	// and BitLocker actions; both default to the platform implementation.
 	Security    func(ctx context.Context) (agentproto.SecurityReport, error)
 	SecurityRun func(ctx context.Context, act agentproto.SecurityAction) (string, error)
+	// BIOS collects the BIOS management state and BIOSRun changes the BIOS
+	// password; both default to the platform implementation.
+	BIOS    func(ctx context.Context) (agentproto.BIOSReport, error)
+	BIOSRun func(ctx context.Context, act agentproto.BIOSAction) BIOSResult
+	// Server collects the roles and features of a Windows Server and
+	// ServerRun installs or removes them (restart needed, message); both
+	// default to the platform implementation. WatchInterval is how often
+	// watched services are checked (default a minute).
+	Server        func(ctx context.Context) (agentproto.ServerReport, error)
+	ServerRun     func(ctx context.Context, act agentproto.ServerAction) (bool, string, error)
+	WatchInterval time.Duration
 	// Power restarts and shuts down the device; defaults to the platform
 	// backend.
 	Power PowerBackend
@@ -101,6 +112,9 @@ type Agent struct {
 	remote      remoteState
 	config      configRunner
 	security    securityState
+	bios        securityState
+	biosOutbox  []agentproto.BIOSActionStatus
+	winServer   winServerState
 	power       powerState
 	// selfService carries the tray's self-service requests to the server.
 	selfService selfServiceState
@@ -410,6 +424,11 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		defer a.detachPatchSession(gen)
 		secGen := a.security.attach(trySend)
 		defer a.security.detach(secGen)
+		biosGen := a.bios.attach(trySend)
+		defer a.bios.detach(biosGen)
+		a.flushBIOSOutbox()
+		srvGen := a.winServer.out.attach(trySend)
+		defer a.winServer.out.detach(srvGen)
 		ssGen := a.attachSelfService(trySend, w.SelfService)
 		defer a.detachSelfService(ssGen)
 		a.mu.Lock()
@@ -519,6 +538,26 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 				if a.moduleOn(modules.Security) {
 					a.handleSecurityAction(e)
 				}
+			case agentproto.TypeBIOSRequest:
+				if a.moduleOn(modules.DeviceMgmt) {
+					a.handleBIOSRequest()
+				}
+			case agentproto.TypeBIOSAction:
+				if a.moduleOn(modules.DeviceMgmt) {
+					a.handleBIOSAction(e)
+				}
+			case agentproto.TypeServerConfig:
+				if a.moduleOn(modules.WindowsServer) {
+					a.handleServerConfig(e)
+				}
+			case agentproto.TypeServerRequest:
+				if a.moduleOn(modules.WindowsServer) && a.serverConfig() != nil {
+					a.handleServerRequest()
+				}
+			case agentproto.TypeServerAction:
+				if a.moduleOn(modules.WindowsServer) {
+					a.handleServerAction(e)
+				}
 			case agentproto.TypePowerWake:
 				if a.moduleOn(modules.Power) {
 					a.handlePowerWake(e)
@@ -610,6 +649,12 @@ func (a *Agent) sendInventory(ctx context.Context, send func(string, any)) {
 	send(agentproto.TypeInventory, inv)
 	a.Log.Info("inventory sent", "programs", len(inv.Software))
 	a.sendSecurity(ctx, send)
+	if a.moduleOn(modules.DeviceMgmt) {
+		a.sendBIOS(ctx, send)
+	}
+	if a.moduleOn(modules.WindowsServer) {
+		a.sendServer(ctx, send)
+	}
 }
 
 func collectHeartbeat() agentproto.Heartbeat {

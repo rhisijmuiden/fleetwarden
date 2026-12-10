@@ -86,6 +86,7 @@ type Server struct {
 	mcpCodes   mcpCodes
 	fetcher    releaseFetcher
 	winget     *catalog.Winget
+	m365       m365State
 
 	backupOpts backup.Options
 	backupMu   sync.Mutex // held while a backup runs or a restore is prepared
@@ -94,6 +95,7 @@ type Server struct {
 	gateways   gatewayManager
 	dist       distState
 	drivers    driverRepo
+	wuc        wuCacheState
 	vendors    vendorSync
 	vulns      vulnSync
 	osd        osdState
@@ -213,10 +215,13 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.powerRoutes(mux)
 	s.driverRoutes(mux)
 	s.securityRoutes(mux)
+	s.biosRoutes(mux)
+	s.winServerRoutes(mux)
 	s.agentUpdateRoutes(mux)
 	s.softwareRoutes(mux)
 	s.configRoutes(mux)
 	s.browserRoutes(mux)
+	s.endpointRoutes(mux)
 	s.remoteRoutes(mux)
 	s.manageRoutes(mux)
 	s.reportRoutes(mux)
