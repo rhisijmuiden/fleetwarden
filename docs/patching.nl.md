@@ -206,6 +206,32 @@ Sommige updates (bijvoorbeeld delen van checkpoint-cumulatieve updates)
 publiceren geen downloadlinks; die komen altijd van Microsoft, of wachten als
 **Alleen uit de cache** aan staat.
 
+### Offline scannen (wsusscn2.cab)
+
+Apparaten zonder internet kunnen Microsoft niet vragen welke updates ze
+missen. Onder **Updates > Servercache > Offline scannen** scannen ze in plaats
+daarvan met Microsofts offline scancatalogus, *wsusscn2.cab*:
+
+- **Als terugval**: apparaten scannen online, en met de catalogus als
+  Microsoft niet antwoordt.
+- **Altijd offline**: elk apparaat scant alleen met de catalogus.
+- **Altijd offline voor deze groepen**: alleen apparaten in de gekozen groepen
+  (bijvoorbeeld een productienetwerk zonder internet).
+
+Apparaten die altijd offline scannen hebben de servercache als updatebron
+nodig, omdat ze ook niet bij Microsoft kunnen downloaden: anders kun je de
+instellingen niet opslaan. De server haalt de catalogus (ongeveer 700 MB) bij
+Microsoft op zodra je het aanzet, kijkt elke 12 uur of er een nieuwe is (**Nu
+controleren** doet dat direct) en bewaart hem in de updatecache;
+distributieservers kopiëren hem. De agent haalt een nieuwe catalogus één keer
+op, bij een distributieserver of de server, en meldt hem aan bij Windows
+Update, dat voor het scannen de handtekening van Microsoft controleert. Het
+tabblad **Apparaten** toont *Offline catalogus* als bron van zulke scans.
+
+De catalogus bevat alleen beveiligingsupdates en cumulatieve updates: geen
+functie-updates, drivers, Defender-definities of andere Microsoft-producten.
+Gaat offline scannen uit, dan verwijderen de server en de agents de catalogus.
+
 ## Debian, Ubuntu en Proxmox VE
 
 De agent draait `apt-get update` en simuleert `apt-get dist-upgrade` om

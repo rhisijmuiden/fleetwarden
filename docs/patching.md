@@ -202,6 +202,32 @@ Some updates (for example parts of checkpoint cumulative updates) do not
 publish download links; those always come from Microsoft, or wait when
 **Only from the cache** is on.
 
+### Offline scan (wsusscn2.cab)
+
+Devices without internet can't ask Microsoft which updates they miss. Under
+**Updates > Server cache > Offline scan** they scan with Microsoft's offline
+scan catalog, *wsusscn2.cab*, instead:
+
+- **As a fallback**: devices scan online, and with the catalog when Microsoft
+  doesn't answer.
+- **Always offline**: every device scans with the catalog only.
+- **Always offline for these groups**: only devices in the chosen groups (for
+  example a production network without internet).
+
+Devices that always scan offline need the server cache as the update source,
+because they can't download from Microsoft either: the settings can't be
+saved otherwise. The server fetches the catalog from Microsoft (about 700 MB)
+when it's turned on, checks for a new one every 12 hours (**Check now** does
+it right away) and keeps it in the update cache; distribution servers copy it.
+The agent fetches a new catalog once, from a distribution server or the
+server, and registers it with Windows Update, which checks Microsoft's
+signature on it before it scans. The **Devices** tab shows *Offline catalog*
+as the source of such scans.
+
+The catalog only holds security updates and cumulative updates: no feature
+updates, drivers, Defender definitions or other Microsoft products. When
+offline scanning goes off, the server and the agents delete the catalog.
+
 ## Debian, Ubuntu and Proxmox VE
 
 The agent runs `apt-get update` and simulates `apt-get dist-upgrade` to find

@@ -98,6 +98,29 @@ type PatchConfig struct {
 	// NotifyActivity shows the logged-on user a short notification when
 	// FleetWarden installs or removes software or installs updates.
 	NotifyActivity bool `json:"notifyActivity,omitempty"`
+	// OfflineScan scans with Microsoft's offline catalog (wsusscn2.cab)
+	// from the server cache: OfflineScanFallback when Microsoft can't be
+	// reached, OfflineScanAlways for devices without internet. Empty: online.
+	OfflineScan string `json:"offlineScan,omitempty"`
+	// ScanCab is the offline catalog in the server cache (with OfflineScan).
+	ScanCab *ScanCab `json:"scanCab,omitempty"`
+}
+
+// Offline scan modes.
+const (
+	OfflineScanFallback = "fallback"
+	OfflineScanAlways   = "always"
+)
+
+// SourceOfflineScan is the scan source of a scan made with wsusscn2.cab.
+const SourceOfflineScan = "offline-scan"
+
+// ScanCab is a version of Microsoft's offline scan catalog, fetched from
+// PathWUCache + SHA256 (or a distribution server).
+type ScanCab struct {
+	SHA256 string    `json:"sha256"`
+	Size   int64     `json:"size"`
+	Date   time.Time `json:"date,omitzero"` // Microsoft's Last-Modified
 }
 
 // Progress screens shown to the logged-on user while updates install.
@@ -199,7 +222,8 @@ type PatchScanResult struct {
 	ScannedAt     time.Time     `json:"scannedAt"`
 	Updates       []PatchUpdate `json:"updates"`
 	RebootPending bool          `json:"rebootPending"`
-	// Source names the update source: windows-update, microsoft-update, wsus, apt.
+	// Source names the update source: windows-update, microsoft-update, wsus,
+	// offline-scan (wsusscn2.cab), apt.
 	Source string `json:"source"`
 	// OSBuild is the Windows build (10.0.26100.2605) and OSVersion the
 	// feature version (24H2); Conflicts lists Conflict* codes.

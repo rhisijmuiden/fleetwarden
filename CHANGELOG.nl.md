@@ -23,6 +23,11 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   installeren nu ook op vergrendelde Dell- en HP-apparaten met het wachtwoord
   dat FleetWarden bewaart. Linux-apparaten worden beheerd via
   /sys/class/firmware-attributes (kerneldrivers van Dell, Lenovo en HP).
+- Offline scannen met de catalogus van Microsoft (Updates > Servercache >
+  Offline scannen): apparaten zonder internet, of alle apparaten als
+  Microsoft niet bereikbaar is, vinden ontbrekende beveiligingsupdates met
+  wsusscn2.cab, die de server actueel houdt en distributieservers kopiëren.
+  Zie docs/patching.nl.md.
 - Softwaresets (Software > Sets): bundel pakketten zoals "Standaard
   werkplek", koppel ze aan groepen, en apparaten die erbij komen krijgen de
   hele set op volgorde, met per set hoe compleet hij is. De bibliotheek toont

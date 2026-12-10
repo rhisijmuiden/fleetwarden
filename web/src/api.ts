@@ -613,6 +613,18 @@ export type WUSettings = {
   cacheMaxGb: number;
   cacheCleanupDays: number;
   cacheBandwidthKbps: number;
+  offlineScan: "off" | "fallback" | "always";
+  offlineGroups: number[];
+};
+
+export type ScanCabView = {
+  on: boolean;
+  size: number;
+  date: string | null;
+  downloadedAt: string | null;
+  checkedAt: string | null;
+  error: string;
+  checking: boolean;
 };
 
 export type WUCacheUpdate = {
@@ -648,6 +660,7 @@ export type WUCacheView = {
   maxBytes: number;
   updates: WUCacheUpdate[];
   distributionServers: WUCacheDist[];
+  scanCab: ScanCabView;
 };
 
 export type PatchPause = {

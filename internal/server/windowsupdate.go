@@ -53,6 +53,12 @@ type wuSettings struct {
 	CacheMaxGB         int `json:"cacheMaxGb"`
 	CacheCleanupDays   int `json:"cacheCleanupDays"`
 	CacheBandwidthKbps int `json:"cacheBandwidthKbps"` // 0: no limit
+
+	// OfflineScan: "off", "fallback" (scan with Microsoft's offline catalog
+	// when Microsoft can't be reached) or "always".
+	OfflineScan string `json:"offlineScan"`
+	// OfflineGroups always scan offline (devices without internet).
+	OfflineGroups []int64 `json:"offlineGroups"`
 }
 
 func (w wuSettings) withDefaults() wuSettings {
@@ -71,6 +77,12 @@ func (w wuSettings) withDefaults() wuSettings {
 	if w.CacheCleanupDays == 0 {
 		w.CacheCleanupDays = 30
 	}
+	if w.OfflineScan != agentproto.OfflineScanFallback && w.OfflineScan != agentproto.OfflineScanAlways {
+		w.OfflineScan = offlineScanOff
+	}
+	if w.OfflineGroups == nil {
+		w.OfflineGroups = []int64{}
+	}
 	if w.PinVersion == "" {
 		w.PinProduct = ""
 	} else if w.PinProduct == "" {
@@ -79,12 +91,15 @@ func (w wuSettings) withDefaults() wuSettings {
 	return w
 }
 
-func (w wuSettings) apply(cfg *agentproto.PatchConfig) {
+func (w wuSettings) apply(cfg *agentproto.PatchConfig, groupID int64, cab *agentproto.ScanCab) {
 	cfg.MicrosoftUpdate = w.MicrosoftUpdate
 	cfg.HideCheckForUpdates = w.HideCheckForUpdates
 	cfg.PinProduct, cfg.PinVersion = w.PinProduct, w.PinVersion
 	cfg.OverrideConflicts = w.Conflicts == "override"
 	cfg.CacheUpdates = w.cacheOn()
+	if mode := w.offlineMode(groupID); mode != "" && cab != nil {
+		cfg.OfflineScan, cfg.ScanCab = mode, cab
+	}
 }
 
 var featureVersionRE = regexp.MustCompile(`^[0-9]{2}H[12]$`)
@@ -113,6 +128,16 @@ func validWUSettings(w wuSettings) string {
 	}
 	if w.CacheBandwidthKbps < 0 || w.CacheBandwidthKbps > 10_000_000 {
 		return "cache_bandwidth"
+	}
+	if w.OfflineScan != "" && w.OfflineScan != offlineScanOff && w.OfflineScan != agentproto.OfflineScanFallback && w.OfflineScan != agentproto.OfflineScanAlways {
+		return "offline_scan"
+	}
+	if len(w.OfflineGroups) > maxOfflineScanGroup {
+		return "offline_scan"
+	}
+	// Devices that always scan offline can't download from Microsoft either.
+	if (w.OfflineScan == agentproto.OfflineScanAlways || len(w.OfflineGroups) > 0) && w.Source != wuSourceCache {
+		return "offline_needs_cache"
 	}
 	return ""
 }
@@ -177,6 +202,14 @@ func (s *Server) handlePutWUSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.PinVersion = strings.ToUpper(strings.TrimSpace(req.PinVersion))
+	slices.Sort(req.OfflineGroups)
+	req.OfflineGroups = slices.Compact(req.OfflineGroups)
+	for _, id := range req.OfflineGroups {
+		if _, err := s.st.GroupByID(r.Context(), id); err != nil {
+			apiError(w, http.StatusBadRequest, "invalid_offline_scan")
+			return
+		}
+	}
 	if f := validWUSettings(req); f != "" {
 		apiError(w, http.StatusBadRequest, "invalid_"+f)
 		return
@@ -188,7 +221,7 @@ func (s *Server) handlePutWUSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, "settings.windows-update", "", true, map[string]any{"microsoftUpdate": req.MicrosoftUpdate,
 		"hideCheckForUpdates": req.HideCheckForUpdates, "pin": strings.TrimSpace(req.PinProduct + " " + req.PinVersion), "conflicts": req.Conflicts,
-		"source": req.Source, "cacheOnly": req.CacheOnly})
+		"source": req.Source, "cacheOnly": req.CacheOnly, "offlineScan": req.OfflineScan, "offlineGroups": req.OfflineGroups})
 	s.pushAllPatchConfigs(context.WithoutCancel(r.Context()))
 	writeJSON(w, http.StatusOK, req)
 }

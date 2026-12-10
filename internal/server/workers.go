@@ -70,6 +70,7 @@ func (s *Server) RunWorkers(ctx context.Context) {
 			s.patchTick(ctx)
 			if s.mods.On(modules.WindowsUpdate) {
 				s.wuCacheTick(ctx)
+				s.wuScanCabTick(ctx)
 			}
 			if s.mods.On(modules.Power) {
 				s.powerTick(ctx)

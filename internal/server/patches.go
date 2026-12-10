@@ -242,7 +242,7 @@ func (s *Server) patchTick(ctx context.Context) {
 		}
 		intervals := defaults.effective(d.InventoryMinutes, d.PatchScanMinutes)
 		s.pushAgentConfig(d.ID, intervals)
-		s.pushPatchConfig(d.ID, d.Platform, pol, env)
+		s.pushPatchConfig(d.ID, d.Platform, d.GroupID, pol, env)
 		if d.OpenRun != nil {
 			if d.OpenRunUpdatedAt != nil && now.Sub(*d.OpenRunUpdatedAt) > patchRunStale {
 				_ = s.st.FailPatchRun(ctx, *d.OpenRun, "no answer from the agent")
@@ -302,15 +302,16 @@ type patchEnv struct {
 	product, color string
 	wu             wuSettings
 	pause          patchPause
+	cab            *agentproto.ScanCab
 }
 
 func (s *Server) patchEnv(ctx context.Context) patchEnv {
 	b := s.loadBranding(ctx)
-	return patchEnv{product: b.ProductName, color: b.Accent(), wu: s.loadWUSettings(ctx), pause: s.loadPatchPause(ctx)}
+	return patchEnv{product: b.ProductName, color: b.Accent(), wu: s.loadWUSettings(ctx), pause: s.loadPatchPause(ctx), cab: s.loadScanCab(ctx).agentCab()}
 }
 
 // pushPatchConfig sends the policy settings when they changed for the session.
-func (s *Server) pushPatchConfig(id, platform string, pol *store.PatchPolicy, env patchEnv) {
+func (s *Server) pushPatchConfig(id, platform string, groupID int64, pol *store.PatchPolicy, env patchEnv) {
 	cfg := agentproto.PatchConfig{ProductName: env.product, AccentColor: env.color}
 	on := s.patchModuleOn(platform)
 	if !on {
@@ -320,7 +321,7 @@ func (s *Server) pushPatchConfig(id, platform string, pol *store.PatchPolicy, en
 		cfg.Managed, cfg.TakeOverWindowsUpdate, cfg.ManageDrivers = true, pol.TakeOver, pol.Drivers || pol.Firmware
 		cfg.NotifyActivity = pol.UserScreen.NotifyActivity
 		if platform == "windows" {
-			env.wu.apply(&cfg)
+			env.wu.apply(&cfg, groupID, env.cab)
 		}
 	}
 	if on && env.pause.active(s.now()) {
@@ -339,7 +340,7 @@ func (s *Server) pushAllPatchConfigs(ctx context.Context) {
 	policies, _ := s.loadPolicies(ctx)
 	env := s.patchEnv(ctx)
 	for _, d := range devs {
-		s.pushPatchConfig(d.ID, d.Platform, devicePolicy(d, policies), env)
+		s.pushPatchConfig(d.ID, d.Platform, d.GroupID, devicePolicy(d, policies), env)
 	}
 }
 
@@ -356,7 +357,7 @@ func (s *Server) patchOnConnect(ctx context.Context, dev store.Device) {
 			pol = &p
 		}
 	}
-	s.pushPatchConfig(dev.ID, dev.Platform, pol, s.patchEnv(ctx))
+	s.pushPatchConfig(dev.ID, dev.Platform, dev.GroupID, pol, s.patchEnv(ctx))
 }
 
 // startPatchRun sends a patch job with Windows or apt updates and

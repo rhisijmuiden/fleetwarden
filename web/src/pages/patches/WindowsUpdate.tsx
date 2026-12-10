@@ -1,8 +1,22 @@
 import { Fragment, type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, ChevronDown, ChevronRight, Cloud, Download, Hand, HardDrive, OctagonPause, Play, RefreshCw, Search, Server, Share2, ShieldAlert, TriangleAlert } from "lucide-react";
-import { del, get, post, put, type DevicePatches, type PatchDeviceRow, type PatchCategory, type PatchPause, type WUCacheUpdate, type WUCacheView, type WUSettings } from "../../api";
+import { CheckCircle2, ChevronDown, ChevronRight, Cloud, CloudOff, Download, Hand, HardDrive, OctagonPause, Play, RefreshCw, Search, Server, Share2, ShieldAlert, TriangleAlert } from "lucide-react";
+import {
+  del,
+  get,
+  post,
+  put,
+  type DeviceGroup,
+  type DevicePatches,
+  type ScanCabView,
+  type PatchDeviceRow,
+  type PatchCategory,
+  type PatchPause,
+  type WUCacheUpdate,
+  type WUCacheView,
+  type WUSettings,
+} from "../../api";
 import { useAuth } from "../../auth";
 import { useModules } from "../../modules";
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Spinner, Switch, formatDate, useErrorText } from "../../components/ui";
@@ -577,6 +591,83 @@ function updateState(u: WUCacheUpdate): { tone: "success" | "warning" | "danger"
   return { tone: "warning", key: "waiting" };
 }
 
+// OfflineScanCard sets up scanning with Microsoft's offline catalog
+// (wsusscn2.cab) and shows the catalog the server holds.
+function OfflineScanCard({ s, set, groups, cab, onCheck }: { s: WUSettings; set: (p: Partial<WUSettings>) => void; groups: DeviceGroup[]; cab: ScanCabView; onCheck?: () => void }) {
+  const { t, i18n } = useTranslation();
+  const needsCache = (s.offlineScan === "always" || s.offlineGroups.length > 0) && s.source !== "cache";
+  const on = s.offlineScan !== "off" || s.offlineGroups.length > 0;
+  return (
+    <Card title={t("wu.offline.title")} description={t("wu.offline.text")}>
+      <div className="space-y-5">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {(["off", "fallback", "always"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => set({ offlineScan: m })}
+              className={`rounded-lg border p-4 text-left transition-colors ${s.offlineScan === m ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-line hover:border-primary/50"}`}
+            >
+              <div className="flex items-center gap-2 font-medium">
+                {m === "off" ? <Cloud className="size-4 text-primary" /> : m === "fallback" ? <RefreshCw className="size-4 text-primary" /> : <CloudOff className="size-4 text-primary" />}
+                {t(`wu.offline.mode.${m}`)}
+              </div>
+              <div className="mt-1 text-xs text-muted">{t(`wu.offline.mode.${m}Hint`)}</div>
+            </button>
+          ))}
+        </div>
+        <div className="space-y-2">
+          <div className="text-sm font-medium">{t("wu.offline.groups")}</div>
+          <div className="flex flex-wrap gap-2">
+            {groups.map((g) => {
+              const sel = s.offlineGroups.includes(g.id);
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  aria-pressed={sel}
+                  onClick={() => set({ offlineGroups: sel ? s.offlineGroups.filter((x) => x !== g.id) : [...s.offlineGroups, g.id] })}
+                  className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${sel ? "border-primary bg-primary text-white" : "border-line bg-surface hover:border-primary"}`}
+                >
+                  {g.name}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted">{t("wu.offline.groupsHint")}</p>
+        </div>
+        {needsCache && <Alert tone="warning">{t("wu.offline.needsCache")}</Alert>}
+        {on && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-muted/40 px-4 py-3 text-sm">
+            <div className="space-y-0.5">
+              <div className="font-medium">{t("wu.offline.catalog")}</div>
+              {cab.size > 0 ? (
+                <div className="text-muted">
+                  {t("wu.offline.catalogInfo", {
+                    date: cab.date ? formatDate(cab.date, i18n.language) : "–",
+                    size: formatBytes(cab.size, i18n.language),
+                    checked: cab.checkedAt ? timeAgo(cab.checkedAt, i18n.language) : "–",
+                  })}
+                </div>
+              ) : (
+                <div className="text-muted">{cab.checking ? t("wu.offline.fetching") : cab.on ? t("wu.offline.none") : t("wu.offline.afterSave")}</div>
+              )}
+              {cab.error && <div className="text-danger">{cab.error}</div>}
+            </div>
+            {onCheck && cab.on && (
+              <Button variant="secondary" loading={cab.checking} onClick={onCheck}>
+                <RefreshCw className="size-4" />
+                {t("wu.offline.check")}
+              </Button>
+            )}
+          </div>
+        )}
+        <p className="text-xs text-muted">{t("wu.offline.note")}</p>
+      </div>
+    </Card>
+  );
+}
+
 export function WUCacheTab() {
   const { t, i18n } = useTranslation();
   const { can } = useAuth();
@@ -588,6 +679,7 @@ export function WUCacheTab() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [retried, setRetried] = useState<number | null>(null);
+  const [groups, setGroups] = useState<DeviceGroup[]>([]);
 
   const load = useCallback(() => {
     get<WUCacheView>("/patches/windows/cache")
@@ -599,6 +691,9 @@ export function WUCacheTab() {
     get<WUSettings>("/patches/windows/settings")
       .then(setS)
       .catch((e) => setError(errorText(e)));
+    get<DeviceGroup[]>("/groups")
+      .then(setGroups)
+      .catch(() => setGroups([]));
     const id = setInterval(load, 15000);
     return () => clearInterval(id);
   }, [load]);
@@ -627,6 +722,14 @@ export function WUCacheTab() {
     try {
       const r = await post<{ queued: number }>("/patches/windows/cache/retry");
       setRetried(r.queued);
+      load();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  const checkCab = async () => {
+    try {
+      await post("/patches/windows/cache/scan-cab");
       load();
     } catch (e) {
       setError(errorText(e));
@@ -675,6 +778,7 @@ export function WUCacheTab() {
             </div>
           )}
         </Card>
+        <OfflineScanCard s={s} set={set} groups={groups} cab={view.scanCab} onCheck={manage ? checkCab : undefined} />
       </fieldset>
       {error && <Alert tone="danger">{error}</Alert>}
       {manage && (

@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
@@ -137,10 +138,164 @@ func newWUASession() (*ole.IDispatch, error) {
 	return s, nil
 }
 
-// search returns the IUpdateCollection of missing software updates.
-// Drivers are left out: they only come through the repository.
+// softwareCriteria finds the missing software updates. Drivers are left
+// out: they only come through the repository.
+const softwareCriteria = "IsInstalled=0 and IsHidden=0 and Type='Software'"
+
+// search returns the IUpdateCollection of missing software updates, from
+// Microsoft or from the offline catalog as the offline scan mode says.
 func search(session *ole.IDispatch) (*ole.IDispatch, error) {
-	return searchFor(session, "IsInstalled=0 and IsHidden=0 and Type='Software'")
+	ups, _, err := searchScan(session)
+	return ups, err
+}
+
+// searchScan is search that also reports whether the offline catalog was used.
+func searchScan(session *ole.IDispatch) (*ole.IDispatch, bool, error) {
+	mode, cab := offlineSettings()
+	if mode == "" {
+		dropOfflineService()
+	}
+	if mode == agentproto.OfflineScanAlways {
+		if cab == "" {
+			return nil, true, errors.New("offline scan: " + errNoScanCab.Error())
+		}
+		ups, err := searchOffline(session, softwareCriteria, cab)
+		return ups, true, err
+	}
+	ups, err := searchFor(session, softwareCriteria)
+	if err != nil && mode == agentproto.OfflineScanFallback && cab != "" {
+		off, oerr := searchOffline(session, softwareCriteria, cab)
+		if oerr == nil {
+			return off, true, nil
+		}
+		err = fmt.Errorf("%w; offline scan: %w", err, oerr)
+	}
+	return ups, false, err
+}
+
+// ---- offline scan catalog (wsusscn2.cab) ----
+
+// offlineServiceName names the scan package service FleetWarden registers.
+const offlineServiceName = "FleetWarden offline scan"
+
+// ssOthers: search the service named by ServiceID.
+const ssOthers = 3
+
+var offline struct {
+	sync.Mutex
+	mode, cab string
+	key       string // the registered file: path, size and time
+	serviceID string
+}
+
+// SetOfflineScan sets the offline scan mode and catalog (OfflineScanner).
+func (wuaBackend) SetOfflineScan(mode, cabPath string) {
+	offline.Lock()
+	offline.mode, offline.cab = mode, cabPath
+	offline.Unlock()
+}
+
+func offlineSettings() (string, string) {
+	offline.Lock()
+	defer offline.Unlock()
+	return offline.mode, offline.cab
+}
+
+// searchOffline searches the offline catalog.
+func searchOffline(session *ole.IDispatch, criteria, cab string) (*ole.IDispatch, error) {
+	id, err := offlineService(cab)
+	if err != nil {
+		return nil, err
+	}
+	searcher, err := dispCall(session, "CreateUpdateSearcher")
+	if err != nil {
+		return nil, err
+	}
+	defer searcher.Release()
+	if _, err := oleutil.PutProperty(searcher, "ServerSelection", ssOthers); err != nil {
+		return nil, err
+	}
+	if _, err := oleutil.PutProperty(searcher, "ServiceID", id); err != nil {
+		return nil, err
+	}
+	res, err := dispCall(searcher, "Search", criteria)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Release()
+	return dispProp(res, "Updates")
+}
+
+// offlineService registers the catalog with Windows Update once per file
+// version (Windows checks Microsoft's signature here) and returns the
+// service ID. Earlier registrations of FleetWarden are removed.
+func offlineService(cab string) (string, error) {
+	st, err := os.Stat(cab)
+	if err != nil {
+		return "", err
+	}
+	key := fmt.Sprintf("%s|%d|%d", cab, st.Size(), st.ModTime().UnixNano())
+	offline.Lock()
+	defer offline.Unlock()
+	if offline.key == key && offline.serviceID != "" {
+		return offline.serviceID, nil
+	}
+	sm, err := createDispatch("Microsoft.Update.ServiceManager")
+	if err != nil {
+		return "", err
+	}
+	defer sm.Release()
+	removeOfflineServices(sm)
+	offline.key, offline.serviceID = "", ""
+	svc, err := dispCall(sm, "AddScanPackageService", offlineServiceName, cab, 0)
+	if err != nil {
+		return "", fmt.Errorf("register the offline scan catalog: %w", err)
+	}
+	defer svc.Release()
+	id := strProp(svc, "ServiceID")
+	if id == "" {
+		return "", errors.New("register the offline scan catalog: no service ID")
+	}
+	offline.key, offline.serviceID = key, id
+	return id, nil
+}
+
+// removeOfflineServices removes every scan package service FleetWarden
+// registered (also by an earlier agent run).
+func removeOfflineServices(sm *ole.IDispatch) {
+	services, err := dispProp(sm, "Services")
+	if err != nil {
+		return
+	}
+	defer services.Release()
+	var ids []string
+	for i := 0; i < count(services); i++ {
+		svc, err := dispProp(services, "Item", i)
+		if err != nil {
+			continue
+		}
+		if strProp(svc, "Name") == offlineServiceName {
+			ids = append(ids, strProp(svc, "ServiceID"))
+		}
+		svc.Release()
+	}
+	for _, id := range ids {
+		_, _ = oleutil.CallMethod(sm, "RemoveService", id)
+	}
+}
+
+// dropOfflineService removes the registration when offline scanning is off.
+func dropOfflineService() {
+	offline.Lock()
+	defer offline.Unlock()
+	if offline.serviceID == "" {
+		return
+	}
+	if sm, err := createDispatch("Microsoft.Update.ServiceManager"); err == nil {
+		removeOfflineServices(sm)
+		sm.Release()
+	}
+	offline.key, offline.serviceID = "", ""
 }
 
 func searchFor(session *ole.IDispatch, criteria string) (*ole.IDispatch, error) {
@@ -366,7 +521,10 @@ func (wuaBackend) Scan(ctx context.Context) (agentproto.PatchScanResult, error) 
 			res.Source = wuaSource(microsoftUpdateRegistered(sm))
 			sm.Release()
 		}
-		ups, err := search(session)
+		ups, usedOffline, err := searchScan(session)
+		if usedOffline {
+			res.Source = agentproto.SourceOfflineScan
+		}
 		if err != nil {
 			return err
 		}

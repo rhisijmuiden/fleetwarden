@@ -531,10 +531,6 @@
     "too_many_templates": "Je hebt het maximum van 500 eigen sjablonen bereikt.",
     "builtin_template": "Ingebouwde sjablonen kun je niet verwijderen.",
     "invalid_user_screen": "Controleer wat de gebruiker ziet: een deadline van 1 tot 72 uur, een waarschuwing korter dan de deadline en een aftelling niet langer dan de waarschuwing.",
-    "not_a_server": "Dit apparaat is geen Windows Server.",
-    "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
-    "invalid_server_action": "Onbekende serveractie.",
-    "too_many_services": "Je kunt maximaal 50 services per server bewaken.",
     "invalid_m365_products": "Kies hooguit één suite en maximaal 4 producten.",
     "invalid_m365_channel": "Onbekend updatekanaal of architectuur.",
     "invalid_m365_languages": "Een taal is ongeldig; gebruik codes als nl-nl, met Taal van Windows als eerste.",
@@ -551,7 +547,10 @@
     "invalid_vendor": "Kies Dell, HP of Lenovo.",
     "invalid_bios_setting": "Een naam of waarde van een instelling is ongeldig (geen komma's, puntkomma's of dubbele punten).",
     "duplicate_bios_setting": "Een instelling staat twee keer bij dezelfde fabrikant.",
-    "too_many_settings": "Een groep kan hooguit 200 BIOS-instellingen hebben."
+    "too_many_settings": "Een groep kan hooguit 200 BIOS-instellingen hebben.",
+    "invalid_offline_scan": "Kies uit, terugval of altijd, en hooguit 100 bestaande groepen.",
+    "offline_needs_cache": "Apparaten die altijd offline scannen kunnen niet bij Microsoft downloaden: zet de updatebron eerst op de FleetWarden-servercache.",
+    "offline_scan_off": "Offline scannen staat uit."
   },
   "login": {
     "title": "Inloggen",
@@ -1645,7 +1644,8 @@
       "windows-update": "Windows Update",
       "wsus": "WSUS",
       "apt": "apt",
-      "microsoft-update": "Microsoft Update"
+      "microsoft-update": "Microsoft Update",
+      "offline-scan": "Offline catalogus"
     },
     "cluster": "Proxmox-cluster {{name}}",
     "currentJob": "Huidige taak",
@@ -6303,7 +6303,8 @@
       "microsoft-update": "Microsoft Update",
       "wsus": "WSUS",
       "apt": "apt",
-      "fake": "Test"
+      "fake": "Test",
+      "offline-scan": "Offline catalogus"
     },
     "conflict": {
       "wsus": {
@@ -6413,6 +6414,28 @@
         "last": "Gesynchroniseerd {{when}}",
         "never": "Nog niet gesynchroniseerd"
       }
+    },
+    "offline": {
+      "title": "Offline scannen (wsusscn2.cab)",
+      "text": "Met Microsofts offline scancatalogus vinden apparaten zonder internet de ontbrekende beveiligingsupdates. De server bewaart de nieuwste catalogus (ongeveer 700 MB) en distributieservers kopiëren hem.",
+      "mode": {
+        "off": "Uit",
+        "offHint": "Apparaten scannen alleen bij Microsoft.",
+        "fallback": "Als terugval",
+        "fallbackHint": "Apparaten scannen online, en met de catalogus als Microsoft niet antwoordt.",
+        "always": "Altijd offline",
+        "alwaysHint": "Elk apparaat scant alleen met de catalogus. Daarvoor is de servercache nodig voor de downloads."
+      },
+      "groups": "Altijd offline voor deze groepen",
+      "groupsHint": "Apparaten in deze groepen hebben geen internet: ze scannen met de catalogus en halen hun updatebestanden uit de servercache.",
+      "needsCache": "Apparaten die altijd offline scannen kunnen niet bij Microsoft downloaden. Kies hierboven \"FleetWarden-servercache\" als bron.",
+      "catalog": "Catalogus op de server",
+      "catalogInfo": "Gepubliceerd {{date}} · {{size}} · gecontroleerd {{checked}}",
+      "none": "Nog niet opgehaald.",
+      "fetching": "Catalogus wordt bij Microsoft opgehaald…",
+      "afterSave": "Wordt opgehaald nadat je opslaat.",
+      "check": "Nu controleren",
+      "note": "De catalogus bevat alleen beveiligingsupdates en cumulatieve updates, geen functie-updates, drivers of andere producten. Windows controleert voor elke scan de handtekening van Microsoft."
     }
   },
   "endpoint": {

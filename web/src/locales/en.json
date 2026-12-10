@@ -531,10 +531,6 @@
     "too_many_templates": "You have reached the maximum of 500 own templates.",
     "builtin_template": "Built-in templates cannot be deleted.",
     "invalid_user_screen": "Check what the user sees: a deadline of 1 to 72 hours, a warning shorter than the deadline and a countdown no longer than the warning.",
-    "not_a_server": "This device is not a Windows Server.",
-    "invalid_features": "Pick between 1 and 50 roles or features.",
-    "invalid_server_action": "Unknown server action.",
-    "too_many_services": "You can watch up to 50 services per server.",
     "invalid_m365_products": "Pick one suite at most and up to 4 products.",
     "invalid_m365_channel": "Unknown update channel or architecture.",
     "invalid_m365_languages": "A language is not valid; use codes like nl-nl, with Language of Windows first.",
@@ -551,7 +547,10 @@
     "invalid_vendor": "Choose Dell, HP or Lenovo.",
     "invalid_bios_setting": "A setting name or value is not valid (no commas, semicolons or colons).",
     "duplicate_bios_setting": "A setting is listed twice for the same vendor.",
-    "too_many_settings": "A group can have at most 200 BIOS settings."
+    "too_many_settings": "A group can have at most 200 BIOS settings.",
+    "invalid_offline_scan": "Choose off, fallback or always, and at most 100 existing groups.",
+    "offline_needs_cache": "Devices that always scan offline can't download from Microsoft: set the update source to the FleetWarden server cache first.",
+    "offline_scan_off": "Offline scanning is off."
   },
   "login": {
     "title": "Sign in",
@@ -1645,7 +1644,8 @@
       "windows-update": "Windows Update",
       "wsus": "WSUS",
       "apt": "apt",
-      "microsoft-update": "Microsoft Update"
+      "microsoft-update": "Microsoft Update",
+      "offline-scan": "Offline catalog"
     },
     "cluster": "Proxmox cluster {{name}}",
     "currentJob": "Current job",
@@ -6303,7 +6303,8 @@
       "microsoft-update": "Microsoft Update",
       "wsus": "WSUS",
       "apt": "apt",
-      "fake": "Test"
+      "fake": "Test",
+      "offline-scan": "Offline catalog"
     },
     "conflict": {
       "wsus": {
@@ -6413,6 +6414,28 @@
         "last": "Synced {{when}}",
         "never": "Not synced yet"
       }
+    },
+    "offline": {
+      "title": "Offline scan (wsusscn2.cab)",
+      "text": "Microsoft's offline scan catalog lets devices without internet find missing security updates. The server keeps the newest catalog (about 700 MB) and distribution servers copy it.",
+      "mode": {
+        "off": "Off",
+        "offHint": "Devices scan at Microsoft only.",
+        "fallback": "As a fallback",
+        "fallbackHint": "Devices scan online, and with the catalog when Microsoft doesn't answer.",
+        "always": "Always offline",
+        "alwaysHint": "Every device scans with the catalog only. Needs the server cache for downloads."
+      },
+      "groups": "Always offline for these groups",
+      "groupsHint": "Devices in these groups have no internet: they scan with the catalog and take their update files from the server cache.",
+      "needsCache": "Devices that always scan offline can't download from Microsoft. Choose \"FleetWarden server cache\" as the source above.",
+      "catalog": "Catalog on the server",
+      "catalogInfo": "Published {{date}} · {{size}} · checked {{checked}}",
+      "none": "Not fetched yet.",
+      "fetching": "Fetching the catalog from Microsoft…",
+      "afterSave": "Fetched after you save.",
+      "check": "Check now",
+      "note": "The catalog only holds security updates and cumulative updates, no feature updates, drivers or other products. Windows checks Microsoft's signature on it before every scan."
     }
   },
   "endpoint": {

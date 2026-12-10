@@ -54,6 +54,8 @@ type wuCacheState struct {
 	mu          sync.Mutex
 	running     bool
 	lastCleanup time.Time
+	// The offline scan catalog: a refresh is running, or was asked for.
+	cabRunning, cabCheckNow bool
 }
 
 func (s *Server) wuCacheDir() string { return filepath.Join(s.cfg.DataDir, "wucache") }
@@ -417,7 +419,7 @@ func (s *Server) handleWUCacheFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such file", http.StatusNotFound)
 		return
 	}
-	if _, err := s.st.WUFileBySHA(r.Context(), sum); err != nil {
+	if _, err := s.st.WUFileBySHA(r.Context(), sum); err != nil && !s.isScanCab(r.Context(), sum) {
 		http.Error(w, "no such file", http.StatusNotFound)
 		return
 	}
@@ -456,6 +458,7 @@ type wuCacheView struct {
 	MaxBytes int64                 `json:"maxBytes"`
 	Updates  []store.WUCacheUpdate `json:"updates"`
 	Dist     []wuCacheDist         `json:"distributionServers"`
+	ScanCab  scanCabView           `json:"scanCab"`
 }
 
 func (s *Server) handleWUCache(w http.ResponseWriter, r *http.Request) {
@@ -470,7 +473,7 @@ func (s *Server) handleWUCache(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	out := wuCacheView{Enabled: set.cacheOn(), Stats: st, MaxBytes: set.maxBytes(), Updates: ups, Dist: []wuCacheDist{}}
+	out := wuCacheView{Enabled: set.cacheOn(), Stats: st, MaxBytes: set.maxBytes(), Updates: ups, Dist: []wuCacheDist{}, ScanCab: s.scanCabView(r.Context(), set)}
 	if m, _, err := s.distManifest(r.Context()); err == nil {
 		if all, err := s.st.ListDistributionServers(r.Context()); err == nil {
 			for _, d := range all {
@@ -513,5 +516,6 @@ func (s *Server) wuCacheRoutes(mux *http.ServeMux) {
 	manage := func(h http.HandlerFunc) http.Handler { return s.authed(auth.PermPatchesManage, 0, h) }
 	mux.Handle("GET /api/v1/patches/windows/cache", view(s.handleWUCache))
 	mux.Handle("POST /api/v1/patches/windows/cache/retry", manage(s.handleWUCacheRetry))
+	mux.Handle("POST /api/v1/patches/windows/cache/scan-cab", manage(s.handleScanCabCheck))
 	mux.HandleFunc("GET "+agentproto.PathWUCache+"{sha}", s.handleWUCacheFile)
 }
