@@ -29,6 +29,10 @@ published as `X.Y.Z-test.N` before a release.
   (at most once a day per device). BIOS updates now install on locked Dell and
   HP devices with the password FleetWarden keeps. Linux devices are managed
   through /sys/class/firmware-attributes (Dell, Lenovo, HP kernel drivers).
+- Offline scan with Microsoft's catalog (Updates > Server cache > Offline
+  scan): devices without internet, or all devices when Microsoft can't be
+  reached, find missing security updates with wsusscn2.cab, which the server
+  keeps up to date and distribution servers copy. See docs/patching.md.
 - Software sets (Software > Sets): bundle packages such as "Standard
   workstation", link them to groups, and devices that join get the whole set
   in order, with a completeness view per set. The library shows which packages

@@ -125,7 +125,8 @@ type patchState struct {
 	pending  []pendingMsg            // messages that could not be sent yet
 	scanning bool
 	cfg      agentproto.PatchConfig
-	cfgSet   bool // cfg came from the server
+	cfgSet   bool       // cfg came from the server
+	cabMu    sync.Mutex // the offline scan catalog file
 }
 
 type pendingMsg struct {
@@ -259,6 +260,7 @@ func (a *Agent) scanAndSend(ctx context.Context) {
 			a.Log.Warn("patch settings", "err", err)
 		}
 	}
+	a.prepareOfflineScan(sctx, a.patchBackend())
 	res, err := a.patchBackend().Scan(sctx)
 	if ctx.Err() != nil {
 		return
@@ -408,6 +410,9 @@ func (a *Agent) runPatchJob(base context.Context, job agentproto.PatchInstall) {
 		var reboot bool
 		var err error
 		a.installMu.Lock()
+		if len(job.Updates) > 0 {
+			a.prepareOfflineScan(ctx, be)
+		}
 		ids, cleanup := job.Updates, func() {}
 		updShare := 1.0
 		if len(job.Drivers) > 0 && len(ids) > 0 {

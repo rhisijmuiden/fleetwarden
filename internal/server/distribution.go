@@ -105,6 +105,12 @@ func (s *Server) distManifest(ctx context.Context) (distproto.Manifest, map[stri
 				}
 			}
 		}
+		// The offline scan catalog.
+		for _, sum := range s.loadScanCab(ctx).hashes() {
+			if _, ok := paths[sum]; !ok {
+				add(distproto.File{SHA256: sum, Kind: "wu"}, filepath.Join(s.wuCacheDir(), sum))
+			}
+		}
 	}
 	for _, p := range s.agentPackages() {
 		sum := strings.ToLower(p.SHA256)
