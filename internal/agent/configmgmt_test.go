@@ -69,8 +69,13 @@ func (f *fakeConfig) get(key, name string) (string, bool) {
 	return v, ok
 }
 
-func (f *fakeConfig) BrowserStore(b string) (PolicyStore, error) { return f.store("browser:" + b), nil }
-func (f *fakeConfig) BrowserInstalled(b string) bool             { return b != agentproto.BrowserFirefox }
+func (f *fakeConfig) BrowserStore(b string, rec bool) (PolicyStore, error) {
+	if rec {
+		return f.store("browser-recommended:" + b), nil
+	}
+	return f.store("browser:" + b), nil
+}
+func (f *fakeConfig) BrowserInstalled(b string) bool { return b != agentproto.BrowserFirefox }
 func (f *fakeConfig) RegistryStore(hive, sid string) (PolicyStore, error) {
 	return f.store(hive + ":" + sid), nil
 }
@@ -149,7 +154,7 @@ func TestBrowserPolicies(t *testing.T) {
 			Browsers: []string{"chrome"}, PasswordManager: ptr(true), Extra: map[string]map[string]any{"chrome": {"BookmarkBarEnabled": true}},
 		}},
 	}
-	p, from := browserPolicies(items)
+	p, _, from := browserPolicies(items)
 	c := p["chrome"]
 	if c["HomepageLocation"] != "https://intranet.example.com" || c["RestoreOnStartup"] != 4 || c["PasswordManagerEnabled"] != true ||
 		c["BookmarkBarEnabled"] != true || canonical(c["ExtensionInstallForcelist"]) != `["cjpalhdlnbpafiamejdnhcphjbkeiagm;`+chromeStoreUpdateURL+`"]` {
@@ -163,6 +168,46 @@ func TestBrowserPolicies(t *testing.T) {
 	}
 	if len(from["chrome"]) != 2 || len(from["firefox"]) != 1 {
 		t.Errorf("from: %v", from)
+	}
+}
+
+// Browser module profiles: recommended policies go to their own store, and
+// a later profile moves a policy between mandatory and recommended.
+func TestBrowserRecommendedPolicies(t *testing.T) {
+	items := []agentproto.ConfigItem{
+		{ID: -1, Type: agentproto.ConfigBrowser, Browser: &agentproto.BrowserPolicy{Browsers: []string{"edge"},
+			Extra:       map[string]map[string]any{"edge": {"HomepageLocation": "https://a", "FavoritesBarEnabled": true}},
+			Recommended: map[string]map[string]any{"edge": {"BlockThirdPartyCookies": true}}}},
+		{ID: -2, Type: agentproto.ConfigBrowser, Browser: &agentproto.BrowserPolicy{Browsers: []string{"edge"},
+			Extra:       map[string]map[string]any{"edge": {"BlockThirdPartyCookies": false}},
+			Recommended: map[string]map[string]any{"edge": {"HomepageLocation": "https://b"}}}},
+	}
+	man, rec, from := browserPolicies(items)
+	if canonical(man["edge"]) != `{"BlockThirdPartyCookies":false,"FavoritesBarEnabled":true}` {
+		t.Errorf("mandatory: %v", man["edge"])
+	}
+	if canonical(rec["edge"]) != `{"HomepageLocation":"https://b"}` {
+		t.Errorf("recommended: %v", rec["edge"])
+	}
+	if len(from["edge"]) != 2 {
+		t.Errorf("from: %v", from)
+	}
+
+	be := newFakeConfig()
+	a := testConfigAgent(t, be)
+	a.applyConfig(context.Background(), agentproto.ConfigPolicy{Items: items}, nil, nil)
+	if v, ok := be.get("browser-recommended:edge", "HomepageLocation"); !ok || v != `"https://b"` {
+		t.Errorf("recommended store: %q %v", v, ok)
+	}
+	if _, ok := be.get("browser:edge", "HomepageLocation"); ok {
+		t.Error("homepage also set as mandatory")
+	}
+	a.applyConfig(context.Background(), agentproto.ConfigPolicy{Items: items[:1]}, nil, nil)
+	if v, _ := be.get("browser-recommended:edge", "BlockThirdPartyCookies"); v != "true" {
+		t.Errorf("after removing profile 2: %q", v)
+	}
+	if _, ok := be.get("browser-recommended:edge", "HomepageLocation"); ok {
+		t.Error("recommendation of a removed profile stays")
 	}
 }
 

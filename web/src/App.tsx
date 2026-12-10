@@ -58,6 +58,8 @@ import {
   Configurations,
 } from "./pages/configurations/Configurations";
 import { ConfigProfiles, ProfileEditor } from "./pages/configurations/Profiles";
+import { Browsers } from "./pages/browsers/Browsers";
+import { BrowserProfileEditor } from "./pages/browsers/ProfileEditor";
 import { EndpointPolicies, EndpointPolicyDetail } from "./pages/endpoint/Policies";
 import { PolicyWizard } from "./pages/endpoint/PolicyWizard";
 import { PowerPage } from "./pages/power/Power";
@@ -151,6 +153,17 @@ const adminPages: {
     path: "/configurations",
     perm: "devices.view",
     element: <Configurations />, module: "configurations"
+  },
+  { path: "/browsers", perm: "devices.view", element: <Browsers /> },
+  {
+    path: "/browsers/profiles/new",
+    perm: "config.manage",
+    element: <BrowserProfileEditor key="new" />,
+  },
+  {
+    path: "/browsers/profiles/:id",
+    perm: "devices.view",
+    element: <BrowserProfileEditor key="edit" />,
   },
   {
     path: "/configurations/new",

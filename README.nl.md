@@ -127,6 +127,7 @@ eerste login kies je je eigen wachtwoord. Kwijt? Voer
 - Patchbeheer: [docs/patching.nl.md](docs/patching.nl.md)
 - Drivers en firmware (eigen repository): [docs/drivers.nl.md](docs/drivers.nl.md)
 - Configuraties (beleid, koppelingen, Windows-instellingen, scripts): [docs/configurations.nl.md](docs/configurations.nl.md)
+- Browsers (Edge- en Chrome-policies): [docs/browsers.nl.md](docs/browsers.nl.md)
 - Beveiligingsstatus en BitLocker-herstelsleutels: [docs/security.nl.md](docs/security.nl.md)
 - Apparaatbeheer (BIOS-wachtwoorden): [docs/device-management.nl.md](docs/device-management.nl.md)
 - Kwetsbaarheden (CVE's): [docs/vulnerabilities.nl.md](docs/vulnerabilities.nl.md)

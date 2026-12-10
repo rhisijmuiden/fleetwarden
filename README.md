@@ -128,6 +128,7 @@ Every page also exists in Dutch (`.nl.md`).
 - Patch management: [docs/patching.md](docs/patching.md)
 - Drivers and firmware (own repository): [docs/drivers.md](docs/drivers.md)
 - Configurations (policies, mappings, Windows settings, scripts): [docs/configurations.md](docs/configurations.md)
+- Browsers (Edge and Chrome policies): [docs/browsers.md](docs/browsers.md)
 - Security status and BitLocker recovery keys: [docs/security.md](docs/security.md)
 - Device management (BIOS passwords): [docs/device-management.md](docs/device-management.md)
 - Vulnerabilities (CVEs): [docs/vulnerabilities.md](docs/vulnerabilities.md)
