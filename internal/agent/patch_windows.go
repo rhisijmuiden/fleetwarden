@@ -134,7 +134,7 @@ func newWUASession() (*ole.IDispatch, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, _ = oleutil.PutProperty(s, "ClientApplicationID", "FleetWarden")
+	_, _ = oleutil.PutProperty(s, "ClientApplicationID", wuaClientID)
 	return s, nil
 }
 
@@ -174,6 +174,9 @@ func searchScan(session *ole.IDispatch) (*ole.IDispatch, bool, error) {
 }
 
 // ---- offline scan catalog (wsusscn2.cab) ----
+
+// wuaClientID is FleetWarden's client application ID at Windows Update.
+const wuaClientID = "FleetWarden"
 
 // offlineServiceName names the scan package service FleetWarden registers.
 const offlineServiceName = "FleetWarden offline scan"
@@ -215,6 +218,9 @@ func searchOffline(session *ole.IDispatch, criteria, cab string) (*ole.IDispatch
 		return nil, err
 	}
 	defer sm.Release()
+	// Scan package registrations belong to the client application that made
+	// them; the searcher's session uses the same ID.
+	_, _ = oleutil.PutProperty(sm, "ClientApplicationID", wuaClientID)
 	removeOfflineServices(sm)
 	svc, err := dispCall(sm, "AddScanPackageService", offlineServiceName, cab, 0)
 	if err != nil {
@@ -230,6 +236,24 @@ func searchOffline(session *ole.IDispatch, criteria, cab string) (*ole.IDispatch
 	if id == "" {
 		return nil, errors.New("register the offline scan catalog: no service ID")
 	}
+	ups, err := searchService(session, criteria, id)
+	if err != nil && strings.Contains(err.Error(), "0x80248014") {
+		// The session may not see a service added after it started: retry
+		// with a new one (WU_E_DS_UNKNOWNSERVICE).
+		if fresh, ferr := newWUASession(); ferr == nil {
+			defer fresh.Release()
+			var err2 error
+			if ups, err2 = searchService(fresh, criteria, id); err2 == nil {
+				return ups, nil
+			}
+			err = fmt.Errorf("%w; new session: %w", err, err2)
+		}
+	}
+	return ups, err
+}
+
+// searchService searches one update service (ssOthers).
+func searchService(session *ole.IDispatch, criteria, id string) (*ole.IDispatch, error) {
 	searcher, err := dispCall(session, "CreateUpdateSearcher")
 	if err != nil {
 		return nil, err

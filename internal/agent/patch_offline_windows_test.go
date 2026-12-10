@@ -49,6 +49,7 @@ func TestWUAOfflineScan(t *testing.T) {
 	start = time.Now()
 	res, err := be.Scan(ctx)
 	if err != nil {
+		logServices(t)
 		t.Fatalf("offline scan: %v", err)
 	}
 	if res.Source != agentproto.SourceOfflineScan {
@@ -157,4 +158,27 @@ func offlineServices(t *testing.T) int {
 		t.Fatalf("services: %v", err)
 	}
 	return n
+}
+
+// logServices lists the update services Windows knows, for a failed test.
+func logServices(t *testing.T) {
+	_ = withCOM(context.Background(), func() error {
+		sm, err := createDispatch("Microsoft.Update.ServiceManager")
+		if err != nil {
+			return err
+		}
+		defer sm.Release()
+		services, err := dispProp(sm, "Services")
+		if err != nil {
+			return err
+		}
+		defer services.Release()
+		for i := 0; i < count(services); i++ {
+			if svc, err := dispProp(services, "Item", i); err == nil {
+				t.Logf("service %q %s scanPackage=%v registered=%v", strProp(svc, "Name"), strProp(svc, "ServiceID"), boolProp(svc, "IsScanPackageService"), boolProp(svc, "IsRegisteredWithAU"))
+				svc.Release()
+			}
+		}
+		return nil
+	})
 }
