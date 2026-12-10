@@ -21,6 +21,29 @@ type brandingSettings struct {
 	PrimaryColor     string `json:"primaryColor"`
 	PrimaryColorDark string `json:"primaryColorDark"`
 	SidebarColor     string `json:"sidebarColor"`
+	// Style is the house style (a folder in branding/): pulse (default) or classic.
+	Style string `json:"style"`
+}
+
+// houseStyles holds the primary colour of each house style in branding/<name>/tokens.json,
+// used for e-mails, PDF reports and agents when no white-label colour is set.
+var houseStyles = map[string]string{
+	"pulse":   "#2e5bff",
+	"classic": "#2f5bea",
+}
+
+const defaultStyle = "pulse"
+
+// Accent is the colour for e-mails, PDF reports and agent pop-ups: the white-label
+// primary colour, otherwise the primary colour of the house style.
+func (b brandingSettings) Accent() string {
+	if b.PrimaryColor != "" {
+		return b.PrimaryColor
+	}
+	if c, ok := houseStyles[b.Style]; ok {
+		return c
+	}
+	return houseStyles[defaultStyle]
 }
 
 type brandingView struct {
@@ -39,6 +62,9 @@ func (s *Server) loadBranding(ctx context.Context) brandingSettings {
 	_ = s.st.GetSetting(ctx, keyBranding, &b)
 	if b.ProductName == "" {
 		b.ProductName = defaultProduct
+	}
+	if _, ok := houseStyles[b.Style]; !ok {
+		b.Style = defaultStyle
 	}
 	return b
 }
@@ -106,12 +132,19 @@ func (s *Server) handlePutBranding(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if req.Style == "" {
+		req.Style = defaultStyle
+	}
+	if _, ok := houseStyles[req.Style]; !ok {
+		apiError(w, http.StatusBadRequest, "invalid_style")
+		return
+	}
 	if err := s.st.PutSetting(r.Context(), keyBranding, req); err != nil {
 		s.internalError(w, r, err)
 		return
 	}
 	s.audit(r, "settings.branding", "branding", true, map[string]any{"productName": req.ProductName,
-		"primaryColor": req.PrimaryColor, "primaryColorDark": req.PrimaryColorDark, "sidebarColor": req.SidebarColor})
+		"primaryColor": req.PrimaryColor, "primaryColorDark": req.PrimaryColorDark, "sidebarColor": req.SidebarColor, "style": req.Style})
 	writeJSON(w, http.StatusOK, s.brandingView(r.Context()))
 }
 

@@ -23,6 +23,7 @@ func TestInstallCommand(t *testing.T) {
 		{agentproto.Installer{Kind: "inno", Args: "/VERYSILENT /ALLUSERS"}, `"C:\t\app.msi" /VERYSILENT /ALLUSERS /LOG="C:\t\install.log"`},
 		{agentproto.Installer{Kind: "burn"}, `"C:\t\app.msi" /quiet /norestart /log "C:\t\install.log"`},
 		{agentproto.Installer{Kind: "exe", Args: "--silent"}, `"C:\t\app.msi" --silent`},
+		{agentproto.Installer{Kind: "odt", Config: "<Configuration/>"}, `"C:\t\app.msi" /configure "C:\t\configuration.xml"`},
 	}
 	for _, c := range cases {
 		_, cl, err := installCommand(c.in, `C:\t\app.msi`, `C:\t\install.log`, testMsiexec)
@@ -82,6 +83,8 @@ func TestUninstallCommand(t *testing.T) {
 		{arpEntry{Key: "npp", UninstallString: `"C:\npp\uninstall.exe"`}, "", `"C:\npp\uninstall.exe" /S`, false},
 		{arpEntry{Key: "Mystery", DisplayName: "Mystery", UninstallString: `"C:\m\remove.exe"`}, "", "", true},
 		{arpEntry{Key: "Empty", DisplayName: "Empty"}, "", "", true},
+		{arpEntry{Key: "O365ProPlusRetail - en-us", UninstallString: `"C:\Program Files\Common Files\Microsoft Shared\ClickToRun\OfficeClickToRun.exe" scenario=install scenariosubtype=ARP sourcetype=None productstoremove=O365ProPlusRetail.16_en-us_x-none culture=en-us version.16=16.0`}, "",
+			`"C:\Program Files\Common Files\Microsoft Shared\ClickToRun\OfficeClickToRun.exe" scenario=install scenariosubtype=ARP sourcetype=None productstoremove=O365ProPlusRetail.16_en-us_x-none culture=en-us version.16=16.0 DisplayLevel=False`, false},
 	}
 	for _, c := range cases {
 		_, cl, err := uninstallCommand(c.e, c.args, testMsiexec, exists, fam)

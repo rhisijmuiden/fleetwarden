@@ -361,3 +361,69 @@ func TestTrayHubRemoteConsentNobodyAtConsole(t *testing.T) {
 		t.Errorf("waited %v", time.Since(start))
 	}
 }
+
+func TestTrayHubProgressActivityAndRestartPlan(t *testing.T) {
+	h, addr := startHub(t)
+	a := dialTray(t, addr)
+	waitClients(t, h, 1)
+
+	h.Progress(&ProgressState{ID: "9", Mode: "fullscreen", Lock: true, Phase: PhaseInstalling, Percent: 42.5, Updates: 3})
+	if m := a.next(); m.Type != "progress" || m.Progress == nil || m.Progress.Percent != 42.5 || !m.Progress.Lock {
+		t.Fatalf("progress = %+v", m)
+	}
+	h.Activity(Activity{ID: "software-3", Kind: "software", Action: "install", Name: "7-Zip", State: "running"})
+	if m := a.next(); m.Type != "activity" || m.Activity == nil || m.Activity.Name != "7-Zip" {
+		t.Fatalf("activity = %+v", m)
+	}
+	by := time.Now().Add(12 * time.Hour).UTC().Truncate(time.Second)
+	h.RestartPlan(&RestartPlan{ID: "9", Phase: RestartAsk, At: by.Format(time.RFC3339), By: by.Format(time.RFC3339), WarnMinutes: 30, FinalMinutes: 5})
+	if m := a.next(); m.Type != "restart-plan" || m.Restart == nil || m.Restart.Phase != RestartAsk {
+		t.Fatalf("plan = %+v", m)
+	}
+
+	// A tray that connects later sees the progress screen and the plan.
+	b := dialTray(t, addr)
+	seen := map[string]bool{}
+	for range 2 {
+		seen[b.next().Type] = true
+	}
+	if !seen["progress"] || !seen["restart-plan"] {
+		t.Fatalf("late tray got %v", seen)
+	}
+
+	pick := by.Add(-6 * time.Hour)
+	b.send(trayMsg{Type: "restart", ID: "8", Op: "now"}) // not the current plan
+	b.send(trayMsg{Type: "restart", ID: "9", Op: "at", At: pick.Format(time.RFC3339)})
+	b.send(trayMsg{Type: "restart", ID: "9", Op: "bogus"})
+	b.send(trayMsg{Type: "restart", ID: "9", Op: "now"})
+	ans := []RestartAnswer{}
+	for len(ans) < 2 {
+		select {
+		case x := <-h.RestartAnswers():
+			ans = append(ans, x)
+		case <-time.After(3 * time.Second):
+			t.Fatalf("answers %+v", ans)
+		}
+	}
+	if !ans[0].At.Equal(pick) || ans[0].Now || !ans[1].Now {
+		t.Fatalf("answers %+v", ans)
+	}
+
+	h.Progress(nil)
+	h.RestartPlan(nil)
+	for _, c := range []*fakeTray{a, b} {
+		got := map[string]string{}
+		for len(got) < 2 {
+			m := c.next()
+			if m.Type == "progress-end" || m.Type == "restart-plan-end" {
+				got[m.Type] = m.ID
+			}
+		}
+		if got["progress-end"] != "9" || got["restart-plan-end"] != "9" {
+			t.Fatalf("end messages %v", got)
+		}
+	}
+	if !h.UserPresent() {
+		t.Fatal("trays are connected")
+	}
+}

@@ -56,10 +56,10 @@ var All = []Def{
 	{Key: Remote},
 	{Key: Manage},
 	{Key: Configurations},
-	{Key: EndpointManagement, Planned: true},
+	{Key: EndpointManagement},
 	{Key: Browsers, Planned: true},
 	{Key: Drivers},
-	{Key: DeviceMgmt, Planned: true},
+	{Key: DeviceMgmt},
 	{Key: Security},
 	{Key: OSDeploy},
 	{Key: Power},
@@ -67,7 +67,7 @@ var All = []Def{
 	{Key: SelfService},
 	{Key: MCP},
 	{Key: MacOS, Planned: true},
-	{Key: WindowsServer, Planned: true},
+	{Key: WindowsServer},
 }
 
 // Known reports whether key names a module.

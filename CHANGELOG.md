@@ -7,6 +7,102 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- What the user sees (patch policy): a progress screen while updates install
+  (window or full screen with the current update, percentage, phase, time
+  left and whether a restart follows; full screen can be locked for feature
+  updates, updates that need a restart or every job), short notifications
+  when FleetWarden installs or removes software, and a new restart policy
+  "Let the user choose, restart by the deadline": the user picks a time up
+  to a maximum (default 12 hours), gets a warning 30 minutes before and a
+  countdown that stays on screen for the last 5 minutes, and can always
+  restart now. All configurable per policy. See docs/patching.md.
+- Device management: BIOS settings per device group (per vendor), with which
+  devices differ, **Apply settings** per device and optional automatic repair
+  (at most once a day per device). BIOS updates now install on locked Dell and
+  HP devices with the password FleetWarden keeps. Linux devices are managed
+  through /sys/class/firmware-attributes (Dell, Lenovo, HP kernel drivers).
+- Software sets (Software > Sets): bundle packages such as "Standard
+  workstation", link them to groups, and devices that join get the whole set
+  in order, with a completeness view per set. The library shows which packages
+  fix open CVEs ("Roll out fix"), and Vulnerabilities > Sources & settings can fix
+  program CVEs automatically from a chosen severity or for exploited (KEV)
+  CVEs. See docs/software.md and docs/vulnerabilities.md.
+- Microsoft 365 Apps (Software > Library > Add package > Microsoft 365 Apps):
+  install from Microsoft's Office CDN with the Office Deployment Tool (signature
+  checked by the agent), with products (also Visio and Project), apps,
+  channel, languages, shared computer activation and removal of MSI Office.
+  Updates either by Microsoft on the channel, or controlled by FleetWarden: a
+  pinned build or the newest build after a waiting period. Four new templates.
+  See docs/software.md.
+- OS deployment: Windows Server roles and features from the profile are
+  installed through the Windows Server module after the new server's first
+  inventory.
+- Software templates and package builder (Software > Library > Add package):
+  20 built-in tested templates with settable options, own templates with
+  import/export, and a step-by-step builder for winget, upload (MSI/EXE/ZIP),
+  download URL and script packages with pre/post scripts, success and restart
+  codes, detection rules (program, file, registry, MSI code, script; all must
+  match), requirements (architecture, Windows build, free disk), dependencies
+  and supersedes with "Update devices with an older version". See docs/software.md.
+- Server policies: Endpoint Management policies can target all devices,
+  only workstations or only servers, and their configurations only reach
+  devices of that kind. New building block *Server hardening* (Windows
+  Server module; SMB signing, NTLMv2 only, no anonymous access, SSL 3.0 and
+  TLS 1.0/1.1 off, Remote Desktop with NLA, Print Spooler off) and the
+  starting point *Windows Server baseline*.
+- Endpoint management (Management > Endpoint management): build policies with
+  a wizard from building blocks: device control (USB storage, phones and
+  CD/DVD allowed, read-only, blocked or BitLocker To Go only; mice and
+  keyboards are never touched; Windows and Linux), a security baseline
+  (Defender, SmartScreen, firewall, LLMNR and SMBv1 off), desktop and taskbar
+  (wallpaper, lock, theme, taskbar, search, Widgets, Copilot, desktop icons,
+  with a live preview), power, browser, network drives, printers and local
+  administrators. Blocks of modules that are off are not offered. A policy
+  becomes configurations and a profile that agents enforce and repair; the
+  overview shows compliance per policy and device. See
+  docs/endpoint-management.md.
+- Windows Server module: a Servers page and a Server tab for every Windows
+  Server with its roles and features, a pending restart and watched services.
+  Install or remove roles and features from the web interface (with
+  management tools, optional restart); the agent watches services every
+  minute, starts stopped ones again and the new alert rule *Watched service
+  down* reports the ones that stay down. See docs/windows-server.md.
+- Module bar at the top: a tab per module that is on, with a menu of its
+  pages and a start page that explains the process step by step with a link
+  to each step. The menu on the left keeps dashboard, devices, groups,
+  reports, alerts and administration.
+- New default house style **Pulse**: electric blue with a blue-cyan gradient,
+  a lime signal colour for live state, an ink-blue menu and one colour per
+  module. E-mails, PDF reports and the Windows tray pop-up use it too.
+- House style picker under Administration > Branding: Pulse (default) or
+  Classic (the original look), switchable without a rebuild. Your own name,
+  logo and colours still win. The IJmond360 style is removed; installations
+  that used it switch to Pulse.
+- The dashboard is now a control panel: fleet health score, key figures with
+  icons, "What do you want to do?" tiles that jump into each part of
+  FleetWarden, a list of what needs your attention with a button to act on it,
+  and the operating system mix.
+- Windows Update takeover: new Updates tabs *Devices* (version, build,
+  source, conflicts and missing critical/security/other updates per device,
+  with per-update approval status) and *Takeover settings* (also update other
+  Microsoft products via Microsoft Update, hide Windows Update from users,
+  keep devices on one Windows version, report or override WSUS and deferral
+  policies). An *Emergency stop* pauses every update install for 1-35 days.
+  See docs/patching.md.
+- Windows Update server cache: choose under Updates > Server cache whether
+  devices download updates from Microsoft or from the FleetWarden server. The
+  server fetches approved updates once (ahead of the maintenance window,
+  SHA-1 checked, size/age limits, bandwidth limit, retries), distribution
+  servers copy them, and the agent hands them to Windows with CopyToCache.
+  Optional "only from the cache" for sites with a slow connection.
+- Device management (BIOS) for Dell, HP and Lenovo business devices, through
+  the vendor's WMI interface: lock (set a BIOS administrator password), change,
+  unlock and take over a password set by hand. Password policy per device
+  group: not managed, unique per device (optionally changed every N days), one
+  shared group password, or open. Passwords are stored encrypted, showing one
+  is audited (permission bios.passwords); changes need bios.manage. BIOS
+  settings are shown per device. Lenovo cannot set a first password from
+  Windows. See docs/device-management.md.
 - Modules: switch parts of FleetWarden on or off under Administration >
   Modules (Windows Update, Linux updates, software deployment, remote
   control, manage without takeover, configurations, drivers, security,
@@ -24,6 +120,10 @@ published as `X.Y.Z-test.N` before a release.
   password per machine, product key and drivers. WinPE drivers go into the
   medium, Windows drivers are matched by manufacturer and model. The agent is
   installed during setup with a one-time token and enrolls in the right group.
+- Endpoint management: BitLocker block (Security module) encrypts the system
+  drive with the TPM and optionally the other internal drives, recovery keys
+  reach FleetWarden straight away, and never decrypts. Desktop and taskbar can
+  put web and program shortcuts on every user's desktop.
 - Two-factor authentication can be required for all local accounts
   (Administration > Authentication, off by default). Accounts without it must
   set it up at their next sign-in and cannot turn it off. While 2FA is off for

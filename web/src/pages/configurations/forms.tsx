@@ -62,6 +62,12 @@ export function defaultSettings(type: ConfigType, platform: Platform): ConfigSet
       return { members: [] } satisfies AdminSettings;
     case "firewall":
       return { rules: [newRule()] } satisfies FirewallSettings;
+    case "devicecontrol":
+      return { removableStorage: "block" };
+    case "workstation":
+      return { theme: "light" };
+    case "bitlocker":
+      return { encryptOs: true, method: "xts_aes256" };
   }
 }
 
@@ -359,7 +365,7 @@ export function ScriptForm({ value, onChange, platform, shells }: { value: Scrip
   );
 }
 
-function RemoveButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+export function RemoveButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   const { t } = useTranslation();
   return <Button variant="ghost" aria-label={t("common.delete")} icon={<Trash2 className="size-4" />} disabled={disabled} onClick={onClick} />;
 }

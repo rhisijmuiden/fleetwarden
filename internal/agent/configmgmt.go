@@ -367,6 +367,7 @@ func (a *Agent) applyConfig(ctx context.Context, p agentproto.ConfigPolicy, user
 	a.applyDrives(be, &st, p.Items, users, res)
 	a.applyPrinters(be, &st, p.Items, users, res)
 	a.applySystem(be, &st, p.Items, res)
+	a.applyFiles(be, &st, p.Items, res)
 	a.runScripts(ctx, be, &st, p.Items, users, fresh, res)
 
 	if err := a.saveConfigFile(configStateFile, st); err != nil {
@@ -857,6 +858,12 @@ func itemRegistryValues(it agentproto.ConfigItem) ([]agentproto.RegistryValue, b
 		return it.Registry.Values, it.Registry.Keep
 	case it.Type == agentproto.ConfigDesktop && it.Desktop != nil:
 		return desktopValues(*it.Desktop), false
+	case it.Type == agentproto.ConfigDeviceControl && it.DeviceControl != nil && configGOOS == "windows":
+		return deviceControlValues(*it.DeviceControl), false
+	case it.Type == agentproto.ConfigWorkstation && it.Workstation != nil:
+		return workstationValues(*it.Workstation), false
+	case it.Type == agentproto.ConfigBitLocker && it.BitLocker != nil:
+		return bitLockerValues(*it.BitLocker), false
 	}
 	return nil, false
 }
@@ -877,6 +884,17 @@ func desktopValues(d agentproto.DesktopSettings) []agentproto.RegistryValue {
 			Name: "InactivityTimeoutSecs", Type: agentproto.RegDWord, Value: strconv.Itoa(d.LockMinutes * 60)})
 	}
 	return out
+}
+
+// setWatch notes whether a store changed something.
+type setWatch struct {
+	PolicyStore
+	set *bool
+}
+
+func (w *setWatch) Set(name string, v any) error {
+	*w.set = true
+	return w.PolicyStore.Set(name, v)
 }
 
 // System store kinds.
@@ -932,7 +950,7 @@ func powerValues(p agentproto.PowerSettings) map[string]any {
 // applySystem applies the power settings, local administrators and firewall
 // rules of the device.
 func (a *Agent) applySystem(be ConfigBackend, st *configState, items []agentproto.ConfigItem, res map[int64]*itemResult) {
-	want := map[string]map[string]any{SystemPower: {}, SystemAdmins: {}, SystemFirewall: {}}
+	want := map[string]map[string]any{SystemPower: {}, SystemAdmins: {}, SystemFirewall: {}, SystemBitLocker: {}, SystemShortcuts: {}}
 	ids := map[string][]int64{}
 	for _, it := range items {
 		switch {
@@ -951,10 +969,32 @@ func (a *Agent) applySystem(be ConfigBackend, st *configState, items []agentprot
 				want[SystemFirewall]["rule:"+strings.ToLower(r.Name)] = r
 			}
 			ids[SystemFirewall] = appendOnce(ids[SystemFirewall], it.ID)
+		case it.Type == agentproto.ConfigBitLocker && it.BitLocker != nil:
+			bitLockerWant(*it.BitLocker, want[SystemBitLocker])
+			ids[SystemBitLocker] = appendOnce(ids[SystemBitLocker], it.ID)
+		case it.Type == agentproto.ConfigWorkstation && it.Workstation != nil && len(it.Workstation.Shortcuts) > 0:
+			shortcutsWant(*it.Workstation, want[SystemShortcuts])
+			ids[SystemShortcuts] = appendOnce(ids[SystemShortcuts], it.ID)
 		}
 	}
-	labels := map[string]string{SystemPower: "power settings", SystemAdmins: "local administrators", SystemFirewall: "firewall rules"}
-	for _, kind := range []string{SystemPower, SystemAdmins, SystemFirewall} {
-		syncFor(st, kind, func() (PolicyStore, error) { return be.SystemStore(kind) }, want[kind], ids[kind], res, labels[kind])
+	labels := map[string]string{SystemPower: "power settings", SystemAdmins: "local administrators", SystemFirewall: "firewall rules",
+		SystemBitLocker: "BitLocker", SystemShortcuts: "desktop shortcuts"}
+	for _, kind := range []string{SystemPower, SystemAdmins, SystemFirewall, SystemBitLocker, SystemShortcuts} {
+		open := func() (PolicyStore, error) { return be.SystemStore(kind) }
+		var changed bool
+		if kind == SystemBitLocker {
+			// New recovery passwords go to the server straight away.
+			open = func() (PolicyStore, error) {
+				s, err := be.SystemStore(kind)
+				if s == nil || err != nil {
+					return s, err
+				}
+				return &setWatch{PolicyStore: s, set: &changed}, nil
+			}
+		}
+		syncFor(st, kind, open, want[kind], ids[kind], res, labels[kind])
+		if changed {
+			a.handleSecurityRequest()
+		}
 	}
 }

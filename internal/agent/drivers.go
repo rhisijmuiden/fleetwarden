@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -219,9 +220,48 @@ func dellOutcome(code int) (bool, string, error) {
 	case 3:
 		return false, "nothing to do: the same or a newer version is installed", nil
 	case 7:
-		return false, "", errors.New("Dell Update Package: the BIOS has a setup password (exit code 7)")
+		return false, "", errors.New("Dell Update Package: the BIOS password is missing or wrong (exit code 7)")
 	case 8:
 		return false, "", errors.New("Dell Update Package: downgrades are not allowed (exit code 8)")
 	}
 	return false, "", fmt.Errorf("Dell Update Package failed (exit code %d)", code)
+}
+
+// isHPFlashTool reports whether a program of an HP BIOS SoftPaq is the
+// flash tool that takes an encrypted password file (-p<file>).
+func isHPFlashTool(exe string) bool {
+	b := strings.ToLower(filepath.Base(exe))
+	return strings.HasPrefix(b, "hpfirmwareupdrec") || strings.HasPrefix(b, "hpbiosupdrec")
+}
+
+// findHPPasswordTool finds HP's password file tool (HpqPswd64.exe or
+// HpqPswd.exe) in an extracted SoftPaq, preferring the 64-bit one.
+func findHPPasswordTool(dir string) string {
+	var found32, found64 string
+	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if rel, _ := filepath.Rel(dir, path); strings.Count(rel, string(filepath.Separator)) >= 2 {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		switch strings.ToLower(d.Name()) {
+		case "hpqpswd64.exe":
+			if found64 == "" {
+				found64 = path
+			}
+		case "hpqpswd.exe":
+			if found32 == "" {
+				found32 = path
+			}
+		}
+		return nil
+	})
+	if found64 != "" {
+		return found64
+	}
+	return found32
 }

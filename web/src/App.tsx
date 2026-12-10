@@ -19,6 +19,7 @@ import { ForcePasswordChange } from "./pages/ForcePasswordChange";
 import { ForceTotpSetup } from "./pages/ForceTotpSetup";
 import { TotpBanner } from "./components/TotpBanner";
 import { Profile } from "./pages/Profile";
+import { ModuleHome } from "./pages/ModuleHome";
 import { AuthorizeAssistant } from "./pages/AuthorizeAssistant";
 import { Mcp } from "./pages/admin/Mcp";
 import { Users } from "./pages/admin/Users";
@@ -42,18 +43,23 @@ import { Drivers } from "./pages/drivers/Drivers";
 import { Vulnerabilities } from "./pages/vulnerabilities/Vulnerabilities";
 import { VulnDetail } from "./pages/vulnerabilities/VulnDetail";
 import { Software } from "./pages/software/Software";
+import { PackageBuilder } from "./pages/software/Builder";
 import { DeploymentDetail, Deployments } from "./pages/software/Deployments";
 import { Remote } from "./pages/remote/Remote";
 import { RemoteViewer } from "./pages/remote/Viewer";
 import { Reports } from "./pages/reports/Reports";
 import { Alerts } from "./pages/alerts/Alerts";
 import { Security } from "./pages/security/Security";
+import { DeviceManagement } from "./pages/devicemgmt/DeviceManagement";
+import { Servers } from "./pages/servers/Servers";
 import {
   ConfigDetail,
   ConfigEditor,
   Configurations,
 } from "./pages/configurations/Configurations";
 import { ConfigProfiles, ProfileEditor } from "./pages/configurations/Profiles";
+import { EndpointPolicies, EndpointPolicyDetail } from "./pages/endpoint/Policies";
+import { PolicyWizard } from "./pages/endpoint/PolicyWizard";
 import { PowerPage } from "./pages/power/Power";
 import { SelfService } from "./pages/selfservice/SelfService";
 import { OSDeploy } from "./pages/osdeploy/OSDeploy";
@@ -110,11 +116,36 @@ const adminPages: {
     element: <VulnDetail />, module: "security"
   },
   { path: "/software", perm: "devices.view", element: <Software />, module: "software" },
+  { path: "/software/packages/:id", perm: "software.manage", element: <PackageBuilder />, module: "software" },
   { path: "/deployments", perm: "devices.view", element: <Deployments />, module: "software" },
   {
     path: "/deployments/:id",
     perm: "devices.view",
     element: <DeploymentDetail />, module: "software"
+  },
+  {
+    path: "/endpoint-management",
+    perm: "devices.view",
+    element: <EndpointPolicies />,
+    module: "endpoint-management",
+  },
+  {
+    path: "/endpoint-management/new",
+    perm: "config.manage",
+    element: <PolicyWizard key="new" />,
+    module: "endpoint-management",
+  },
+  {
+    path: "/endpoint-management/:id",
+    perm: "devices.view",
+    element: <EndpointPolicyDetail />,
+    module: "endpoint-management",
+  },
+  {
+    path: "/endpoint-management/:id/edit",
+    perm: "config.manage",
+    element: <PolicyWizard key="edit" />,
+    module: "endpoint-management",
   },
   {
     path: "/configurations",
@@ -158,6 +189,8 @@ const adminPages: {
   { path: "/reports", perm: "devices.view", element: <Reports /> },
   { path: "/alerts", perm: "devices.view", element: <Alerts /> },
   { path: "/security", perm: "devices.view", element: <Security />, module: "security" },
+  { path: "/device-management", perm: "devices.view", element: <DeviceManagement />, module: "devicemgmt" },
+  { path: "/servers", perm: "devices.view", element: <Servers />, module: "windows-server" },
   { path: "/admin/users", perm: "users.manage", element: <Users /> },
   {
     path: "/admin/authentication",
@@ -282,6 +315,7 @@ export function App() {
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/profile" element={<Profile />} />
+              <Route path="/start/:id" element={<ModuleHome />} />
               <Route
                 path="/authorize-assistant"
                 element={<AuthorizeAssistant />}

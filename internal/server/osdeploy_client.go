@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"github.com/rhisijmuiden/fleetwarden/internal/osdeploy"
 	"github.com/rhisijmuiden/fleetwarden/internal/osdproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
@@ -77,7 +78,8 @@ func osdCode() string {
 
 func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) || s.osd.hellos.Blocked(ip) {
+	key := limiterIPKey(ip)
+	if s.agentFails.Blocked(key) || s.osd.hellos.Blocked(ip) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
@@ -95,7 +97,7 @@ func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, r, err)
 			return
 		}
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(key)
 		s.auditAs(r, nil, "osdeploy", "osdeploy.hello", "", false, map[string]any{"reason": "invalid_boot_key"})
 		apiError(w, http.StatusUnauthorized, "invalid_boot_key")
 		return
@@ -245,7 +247,7 @@ func (s *Server) cancelOSDDuplicates(ctx context.Context, hw osdproto.Hardware) 
 
 // osdSession authenticates a client call.
 func (s *Server) osdSession(w http.ResponseWriter, r *http.Request) (store.OSDDeployment, bool) {
-	ip := ClientIP(r)
+	ip := limiterIPKey(ClientIP(r))
 	if s.agentFails.Blocked(ip) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return store.OSDDeployment{}, false
@@ -688,19 +690,44 @@ func (s *Server) osdEnrolled(ctx context.Context, tok store.EnrollmentToken, dev
 		return
 	}
 	s.log.Info("os deployment completed", "hostname", d.Hostname, "device", deviceID)
-	s.osdPostInstall(ctx, d, deviceID)
+	s.osdPostInstall(ctx, deviceID)
 }
 
-// osdPostInstall runs the profile's follow-up steps on the new device.
-// Windows Server roles and features are handed to the Windows Server module
-// once it exists (profile.ServerFeatures).
-func (s *Server) osdPostInstall(ctx context.Context, d store.OSDDeployment, deviceID string) {
-	if d.ProfileID == nil {
+// osdPostInstall hands the profile's Windows Server roles and features to
+// the Windows Server module. A new server only counts as one after its first
+// inventory, so until then the roles wait on the deployment and the
+// inventory handler calls this again; housekeeping gives up after 7 days.
+func (s *Server) osdPostInstall(ctx context.Context, deviceID string) {
+	if !s.mods.On(modules.WindowsServer) {
 		return
 	}
-	p, err := s.st.OSDProfileByID(ctx, *d.ProfileID)
-	if err != nil || len(p.ServerFeatures) == 0 {
+	id, names, err := s.st.PendingOSDFeatures(ctx, deviceID)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			s.log.Warn("os deployment: pending server roles", "err", err)
+		}
 		return
 	}
-	s.log.Info("os deployment: server roles and features wait for the Windows Server module", "device", deviceID, "features", p.ServerFeatures)
+	msg := "server roles and features queued"
+	switch err := s.queueServerFeatures(ctx, deviceID, names); {
+	case err == nil:
+	case errors.Is(err, errNotServer):
+		dev, derr := s.st.DeviceByID(ctx, deviceID)
+		if derr != nil || dev.InventoryAt == nil {
+			return // no inventory yet
+		}
+		msg = "server roles not installed: the device is not a Windows Server"
+	case errors.Is(err, errInvalidFeatures):
+		msg = "server roles not installed: invalid feature list"
+	default:
+		// Another change is still open, or a passing error: try again with
+		// the next inventory.
+		s.log.Info("os deployment: server roles wait", "device", deviceID, "err", err)
+		return
+	}
+	if err := s.st.ClearOSDFeatures(ctx, id, msg); err != nil {
+		s.log.Warn("os deployment: clear server roles", "err", err)
+		return
+	}
+	s.log.Info("os deployment: "+msg, "device", deviceID, "features", names)
 }

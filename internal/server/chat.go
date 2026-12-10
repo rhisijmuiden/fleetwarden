@@ -188,7 +188,7 @@ func chatTranscript(c store.Chat, lang string) string {
 func (s *Server) chatState(ctx context.Context, c store.Chat) agentproto.ChatState {
 	b := s.loadBranding(ctx)
 	st := agentproto.ChatState{ID: c.ID, Operator: c.Operator, Open: c.EndedAt == nil, Lines: []agentproto.ChatLine{},
-		ProductName: b.ProductName, AccentColor: b.PrimaryColor}
+		ProductName: b.ProductName, AccentColor: b.Accent()}
 	msgs := c.Messages
 	if len(msgs) > chatMaxLines {
 		msgs = msgs[len(msgs)-chatMaxLines:]

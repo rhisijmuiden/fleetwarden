@@ -31,6 +31,13 @@ func (w *winConfig) SystemStore(kind string) (PolicyStore, error) {
 		return w.openAdminStore()
 	case SystemFirewall:
 		return w.openFirewallStore()
+	case SystemBitLocker:
+		if w.AsCurrentUser {
+			return nil, nil // tests never encrypt the machine they run on
+		}
+		return &bitLockerStore{w: w}, nil
+	case SystemShortcuts:
+		return &shortcutStore{w: w, dir: w.ShortcutDir}, nil
 	}
 	return nil, nil
 }

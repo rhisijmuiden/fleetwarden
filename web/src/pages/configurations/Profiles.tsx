@@ -101,6 +101,11 @@ export function ConfigProfiles() {
                               <Badge>{t("configs.disabled")}</Badge>
                             </span>
                           )}
+                          {p.policyId && (
+                            <span className="ml-2">
+                              <Badge tone="primary">{t("endpoint.policyBadge")}</Badge>
+                            </span>
+                          )}
                           {p.description && <p className="mt-0.5 max-w-sm truncate text-xs text-muted">{p.description}</p>}
                         </td>
                         <td className="px-3 py-3">
@@ -152,9 +157,10 @@ export function ProfileEditor() {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const { can } = useAuth();
-  const manage = can("config.manage");
+  const canManage = can("config.manage");
   const groups = useGroups();
   const [p, setP] = useState<ConfigProfile | null>(null);
+  const manage = canManage && !p?.policyId;
   const [configs, setConfigs] = useState<ConfigList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -170,7 +176,7 @@ export function ProfileEditor() {
         .then(setP)
         .catch((e) => setError(errorText(e)));
     } else {
-      setP({ id: 0, name: "", description: "", enabled: true, groupIds: [], configIds: [], createdBy: "", updatedBy: "", createdAt: "", updatedAt: "", devices: 0 });
+      setP({ id: 0, name: "", description: "", enabled: true, groupIds: [], configIds: [], createdBy: "", updatedBy: "", createdAt: "", updatedAt: "", devices: 0, policyId: null });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -227,6 +233,14 @@ export function ProfileEditor() {
         )}
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
+      {p.policyId && (
+        <Alert tone="info">
+          {t("endpoint.managedProfile")}{" "}
+          <Link to={`/endpoint-management/${p.policyId}`} className="font-medium text-primary hover:underline">
+            {t("endpoint.openPolicy")}
+          </Link>
+        </Alert>
+      )}
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <Card title={t("configs.profiles.items")} description={t("configs.profiles.itemsHint")}>
           {configs.items.length === 0 ? (

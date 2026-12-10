@@ -46,7 +46,10 @@
     "distribution": "Distributieservers",
     "integrations": "Koppelingen",
     "mcp": "AI-assistenten (MCP)",
-    "osdeploy": "OS-installatie"
+    "deviceManagement": "Apparaatbeheer",
+    "osdeploy": "OS-installatie",
+    "endpointManagement": "Endpointbeheer",
+    "servers": "Servers"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -67,7 +70,60 @@
     "vulnSummary": "{{cves}} open · {{critical}} kritiek · {{kev}} misbruikt · {{devices}} apparaten",
     "vulnDevices_one": "{{count}} apparaat",
     "vulnDevices_other": "{{count}} apparaten",
-    "allVulnerabilities": "Alle kwetsbaarheden"
+    "allVulnerabilities": "Alle kwetsbaarheden",
+    "live": "Live overzicht",
+    "greeting": {
+      "night": "Goedenacht, {{name}}",
+      "morning": "Goedemorgen, {{name}}",
+      "afternoon": "Goedemiddag, {{name}}",
+      "evening": "Goedenavond, {{name}}"
+    },
+    "needsCount_one": "Je vloot in één oogopslag. Vandaag vraagt 1 ding om aandacht.",
+    "needsCount_other": "Je vloot in één oogopslag. Vandaag vragen {{count}} dingen om aandacht.",
+    "allGood": "Je vloot in één oogopslag. Er vraagt nu niets om aandacht.",
+    "health": "Vlootgezondheid",
+    "healthGood": "Gezond",
+    "healthFair": "Aandacht nodig",
+    "healthPoor": "Risico",
+    "ofFleet": "{{pct}}% van de vloot",
+    "openCves": "Open CVE's",
+    "exploited_one": "{{count}} actief misbruikt",
+    "exploited_other": "{{count}} actief misbruikt",
+    "platform": {
+      "windows": "Windows",
+      "linux": "Linux",
+      "macos": "macOS",
+      "darwin": "macOS"
+    },
+    "platforms": "Besturingssystemen",
+    "actions": "Wat wil je doen?",
+    "actionsHint": "Spring direct naar een onderdeel van FleetWarden.",
+    "actPatch": "Apparaten patchen",
+    "actPatchDesc_one": "{{count}} apparaat mist beveiligingsupdates",
+    "actPatchDesc_other": "{{count}} apparaten missen beveiligingsupdates",
+    "actPatchOk": "Alle apparaten zijn bijgewerkt",
+    "actSoftware": "Software uitrollen",
+    "actSoftwareDesc": "Apps installeren, bijwerken of verwijderen",
+    "actRemote": "Scherm overnemen",
+    "actRemoteDesc": "Bureaublad, terminal en bestanden",
+    "actVulns": "Kwetsbaarheden oplossen",
+    "actVulnsDesc": "{{count}} open, {{kev}} misbruikt",
+    "actVulnsNone": "CVE's in alle software",
+    "actConfig": "Configuratie uitrollen",
+    "actConfigDesc": "Instellingen, scripts en beleid",
+    "actAssets": "Assets & licenties",
+    "actAssetsDesc": "Garantie, licenties en eigenaren",
+    "attention": "Vraagt om aandacht",
+    "fix": "Oplossen",
+    "review": "Bekijken",
+    "needKev_one": "{{count}} actief misbruikte kwetsbaarheid",
+    "needKev_other": "{{count}} actief misbruikte kwetsbaarheden",
+    "needPatches_one": "{{count}} apparaat mist beveiligingsupdates",
+    "needPatches_other": "{{count}} apparaten missen beveiligingsupdates",
+    "needAlerts_one": "{{count}} open melding",
+    "needAlerts_other": "{{count}} open meldingen",
+    "needOffline_one": "{{count}} apparaat is offline",
+    "needOffline_other": "{{count}} apparaten zijn offline"
   },
   "placeholder": {
     "comingIn": "Komt in fase {{phase}}",
@@ -153,7 +209,7 @@
     "invalid_mail_config": "De mailinstellingen zijn onvolledig.",
     "mail_send_failed": "De testmail kon niet worden verstuurd.",
     "name_too_long": "De naam mag maximaal 40 tekens hebben.",
-    "invalid_color": "Gebruik een kleur zoals #713C80.",
+    "invalid_color": "Gebruik een kleur zoals #2E5BFF.",
     "file_too_large": "Het bestand is groter dan 512 KB.",
     "unsupported_image": "Gebruik een PNG-, SVG-, JPEG-, WebP- of ICO-afbeelding.",
     "invalid_channel": "Onbekend updatekanaal.",
@@ -206,7 +262,7 @@
     "invalid_scan_interval": "Inventaris elke 15 minuten tot 7 dagen, updatescans elk uur tot 7 dagen.",
     "invalid_time_zone": "Onbekende tijdzone.",
     "invalid_approvals": "Een goedkeuringsregel is ongeldig (wachttijd 0 tot 365 dagen).",
-    "policy_exists": "Er bestaat al een patchbeleid met deze naam.",
+    "policy_exists": "Er bestaat al een policy, profiel of configuratie met deze naam.",
     "invalid_policy": "Dit patchbeleid bestaat niet.",
     "unknown_update": "Deze update ontbreekt niet op het apparaat. Scan opnieuw.",
     "nothing_to_install": "Er zijn geen goedgekeurde updates om te installeren. Selecteer updates of keur ze eerst goed.",
@@ -224,7 +280,7 @@
     "invalid_file": "Upload eerst het installatiebestand.",
     "invalid_installer_kind": "Dit installatietype past niet bij dit bestand of platform.",
     "invalid_product_code": "De productcode moet een GUID zijn, zoals {12345678-...}.",
-    "invalid_source": "Onbekende pakketbron.",
+    "invalid_source": "Kies Microsoft of de servercache.",
     "invalid_timeout": "De time-out moet tussen 5 en 600 minuten liggen.",
     "invalid_winget_id": "Dit is geen geldige winget-pakket-ID.",
     "silent_args_required": "Dit installatietype heeft stille installatieparameters nodig.",
@@ -418,7 +474,86 @@
     "unknown_client": "Deze assistent is niet (meer) geregistreerd. Verwijder de connector in de assistent en voeg hem opnieuw toe.",
     "mcp_oauth_disabled": "Aanmelden van assistenten via OAuth staat uit. Gebruik een persoonlijk token.",
     "totp_setup_required": "Stel eerst tweestapsverificatie in.",
-    "totp_required": "Je beheerder verplicht tweestapsverificatie; je kunt het niet uitzetten."
+    "totp_required": "Je beheerder verplicht tweestapsverificatie; je kunt het niet uitzetten.",
+    "already_locked": "Het BIOS heeft al een wachtwoord. Wijzig het of neem het over.",
+    "first_password_manual": "Dit apparaat staat niet toe dat het eerste BIOS-wachtwoord vanuit Windows wordt ingesteld. Stel het in via de BIOS-setup en neem het daarna over.",
+    "no_password": "FleetWarden heeft geen BIOS-wachtwoord voor dit apparaat. Neem het eerst over.",
+    "shared_current": "Het apparaat heeft het groepswachtwoord al. Wijzig het groepswachtwoord om het te veranderen.",
+    "invalid_bios_password": "Gebruik 4 tot 32 tekens: letters, cijfers en ! # $ % * + - . = ? @ _",
+    "shared_password_required": "Vul een groepswachtwoord in voor dit beleid.",
+    "invalid_mode": "Onbekend beleid.",
+    "invalid_rotate_days": "Gebruik 0 tot 3650 dagen.",
+    "invalid_bios_action": "Onbekende BIOS-actie.",
+    "state_unknown": "FleetWarden weet nog niet of dit BIOS een wachtwoord heeft. Lees het BIOS eerst.",
+    "shared_password_short": "Een groepswachtwoord heeft minstens 8 tekens nodig.",
+    "invalid_style": "Kies een van de huisstijlen.",
+    "updates_paused": "Updates staan op een noodstop. Hervat de updates eerst.",
+    "invalid_pin_version": "Vul een functieversie in, zoals 24H2.",
+    "invalid_days": "Kies tussen 1 en 35 dagen.",
+    "managed_by_policy": "Dit hoort bij een Endpoint Management-policy. Pas het aan via de policy.",
+    "no_steps": "Kies minstens één bouwsteen.",
+    "invalid_step": "Er klopt iets niet in deze stap",
+    "module_disabled": "De module van deze stap staat uit",
+    "invalid_device_access": "Dit toegangsniveau bestaat niet voor dit soort apparaat op dit platform.",
+    "invalid_theme": "Onbekend thema.",
+    "invalid_taskbar": "Onbekende taakbalkpositie.",
+    "invalid_search": "Onbekende instelling voor het zoekvak.",
+    "platform_cannot_change": "Het platform van een policy kan niet veranderen.",
+    "waiting_for_cache": "De goedgekeurde updates staan nog niet in de servercache. Ze worden geïnstalleerd zodra de bestanden klaar zijn.",
+    "invalid_cache_ahead": "Kies tussen 0 en 72 uur.",
+    "invalid_cache_size": "Kies minstens 10 GB.",
+    "invalid_cache_cleanup": "Kies 1 dag of meer.",
+    "invalid_cache_bandwidth": "Vul 0 (geen limiet) of een positief getal in.",
+    "too_many_shortcuts": "Maximaal 30 snelkoppelingen op het bureaublad.",
+    "invalid_shortcut_name": "De naam van een snelkoppeling mag niet leeg zijn en geen \\ / : * ? \" < > | bevatten.",
+    "invalid_shortcut_target": "Een snelkoppeling opent een http(s)-adres of een volledig pad, zoals C:\\Program Files\\App\\app.exe of %ProgramFiles%\\App\\app.exe.",
+    "duplicate_shortcut": "Twee snelkoppelingen hebben dezelfde naam.",
+    "invalid_bitlocker_method": "Onbekende versleutelingsmethode.",
+    "bitlocker_needs_os": "Om de andere schijven te versleutelen moet de systeemschijf ook versleuteld worden.",
+    "not_a_server": "Dit apparaat is geen Windows Server.",
+    "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
+    "invalid_server_action": "Onbekende serveractie.",
+    "too_many_services": "Je kunt maximaal 50 services per server bewaken.",
+    "invalid_download_url": "Vul een https-downloadlink in.",
+    "invalid_script": "Het script is leeg of te lang (maximaal 64 KB).",
+    "invalid_command": "Vul de opdracht in die in het archief moet draaien.",
+    "detection_required": "Een scriptpakket heeft een detectieregel, naam of productcode nodig.",
+    "invalid_detect_rule": "Een detectieregel is onvolledig of ongeldig.",
+    "invalid_requirements": "De vereisten zijn ongeldig.",
+    "invalid_exit_codes": "Afsluitcodes moeten hele getallen zijn, niet 0 (maximaal 20).",
+    "invalid_dependency": "Een afhankelijkheid bestaat niet, is voor een ander platform of staat er dubbel in.",
+    "dependency_cycle": "Deze afhankelijkheden zijn in een kring van elkaar afhankelijk.",
+    "invalid_supersedes": "Een vervangen pakket bestaat niet, is dit pakket zelf of is ook een afhankelijkheid.",
+    "windows_only": "Scripts, detectieregels, vereisten en archieven zijn alleen voor Windows-pakketten.",
+    "invalid_category": "Onbekende categorie.",
+    "package_in_use": "Andere pakketten zijn afhankelijk van dit pakket of vervangen het",
+    "invalid_option": "Een optiewaarde is niet toegestaan",
+    "invalid_template": "Het sjabloon is onvolledig of ongeldig.",
+    "invalid_template_file": "Dit is geen sjabloonbestand van FleetWarden.",
+    "too_many_templates": "Je hebt het maximum van 500 eigen sjablonen bereikt.",
+    "builtin_template": "Ingebouwde sjablonen kun je niet verwijderen.",
+    "invalid_user_screen": "Controleer wat de gebruiker ziet: een deadline van 1 tot 72 uur, een waarschuwing korter dan de deadline en een aftelling niet langer dan de waarschuwing.",
+    "not_a_server": "Dit apparaat is geen Windows Server.",
+    "invalid_features": "Kies tussen 1 en 50 rollen of onderdelen.",
+    "invalid_server_action": "Onbekende serveractie.",
+    "too_many_services": "Je kunt maximaal 50 services per server bewaken.",
+    "invalid_m365_products": "Kies hooguit één suite en maximaal 4 producten.",
+    "invalid_m365_channel": "Onbekend updatekanaal of architectuur.",
+    "invalid_m365_languages": "Een taal is ongeldig; gebruik codes als nl-nl, met Taal van Windows als eerste.",
+    "invalid_m365_apps": "Onbekende app, of alle apps zijn weggelaten.",
+    "invalid_m365_updates": "De update-instellingen zijn ongeldig (build 16.0.x.y, wachttijd 0-90 dagen).",
+    "invalid_set": "Een set heeft 1 tot 50 pakketten en hooguit 100 groepen.",
+    "set_exists": "Er bestaat al een set met deze naam.",
+    "managed_by_set": "Deze uitrol hoort bij een softwareset; wijzig de set.",
+    "nothing_to_fix": "Dit pakket lost nu geen open CVE's op.",
+    "invalid_device_kind": "Kies alle apparaten, werkplekken of servers.",
+    "step_wrong_kind": "Deze bouwsteen is niet voor dit soort apparaat",
+    "no_setting_changes": "Het apparaat heeft de BIOS-instellingen van de groep al, of geen van de verschillen kan worden aangepast.",
+    "password_unknown": "Het BIOS heeft een wachtwoord dat FleetWarden niet kent. Neem het eerst over.",
+    "invalid_vendor": "Kies Dell, HP of Lenovo.",
+    "invalid_bios_setting": "Een naam of waarde van een instelling is ongeldig (geen komma's, puntkomma's of dubbele punten).",
+    "duplicate_bios_setting": "Een instelling staat twee keer bij dezelfde fabrikant.",
+    "too_many_settings": "Een groep kan hooguit 200 BIOS-instellingen hebben."
   },
   "login": {
     "title": "Inloggen",
@@ -657,7 +792,15 @@
     "preview": "Voorbeeld",
     "previewButton": "Hoofdknop",
     "previewSecondary": "Secundair",
-    "previewLink": "Linkkleur"
+    "previewLink": "Linkkleur",
+    "style": "Huisstijl",
+    "styleHint": "Het uiterlijk van de hele interface, e-mails en PDF-rapporten. Je eigen naam, logo en kleuren hieronder gaan altijd voor.",
+    "styleDefault": "Standaard",
+    "styleApply": "Deze stijl gebruiken",
+    "styles": {
+      "pulse": "Fris en energiek: elektrisch blauw, een limegroene signaalkleur en een eigen kleur per module.",
+      "classic": "De oorspronkelijke FleetWarden-look: rustig grijs met één blauw accent."
+    }
   },
   "updates": {
     "title": "Updates",
@@ -1062,7 +1205,9 @@
       "drivers": "Drivers",
       "vulnerabilities": "Kwetsbaarheden",
       "manage": "Beheer",
-      "security": "Beveiliging"
+      "security": "Beveiliging",
+      "bios": "BIOS",
+      "server": "Server"
     },
     "system": "Systeem",
     "osVersion": "Versie",
@@ -1342,7 +1487,10 @@
     "tabs": {
       "overview": "Overzicht",
       "updates": "Updates",
-      "policies": "Beleid"
+      "policies": "Beleid",
+      "devices": "Apparaten",
+      "settings": "Overname-instellingen",
+      "cache": "Servercache"
     },
     "noPolicyTitle": "Nog geen patchbeleid",
     "noPolicyText": "Apparaten worden pas gepatcht als hun groep een patchbeleid heeft.",
@@ -1444,12 +1592,14 @@
     "reboot": {
       "never": "Nooit herstarten",
       "automatic": "Automatisch herstarten",
-      "prompt": "Gebruiker vragen, daarna herstarten"
+      "prompt": "Gebruiker vragen, daarna herstarten",
+      "deadline": "Gebruiker kiest, herstart uiterlijk op de deadline"
     },
     "rebootHints": {
       "never": "Het apparaat meldt dat het een herstart nodig heeft; je herstart het zelf.",
       "automatic": "Herstart direct na het installeren. Een ingelogde gebruiker ziet eerst een aftelling.",
-      "prompt": "De gebruiker mag de herstart uitstellen; na de laatste keer herstart het apparaat toch."
+      "prompt": "De gebruiker mag de herstart uitstellen; na de laatste keer herstart het apparaat toch.",
+      "deadline": "Na de installatie kiest de gebruiker wanneer de computer herstart, tot het maximum hieronder. Voor de herstart komt een waarschuwing en aan het eind blijft een aftelling in beeld. \"Nu herstarten\" kan altijd."
     },
     "postponeSummary": "maximaal {{count}}× {{minutes}} min uitstellen",
     "deletePolicy": "Patchbeleid verwijderen",
@@ -1496,7 +1646,8 @@
     "sources": {
       "windows-update": "Windows Update",
       "wsus": "WSUS",
-      "apt": "apt"
+      "apt": "apt",
+      "microsoft-update": "Microsoft Update"
     },
     "cluster": "Proxmox-cluster {{name}}",
     "currentJob": "Huidige taak",
@@ -1531,7 +1682,11 @@
     "wakeForWindow": "Apparaten wekken voor het venster",
     "wakeForWindowHint": "Apparaten die uit staan als het venster opent, worden gewekt met Wake-on-LAN, zodat ze vannacht hun updates krijgen.",
     "shutdownAfter": "Gewekte apparaten daarna weer afsluiten",
-    "shutdownAfterHint": "Apparaten die voor het venster zijn gewekt, worden weer afgesloten zodra hun updates zijn geïnstalleerd (nooit terwijl iemand is aangemeld)."
+    "shutdownAfterHint": "Apparaten die voor het venster zijn gewekt, worden weer afgesloten zodra hun updates zijn geïnstalleerd (nooit terwijl iemand is aangemeld).",
+    "restartPlanned": "herstart om {{time}}",
+    "restartLatest": "Uiterlijk {{time}}",
+    "deadlineSummary": "herstart binnen {{hours}} uur",
+    "lockedSummary": "scherm op slot"
   },
   "software": {
     "title": "Software",
@@ -1539,7 +1694,8 @@
     "tabs": {
       "library": "Bibliotheek",
       "installed": "Geïnstalleerde software",
-      "browsers": "Browsers"
+      "browsers": "Browsers",
+      "sets": "Sets"
     },
     "library_one": "{{count}} pakket",
     "library_other": "{{count}} pakketten",
@@ -1586,7 +1742,10 @@
     "sources": {
       "winget": "winget",
       "upload": "Upload",
-      "apt": "apt"
+      "apt": "apt",
+      "url": "Link",
+      "script": "Script",
+      "m365": "Microsoft 365"
     },
     "state": {
       "pending": "Wacht",
@@ -1630,7 +1789,13 @@
       "apt": "apt-pakket",
       "aptHint": "Geïnstalleerd met apt-get.",
       "deb": "Debian-pakket (.deb)",
-      "debHint": "Geïnstalleerd met apt-get, dat ook de afhankelijkheden ophaalt."
+      "debHint": "Geïnstalleerd met apt-get, dat ook de afhankelijkheden ophaalt.",
+      "zip": "ZIP-archief",
+      "zipHint": "Wordt op het apparaat uitgepakt; daarna draait je opdracht erin.",
+      "script": "Script",
+      "scriptHint": "Een PowerShell-script.",
+      "odt": "Office Deployment Tool",
+      "odtHint": "De setup.exe van Microsoft met een configuration.xml."
     },
     "deploy": {
       "titleInstall": "{{name}} uitrollen",
@@ -1671,9 +1836,17 @@
         "winget": "Winget-catalogus",
         "wingetHint": "Zoek in duizenden applicaties. Altijd het officiële installatiebestand van de leverancier.",
         "upload": "Installatiebestand uploaden",
-        "uploadHint": "Je eigen MSI of EXE voor Windows, of een .deb voor Linux.",
+        "uploadHint": "Je eigen MSI, EXE of ZIP voor Windows, of een .deb voor Linux.",
         "apt": "apt-pakket",
-        "aptHint": "Een pakket uit de repository's die je Linux-apparaten al gebruiken."
+        "aptHint": "Een pakket uit de repository's die je Linux-apparaten al gebruiken.",
+        "template": "Vanuit een sjabloon",
+        "templateHint": "Geteste recepten voor veelgebruikte software, met opties die je instelt.",
+        "url": "Downloadlink",
+        "urlHint": "Een link van de leverancier die altijd het nieuwste installatiebestand geeft.",
+        "script": "PowerShell-script",
+        "scriptHint": "Een script dat iets installeert of instelt, zonder bestand.",
+        "m365": "Microsoft 365 Apps",
+        "m365Hint": "Word, Excel, Outlook en meer, rechtstreeks uit de cloud van Microsoft. Niets te uploaden."
       },
       "aptPackage": "Naam van het apt-pakket",
       "aptPackageHint": "De exacte pakketnaam, zoals htop of curl.",
@@ -1725,6 +1898,246 @@
       "none": "Geen apparaten.",
       "current": "Bijgewerkt",
       "outdated": "Er is een nieuwere versie"
+    },
+    "categories": {
+      "browser": "Browsers",
+      "communication": "Communicatie",
+      "office": "Kantoor",
+      "utility": "Hulpprogramma's",
+      "development": "Ontwikkeling",
+      "media": "Media",
+      "runtime": "Runtimes",
+      "security": "Beveiliging",
+      "other": "Overig"
+    },
+    "templates": {
+      "search": "Sjablonen zoeken",
+      "all": "Alle",
+      "import": "Importeren",
+      "export": "Eigen exporteren",
+      "own": "Eigen",
+      "options_one": "{{count}} optie",
+      "options_other": "{{count}} opties",
+      "none": "Geen sjablonen gevonden.",
+      "pickHint": "Kies een sjabloon om te zien wat het doet en de opties in te stellen.",
+      "website": "Website van de leverancier",
+      "use": "Dit sjabloon gebruiken",
+      "imported_one": "{{count}} sjabloon geïmporteerd.",
+      "imported_other": "{{count}} sjablonen geïmporteerd.",
+      "importFailed": "Niet geïmporteerd: {{names}}."
+    },
+    "builder": {
+      "navNew": "Pakketbouwer",
+      "title": "Nieuw pakket",
+      "editTitle": "{{name}} bewerken",
+      "subtitle": "Bouw stap voor stap een pakket: installatie, detectie, vereisten en afhankelijkheden.",
+      "back": "Terug naar de bibliotheek",
+      "steps": "Stappen",
+      "prev": "Vorige",
+      "next": "Volgende",
+      "create": "Toevoegen aan bibliotheek",
+      "saveTemplate": "Opslaan als sjabloon",
+      "templateSaved": "{{name}} is opgeslagen als eigen sjabloon.",
+      "recommended": "Aanbevolen",
+      "otherSource": "Andere bron",
+      "downloadUrl": "Downloadlink",
+      "downloadUrlHint": "Een https-link naar het installatiebestand. Apparaten downloaden het rechtstreeks bij de leverancier.",
+      "fileName": "Bestandsnaam",
+      "fileNameHint": "Alleen nodig als de link niet op de bestandsnaam eindigt (setup.exe, app.msi).",
+      "urlNote": "Een link die altijd de nieuwste versie geeft, kan niet tegen een vaste hash worden gecontroleerd. De detectie bepaalt of de installatie gelukt is.",
+      "script": "Script",
+      "scriptHint": "Draait als SYSTEM in Windows PowerShell. Afsluitcode 0 betekent geslaagd.",
+      "category": "Categorie",
+      "description": "Omschrijving",
+      "command": "Opdracht in het archief",
+      "commandHint": "Het eerste woord is een bestand in de ZIP (setup.exe, install.ps1, install.cmd of een .msi), daarna de argumenten.",
+      "preScript": "Script vooraf",
+      "preScriptHint": "PowerShell, bijvoorbeeld om een service te stoppen. Een afsluitcode anders dan 0 stopt de installatie.",
+      "postScript": "Script achteraf",
+      "postScriptHint": "PowerShell, bijvoorbeeld om een instellingenbestand te kopiëren.",
+      "successCodes": "Extra succescodes",
+      "successCodesHint": "Naast 0, 3010 en 1641. Scheid met komma's.",
+      "rebootCodes": "Herstartcodes",
+      "rebootCodesHint": "Afsluitcodes die betekenen: gelukt, herstart nodig.",
+      "uninstallArgs": "Argumenten voor verwijderen",
+      "uninstallArgsHint": "Gebruikt als een ander pakket dit vervangt en het eerst verwijdert.",
+      "rules": "Detectieregels",
+      "rulesHint": "Alle regels moeten kloppen voordat het pakket als geïnstalleerd telt. Met regels worden de naam en productcode hierboven niet gebruikt.",
+      "addRule": "Regel toevoegen…",
+      "noRules": "Geen regels: de naam of productcode hierboven herkent het programma.",
+      "and": "en",
+      "op": "Controle",
+      "version": "Versie of waarde",
+      "programName": "Naam in Apps en onderdelen (begin)",
+      "path": "Bestandspad",
+      "regKey": "Registersleutel",
+      "regValue": "Waarde (leeg: sleutel bestaat)",
+      "regData": "Verwachte inhoud",
+      "detectScript": "Detectiescript",
+      "detectScriptHint": "PowerShell. Afsluitcode 0 betekent geïnstalleerd, elke andere code niet geïnstalleerd.",
+      "arch": "Architectuur",
+      "archHint": "Niets gekozen: elke architectuur.",
+      "minBuild": "Minimale Windows-versie",
+      "minBuildHint": "Oudere apparaten slaan het pakket over als niet van toepassing.",
+      "anyBuild": "Elke versie",
+      "minFree": "Vrije schijfruimte (MB)",
+      "minFreeHint": "Op de systeemschijf. 0: geen controle.",
+      "dependencies": "Afhankelijkheden",
+      "dependenciesHint": "Worden eerst geïnstalleerd, in deze volgorde, als ze ontbreken.",
+      "addDependency": "Afhankelijkheid toevoegen…",
+      "noDependencies": "Geen afhankelijkheden.",
+      "supersedes": "Vervangt",
+      "supersedesHint": "Oudere pakketten die dit pakket vervangt. Apparaten die ze hebben, werk je in één keer bij vanuit de bibliotheek.",
+      "addSupersedes": "Ouder pakket toevoegen…",
+      "noSupersedes": "Vervangt niets.",
+      "uninstallFirst": "Eerst verwijderen",
+      "uninstallFirstHint": "Voor programma's die niet over de oude versie heen kunnen installeren.",
+      "up": "Omhoog",
+      "down": "Omlaag",
+      "offer": "Aanbieden in de self-servicecatalogus",
+      "offerHint": "Gebruikers kunnen het dan zelf installeren vanuit de tray-app.",
+      "offerCategory": "Categorie in de catalogus",
+      "offerApproval": "Een technicus keurt elk verzoek goed",
+      "ops": {
+        "exists": "bestaat",
+        "ge": "minstens",
+        "eq": "is gelijk aan",
+        "has": "lijst bevat"
+      },
+      "rule": {
+        "program": "Programma",
+        "file": "Bestand",
+        "registry": "Register",
+        "msi": "MSI-product",
+        "script": "Script"
+      },
+      "step": {
+        "source": "Bron",
+        "files": "Bestanden",
+        "install": "Installeren",
+        "detect": "Detectie",
+        "requirements": "Vereisten",
+        "links": "Afhankelijkheden",
+        "selfservice": "Self-service",
+        "office": "Microsoft 365"
+      },
+      "stepHint": {
+        "source": "Waar het pakket vandaan komt.",
+        "files": "Het installatiebestand, de link of het script.",
+        "install": "Hoe het zonder tussenkomst installeert, met scripts vooraf en achteraf.",
+        "detect": "Hoe FleetWarden weet dat het geïnstalleerd is, zodat apparaten die het hebben worden overgeslagen.",
+        "requirements": "Apparaten die hier niet aan voldoen, slaan het pakket over.",
+        "links": "Wat eerst geïnstalleerd moet zijn en wat dit pakket vervangt.",
+        "selfservice": "Laat gebruikers het zelf installeren.",
+        "office": "Producten, apps, kanaal, talen en updates."
+      }
+    },
+    "upgradeOlder": "Apparaten met een oudere versie bijwerken",
+    "noOlderDevices": "Geen apparaten hebben een pakket dat dit pakket vervangt.",
+    "savedNotice": "{{name}} is opgeslagen.",
+    "m365": {
+      "cdnTitle": "Installeert rechtstreeks vanaf het Office CDN van Microsoft",
+      "cdnHint": "De agent downloadt de Office Deployment Tool van Microsoft, controleert de handtekening van Microsoft en installeert met de configuratie hieronder. Er staat niets op je server; gebruikers activeren door in te loggen met hun Microsoft 365-account.",
+      "products": "Producten",
+      "product": {
+        "none": "Geen suite (alleen extra producten)",
+        "O365ProPlusRetail": "Microsoft 365 Apps for enterprise",
+        "O365ProPlusEEANoTeamsRetail": "Microsoft 365 Apps for enterprise (EER, zonder Teams)",
+        "O365BusinessRetail": "Microsoft 365 Apps for business",
+        "O365BusinessEEANoTeamsRetail": "Microsoft 365 Apps for business (EER, zonder Teams)",
+        "VisioProRetail": "Visio Plan 2",
+        "VisioStdRetail": "Visio Standard",
+        "ProjectProRetail": "Project Plan 3/5",
+        "ProjectStdRetail": "Project Standard"
+      },
+      "apps": "Apps",
+      "appsHint": "Klik op een app om hem weg te laten.",
+      "app": {
+        "Word": "Word",
+        "Excel": "Excel",
+        "PowerPoint": "PowerPoint",
+        "Outlook": "Outlook (klassiek)",
+        "OutlookForWindows": "Nieuwe Outlook",
+        "OneNote": "OneNote",
+        "Access": "Access",
+        "Teams": "Teams",
+        "OneDrive": "OneDrive",
+        "Groove": "OneDrive voor Bedrijven (oude sync)",
+        "Lync": "Skype voor Bedrijven",
+        "Publisher": "Publisher (uitgefaseerd)"
+      },
+      "channel": "Updatekanaal",
+      "channelHint": "Hoe vaak nieuwe functies komen.",
+      "channels": {
+        "Current": "Current Channel (maandelijks)",
+        "MonthlyEnterprise": "Monthly Enterprise Channel",
+        "SemiAnnual": "Semi-Annual Enterprise Channel",
+        "CurrentPreview": "Current Channel (Preview)",
+        "SemiAnnualPreview": "Semi-Annual Enterprise Channel (Preview)",
+        "BetaChannel": "Beta Channel (alleen testen)"
+      },
+      "latest": "Nieuwste build: {{version}} (versie {{name}})",
+      "arch": "Architectuur",
+      "archHint": "Moet overeenkomen met een Office die al geïnstalleerd is.",
+      "languages": "Talen",
+      "matchOS": "Taal van Windows",
+      "matchOSHint": "Valt terug op Engels als Office die taal niet heeft.",
+      "addLanguage": "Taal toevoegen (nl-nl)",
+      "removeLanguage": "{{lang}} verwijderen",
+      "updates": "Wie houdt Office bij",
+      "updatesMode": {
+        "microsoft": "Microsoft, automatisch",
+        "microsoftHint": "Office werkt zichzelf bij vanaf het CDN op zijn kanaal. Minste werk.",
+        "fleetwarden": "FleetWarden, gecontroleerd",
+        "fleetwardenHint": "Automatische updates uit; FleetWarden brengt apparaten naar een build die je vastzet, of naar de nieuwste build na een wachttijd."
+      },
+      "version": "Build",
+      "versionHint": "Zet een build vast, of volg het kanaal.",
+      "follow": "Kanaal volgen (nieuwste build na de wachttijd)",
+      "delay": "Wachttijd (dagen)",
+      "delayHint": "Een nieuwe build gaat pas naar apparaten als hij zo lang uit is.",
+      "targetNow": "Apparaten gaan naar build {{version}}. Verandert het doel, dan krijgen apparaten in doorlopende uitrollen de update.",
+      "noTarget": "De lijst met Office-builds is nog niet geladen. FleetWarden leest hem elke 6 uur; tot dan krijgt geen apparaat dit pakket.",
+      "feedError": "De lijst met Office-builds kon niet worden gelezen: {{error}}",
+      "fetched": "Office-builds gelezen {{at}}",
+      "removeMsi": "Oudere Office eerst verwijderen",
+      "removeMsiHint": "Verwijdert Office 2010-2016 die met MSI is geïnstalleerd.",
+      "shared": "Gedeelde computeractivering",
+      "sharedHint": "Voor Remote Desktop-servers en gedeelde pc's.",
+      "forceShutdown": "Open Office-apps sluiten",
+      "forceShutdownHint": "Gebruikers kunnen niet-opgeslagen werk kwijtraken.",
+      "xml": "configuration.xml",
+      "signed": "setup.exe moet door Microsoft ondertekend zijn"
+    },
+    "fix": {
+      "badge": "Verhelpt {{count}} CVE's op {{devices}} apparaten",
+      "rollOut": "Fix uitrollen",
+      "rollOutHint": "Installeer dit pakket op de apparaten met deze open CVE's.",
+      "started": "{{name}} gaat naar {{count}} apparaten met open CVE's."
+    },
+    "sets": {
+      "title": "Softwaresets ({{count}})",
+      "hint": "Pakketten die bij elkaar horen, gekoppeld aan groepen. Apparaten die in een groep komen krijgen de hele set, en nieuwe versies gaan opnieuw uit.",
+      "add": "Nieuwe set",
+      "emptyTitle": "Nog geen sets",
+      "emptyText": "Maak een set zoals \"Standaard werkplek\" met de pakketten die elke pc nodig heeft, en koppel hem aan groepen.",
+      "newTitle": "Nieuwe softwareset",
+      "editTitle": "Softwareset bewerken",
+      "name": "Naam",
+      "namePlaceholder": "Standaard werkplek",
+      "description": "Omschrijving",
+      "packages": "Pakketten ({{count}})",
+      "orderHint": "Apparaten installeren ze in deze volgorde.",
+      "noPackages": "Klik rechts op pakketten om ze toe te voegen.",
+      "groups": "Groepen",
+      "groupsHint": "Haal je een groep of pakket weg, dan stopt wat nog niet begonnen is; geïnstalleerde software blijft staan.",
+      "noGroups": "Nog geen groepen",
+      "noDevices": "Geen apparaten in deze groepen",
+      "compliance": "{{pct}}% compleet: {{done}} van {{total}} apparaten hebben alles",
+      "failedDevices": "{{count}} met een fout",
+      "failedCount": "{{count}} mislukt",
+      "deleteTitle": "Set verwijderen",
+      "deleteText": "{{name}} wordt verwijderd en de uitrollen ervan stoppen. Geïnstalleerde software blijft op de apparaten staan."
     }
   },
   "deployments": {
@@ -2181,19 +2594,22 @@
         "threat": "Dreiging gevonden",
         "antivirus": "Antivirus uit of verouderd",
         "firewall": "Firewall uit",
-        "encryption": "Systeemschijf niet versleuteld"
+        "encryption": "Systeemschijf niet versleuteld",
+        "service": "Bewaakte service ligt eruit"
       },
       "condition": {
         "threat": "Microsoft Defender meldt een actieve dreiging",
         "antivirus": "Geen antivirus die aan staat en bijgewerkt is (Windows)",
         "firewall": "De firewall staat uit voor een of meer profielen",
-        "encryption": "Schijfversleuteling staat uit, is onderbroken of onvolledig"
+        "encryption": "Schijfversleuteling staat uit, is onderbroken of onvolledig",
+        "service": "Een bewaakte service op een server is gestopt en kon niet worden gestart"
       },
       "hint": {
         "threat": "Gaat open zodra Defender een dreiging meldt die niet is verwijderd.",
         "antivirus": "Linux-apparaten zonder antivirus tellen niet mee.",
         "firewall": "Kijkt naar elk Windows-netwerkprofiel en de Linux-firewall.",
-        "encryption": "Meestal alleen voor werkplekken: laptops raken zoek, servers zelden."
+        "encryption": "Meestal alleen voor werkplekken: laptops raken zoek, servers zelden.",
+        "service": "Stel de te bewaken services in op het tabblad Server van een server. Eén melding per service."
       }
     }
   },
@@ -2549,7 +2965,10 @@
       "desktop": "Bureaublad",
       "power": "Energie",
       "admins": "Lokale beheerders",
-      "firewall": "Firewall"
+      "firewall": "Firewall",
+      "devicecontrol": "Apparaatbeheer",
+      "workstation": "Uiterlijk bureaublad",
+      "bitlocker": "BitLocker"
     },
     "typeHints": {
       "browser": "Startpagina, startknop, wachtwoordmanager en verplichte extensies voor Chrome, Edge en Firefox.",
@@ -2560,7 +2979,10 @@
       "desktop": "Achtergrond voor elke gebruiker en de pc vergrendelen na een tijd zonder invoer.",
       "power": "Wanneer het scherm uitgaat en de pc slaapt of in sluimerstand gaat, op netstroom en op de accu.",
       "admins": "Accounts en groepen die aan de lokale groep Administrators worden toegevoegd.",
-      "firewall": "Windows Firewall-regels die verkeer toestaan of blokkeren op poort, adres of programma."
+      "firewall": "Windows Firewall-regels die verkeer toestaan of blokkeren op poort, adres of programma.",
+      "devicecontrol": "USB-opslag, telefoons en cd/dvd: toegestaan, alleen-lezen, geblokkeerd of alleen met BitLocker. Gemaakt door Endpoint Management.",
+      "workstation": "Thema, taakbalk, zoeken, widgets en bureaubladiconen. Gemaakt door Endpoint Management.",
+      "bitlocker": "Versleutel de systeemschijf en andere interne schijven met BitLocker. Gemaakt door Endpoint Management."
     },
     "cols": {
       "name": "Configuratie",
@@ -3080,7 +3502,9 @@
       "no_fix": "Nog geen oplossing beschikbaar",
       "no_permission": "Je mag geen software uitrollen",
       "catalog_not_loaded": "De winget-catalogus is nog niet geladen",
-      "failed": "Kon niet worden gestart"
+      "failed": "Kon niet worden gestart",
+      "paused": "Updates staan op een noodstop",
+      "waiting_for_cache": "Wacht op de servercache"
     },
     "kev": "Misbruikt",
     "kevHint": "In de catalogus Known Exploited Vulnerabilities van CISA",
@@ -3204,7 +3628,18 @@
     "deviceClean": "Geen bekende kwetsbaarheden op dit apparaat.",
     "unsupported": "FleetWarden controleert Windows, Debian en Proxmox VE. Andere systemen worden nog niet gecontroleerd.",
     "pending": "Er zijn nieuwe inventaris- of updategegevens binnen; het apparaat wordt zo opnieuw gecontroleerd.",
-    "showAccepted": "Geaccepteerde risico's tonen"
+    "showAccepted": "Geaccepteerde risico's tonen",
+    "autoFix": "Automatisch oplossen",
+    "autoFixHint": "Rol pakketten uit de bibliotheek uit die open CVE's in programma's oplossen, hooguit één keer per dag per apparaat. Windows-updates blijven het patchbeleid volgen.",
+    "autoFixSeverity": "Vanaf ernst",
+    "autoFixSeverityHint": "CVE's op of boven dit niveau worden zonder vragen opgelost.",
+    "autoFixLevel": {
+      "critical": "Kritiek",
+      "high": "Hoog en kritiek",
+      "medium": "Gemiddeld en hoger"
+    },
+    "autoFixKev": "Altijd bij misbruikte CVE's (KEV)",
+    "autoFixKevHint": "Ook lager ingeschaalde CVE's op de CISA-lijst van misbruikte kwetsbaarheden."
   },
   "manage": {
     "title": "Beheer",
@@ -4635,7 +5070,7 @@
       "drivers": "Eigen driver- en BIOS-repository uit de catalogi van Dell, HP en Lenovo.",
       "devicemgmt": "BIOS-wachtwoorden, BIOS-instellingen en flashen.",
       "security": "CVE's voor alle gescande software, automatisch oplossen, BitLocker-sleutels, Defender en firewall.",
-      "osdeploy": "Installeer Windows 10/11 en Windows Server vanaf een opstartmedium, met de agent meteen aangemeld.",
+      "osdeploy": "Installeer Windows en Linux op nieuwe of gewiste apparaten.",
       "power": "Wake-on-LAN via andere agents en energieschema's.",
       "assets": "Assetregister, licenties en garantiewaarschuwingen.",
       "selfservice": "Softwarecatalogus en hulpvragen vanuit de tray-app, servicedesktickets.",
@@ -4655,13 +5090,289 @@
       "drivers": "Geen driver- of firmware-installaties in patchvensters; catalogussynchronisatie stopt.",
       "devicemgmt": "BIOS-beheer stopt.",
       "security": "CVE-matching, oplossingen en beveiligingsscans stoppen. Opgeslagen BitLocker-herstelsleutels blijven bewaard maar verborgen.",
-      "osdeploy": "Opstartmedia krijgen geen antwoord meer en lopende installaties mislukken; bronnen, profielen en registraties blijven bewaard.",
+      "osdeploy": "OS-installaties stoppen.",
       "power": "Energieschema's stoppen en de knoppen voor wekken/herstarten verdwijnen.",
       "assets": "Het assetregister, licenties en garantiewaarschuwingen verdwijnen.",
       "selfservice": "De tray-app biedt geen catalogus of hulpvragen meer; ticketsynchronisatie stopt.",
       "mcp": "AI-assistenten verliezen direct hun toegang; tokens blijven bewaard.",
       "macos": "Macs worden niet meer beheerd.",
       "windows-server": "Serverbeheer stopt."
+    }
+  },
+  "bios": {
+    "title": "Apparaatbeheer",
+    "subtitle": "BIOS-wachtwoorden en -instellingen van zakelijke Dell-, HP- en Lenovo-apparaten, via de beheerkoppeling die de fabrikant in de firmware inbouwt.",
+    "tabs": {
+      "overview": "Overzicht",
+      "policies": "Wachtwoordbeleid",
+      "passwords": "Wachtwoorden",
+      "settings": "BIOS-instellingen"
+    },
+    "tiles": {
+      "manageable": "Beheerbaar",
+      "manageableSub": "BIOS is vanuit Windows te beheren",
+      "known": "Op slot",
+      "knownSub": "wachtwoord bewaard in FleetWarden",
+      "open": "Open",
+      "openSub": "geen BIOS-wachtwoord",
+      "unknown": "Onbekend wachtwoord",
+      "unknownSub": "op slot, wachtwoord niet in FleetWarden",
+      "unsupported": "Niet ondersteund",
+      "unsupportedSub": "ander merk, ouder model of VM"
+    },
+    "filters": {
+      "manageable": "Beheerbare apparaten",
+      "open": "Apparaten zonder BIOS-wachtwoord",
+      "known": "Apparaten op slot",
+      "unknown": "Apparaten met een onbekend BIOS-wachtwoord",
+      "unsupported": "Apparaten zonder BIOS-beheer",
+      "unreported": "Apparaten die nog niets meldden",
+      "failed": "Apparaten waarvan de laatste wijziging mislukte"
+    },
+    "allDevices": "Alle apparaten",
+    "allDevicesHint": "Klik op een tegel om te filteren. Open een apparaat om het op slot te zetten, het wachtwoord te wijzigen of te tonen.",
+    "search": "Zoek op naam, serienummer of model",
+    "noneMatch": "Geen apparaten gevonden.",
+    "noDevices": "Nog geen apparaten.",
+    "notReported": "Niet gemeld",
+    "state": {
+      "unreported": "Niet gemeld",
+      "unsupported": "Niet ondersteund",
+      "open": "Open",
+      "known": "Op slot",
+      "unknown": "Onbekend wachtwoord"
+    },
+    "mode": {
+      "none": "Niet beheerd",
+      "unique": "Uniek per apparaat",
+      "shared": "Gedeeld groepswachtwoord",
+      "open": "Open (geen wachtwoord)"
+    },
+    "source": {
+      "unique": "Uniek wachtwoord",
+      "shared": "Groepswachtwoord",
+      "entered": "Ingevoerd door een beheerder"
+    },
+    "passwordState": {
+      "active": "In gebruik",
+      "pending": "Wordt ingesteld",
+      "retired": "Vervangen",
+      "failed": "Geweigerd"
+    },
+    "interface": {
+      "dell-wmi": "Dell BIOS WMI",
+      "hp-wmi": "HP BIOS WMI",
+      "lenovo-wmi": "Lenovo BIOS WMI",
+      "none": "Geen",
+      "firmware-attributes": "Linux firmware-attributes"
+    },
+    "actions": {
+      "lock": "Op slot zetten",
+      "rotate": "Wachtwoord wijzigen",
+      "unlock": "Open zetten",
+      "takeover": "Wachtwoord overnemen",
+      "settings": "Instellingen toepassen"
+    },
+    "actionState": {
+      "queued": "Wacht op apparaat",
+      "running": "Bezig",
+      "completed": "Klaar",
+      "failed": "Mislukt",
+      "unknown": "Uitkomst onbekend"
+    },
+    "code": {
+      "access_denied": "Het BIOS weigerde het huidige wachtwoord.",
+      "not_supported": "Het BIOS staat deze wijziging vanuit het besturingssysteem niet toe.",
+      "first_password": "Lenovo: stel het eerste supervisorwachtwoord in de BIOS-setup in en neem het daarna over.",
+      "busy": "Start het apparaat eerst opnieuw om eerdere BIOS-wijzigingen toe te passen.",
+      "no_interface": "Het apparaat heeft geen BIOS-beheerkoppeling.",
+      "invalid_password": "Het BIOS accepteerde het wachtwoord niet.",
+      "expired": "Het apparaat maakte binnen 7 dagen geen verbinding.",
+      "invalid_value": "Het BIOS accepteerde de waarde niet.",
+      "unknown_setting": "Het BIOS kent deze instelling niet."
+    },
+    "col": {
+      "state": "BIOS-wachtwoord",
+      "interface": "Beheer",
+      "admin": "Beheerderswachtwoord",
+      "powerOn": "Opstartwachtwoord",
+      "policy": "Groepsbeleid",
+      "bios": "BIOS-versie",
+      "model": "Model",
+      "lastAction": "Laatste wijziging",
+      "reported": "Gemeld"
+    },
+    "device": {
+      "title": "BIOS",
+      "collected": "Gelezen {{when}}",
+      "never": "Nog niet gelezen",
+      "neverHint": "De agent leest het BIOS bij elke inventarisatie. Oudere agents melden het niet.",
+      "refresh": "Nu lezen",
+      "refreshRequested": "Het apparaat leest het BIOS opnieuw; dit duurt enkele seconden.",
+      "set": "Ingesteld",
+      "notSet": "Niet ingesteld",
+      "partial": "Sommige onderdelen konden niet worden gelezen",
+      "unsupportedHint": "Op dit {{vendor}}-apparaat is geen BIOS-beheerkoppeling gevonden. Ondersteund: zakelijke Dell-modellen vanaf 2018, zakelijke HP-modellen en Lenovo ThinkPad, ThinkCentre en ThinkStation. Virtuele machines hebben er geen.",
+      "unknownTitle": "FleetWarden kent dit BIOS-wachtwoord niet",
+      "unknownHint": "Iemand heeft het in de BIOS-setup ingesteld, of het stond er al voordat FleetWarden het apparaat beheerde. Kies Wachtwoord overnemen en vul het huidige wachtwoord eenmalig in; FleetWarden vervangt het dan door een wachtwoord dat het zelf beheert.",
+      "lenovoTitle": "Lenovo: eerste wachtwoord met de hand",
+      "lenovoHint": "Lenovo staat niet toe dat het eerste supervisorwachtwoord vanuit Windows wordt ingesteld. Stel er een in via de BIOS-setup (F1 bij het opstarten) en kies daarna Wachtwoord overnemen op deze pagina.",
+      "history": "BIOS-wijzigingen",
+      "byPolicy": "Groepsbeleid",
+      "policy": "groepsbeleid",
+      "started": "{{action}} is gestart.",
+      "queued": "{{action}} wacht tot het apparaat verbinding maakt.",
+      "claimed": "Het apparaat heeft het groepswachtwoord al; het is opgeslagen als het wachtwoord in gebruik.",
+      "pendingReboot": "BIOS-wijzigingen wachten op een herstart van het apparaat.",
+      "groupSettings": "Instellingen van de groep",
+      "groupSettingsDiffer_one": "{{count}} instelling wijkt af van wat {{group}} vraagt.",
+      "groupSettingsDiffer_other": "{{count}} instellingen wijken af van wat {{group}} vraagt.",
+      "groupSettingsOk": "Het apparaat heeft de BIOS-instellingen die {{group}} vraagt.",
+      "groupSettingsEdit": "Instellingen bewerken",
+      "applySettings": "Instellingen toepassen",
+      "settingsResult": "{{ok}} van {{count}} gewijzigd"
+    },
+    "dialog": {
+      "lock": {
+        "title": "BIOS van {{host}} op slot zetten",
+        "text": "FleetWarden stelt een BIOS-beheerderswachtwoord in. Voor het wijzigen van BIOS-instellingen of de opstartvolgorde is dit wachtwoord dan nodig."
+      },
+      "rotate": {
+        "title": "BIOS-wachtwoord van {{host}} wijzigen",
+        "text": "FleetWarden vervangt het huidige BIOS-beheerderswachtwoord. Het oude blijft te vinden onder Wachtwoorden."
+      },
+      "unlock": {
+        "title": "BIOS van {{host}} open zetten",
+        "text": "FleetWarden verwijdert het BIOS-beheerderswachtwoord. Iedereen bij het apparaat kan dan BIOS-instellingen wijzigen.",
+        "policyWarning": "Het beleid van {{group}} zet bij de volgende controle weer een wachtwoord. Zet het beleid op Open om het open te houden."
+      },
+      "takeover": {
+        "title": "BIOS-wachtwoord van {{host}} overnemen",
+        "text": "Vul het BIOS-beheerderswachtwoord in dat nu op het apparaat staat. FleetWarden gebruikt het eenmalig om het te vervangen door een wachtwoord dat het zelf beheert.",
+        "current": "Huidig BIOS-wachtwoord",
+        "currentHint": "4 tot 32 tekens: letters, cijfers en ! # $ % * + - . = ? @ _"
+      },
+      "target": {
+        "unique": "Het nieuwe wachtwoord is een uniek, willekeurig wachtwoord voor dit apparaat.",
+        "shared": "Het nieuwe wachtwoord is het gedeelde wachtwoord van {{group}}."
+      },
+      "offline": "Het apparaat is offline. De wijziging wacht tot het verbinding maakt.",
+      "show": "Wachtwoord tonen",
+      "hide": "Wachtwoord verbergen"
+    },
+    "reveal": {
+      "title": "BIOS-wachtwoord van {{host}}",
+      "show": "Wachtwoord tonen",
+      "password": "Wachtwoord",
+      "auditHint": "Het tonen van een BIOS-wachtwoord wordt met je naam en de reden in het auditlogboek gezet.",
+      "reason": "Reden",
+      "reasonHint": "Bijvoorbeeld het ticketnummer of wat de technicus moet doen.",
+      "pendingHint": "FleetWarden stuurde dit wachtwoord naar het apparaat maar kreeg geen antwoord. Probeer het als het wachtwoord in gebruik niet werkt.",
+      "retiredHint": "Dit wachtwoord is op {{when}} vervangen. Het werkt alleen als het BIOS naar een eerdere stand is teruggezet.",
+      "afterUseTitle": "Wijzig het na gebruik",
+      "afterUse": "Als de technicus klaar is, kies dan Wachtwoord wijzigen zodat dit wachtwoord niet meer werkt."
+    },
+    "passwords": {
+      "title": "Bewaarde BIOS-wachtwoorden",
+      "hint": "Wachtwoorden die FleetWarden instelde of kreeg, versleuteld met de serversleutel.",
+      "search": "Zoek op naam of serienummer",
+      "none": "Geen wachtwoorden bewaard.",
+      "showOld": "Toon vervangen en geweigerde",
+      "state": "Status",
+      "source": "Soort",
+      "since": "Sinds",
+      "lastShown": "Laatst getoond",
+      "show": "Tonen",
+      "deleted": "apparaat verwijderd",
+      "deviceTitle": "Bewaarde wachtwoorden",
+      "deviceHint": "Het wachtwoord in gebruik en eerdere. Tonen wordt in het auditlogboek gezet.",
+      "revealedBy": "getoond door {{who}} {{when}}",
+      "sealedNote": "Wachtwoorden zijn versleuteld met de geheime sleutel van de server en worden nooit door een agent teruggestuurd."
+    },
+    "policies": {
+      "title": "Wachtwoordbeleid per apparaatgroep",
+      "hint": "FleetWarden controleert elke minuut en wijzigt het BIOS-wachtwoord van online apparaten die niet aan het beleid van hun groep voldoen.",
+      "devices_one": "{{count}} apparaat",
+      "devices_other": "{{count}} apparaten",
+      "rotateEvery_one": "elke dag gewijzigd",
+      "rotateEvery_other": "elke {{count}} dagen gewijzigd",
+      "noRotate": "nooit automatisch gewijzigd",
+      "sharedVersion": "wachtwoordversie {{count}}",
+      "updated": "gewijzigd door {{who}}, {{when}}",
+      "saved": "Beleid van {{group}} opgeslagen.",
+      "settingsRules_one": "{{count}} BIOS-instelling",
+      "settingsRules_other": "{{count}} BIOS-instellingen",
+      "repairOn": "automatisch hersteld"
+    },
+    "policy": {
+      "title": "BIOS-wachtwoordbeleid van {{group}}",
+      "mode": "Beleid",
+      "sharedHint": "8 tot 32 tekens. Oudere Lenovo-modellen accepteren maximaal 12 letters en cijfers.",
+      "rotateDays": "Wijzig het wachtwoord elke … dagen",
+      "rotateDaysHint": "0 betekent nooit; FleetWarden wijzigt het dan alleen met de hand.",
+      "shared": "Groepswachtwoord",
+      "newShared": "Nieuw groepswachtwoord",
+      "newSharedHint": "Laat leeg om het huidige wachtwoord te houden. Een nieuw wachtwoord wordt op elk apparaat ingesteld.",
+      "sharedInvalid": "Gebruik 8 tot 32 tekens: letters, cijfers en ! # $ % * + - . = ? @ _",
+      "lenovoNote": "Lenovo-apparaten zonder BIOS-wachtwoord worden overgeslagen: Lenovo staat het eerste supervisorwachtwoord alleen in de BIOS-setup toe. Stel het daar in en kies daarna Wachtwoord overnemen.",
+      "openWarning": "Apparaten in deze groep verliezen hun BIOS-wachtwoord. Iedereen bij het apparaat kan dan BIOS-instellingen en de opstartvolgorde wijzigen.",
+      "noneModeHint": "FleetWarden laat het BIOS-wachtwoord met rust. Je kunt apparaten nog steeds een voor een op slot of open zetten.",
+      "uniqueModeHint": "Elk apparaat krijgt een eigen willekeurig wachtwoord van 12 tekens. Zoals LAPS, maar dan voor het BIOS.",
+      "sharedModeHint": "Alle apparaten in de groep krijgen hetzelfde wachtwoord, dat technici uit hun hoofd kunnen kennen.",
+      "openModeHint": "FleetWarden verwijdert de BIOS-wachtwoorden die het kent van de apparaten in deze groep."
+    },
+    "settings": {
+      "title_one": "BIOS-instellingen ({{count}})",
+      "title_other": "BIOS-instellingen ({{count}})",
+      "hint": "Zoals de beheerkoppeling ze meldt.",
+      "search": "Zoek instelling of waarde",
+      "name": "Instelling",
+      "value": "Waarde",
+      "options": "Mogelijke waarden",
+      "readOnly": "alleen-lezen"
+    },
+    "groupSettings": {
+      "title": "BIOS-instellingen per groep",
+      "hint": "De instellingen die de apparaten van een groep moeten hebben. Namen en waarden verschillen per fabrikant, dus elke instelling hoort bij Dell, HP of Lenovo. Kies een naam uit wat de apparaten van de groep melden, of typ er een.",
+      "group": "Apparaatgroep",
+      "repair": "Apparaten die afwijken automatisch aanpassen",
+      "repairHint": "FleetWarden wijzigt de instellingen met het BIOS-wachtwoord dat het bewaart, hooguit één keer per dag per apparaat. De meeste wijzigingen gelden na de volgende herstart.",
+      "invalidRule": "Vul bij elke instelling een naam en waarde in; komma's, puntkomma's en dubbele punten mogen niet.",
+      "saved": "BIOS-instellingen van {{group}} opgeslagen.",
+      "empty": "Nog geen BIOS-instellingen voor deze groep.",
+      "vendor": "Fabrikant",
+      "name": "Instelling",
+      "namePlaceholder": "Bijvoorbeeld UsbBootSupport",
+      "value": "Waarde",
+      "remove": "Instelling verwijderen",
+      "add": "Instelling toevoegen",
+      "editorHint": "Lijstinstellingen zoals een opstartvolgorde kun je hier niet instellen. Lenovo: zet BIOSUpdateByEndUsers op Enable, zodat BIOS-updates ook op vergrendelde apparaten installeren.",
+      "devicesTitle": "Apparaten in deze groep",
+      "devicesSummary_one": "{{count}} beheerbaar apparaat, {{differs}} wijken af.",
+      "devicesSummary_other": "{{count}} beheerbare apparaten, {{differs}} wijken af.",
+      "devicesNoRules": "Voeg instellingen toe om de apparaten ermee te vergelijken.",
+      "noDevices": "Nog geen apparaat in deze groep heeft een BIOS-beheerinterface gemeld.",
+      "passwordUnknown": "Wachtwoord onbekend",
+      "problems_one": "{{count}} niet in te stellen",
+      "problems_other": "{{count}} niet in te stellen",
+      "differsCount_one": "{{count}} wijkt af",
+      "differsCount_other": "{{count}} wijken af",
+      "deviceState": {
+        "ok": "In orde",
+        "none": "Geen instellingen voor deze fabrikant"
+      },
+      "hide": "Verbergen",
+      "show": "Details",
+      "want": "Gewenst",
+      "have": "Apparaat",
+      "status": "Status",
+      "state": {
+        "ok": "In orde",
+        "differs": "Wijkt af",
+        "missing": "Niet op dit apparaat",
+        "readonly": "Alleen-lezen",
+        "invalid": "Waarde niet beschikbaar"
+      }
     }
   },
   "osd": {
@@ -5144,5 +5855,1053 @@
       "hostname_registered": "Deze computernaam hoort bij een andere geregistreerde machine.",
       "forbidden": "Hiervoor heb je toegang tot alle groepen nodig."
     }
+  },
+  "areas": {
+    "barLabel": "Modules",
+    "more": "Meer",
+    "startPage": "Startpagina",
+    "manageModules": "Modules aan- of uitzetten",
+    "module": "Module",
+    "howItWorks": "Zo werkt het",
+    "howItWorksHint": "Volg de eerste keer de stappen op volgorde; elke stap brengt je naar de plek waar je het doet.",
+    "pages": "Pagina's in deze module",
+    "askAdmin": "Een beheerder doet deze stap.",
+    "updates": {
+      "label": "Updates",
+      "title": "Windows- en Linux-updates",
+      "tagline": "Hoe patchen werkt, stap voor stap",
+      "intro": "FleetWarden neemt Windows Update en apt over: apparaten scannen op ontbrekende updates, jij bepaalt wat is goedgekeurd, en updates worden geïnstalleerd in je eigen onderhoudsvensters met de herstartregels die jij instelt.",
+      "steps": {
+        "policy": {
+          "title": "Maak een patchbeleid",
+          "text": "Stel het onderhoudsvenster, goedkeuringsregels per categorie en het herstartgedrag in.",
+          "action": "Beleid openen"
+        },
+        "groups": {
+          "title": "Koppel het aan groepen",
+          "text": "Apparaten volgen het beleid van hun groep. Zonder beleid wordt niets geïnstalleerd.",
+          "action": "Groepen openen"
+        },
+        "scan": {
+          "title": "Laat apparaten scannen",
+          "text": "Agents scannen standaard elke 6 uur op ontbrekende updates; stel het interval hier in.",
+          "action": "Scaninstellingen"
+        },
+        "approve": {
+          "title": "Keur updates goed",
+          "text": "Regels keuren de meeste updates automatisch goed; de rest keur je met de hand goed of af.",
+          "action": "Updates openen"
+        },
+        "follow": {
+          "title": "Volg de resultaten",
+          "text": "Zie welke apparaten bijgewerkt zijn, welke een herstart nodig hebben en wat mislukte.",
+          "action": "Overzicht openen"
+        }
+      }
+    },
+    "software": {
+      "label": "Software",
+      "title": "Software-uitrol",
+      "tagline": "Van pakket tot geïnstalleerd, stap voor stap",
+      "intro": "Installeer en verwijder software op Windows- en Linux-apparaten: uit de winget-catalogus, je eigen installers of apt-pakketten, voor groepen die automatisch bijgewerkt blijven.",
+      "steps": {
+        "add": {
+          "title": "Voeg een pakket toe",
+          "text": "Kies een app uit de winget-catalogus, upload je eigen MSI/EXE/DEB of geef een apt-pakket op.",
+          "action": "Bibliotheek openen"
+        },
+        "deploy": {
+          "title": "Rol het uit",
+          "text": "Kies groepen of apparaten; houd groepen bij zodat nieuwe apparaten het ook krijgen.",
+          "action": "Kies een pakket"
+        },
+        "follow": {
+          "title": "Volg de resultaten",
+          "text": "Zie per apparaat wat geïnstalleerd, overgeslagen of mislukt is, met het installatielog.",
+          "action": "Uitrollen openen"
+        },
+        "catalog": {
+          "title": "Bied het aan in self-service",
+          "text": "Gebruikers installeren goedgekeurde apps zelf vanuit de tray-app.",
+          "action": "Catalogus openen"
+        }
+      }
+    },
+    "remote": {
+      "label": "Overname",
+      "title": "Overname op afstand",
+      "tagline": "Hulp op het scherm, stap voor stap",
+      "intro": "Neem een Windows-bureaublad over in de browser, open een terminal op Linux, chat met de gebruiker of werk onbeheerd, met toestemmingsregels per groep en een volledig sessielog.",
+      "steps": {
+        "consent": {
+          "title": "Stel toestemming in per groep",
+          "text": "Vragen, melden of direct verbinden; servers verbinden meestal direct.",
+          "action": "Groepen openen"
+        },
+        "connection": {
+          "title": "Kies de verbinding",
+          "text": "Rechtstreeks (WebRTC) waar het kan, anders via de server.",
+          "action": "Instellingen openen"
+        },
+        "connect": {
+          "title": "Maak verbinding met een apparaat",
+          "text": "Open een apparaat en kies Overname, Terminal of Chat.",
+          "action": "Apparaten openen"
+        },
+        "log": {
+          "title": "Bekijk het sessielog",
+          "text": "Elke sessie wordt gelogd met wie, wanneer, hoe lang en waarom hij eindigde.",
+          "action": "Sessies openen"
+        }
+      },
+      "sessions": "Sessies"
+    },
+    "configurations": {
+      "label": "Configuraties",
+      "title": "Configuratiebeheer",
+      "tagline": "Instellingen afdwingen op apparaten, stap voor stap",
+      "intro": "Dwing browserbeleid, schijf- en printerkoppelingen, Windows-instellingen en scripts af op apparaten, ook zonder domein. Agents passen ze opnieuw toe zodat ze blijven zoals jij ze instelt.",
+      "steps": {
+        "create": {
+          "title": "Maak een configuratie",
+          "text": "Eén instelling of koppeling, voor Windows of Linux.",
+          "action": "Nieuwe configuratie"
+        },
+        "profile": {
+          "title": "Bundel ze in een profiel",
+          "text": "Een profiel bundelt configuraties die bij elkaar horen, zoals een standaardwerkplek.",
+          "action": "Profielen openen"
+        },
+        "assign": {
+          "title": "Koppel aan groepen",
+          "text": "Apparaten in de groepen krijgen het profiel en houden het.",
+          "action": "Profiel koppelen"
+        },
+        "follow": {
+          "title": "Controleer de resultaten",
+          "text": "Zie per configuratie waar hij is toegepast en waar het misging.",
+          "action": "Configuraties openen"
+        }
+      },
+      "profiles": "Profielen"
+    },
+    "drivers": {
+      "label": "Drivers",
+      "title": "Drivers en firmware",
+      "tagline": "Je eigen driverrepository, stap voor stap",
+      "intro": "Houd drivers en BIOS bij uit de catalogi van Dell, HP en Lenovo en je eigen pakketten. Er wordt niets geïnstalleerd tot jij het in je repository goedkeurt.",
+      "steps": {
+        "vendors": {
+          "title": "Zet fabrikantcatalogi aan",
+          "text": "Kies welke fabrikanten FleetWarden controleert voor jouw modellen.",
+          "action": "Fabrikantcatalogi"
+        },
+        "approve": {
+          "title": "Keur goed voor de repository",
+          "text": "Beschikbare drivers worden in je repository gedownload als je ze goedkeurt.",
+          "action": "Beschikbare drivers"
+        },
+        "policy": {
+          "title": "Sta ze toe in het patchbeleid",
+          "text": "Drivers en firmware worden in het patchvenster geïnstalleerd als het beleid dat toestaat.",
+          "action": "Beleid openen"
+        },
+        "follow": {
+          "title": "Volg de repository",
+          "text": "Zie wat er in de repository staat en op hoeveel apparaten het is geïnstalleerd.",
+          "action": "Repository openen"
+        }
+      }
+    },
+    "security": {
+      "label": "Beveiliging",
+      "title": "Beveiliging",
+      "tagline": "Van CVE tot oplossing, stap voor stap",
+      "intro": "FleetWarden vergelijkt alle gescande software met bekende kwetsbaarheden (NVD, CISA KEV en leveranciers), rolt oplossingen uit en houdt BitLocker, Defender en de firewall in de gaten.",
+      "steps": {
+        "status": {
+          "title": "Bekijk de beveiligingsstatus",
+          "text": "Agents melden BitLocker, Defender en firewall; herstelsleutels worden versleuteld bewaard.",
+          "action": "Overzicht openen"
+        },
+        "sources": {
+          "title": "Controleer de CVE-bronnen",
+          "text": "FleetWarden synchroniseert de kwetsbaarheidsbronnen dagelijks.",
+          "action": "Bronnen openen"
+        },
+        "fix": {
+          "title": "Rol oplossingen uit",
+          "text": "Kies een CVE en rol de update of nieuwe versie uit die hem oplost.",
+          "action": "Kwetsbaarheden openen"
+        },
+        "alerts": {
+          "title": "Krijg meldingen",
+          "text": "Meldingsregels waarschuwen je voor nieuwe kritieke CVE's of onbeschermde apparaten.",
+          "action": "Meldingsregels openen"
+        }
+      },
+      "sources": "CVE-bronnen"
+    },
+    "power": {
+      "label": "Energie",
+      "title": "Energiebeheer",
+      "tagline": "Wekken, herstarten en afsluiten, stap voor stap",
+      "intro": "Wek apparaten met Wake-on-LAN via andere agents in hetzelfde netwerk, en herstart of sluit ze af volgens een schema.",
+      "steps": {
+        "prepare": {
+          "title": "Bereid Wake-on-LAN voor",
+          "text": "Agents zetten Wake-on-LAN aan in Windows waar de hardware het toelaat.",
+          "action": "Instellingen openen"
+        },
+        "schedule": {
+          "title": "Maak een schema",
+          "text": "Wek, herstart of sluit groepen af op vaste tijden.",
+          "action": "Schema's openen"
+        },
+        "now": {
+          "title": "Doe het meteen",
+          "text": "Selecteer apparaten en wek, herstart of sluit ze nu af.",
+          "action": "Apparaten openen"
+        },
+        "history": {
+          "title": "Bekijk de geschiedenis",
+          "text": "Elke energieactie met het resultaat.",
+          "action": "Geschiedenis openen"
+        }
+      }
+    },
+    "assets": {
+      "label": "Assets",
+      "title": "Assetbeheer",
+      "tagline": "Register, licenties en garantie, stap voor stap",
+      "intro": "Houd per apparaat eigenaar, locatie, aanschaf en garantie bij, vergelijk softwarelicenties met wat er geïnstalleerd is, en krijg een waarschuwing voordat de garantie afloopt.",
+      "steps": {
+        "data": {
+          "title": "Vul assetgegevens in",
+          "text": "Bewerk apparaten één voor één, in bulk of importeer een CSV.",
+          "action": "Apparaten openen"
+        },
+        "licences": {
+          "title": "Voeg licenties toe",
+          "text": "FleetWarden telt installaties tegen je licenties.",
+          "action": "Licenties openen"
+        },
+        "alerts": {
+          "title": "Garantiewaarschuwingen",
+          "text": "Krijg een melding voordat garantie of een licentie verloopt.",
+          "action": "Meldingsregels openen"
+        }
+      }
+    },
+    "selfservice": {
+      "label": "Selfservice",
+      "title": "Self-service en tickets",
+      "tagline": "Hulp voor gebruikers vanuit de tray, stap voor stap",
+      "intro": "Gebruikers installeren goedgekeurde software en vragen hulp vanuit de tray-app; verzoeken komen hier of in je servicedesk binnen, met de apparaatgegevens erbij.",
+      "steps": {
+        "settings": {
+          "title": "Stel de tray in",
+          "text": "Kies wat gebruikers zien en waar hulpvragen naartoe gaan.",
+          "action": "Instellingen openen"
+        },
+        "catalog": {
+          "title": "Vul de catalogus",
+          "text": "Kies welke software gebruikers zelf mogen installeren, met of zonder goedkeuring.",
+          "action": "Catalogus openen"
+        },
+        "integrate": {
+          "title": "Koppel je servicedesk",
+          "text": "TOPdesk, Freshservice, Jira, ServiceNow en meer, of je eigen API.",
+          "action": "Koppelingen openen"
+        },
+        "handle": {
+          "title": "Handel verzoeken af",
+          "text": "Keur installaties goed en beantwoord hulpvragen, met overname één klik verderop.",
+          "action": "Hulpvragen openen"
+        }
+      }
+    },
+    "osdeploy": {
+      "label": "OS-installatie",
+      "title": "OS-installatie",
+      "tagline": "Windows installeren vanaf een FleetWarden-opstartmedium",
+      "intro": "Installeer Windows en Windows Server onbeheerd vanaf een USB-stick of ISO. De nieuwe machine meldt zich zelf aan en krijgt zijn groep, beleid en software.",
+      "steps": {
+        "sources": {
+          "title": "Windows-image toevoegen",
+          "text": "Upload een Windows- of Windows Server-ISO, of wijs FleetWarden er een aan.",
+          "action": "Windows-images"
+        },
+        "profiles": {
+          "title": "Profiel maken",
+          "text": "Kies editie, taal, schijfindeling en de groep waar de machine in komt.",
+          "action": "Profielen"
+        },
+        "media": {
+          "title": "Opstartmedium maken",
+          "text": "Download de opstart-ISO of zet hem op een USB-stick.",
+          "action": "Opstartmedia"
+        },
+        "deploy": {
+          "title": "Machines installeren",
+          "text": "Start een machine op vanaf het medium en volg de installatie hier.",
+          "action": "Installaties"
+        }
+      }
+    },
+    "devicemgmt": {
+      "label": "Apparaatbeheer",
+      "title": "Apparaatbeheer (BIOS)",
+      "tagline": "BIOS-wachtwoorden onder controle, stap voor stap",
+      "intro": "Zet Dell-, HP- en Lenovo-zakelijke apparaten op slot met een BIOS-beheerderswachtwoord. FleetWarden bewaart de wachtwoorden versleuteld en kan ze per apparaat of per groep wijzigen of verwijderen.",
+      "steps": {
+        "report": {
+          "title": "Bekijk wat apparaten melden",
+          "text": "Agents melden de interface van de fabrikant, of er een BIOS-wachtwoord is en de BIOS-instellingen.",
+          "action": "Overzicht openen"
+        },
+        "policy": {
+          "title": "Kies per groep een wachtwoordbeleid",
+          "text": "Niet beheerd, uniek per apparaat, één gedeeld groepswachtwoord, of open.",
+          "action": "Wachtwoordbeleid"
+        },
+        "takeover": {
+          "title": "Neem met de hand ingestelde wachtwoorden over",
+          "text": "Vul het huidige wachtwoord in van apparaten die er al een hebben, zodat FleetWarden het kan beheren.",
+          "action": "Vergrendelde apparaten"
+        },
+        "passwords": {
+          "title": "Zoek een wachtwoord op",
+          "text": "Het tonen van een opgeslagen wachtwoord komt in het auditlog.",
+          "action": "Wachtwoorden"
+        },
+        "settings": {
+          "title": "Stel de BIOS-instellingen per groep in",
+          "text": "Geef aan welke instellingen de apparaten moeten hebben; FleetWarden laat zien wie afwijkt en kan ze aanpassen.",
+          "action": "BIOS-instellingen"
+        }
+      }
+    },
+    "endpoint": {
+      "label": "Endpoint",
+      "title": "Endpointbeheer",
+      "tagline": "Policysets bouwen met een wizard",
+      "intro": "Bouw policies uit bouwstenen: USB- en apparaatbeheer, BitLocker, een beveiligingsbasis, het uiterlijk van de standaardwerkplek, energie, browser, schijven en printers. Bouwstenen van modules die uit staan worden niet aangeboden. FleetWarden maakt van een policy configuraties die agents afdwingen en herstellen.",
+      "steps": {
+        "create": {
+          "title": "Start de wizard",
+          "text": "Kies een sjabloon zoals Standaardwerkplek, of begin leeg, en beantwoord de vragen per bouwsteen.",
+          "action": "Nieuwe policy"
+        },
+        "assign": {
+          "title": "Kies de groepen",
+          "text": "In de wizard kies je de apparaatgroepen. Apparaten die in een groep komen krijgen de policy automatisch.",
+          "action": "Groepen openen"
+        },
+        "follow": {
+          "title": "Controleer de naleving",
+          "text": "Zie per policy en per apparaat waar hij is toegepast, mislukt of hersteld.",
+          "action": "Policies openen"
+        }
+      },
+      "policies": "Policies"
+    },
+    "servers": {
+      "label": "Servers",
+      "title": "Windows Server",
+      "tagline": "Rollen, herstarts en services van je servers",
+      "intro": "Elke Windows Server met rollen en onderdelen, een openstaande herstart en de services die moeten blijven draaien. De agent herstart bewaakte services en je krijgt een melding als er een eruit blijft liggen.",
+      "steps": {
+        "find": {
+          "title": "Vind je servers",
+          "text": "Apparaten die Windows Server melden verschijnen hier na hun eerste inventarisatie.",
+          "action": "Servers"
+        },
+        "roles": {
+          "title": "Rollen en onderdelen installeren",
+          "text": "Open een server, selecteer rollen of onderdelen op het tabblad Server en installeer of verwijder ze.",
+          "action": "Servers"
+        },
+        "watch": {
+          "title": "Services bewaken",
+          "text": "Voeg de services toe die moeten blijven draaien, zoals DNS, NTDS of W3SVC. De agent start ze opnieuw als ze stoppen.",
+          "action": "Services eruit"
+        },
+        "alerts": {
+          "title": "Een melding krijgen",
+          "text": "De regel Watched service down mailt je als een service eruit blijft liggen.",
+          "action": "Meldingsregels"
+        },
+        "harden": {
+          "title": "Servers dichttimmeren",
+          "text": "Maak in Endpoint Management een policy voor servers met de Windows Server-baseline: SMB-ondertekening, alleen NTLMv2, geen oude TLS.",
+          "action": "Nieuwe serverpolicy"
+        }
+      }
+    }
+  },
+  "wu": {
+    "pause": {
+      "button": "Noodstop",
+      "title": "Alle update-installaties stoppen",
+      "text": "Gebruik dit als een update problemen geeft. Er gaat niets verloren: goedkeuringen, beleid en scans blijven zoals ze zijn.",
+      "effects": {
+        "jobs": "Er starten geen nieuwe updatetaken, niet in het onderhoudsvenster en niet met de hand. Taken die wachten installeren niet.",
+        "windows": "De eigen updates van Windows worden ook gepauzeerd, ook op apparaten die FleetWarden niet overneemt.",
+        "scans": "Scans gaan door, zodat je blijft zien wat er ontbreekt."
+      },
+      "days": "Pauzeren voor",
+      "dayOption_one": "{{count}} dag",
+      "dayOption_other": "{{count}} dagen",
+      "reason": "Reden",
+      "reasonHint": "Zichtbaar voor andere beheerders, bijvoorbeeld het KB-nummer dat problemen geeft.",
+      "confirm_one": "Stoppen voor {{count}} dag",
+      "confirm_other": "Stoppen voor {{count}} dagen",
+      "activeTitle": "Noodstop: er worden geen updates geïnstalleerd tot {{date}}",
+      "activeText": "Gestart door {{by}} op {{at}}.",
+      "resume": "Updates hervatten"
+    },
+    "devices": {
+      "search": "Apparaten zoeken",
+      "allPlatforms": "Alle platforms",
+      "filter": {
+        "all": "Alle",
+        "missing": "Ontbrekende updates",
+        "upToDate": "Bijgewerkt",
+        "conflict": "Conflicten"
+      },
+      "empty": "Geen apparaten gevonden.",
+      "device": "Apparaat",
+      "build": "Versie en build",
+      "source": "Bron",
+      "missing": "Ontbreekt",
+      "status": "Status",
+      "lastScan": "Laatste scan",
+      "noPolicy": "geen patchbeleid",
+      "critical": "Kritiek",
+      "securityCount": "Beveiliging en cumulatief",
+      "other": "Overig",
+      "state": {
+        "running": "Taak bezig",
+        "scanError": "Scan mislukt",
+        "notScanned": "Nog niet gescand",
+        "reboot": "Herstart nodig",
+        "missing": "Updates ontbreken",
+        "upToDate": "Bijgewerkt"
+      },
+      "policyLine": "Patchbeleid: {{name}}",
+      "noPolicyLine": "Geen patchbeleid: updates worden getoond maar niet automatisch geïnstalleerd.",
+      "scanNow": "Nu scannen",
+      "none": "Er ontbreekt niets.",
+      "notScannedYet": "Dit apparaat is nog niet gescand.",
+      "kb": {
+        "approved": "Goedgekeurd",
+        "scheduled": "Goedgekeurd vanaf {{date}}",
+        "waiting": "Wacht op goedkeuring",
+        "declined": "Afgewezen"
+      }
+    },
+    "source": {
+      "windows-update": "Windows Update",
+      "microsoft-update": "Microsoft Update",
+      "wsus": "WSUS",
+      "apt": "apt",
+      "fake": "Test"
+    },
+    "conflict": {
+      "wsus": {
+        "label": "WSUS",
+        "text": "Er is een WSUS-server ingesteld via Groepsbeleid. Windows vraagt updates aan WSUS, niet aan Microsoft."
+      },
+      "intune": {
+        "label": "Intune",
+        "text": "Intune (MDM) stelt Windows Update-beleid in op dit apparaat."
+      },
+      "deferral": {
+        "label": "Uitstel",
+        "text": "Windows Update for Business-beleid stelt updates uit of pauzeert ze."
+      },
+      "gpo-auto": {
+        "label": "Groepsbeleid",
+        "text": "Groepsbeleid stelt automatische installatie in, waardoor updates buiten FleetWarden om kunnen worden geïnstalleerd."
+      }
+    },
+    "settings": {
+      "scope": "Deze instellingen gelden voor Windows-apparaten in een groep met een patchbeleid. Of de eigen automatische installaties van Windows uit gaan, stel je per beleid in.",
+      "policiesLink": "Naar het beleid",
+      "takeoverTitle": "Overname",
+      "takeoverText": "Hoe ver FleetWarden Windows Update uit handen van Windows en de gebruiker neemt.",
+      "microsoftUpdate": "Ook andere Microsoft-producten bijwerken",
+      "microsoftUpdateHint": "Registreert Microsoft Update, zodat ook updates voor Office (MSI), .NET, Visual C++ en SQL Server-tools verschijnen en worden geïnstalleerd.",
+      "hide": "Windows Update verbergen voor gebruikers",
+      "hideHint": "Gebruikers kunnen in Instellingen niet meer zoeken naar updates, installeren of pauzeren. FleetWarden beslist.",
+      "pinTitle": "Windows-versie",
+      "pinText": "Houd apparaten op één functieversie. Nieuwere versies worden pas aangeboden als je hier de versie wijzigt; functie-updates hebben daarnaast goedkeuring in het beleid nodig.",
+      "pin": "Apparaten op één versie houden",
+      "pinHint": "Zet het beleid voor de doelversie op de apparaten.",
+      "product": "Product",
+      "version": "Versie",
+      "versionHint": "Bijvoorbeeld 24H2. Apparaten op een oudere versie kunnen bijwerken tot deze.",
+      "conflictsTitle": "Conflicten",
+      "conflictsText": "Wat FleetWarden doet als WSUS, Intune of uitstelbeleid ook Windows Update beheren.",
+      "conflicts": {
+        "report": "Melden",
+        "reportHint": "Toon het conflict op het tabblad Apparaten en laat de instellingen met rust.",
+        "override": "Overrulen",
+        "overrideHint": "Wijs Windows weer naar Microsoft en verwijder uitstelbeleid. Wordt teruggezet als je terugschakelt."
+      },
+      "intuneNote": "Intune-beleid kan niet vanaf het apparaat worden overruled; dat wordt altijd alleen gemeld.",
+      "saved": "Opgeslagen. Apparaten krijgen de instellingen binnen een minuut."
+    },
+    "cache": {
+      "sourceTitle": "Waar apparaten updatebestanden vandaan halen",
+      "sourceText": "Windows bepaalt welke updates een apparaat nodig heeft. Hier kies je waar de bestanden vandaan komen.",
+      "source": {
+        "microsoft": "Rechtstreeks van Microsoft",
+        "microsoftHint": "Elk apparaat downloadt zijn eigen updates. Niets op te slaan op de server.",
+        "cache": "Servercache",
+        "cacheHint": "De server downloadt elke goedgekeurde update één keer. Apparaten en distributieservers halen hem daar op, dat scheelt internetbandbreedte."
+      },
+      "cacheOnly": "Alleen uit de cache",
+      "cacheOnlyHint": "Een update die nog niet klaarstaat in de cache wacht, in plaats van dat hij bij Microsoft wordt gedownload. Handig voor locaties met een trage of betaalde verbinding.",
+      "ahead": "Vooraf ophalen (uren)",
+      "aheadHint": "Updates die binnen deze tijd goedgekeurd worden, worden alvast in de cache gezet, zodat ze klaarstaan als het onderhoudsvenster opent.",
+      "maxGb": "Maximale grootte (GB)",
+      "maxGbHint": "Als de cache vol is, gaan eerst de oudste bestanden weg die geen apparaat meer nodig heeft.",
+      "cleanup": "Verwijderen na (dagen)",
+      "cleanupHint": "Bestanden die zo lang door geen apparaat nodig waren, worden verwijderd.",
+      "bandwidth": "Downloadlimiet (kbit/s)",
+      "bandwidthHint": "0 betekent geen limiet. Geldt alleen voor downloads van Microsoft.",
+      "stats": {
+        "size": "Cachegrootte",
+        "ofMax": "van {{max}}",
+        "ready": "Klaar",
+        "files": "bestanden",
+        "downloading": "Bezig met downloaden",
+        "failed_one": "{{count}} bestand mislukt",
+        "failed_other": "{{count}} bestanden mislukt",
+        "noFailed": "Geen fouten",
+        "served": "Geleverd aan apparaten",
+        "servedHint": "Bespaard internetverkeer op apparaten"
+      },
+      "updatesTitle": "Updates in de cache",
+      "updatesText": "Goedgekeurde updates waarvan de server de bestanden bewaart of aan het ophalen is.",
+      "retry": "Mislukte opnieuw",
+      "retried_one": "{{count}} bestand opnieuw in de wachtrij.",
+      "retried_other": "{{count}} bestanden opnieuw in de wachtrij.",
+      "empty": "Nog niets in de cache. Keur updates goed en de server haalt de bestanden op.",
+      "col": {
+        "update": "Update",
+        "devices": "Apparaten",
+        "files": "Bestanden",
+        "size": "Grootte",
+        "status": "Status",
+        "needed": "Nodig vanaf"
+      },
+      "state": {
+        "ready": "Klaar",
+        "downloading": "Downloaden",
+        "waiting": "Wachten",
+        "failed": "Mislukt"
+      },
+      "distTitle": "Distributieservers",
+      "distText": "Distributieservers kopiëren de updates uit de cache, zodat apparaten op die locatie ze lokaal downloaden.",
+      "distNone": "Nog geen distributieservers.",
+      "distLink": "Toevoegen",
+      "dist": {
+        "inSync": "Bijgewerkt",
+        "syncing_one": "Nog {{count}} bestand ({{size}})",
+        "syncing_other": "Nog {{count}} bestanden ({{size}})",
+        "error": "Synchronisatiefout",
+        "last": "Gesynchroniseerd {{when}}",
+        "never": "Nog niet gesynchroniseerd"
+      }
+    }
+  },
+  "endpoint": {
+    "title": "Endpointbeheer",
+    "subtitle": "Policies die je met een wizard bouwt: apparaatbeheer, een standaardwerkplek en een beveiligingsbasis. FleetWarden zet elke policy om in configuraties en houdt die op elk apparaat in stand.",
+    "new": "Nieuwe policy",
+    "search": "Policies zoeken",
+    "disabled": "Uit",
+    "noGroups": "Geen groepen",
+    "noGroupsHint": "Zonder groepen bereikt de policy nog geen apparaten.",
+    "noDevices": "Geen apparaten in de groepen",
+    "compliantOf": "{{compliant}} van {{devices}} in orde",
+    "appliedOf": "{{applied}} van {{total}} instellingen toegepast",
+    "stepsHidden": "{{count}} configuraties",
+    "emptyTitle": "Bouw je eerste policy",
+    "emptyText": "Kies een startpunt. De wizard loopt elke instelling met je door en laat zien wat hij maakt voordat er iets naar een apparaat gaat.",
+    "stats": {
+      "policies": "Policies",
+      "targets": "Doelapparaten",
+      "compliant": "In orde",
+      "failed": "Met fouten",
+      "repaired": "Hersteld",
+      "assignments": "Apparaattoewijzingen"
+    },
+    "cols": {
+      "name": "Policy",
+      "steps": "Bouwstenen",
+      "groups": "Groepen",
+      "compliance": "Naleving",
+      "changed": "Gewijzigd",
+      "device": "Apparaat",
+      "state": "Status",
+      "reported": "Laatste melding"
+    },
+    "states": {
+      "compliant": "In orde",
+      "failed": "Mislukt",
+      "pending": "Wacht",
+      "disabled": "Uit"
+    },
+    "applyNow": "Nu toepassen",
+    "applySent": "Verstuurd naar {{count}} apparaten.",
+    "editWizard": "Wijzigen in wizard",
+    "contents": "Wat deze policy doet",
+    "devices": "Apparaten",
+    "madeOf": "Bestaat uit {{count}} configuraties in een eigen profiel.",
+    "openProfile": "Profiel openen",
+    "openPolicy": "Policy openen",
+    "policyBadge": "Policy",
+    "managedConfig": "Deze configuratie hoort bij een Endpoint Management-policy. Pas haar aan via de policy.",
+    "managedProfile": "Dit profiel hoort bij een Endpoint Management-policy en verandert mee.",
+    "repairedTitle": "Op {{count}} apparaten zijn instellingen buiten FleetWarden om gewijzigd",
+    "deleteTitle": "Policy verwijderen",
+    "deleteText": "\"{{name}}\" verwijderen? De configuraties en het profiel gaan mee, en apparaten halen de instellingen weg bij hun volgende controle.",
+    "modules": {
+      "endpoint-management": "Endpointbeheer",
+      "security": "Beveiliging",
+      "browsers": "Browserbeheer",
+      "software": "Software",
+      "windows-server": "Windows Server"
+    },
+    "templates": {
+      "deviceControl": {
+        "title": "Apparaatbeheer",
+        "text": "USB-sticks, telefoons en cd/dvd blokkeren of beperken. Muis en toetsenbord blijven werken."
+      },
+      "workstation": {
+        "title": "Standaardwerkplek",
+        "text": "Hoe elke werkplek eruitziet en werkt: bureaublad, taakbalk, USB, beveiliging en energie. Voeg naar wens browser, schijven en printers toe."
+      },
+      "security": {
+        "title": "Beveiligingsbasis",
+        "text": "Defender, SmartScreen, firewall en oude protocollen uit, BitLocker en USB-beheer."
+      },
+      "blank": {
+        "title": "Leeg beginnen",
+        "text": "Kies de bouwstenen zelf."
+      },
+      "server": {
+        "title": "Windows Server-baseline",
+        "text": "Hardening en beveiligingsinstellingen voor je servers."
+      }
+    },
+    "steps": {
+      "deviceControl": {
+        "title": "Apparaatbeheer",
+        "text": "Wat gebruikers met USB-opslag, telefoons en cd/dvd mogen."
+      },
+      "securityBaseline": {
+        "title": "Beveiligingsbasis",
+        "text": "Windows-beveiliging als policy, zodat gebruikers die niet uit kunnen zetten."
+      },
+      "workstation": {
+        "title": "Bureaublad en taakbalk",
+        "text": "Achtergrond, schermvergrendeling, thema, taakbalk en bureaubladiconen."
+      },
+      "power": {
+        "title": "Energie",
+        "text": "Wanneer scherm, slaapstand en sluimerstand ingaan."
+      },
+      "browser": {
+        "title": "Browser",
+        "text": "Startpagina, startknop, wachtwoordbeheer en extensies."
+      },
+      "drives": {
+        "title": "Netwerkschijven",
+        "text": "Schijfletters die elke gebruiker bij het aanmelden krijgt."
+      },
+      "printers": {
+        "title": "Printers",
+        "text": "Gedeelde en netwerkprinters, met een standaardprinter."
+      },
+      "admins": {
+        "title": "Lokale beheerders",
+        "text": "Accounts en groepen in de lokale groep Administrators."
+      },
+      "bitlocker": {
+        "title": "BitLocker",
+        "text": "Versleutel de systeemschijf en de andere interne schijven; herstelsleutels worden in FleetWarden bewaard."
+      },
+      "serverHardening": {
+        "title": "Serverhardening",
+        "text": "Protocolinstellingen uit de beveiligingsbaselines van Microsoft voor Windows Server: SMB-ondertekening, alleen NTLMv2, geen oude TLS."
+      }
+    },
+    "wizard": {
+      "title": "Nieuwe policy",
+      "editTitle": "{{name}} wijzigen",
+      "subtitle": "Beantwoord een paar vragen; FleetWarden doet de rest.",
+      "progress": "Stappen van de wizard",
+      "start": "Start",
+      "startHint": "Kies het platform en een startpunt.",
+      "blocks": "Bouwstenen",
+      "blocksHint": "Kies wat deze policy regelt. Bouwstenen van modules die uit staan kun je niet kiezen.",
+      "assign": "Naam en groepen",
+      "assignHint": "Geef de policy een naam en kies de apparaatgroepen waarvoor hij geldt.",
+      "review": "Controleren",
+      "reviewHint": "Controleer de samenvatting. Na opslaan gaat de policy binnen een minuut naar de apparaten.",
+      "template": "Startpunt",
+      "platformLabel": "Platform",
+      "platformHint": {
+        "windows": "Windows 10 en 11 werkplekken en servers",
+        "linux": "Debian, Ubuntu en andere Linux-systemen"
+      },
+      "moduleOff": "Module {{module}} staat uit",
+      "noSteps": "Geen bouwstenen beschikbaar.",
+      "name": "Naam",
+      "description": "Omschrijving (optioneel)",
+      "enabled": "Policy staat aan",
+      "enabledHint": "Uit bewaart de policy maar haalt de instellingen van de apparaten.",
+      "groups": "Apparaatgroepen",
+      "willCreate": "FleetWarden maakt deze configuraties",
+      "nothingYet": "Nog niets ingesteld",
+      "back": "Terug",
+      "next": "Volgende",
+      "create": "Policy aanmaken",
+      "saveChanges": "Wijzigingen opslaan",
+      "kindLabel": "Soort apparaat",
+      "kindHint": "Een policy voor servers of werkplekken bereikt alleen die apparaten in zijn groepen. Sommige bouwstenen zijn alleen voor servers."
+    },
+    "dc": {
+      "inputSafe": "Muizen, toetsenborden, headsets, webcams en dockingstations worden nooit geblokkeerd: alleen opslag wordt beperkt.",
+      "kinds": {
+        "removableStorage": "USB-sticks en externe schijven",
+        "phones": "Telefoons, tablets en camera's",
+        "optical": "Cd, dvd en Blu-ray"
+      },
+      "kindHints": {
+        "removableStorage": "Ook geheugenkaarten in USB-kaartlezers.",
+        "phones": "Apparaten die als draagbaar apparaat verbinden (MTP/PTP). Opladen blijft werken.",
+        "optical": "Interne en externe stations."
+      },
+      "levels": {
+        "none": "Toegestaan",
+        "readonly": "Alleen-lezen",
+        "block": "Geblokkeerd",
+        "encrypted": "Alleen BitLocker"
+      },
+      "encryptedHint": "Gebruikers kunnen elke USB-stick lezen, maar alleen schrijven naar sticks met BitLocker To Go. Ze kunnen een stick zelf versleutelen via Verkenner (rechtsklik, BitLocker inschakelen).",
+      "blockHintWin": "Ook het USB-opslagstuurprogramma gaat uit. Een stick die al in de pc zit blijft werken tot hij eruit gaat of de pc herstart.",
+      "blockHintLinux": "De kernelmodules usb-storage, uas en (voor cd/dvd) sr_mod worden uitgeschakeld. Een apparaat in gebruik blijft werken tot het eruit gaat of het systeem herstart.",
+      "blockExecute": "Programma's op USB-opslag blokkeren",
+      "blockExecuteHint": "Programma's op verwisselbare schijven kunnen niet starten.",
+      "autorun": "Automatisch afspelen uit",
+      "autorunHint": "Er start niets vanzelf als een schijf of stick erin gaat."
+    },
+    "sb": {
+      "defenderRealtime": "Realtimebeveiliging van Defender altijd aan",
+      "defenderRealtimeHint": "Gebruikers en malware kunnen haar niet uitzetten.",
+      "puaProtection": "Mogelijk ongewenste apps blokkeren",
+      "puaProtectionHint": "Adware, bundelsoftware en cryptominers.",
+      "cloudProtection": "Cloudbeveiliging",
+      "cloudProtectionHint": "Nieuwe dreigingen sneller herkend; veilige voorbeelden worden automatisch verstuurd.",
+      "smartScreen": "SmartScreen voor apps en bestanden",
+      "smartScreenHint": "Waarschuwt voordat onbekende downloads starten.",
+      "firewallOn": "Firewall aan op elk netwerk",
+      "firewallOnHint": "Domein-, privé- en openbaar profiel.",
+      "disableLlmnr": "LLMNR uitzetten",
+      "disableLlmnrHint": "Een oude naamopzoeking die aanvallers misbruiken om wachtwoorden te stelen.",
+      "disableSmb1": "SMBv1-delen uitzetten",
+      "disableSmb1Hint": "Het protocol dat WannaCry gebruikte. Werkt na een herstart.",
+      "hint": "BitLocker voor de systeemschijf komt als eigen bouwsteen."
+    },
+    "ws": {
+      "wallpaperTitle": "Achtergrond en schermvergrendeling",
+      "lookTitle": "Uiterlijk en taakbalk",
+      "iconsTitle": "Bureaubladiconen",
+      "theme": "Thema",
+      "taskbar": "Taakbalk",
+      "search": "Zoeken op de taakbalk",
+      "themes": {
+        "none": "Keuze gebruiker",
+        "light": "Licht",
+        "dark": "Donker"
+      },
+      "align": {
+        "none": "Keuze gebruiker",
+        "left": "Links",
+        "center": "Midden"
+      },
+      "searchModes": {
+        "none": "Keuze gebruiker",
+        "hidden": "Verborgen",
+        "icon": "Pictogram",
+        "box": "Zoekvak"
+      },
+      "tri": {
+        "none": "Keuze gebruiker",
+        "show": "Tonen",
+        "hide": "Verbergen"
+      },
+      "hideWidgets": "Widgets verbergen",
+      "disableCopilot": "Copilot uitzetten",
+      "disableCopilotHint": "Verwijdert ook de Copilot-app waar Windows dat toestaat.",
+      "hideTaskView": "Knop Taakweergave verbergen",
+      "showExtensions": "Bestandsextensies tonen",
+      "icons": {
+        "thisPc": "Deze pc",
+        "recycleBin": "Prullenbak",
+        "userFiles": "Bestanden van gebruiker",
+        "network": "Netwerk",
+        "controlPanel": "Configuratiescherm"
+      },
+      "previewCaption": "Voorbeeld van het bureaublad",
+      "hint": "Thema, taakbalk en iconen worden teruggezet als een gebruiker ze wijzigt. Taakbalkwijzigingen zie je bij de volgende aanmelding.",
+      "sumWallpaper": "Bedrijfsachtergrond",
+      "sumLock": "Vergrendelen na {{count}} min",
+      "sumTaskbar": "Taakbalk {{align}}",
+      "shortcutsTitle": "Snelkoppelingen op het bureaublad",
+      "shortcutsText": "Snelkoppelingen op het bureaublad van iedere gebruiker: een webadres of een programma. Snelkoppelingen die uit de policy gaan, worden weer verwijderd.",
+      "shortcutName": "Naam",
+      "shortcutNamePlaceholder": "Intranet",
+      "shortcutTarget": "Webadres of programma",
+      "shortcutArgs": "Parameters (optioneel)",
+      "shortcutIcon": "Pictogram (optioneel)",
+      "shortcutIconPlaceholder": "Pictogram: C:\\pad\\app.exe,0",
+      "shortcutAdd": "Snelkoppeling toevoegen",
+      "sumShortcuts_one": "{{count}} snelkoppeling op het bureaublad",
+      "sumShortcuts_other": "{{count}} snelkoppelingen op het bureaublad"
+    },
+    "sum": {
+      "settings": "{{count}} instellingen"
+    },
+    "bl": {
+      "encryptOs": "Systeemschijf versleutelen",
+      "encryptOsHint": "Met de TPM, zodat gebruikers bij het opstarten niets merken. Pc's zonder gebruiksklare TPM melden een fout.",
+      "encryptFixed": "Andere interne schijven versleutelen",
+      "encryptFixedHint": "Dataschijven zoals D: worden automatisch ontgrendeld zodra Windows gestart is.",
+      "usedSpaceOnly": "Alleen gebruikte ruimte versleutelen",
+      "usedSpaceOnlyHint": "Veel sneller. Veilig op nieuwe pc's; op gebruikte pc's blijven verwijderde bestanden in de vrije ruimte leesbaar tot ze overschreven zijn.",
+      "method": "Versleuteling",
+      "hint": "Iedere schijf krijgt een herstelwachtwoord. De agent stuurt dat direct naar FleetWarden; je vindt het onder Beveiliging. Versleutelen gebeurt op de achtergrond, gebruikers kunnen gewoon doorwerken.",
+      "never": "FleetWarden ontsleutelt nooit een schijf. Haal je deze stap weg, dan wordt hij niet meer afgedwongen; schijven blijven versleuteld."
+    },
+    "sh": {
+      "smbSigning": "SMB-ondertekening verplicht",
+      "smbSigningHint": "Server en client ondertekenen elk SMB-pakket, zodat relay-aanvallen mislukken. Heel oude NAS-apparaten kunnen dan niet meer verbinden.",
+      "ntlmv2Only": "Alleen NTLMv2",
+      "ntlmv2OnlyHint": "Weigert LM en NTLMv1 en bewaart geen LM-hashes.",
+      "restrictAnonymous": "Geen anonieme toegang",
+      "restrictAnonymousHint": "Anonieme gebruikers kunnen geen accounts en shares opvragen.",
+      "legacyTlsOff": "SSL 3.0, TLS 1.0 en 1.1 uit",
+      "legacyTlsOffHint": "Alleen TLS 1.2 en nieuwer. Werkt na een herstart.",
+      "rdpNla": "Extern bureaublad alleen met NLA",
+      "rdpNlaHint": "Eerst aanmelden voordat een sessie start, via TLS met hoge versleuteling.",
+      "spoolerOff": "Print Spooler uit",
+      "spoolerOffHint": "Voor servers die geen printers delen, zoals domeincontrollers. Werkt na een herstart.",
+      "hint": "Probeer een hardeningpolicy eerst op één testserver: oude clients, printers of applicaties kunnen afhangen van wat hij uitzet."
+    },
+    "kinds": {
+      "all": "Alle apparaten",
+      "workstation": "Werkplekken",
+      "server": "Servers"
+    }
+  },
+  "servers": {
+    "title": "Servers",
+    "subtitle": "Rollen, onderdelen, openstaande herstarts en bewaakte services van je Windows Servers.",
+    "all": "Alle servers",
+    "allHint": "Apparaten die Windows Server als besturingssysteem melden.",
+    "search": "Zoek server, domein of rol",
+    "none": "Nog geen Windows Servers. Ze verschijnen hier na hun eerste inventarisatie.",
+    "noneMatch": "Geen servers gevonden.",
+    "notReported": "nog niet gemeld",
+    "noRoles": "geen rollen",
+    "no": "nee",
+    "build": "build {{build}}",
+    "servicesDown_one": "{{count}} ligt eruit",
+    "servicesDown_other": "{{count}} liggen eruit",
+    "servicesOk_one": "{{count}} draait",
+    "servicesOk_other": "alle {{count}} draaien",
+    "tiles": {
+      "servers": "Servers",
+      "serversSub": "Windows Server",
+      "reboot": "Herstart nodig",
+      "rebootSub": "wachten op een herstart",
+      "services": "Services eruit",
+      "servicesSub": "servers met een bewaakte service die eruit ligt",
+      "unreported": "Niet gemeld",
+      "unreportedSub": "nog geen status"
+    },
+    "filters": {
+      "reboot": "Servers die wachten op een herstart",
+      "services": "Servers met een bewaakte service die eruit ligt",
+      "unreported": "Servers zonder status"
+    },
+    "col": {
+      "server": "Server",
+      "edition": "Editie",
+      "roles": "Rollen",
+      "installed": "Geïnstalleerd",
+      "restart": "Herstart",
+      "services": "Bewaakte services",
+      "started": "Gestart",
+      "reported": "Status van"
+    },
+    "pending": {
+      "cbs": "er is een rol, onderdeel of update geïnstalleerd",
+      "windows-update": "Windows Update",
+      "file-rename": "bestanden worden bij de volgende start vervangen",
+      "computer-rename": "de computer heeft een nieuwe naam"
+    },
+    "device": {
+      "title": "Windows Server",
+      "collected": "Status van {{when}}",
+      "never": "Nog geen status",
+      "neverHint": "De agent stuurt de status van deze server na de volgende inventarisatie, of als je vernieuwt.",
+      "refresh": "Vernieuwen",
+      "refreshRequested": "De server is om zijn status gevraagd.",
+      "restartPending": "Herstart nodig",
+      "noRestart": "Niet nodig",
+      "pendingBecause": "Windows wacht op een herstart: {{reasons}}.",
+      "partial": "Een deel van de status kon niet worden gelezen"
+    },
+    "features": {
+      "title": "Rollen en onderdelen",
+      "subtitle": "Wat Serverbeheer laat zien, gelezen met Get-WindowsFeature. Selecteer om te installeren of te verwijderen.",
+      "search": "Zoek rollen en onderdelen",
+      "show": "Toon",
+      "filter": {
+        "installed": "Geïnstalleerd",
+        "available": "Niet geïnstalleerd",
+        "all": "Alles"
+      },
+      "none": "Niets gevonden.",
+      "busy": "Er loopt een wijziging op deze server. Je kunt de volgende kiezen als die klaar is.",
+      "selected_one": "{{count}} geselecteerd",
+      "selected_other": "{{count}} geselecteerd",
+      "installN_one": "{{count}} installeren",
+      "installN_other": "{{count}} installeren",
+      "removeN_one": "{{count}} verwijderen",
+      "removeN_other": "{{count}} verwijderen",
+      "types": {
+        "role": "Rol",
+        "role-service": "Rolservice",
+        "feature": "Onderdeel"
+      },
+      "states": {
+        "installed": "Geïnstalleerd",
+        "available": "Beschikbaar",
+        "removed": "Van schijf verwijderd",
+        "install-pending": "Wordt bij herstart geïnstalleerd",
+        "uninstall-pending": "Wordt bij herstart verwijderd"
+      }
+    },
+    "confirm": {
+      "installTitle": "Installeren op {{host}}",
+      "removeTitle": "Verwijderen van {{host}}",
+      "tools": "Beheerhulpprogramma's meenemen",
+      "toolsHint": "De consoles en PowerShell-modules die bij de rol horen.",
+      "restart": "Herstarten als het nodig is",
+      "restartHint": "Uit: de server wacht op jou, en de pagina Servers toont hem als herstart nodig.",
+      "removeWarning": "Een rol verwijderen stopt wat hij levert. Rollen en onderdelen die ervan afhangen worden ook verwijderd."
+    },
+    "actions": {
+      "title": "Wijzigingen",
+      "subtitle": "Rollen en onderdelen die vanuit FleetWarden zijn geïnstalleerd of verwijderd.",
+      "none": "Nog geen wijzigingen.",
+      "install": "Installeren",
+      "remove": "Verwijderen",
+      "restartNeeded": "Herstart nodig",
+      "bySystem": "OS-installatie",
+      "started": "De wijziging is op de server gestart.",
+      "queued": "De server is offline; de wijziging start zodra hij verbinding maakt.",
+      "states": {
+        "queued": "Wacht",
+        "running": "Bezig",
+        "completed": "Klaar",
+        "failed": "Mislukt"
+      }
+    },
+    "watch": {
+      "title": "Bewaakte services",
+      "subtitle": "De agent controleert deze elke minuut en start ze opnieuw als ze stoppen. Een service die eruit blijft liggen geeft een melding.",
+      "none": "Nog geen services bewaakt.",
+      "service": "Service",
+      "state": "Status",
+      "autoRestart": "Automatisch herstarten",
+      "lastEvent": "Laatste gebeurtenis",
+      "remove": "Niet meer bewaken",
+      "add": "Bewaken",
+      "addPlaceholder": "Servicenaam, bijv. DNS of W3SVC",
+      "addHint": "De servicenaam, niet de weergavenaam (sc query toont hem).",
+      "restartFailedHint": "Na drie mislukte starts wacht de agent tot de service weer draait.",
+      "states": {
+        "running": "Draait",
+        "stopped": "Gestopt",
+        "failed": "Mislukt",
+        "restart_failed": "Starten mislukt",
+        "missing": "Niet geïnstalleerd",
+        "starting": "Start",
+        "stopping": "Stopt",
+        "paused": "Gepauzeerd"
+      },
+      "events": {
+        "stopped": "Gestopt",
+        "restarted": "Opnieuw gestart",
+        "restart_failed": "Starten mislukt",
+        "recovered": "Draait weer",
+        "missing": "Niet geïnstalleerd"
+      }
+    }
+  },
+  "userScreen": {
+    "title": "Wat de gebruiker ziet",
+    "hint": "Meldingen op de computers in de groepen met dit beleid (Windows, via de tray-app).",
+    "notifyActivity": "Gebruiker melden wat FleetWarden doet",
+    "notifyActivityHint": "Een korte melding rechtsonder als software wordt geïnstalleerd of verwijderd, of als updates zonder voortgangsscherm worden geïnstalleerd.",
+    "screen": "Voortgangsscherm tijdens updates",
+    "modes": {
+      "off": "Uit",
+      "window": "Venster",
+      "fullscreen": "Volledig scherm"
+    },
+    "modeHints": {
+      "off": "Alleen de vragen vóór installeren en herstarten.",
+      "window": "Een voortgangsvenster rechtsonder met balk, percentage en resterende tijd.",
+      "fullscreen": "Vult het scherm met wat er gebeurt, de voortgang en de resterende tijd. De gebruiker kan het verkleinen, tenzij het op slot staat."
+    },
+    "lock": "Volledig scherm op slot",
+    "locks": {
+      "never": "Nooit",
+      "feature": "Bij functie-updates (Windows-upgrades)",
+      "reboot": "Bij updates die een herstart nodig hebben",
+      "always": "Bij elke updatetaak"
+    },
+    "lockHints": {
+      "never": "De gebruiker kan het scherm altijd verkleinen en doorwerken.",
+      "feature": "Grote Windows-upgrades zetten het scherm op slot tot ze klaar zijn; andere updates niet.",
+      "reboot": "Updates en firmware die een herstart nodig hebben zetten het scherm op slot tot ze klaar zijn.",
+      "always": "Elke updatetaak zet het scherm op slot tot hij klaar is."
+    },
+    "lockNote": "Een scherm op slot kan niet worden verkleind of gesloten tot de taak klaar is. Het gaat van slot als de taak klaar of mislukt is, of als de agent stopt.",
+    "deadlineTitle": "Herstartdeadline",
+    "maxHours": "Maximaal uitstellen (uren)",
+    "maxHoursHint": "Daarna herstart de computer hoe dan ook.",
+    "warnMinutes": "Waarschuwing (minuten vooraf)",
+    "warnMinutesHint": "Een melding die de gebruiker kan wegklikken.",
+    "finalMinutes": "Aftelling (laatste minuten)",
+    "finalMinutesHint": "Blijft in beeld tot de herstart.",
+    "flow": {
+      "pick": "Updates klaar: de gebruiker kiest een tijd binnen {{hours}} uur, of herstart meteen.",
+      "warn": "{{minutes}} min vooraf: een melding die weg te klikken is.",
+      "final": "Laatste {{minutes}} min: een aftelling rechtsonder die blijft staan.",
+      "restart": "Herstart op de gekozen tijd, uiterlijk na {{hours}} uur."
+    },
+    "finalTooLong": "De aftelling kan niet langer zijn dan de waarschuwing."
   }
 }

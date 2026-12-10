@@ -7,6 +7,111 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Wat de gebruiker ziet (patchbeleid): een voortgangsscherm tijdens updates
+  (venster of volledig scherm met de huidige update, percentage, fase,
+  resterende tijd en of er een herstart volgt; volledig scherm kan op slot
+  bij functie-updates, updates die een herstart nodig hebben of elke taak),
+  korte meldingen als FleetWarden software installeert of verwijdert, en een
+  nieuwe herstartinstelling "Gebruiker kiest, herstart uiterlijk op de
+  deadline": de gebruiker kiest een tijd tot een maximum (standaard 12 uur),
+  krijgt 30 minuten vooraf een waarschuwing en de laatste 5 minuten een
+  aftelling die in beeld blijft, en kan altijd meteen herstarten. Alles in te
+  stellen per beleid. Zie docs/patching.nl.md.
+- Apparaatbeheer: BIOS-instellingen per apparaatgroep (per merk), met welke
+  apparaten afwijken, **Instellingen toepassen** per apparaat en optioneel
+  automatisch herstel (hooguit één keer per dag per apparaat). BIOS-updates
+  installeren nu ook op vergrendelde Dell- en HP-apparaten met het wachtwoord
+  dat FleetWarden bewaart. Linux-apparaten worden beheerd via
+  /sys/class/firmware-attributes (kerneldrivers van Dell, Lenovo en HP).
+- Softwaresets (Software > Sets): bundel pakketten zoals "Standaard
+  werkplek", koppel ze aan groepen, en apparaten die erbij komen krijgen de
+  hele set op volgorde, met per set hoe compleet hij is. De bibliotheek toont
+  welke pakketten open CVE's oplossen ("Fix uitrollen"), en Kwetsbaarheden > Bronnen en
+  instellingen kan CVE's in programma's automatisch oplossen vanaf een
+  gekozen ernst of bij misbruikte (KEV) CVE's. Zie docs/software.nl.md en
+  docs/vulnerabilities.nl.md.
+- Microsoft 365 Apps (Software > Bibliotheek > Pakket toevoegen > Microsoft
+  365 Apps): installeren vanaf het Office CDN van Microsoft met de Office
+  Deployment Tool (handtekening gecontroleerd door de agent), met producten
+  (ook Visio en Project), apps, kanaal, talen, gedeelde computeractivering en
+  verwijderen van MSI-Office. Updates door Microsoft op het kanaal, of
+  gecontroleerd door FleetWarden: een vastgezette build of de nieuwste build
+  na een wachttijd. Vier nieuwe sjablonen. Zie docs/software.nl.md.
+- OS-installatie: Windows Server-rollen en -onderdelen uit het profiel
+  worden na de eerste inventarisatie van de nieuwe server via de Windows
+  Server-module geïnstalleerd.
+- Softwaresjablonen en pakketbouwer (Software > Bibliotheek > Pakket
+  toevoegen): 20 ingebouwde geteste sjablonen met instelbare opties, eigen
+  sjablonen met importeren/exporteren, en een stapsgewijze bouwer voor winget-,
+  upload- (MSI/EXE/ZIP), download-URL- en scriptpakketten met scripts voor en
+  na, succes- en herstartcodes, detectieregels (programma, bestand, register,
+  MSI-code, script; alle moeten kloppen), vereisten (architectuur,
+  Windows-build, vrije schijfruimte), afhankelijkheden en vervangt met "Apparaten
+  met een oudere versie bijwerken". Zie docs/software.nl.md.
+- Serverpolicies: policies in Endpointbeheer kunnen gelden voor alle
+  apparaten, alleen werkplekken of alleen servers, en hun configuraties
+  bereiken alleen apparaten van dat soort. Nieuwe bouwsteen
+  *Serverhardening* (module Windows Server; SMB-ondertekening, alleen NTLMv2,
+  geen anonieme toegang, SSL 3.0 en TLS 1.0/1.1 uit, Extern bureaublad met
+  NLA, Print Spooler uit) en het startpunt *Windows Server-baseline*.
+- Endpointbeheer (Beheer > Endpointbeheer): bouw policies met een wizard uit
+  bouwstenen: apparaatbeheer (USB-opslag, telefoons en cd/dvd toegestaan,
+  alleen-lezen, geblokkeerd of alleen met BitLocker To Go; muis en toetsenbord
+  worden nooit geraakt; Windows en Linux), een beveiligingsbasis (Defender,
+  SmartScreen, firewall, LLMNR en SMBv1 uit), bureaublad en taakbalk
+  (achtergrond, vergrendeling, thema, taakbalk, zoeken, Widgets, Copilot,
+  bureaubladiconen, met live voorbeeld), energie, browser, netwerkschijven,
+  printers en lokale beheerders. Bouwstenen van modules die uit staan worden
+  niet aangeboden. Een policy wordt configuraties en een profiel die agents
+  afdwingen en herstellen; het overzicht toont de naleving per policy en
+  apparaat. Zie docs/endpoint-management.nl.md.
+- Module Windows Server: een pagina Servers en een tabblad Server voor elke
+  Windows Server met rollen en onderdelen, een openstaande herstart en
+  bewaakte services. Rollen en onderdelen installeren of verwijderen vanuit de
+  webinterface (met beheerhulpprogramma's, herstart optioneel); de agent
+  bewaakt services elke minuut, start gestopte services opnieuw en de nieuwe
+  meldingsregel *Watched service down* meldt de services die eruit blijven
+  liggen. Zie docs/windows-server.nl.md.
+- Modulebalk bovenaan: een tab per module die aan staat, met een menu van de
+  pagina's en een startpagina die het proces stap voor stap uitlegt met een
+  link naar elke stap. Het menu links houdt dashboard, apparaten, groepen,
+  rapporten, meldingen en administratie.
+- Nieuwe standaardhuisstijl **Pulse**: elektrisch blauw met een blauw-cyaan
+  verloop, een limegroene signaalkleur voor alles wat live is, een
+  inktblauw menu en een eigen kleur per module. Ook e-mails, PDF-rapporten en
+  de Windows-traypopup gebruiken hem.
+- Keuze van de huisstijl onder Administratie > Huisstijl: Pulse (standaard)
+  of Classic (de oorspronkelijke look), te wisselen zonder nieuwe build. Je
+  eigen naam, logo en kleuren gaan nog steeds voor. De IJmond360-stijl is
+  verwijderd; installaties die hem gebruikten gaan over op Pulse.
+- Het dashboard is nu een controlepaneel: score voor de vlootgezondheid,
+  kerncijfers met iconen, tegels onder "Wat wil je doen?" die direct naar elk
+  onderdeel van FleetWarden springen, een lijst van wat om aandacht vraagt met
+  een knop om het op te pakken, en de verdeling van besturingssystemen.
+- Windows Update overnemen: nieuwe Updates-tabbladen *Apparaten* (versie,
+  build, bron, conflicten en ontbrekende kritieke/beveiligings-/overige
+  updates per apparaat, met goedkeuringsstatus per update) en
+  *Overname-instellingen* (ook andere Microsoft-producten bijwerken via
+  Microsoft Update, Windows Update verbergen voor gebruikers, apparaten op één
+  Windows-versie houden, WSUS- en uitstelbeleid melden of overrulen). Een
+  *Noodstop* pauzeert alle update-installaties voor 1-35 dagen. Zie
+  docs/patching.nl.md.
+- Servercache voor Windows Update: kies onder Updates > Servercache of
+  apparaten updates bij Microsoft of bij de FleetWarden-server halen. De
+  server haalt goedgekeurde updates één keer op (vóór het onderhoudsvenster,
+  SHA-1-gecontroleerd, limieten voor grootte/leeftijd, bandbreedtelimiet,
+  herhaalpogingen), distributieservers kopiëren ze en de agent geeft ze met
+  CopyToCache aan Windows. Optioneel "alleen uit de cache" voor locaties met
+  een trage verbinding.
+- Apparaatbeheer (BIOS) voor zakelijke Dell-, HP- en Lenovo-apparaten, via de
+  WMI-koppeling van de fabrikant: op slot zetten (BIOS-beheerderswachtwoord),
+  wijzigen, open zetten en een met de hand gezet wachtwoord overnemen.
+  Wachtwoordbeleid per apparaatgroep: niet beheerd, uniek per apparaat
+  (eventueel elke N dagen gewijzigd), één gedeeld groepswachtwoord of open.
+  Wachtwoorden worden versleuteld bewaard, tonen wordt gelogd (recht
+  bios.passwords); wijzigen vraagt bios.manage. BIOS-instellingen zijn per
+  apparaat te zien. Lenovo kan geen eerste wachtwoord vanuit Windows zetten.
+  Zie docs/device-management.nl.md.
 - Modules: zet onderdelen van FleetWarden aan of uit onder Administratie >
   Modules (Windows Update, Linux-updates, software-uitrol, overname op
   afstand, beheer zonder overname, configuraties, drivers, beveiliging,
@@ -25,6 +130,11 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   WinPE-drivers gaan in het medium, Windows-drivers worden op fabrikant en
   model gekoppeld. De agent wordt tijdens Setup met een eenmalig token
   geïnstalleerd en meldt zich in de juiste groep.
+- Endpointbeheer: bouwsteen BitLocker (module Beveiliging) versleutelt de
+  systeemschijf met de TPM en eventueel de andere interne schijven,
+  herstelsleutels komen direct in FleetWarden en er wordt nooit ontsleuteld.
+  Bureaublad en taakbalk kan snelkoppelingen naar websites en programma's op
+  het bureaublad van iedere gebruiker zetten.
 - Tweestapsverificatie kan verplicht worden voor alle lokale accounts
   (Administratie > Authenticatie, standaard uit). Accounts zonder moeten het
   bij de volgende aanmelding instellen en kunnen het niet uitzetten. Zolang

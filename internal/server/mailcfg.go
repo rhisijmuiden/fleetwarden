@@ -121,7 +121,7 @@ func (s *Server) handlePutMail(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) mailBrand(r *http.Request) mail.Brand {
 	b := s.loadBranding(r.Context())
-	return mail.Brand{Product: b.ProductName, Color: b.PrimaryColor, URL: s.baseURL(r)}
+	return mail.Brand{Product: b.ProductName, Color: b.Accent(), URL: s.baseURL(r)}
 }
 
 // handleTestMail sends a test message right away with the settings in the form

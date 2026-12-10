@@ -87,7 +87,27 @@ func (winSoftware) Find(_ context.Context, d agentproto.Detect) (bool, string, e
 
 func (winSoftware) Install(ctx context.Context, in agentproto.Installer, file string) (RunResult, error) {
 	logFile := filepath.Join(filepath.Dir(file), "install.log")
-	exe, cl, err := installCommand(in, file, logFile, msiexecPath())
+	var exe, cl string
+	var err error
+	if in.Kind == agentproto.KindZIP {
+		unpacked := filepath.Join(filepath.Dir(file), "unpacked")
+		if err := unzip(file, unpacked); err != nil {
+			return RunResult{}, err
+		}
+		exe, cl, err = zipCommand(in.Command, unpacked, powershellPath(), msiexecPath(), filepath.Join(os.Getenv("SystemRoot"), `System32\cmd.exe`))
+		logFile = ""
+	} else {
+		if in.Kind == agentproto.KindODT {
+			if err := verifyMicrosoftSignature(ctx, file); err != nil {
+				return RunResult{}, err
+			}
+			if err := os.WriteFile(odtConfigPath(file), []byte(in.Config), 0o600); err != nil {
+				return RunResult{}, err
+			}
+			logFile = ""
+		}
+		exe, cl, err = installCommand(in, file, logFile, msiexecPath())
+	}
 	if err != nil {
 		return RunResult{}, err
 	}

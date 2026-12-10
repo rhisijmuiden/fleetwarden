@@ -46,7 +46,10 @@
     "distribution": "Distribution servers",
     "integrations": "Integrations",
     "mcp": "AI assistants (MCP)",
-    "osdeploy": "OS deployment"
+    "deviceManagement": "Device management",
+    "osdeploy": "OS deployment",
+    "endpointManagement": "Endpoint management",
+    "servers": "Servers"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -67,7 +70,60 @@
     "vulnSummary": "{{cves}} open · {{critical}} critical · {{kev}} exploited · {{devices}} devices",
     "vulnDevices_one": "{{count}} device",
     "vulnDevices_other": "{{count}} devices",
-    "allVulnerabilities": "All vulnerabilities"
+    "allVulnerabilities": "All vulnerabilities",
+    "live": "Live overview",
+    "greeting": {
+      "night": "Good night, {{name}}",
+      "morning": "Good morning, {{name}}",
+      "afternoon": "Good afternoon, {{name}}",
+      "evening": "Good evening, {{name}}"
+    },
+    "needsCount_one": "Your fleet at a glance. 1 thing needs you today.",
+    "needsCount_other": "Your fleet at a glance. {{count}} things need you today.",
+    "allGood": "Your fleet at a glance. Nothing needs you right now.",
+    "health": "Fleet health",
+    "healthGood": "Healthy",
+    "healthFair": "Needs care",
+    "healthPoor": "At risk",
+    "ofFleet": "{{pct}}% of fleet",
+    "openCves": "Open CVEs",
+    "exploited_one": "{{count}} actively exploited",
+    "exploited_other": "{{count}} actively exploited",
+    "platform": {
+      "windows": "Windows",
+      "linux": "Linux",
+      "macos": "macOS",
+      "darwin": "macOS"
+    },
+    "platforms": "Operating systems",
+    "actions": "What do you want to do?",
+    "actionsHint": "Jump straight into a part of FleetWarden.",
+    "actPatch": "Patch devices",
+    "actPatchDesc_one": "{{count}} device misses security updates",
+    "actPatchDesc_other": "{{count}} devices miss security updates",
+    "actPatchOk": "Every device is up to date",
+    "actSoftware": "Deploy software",
+    "actSoftwareDesc": "Install, update or remove apps",
+    "actRemote": "Take over a screen",
+    "actRemoteDesc": "Desktop, terminal and files",
+    "actVulns": "Fix vulnerabilities",
+    "actVulnsDesc": "{{count}} open, {{kev}} exploited",
+    "actVulnsNone": "CVEs across all software",
+    "actConfig": "Push a configuration",
+    "actConfigDesc": "Settings, scripts and policies",
+    "actAssets": "Check assets & licences",
+    "actAssetsDesc": "Warranty, licences and owners",
+    "attention": "Needs your attention",
+    "fix": "Fix",
+    "review": "Review",
+    "needKev_one": "{{count}} actively exploited vulnerability",
+    "needKev_other": "{{count}} actively exploited vulnerabilities",
+    "needPatches_one": "{{count}} device misses security updates",
+    "needPatches_other": "{{count}} devices miss security updates",
+    "needAlerts_one": "{{count}} open alert",
+    "needAlerts_other": "{{count}} open alerts",
+    "needOffline_one": "{{count}} device is offline",
+    "needOffline_other": "{{count}} devices are offline"
   },
   "placeholder": {
     "comingIn": "Coming in phase {{phase}}",
@@ -153,7 +209,7 @@
     "invalid_mail_config": "The mail settings are incomplete.",
     "mail_send_failed": "The test e-mail could not be sent.",
     "name_too_long": "The name can have at most 40 characters.",
-    "invalid_color": "Use a colour such as #713C80.",
+    "invalid_color": "Use a colour such as #2E5BFF.",
     "file_too_large": "The file is larger than 512 KB.",
     "unsupported_image": "Use a PNG, SVG, JPEG, WebP or ICO image.",
     "invalid_channel": "Unknown update channel.",
@@ -206,7 +262,7 @@
     "invalid_scan_interval": "Inventory runs every 15 minutes to 7 days, update scans every hour to 7 days.",
     "invalid_time_zone": "Unknown time zone.",
     "invalid_approvals": "An approval rule is not valid (delay 0 to 365 days).",
-    "policy_exists": "A patch policy with this name already exists.",
+    "policy_exists": "A policy, profile or configuration with this name already exists.",
     "invalid_policy": "This patch policy does not exist.",
     "unknown_update": "This update is not missing on the device. Scan again.",
     "nothing_to_install": "There are no approved updates to install. Select updates or approve them first.",
@@ -224,7 +280,7 @@
     "invalid_file": "Upload the installer first.",
     "invalid_installer_kind": "That installer type doesn't fit this file or platform.",
     "invalid_product_code": "The product code must be a GUID such as {12345678-...}.",
-    "invalid_source": "Unknown package source.",
+    "invalid_source": "Choose Microsoft or the server cache.",
     "invalid_timeout": "The timeout must be between 5 and 600 minutes.",
     "invalid_winget_id": "That is not a valid winget package ID.",
     "silent_args_required": "This installer type needs silent install arguments.",
@@ -418,7 +474,86 @@
     "unknown_client": "This assistant is not registered (any more). Remove the connector in the assistant and add it again.",
     "mcp_oauth_disabled": "Signing in assistants with OAuth is turned off. Use a personal token instead.",
     "totp_setup_required": "Set up two-factor authentication first.",
-    "totp_required": "Two-factor authentication is required by your administrator and cannot be turned off."
+    "totp_required": "Two-factor authentication is required by your administrator and cannot be turned off.",
+    "already_locked": "The BIOS already has a password. Change it or take it over.",
+    "first_password_manual": "This device does not allow setting the first BIOS password from Windows. Set it in the BIOS setup, then take it over.",
+    "no_password": "FleetWarden has no BIOS password for this device. Take it over first.",
+    "shared_current": "The device already has the group password. Change the group password to change it.",
+    "invalid_bios_password": "Use 4 to 32 characters: letters, digits and ! # $ % * + - . = ? @ _",
+    "shared_password_required": "Enter a group password for this policy.",
+    "invalid_mode": "Unknown policy.",
+    "invalid_rotate_days": "Use 0 to 3650 days.",
+    "invalid_bios_action": "Unknown BIOS action.",
+    "state_unknown": "FleetWarden does not know yet whether this BIOS has a password. Read the BIOS first.",
+    "shared_password_short": "A group password needs at least 8 characters.",
+    "invalid_style": "Pick one of the house styles.",
+    "updates_paused": "Updates are on an emergency stop. Resume updates first.",
+    "invalid_pin_version": "Enter a feature version such as 24H2.",
+    "invalid_days": "Choose between 1 and 35 days.",
+    "managed_by_policy": "This belongs to an Endpoint Management policy. Change it through the policy.",
+    "no_steps": "Choose at least one building block.",
+    "invalid_step": "Something in this step is not valid",
+    "module_disabled": "The module of this step is switched off",
+    "invalid_device_access": "This access level is not available for this device type on this platform.",
+    "invalid_theme": "Unknown theme.",
+    "invalid_taskbar": "Unknown taskbar position.",
+    "invalid_search": "Unknown search box setting.",
+    "platform_cannot_change": "The platform of a policy cannot change.",
+    "waiting_for_cache": "The approved updates are not in the server cache yet. They install once the files are ready.",
+    "invalid_cache_ahead": "Choose between 0 and 72 hours.",
+    "invalid_cache_size": "Choose at least 10 GB.",
+    "invalid_cache_cleanup": "Choose 1 day or more.",
+    "invalid_cache_bandwidth": "Enter 0 (no limit) or a positive number.",
+    "too_many_shortcuts": "At most 30 desktop shortcuts.",
+    "invalid_shortcut_name": "A shortcut name may not be empty or contain \\ / : * ? \" < > |.",
+    "invalid_shortcut_target": "A shortcut opens an http(s) address or a full path such as C:\\Program Files\\App\\app.exe or %ProgramFiles%\\App\\app.exe.",
+    "duplicate_shortcut": "Two shortcuts have the same name.",
+    "invalid_bitlocker_method": "Unknown encryption method.",
+    "bitlocker_needs_os": "Encrypting the other drives needs the system drive to be encrypted too.",
+    "not_a_server": "This device is not a Windows Server.",
+    "invalid_features": "Pick between 1 and 50 roles or features.",
+    "invalid_server_action": "Unknown server action.",
+    "too_many_services": "You can watch up to 50 services per server.",
+    "invalid_download_url": "Enter an https download link.",
+    "invalid_script": "The script is empty or too long (64 KB at most).",
+    "invalid_command": "Enter the command to run inside the archive.",
+    "detection_required": "A script package needs a detection rule, name or product code.",
+    "invalid_detect_rule": "A detection rule is incomplete or invalid.",
+    "invalid_requirements": "The requirements are invalid.",
+    "invalid_exit_codes": "Exit codes must be whole numbers other than 0 (20 at most).",
+    "invalid_dependency": "A dependency does not exist, is for another platform or is listed twice.",
+    "dependency_cycle": "These dependencies depend on each other in a circle.",
+    "invalid_supersedes": "A replaced package does not exist, is this package or is also a dependency.",
+    "windows_only": "Scripts, detection rules, requirements and archives are for Windows packages only.",
+    "invalid_category": "Unknown category.",
+    "package_in_use": "Other packages depend on or replace this package",
+    "invalid_option": "An option value is not allowed",
+    "invalid_template": "The template is incomplete or invalid.",
+    "invalid_template_file": "This is not a FleetWarden template file.",
+    "too_many_templates": "You have reached the maximum of 500 own templates.",
+    "builtin_template": "Built-in templates cannot be deleted.",
+    "invalid_user_screen": "Check what the user sees: a deadline of 1 to 72 hours, a warning shorter than the deadline and a countdown no longer than the warning.",
+    "not_a_server": "This device is not a Windows Server.",
+    "invalid_features": "Pick between 1 and 50 roles or features.",
+    "invalid_server_action": "Unknown server action.",
+    "too_many_services": "You can watch up to 50 services per server.",
+    "invalid_m365_products": "Pick one suite at most and up to 4 products.",
+    "invalid_m365_channel": "Unknown update channel or architecture.",
+    "invalid_m365_languages": "A language is not valid; use codes like nl-nl, with Language of Windows first.",
+    "invalid_m365_apps": "Unknown app, or every app is left out.",
+    "invalid_m365_updates": "The update settings are invalid (build 16.0.x.y, wait 0-90 days).",
+    "invalid_set": "A set has 1 to 50 packages and at most 100 groups.",
+    "set_exists": "A set with this name already exists.",
+    "managed_by_set": "This deployment belongs to a software set; change the set instead.",
+    "nothing_to_fix": "This package fixes no open CVEs right now.",
+    "invalid_device_kind": "Choose all devices, workstations or servers.",
+    "step_wrong_kind": "This building block is not for this type of device",
+    "no_setting_changes": "The device already has the group's BIOS settings, or none of the differences can be changed.",
+    "password_unknown": "The BIOS has a password FleetWarden does not know. Take it over first.",
+    "invalid_vendor": "Choose Dell, HP or Lenovo.",
+    "invalid_bios_setting": "A setting name or value is not valid (no commas, semicolons or colons).",
+    "duplicate_bios_setting": "A setting is listed twice for the same vendor.",
+    "too_many_settings": "A group can have at most 200 BIOS settings."
   },
   "login": {
     "title": "Sign in",
@@ -657,7 +792,15 @@
     "preview": "Preview",
     "previewButton": "Primary button",
     "previewSecondary": "Secondary",
-    "previewLink": "Link colour"
+    "previewLink": "Link colour",
+    "style": "House style",
+    "styleHint": "The look of the whole interface, e-mails and PDF reports. Your own name, logo and colours below still win.",
+    "styleDefault": "Default",
+    "styleApply": "Use this style",
+    "styles": {
+      "pulse": "Fresh and energetic: electric blue, a lime signal colour and one colour per module.",
+      "classic": "The original FleetWarden look: calm greys and one blue accent."
+    }
   },
   "updates": {
     "title": "Updates",
@@ -1062,7 +1205,9 @@
       "drivers": "Drivers",
       "vulnerabilities": "Vulnerabilities",
       "manage": "Manage",
-      "security": "Security"
+      "security": "Security",
+      "bios": "BIOS",
+      "server": "Server"
     },
     "system": "System",
     "osVersion": "Version",
@@ -1342,7 +1487,10 @@
     "tabs": {
       "overview": "Overview",
       "updates": "Updates",
-      "policies": "Policies"
+      "policies": "Policies",
+      "devices": "Devices",
+      "settings": "Takeover settings",
+      "cache": "Server cache"
     },
     "noPolicyTitle": "No patch policy yet",
     "noPolicyText": "Devices are only patched when their group has a patch policy.",
@@ -1444,12 +1592,14 @@
     "reboot": {
       "never": "Never restart",
       "automatic": "Restart automatically",
-      "prompt": "Ask the user, then restart"
+      "prompt": "Ask the user, then restart",
+      "deadline": "Let the user choose, restart by the deadline"
     },
     "rebootHints": {
       "never": "The device reports that it needs a restart; you restart it yourself.",
       "automatic": "Restarts right after installing. A logged-on user sees a countdown first.",
-      "prompt": "The user may postpone the restart; after the last postpone it restarts anyway."
+      "prompt": "The user may postpone the restart; after the last postpone it restarts anyway.",
+      "deadline": "After installing, the user picks when to restart, up to the maximum below. A warning appears before the restart and a countdown stays on screen at the end. \"Restart now\" always works."
     },
     "postponeSummary": "up to {{count}}× {{minutes}} min postpone",
     "deletePolicy": "Delete patch policy",
@@ -1496,7 +1646,8 @@
     "sources": {
       "windows-update": "Windows Update",
       "wsus": "WSUS",
-      "apt": "apt"
+      "apt": "apt",
+      "microsoft-update": "Microsoft Update"
     },
     "cluster": "Proxmox cluster {{name}}",
     "currentJob": "Current job",
@@ -1531,7 +1682,11 @@
     "wakeForWindow": "Wake devices for the window",
     "wakeForWindowHint": "Devices that are switched off when the window opens are woken with Wake-on-LAN, so they get their updates tonight.",
     "shutdownAfter": "Shut down woken devices afterwards",
-    "shutdownAfterHint": "Devices that were woken for the window are shut down again once their updates are installed (never while someone is logged on)."
+    "shutdownAfterHint": "Devices that were woken for the window are shut down again once their updates are installed (never while someone is logged on).",
+    "restartPlanned": "restart at {{time}}",
+    "restartLatest": "At the latest {{time}}",
+    "deadlineSummary": "restart within {{hours}} h",
+    "lockedSummary": "locked screen"
   },
   "software": {
     "title": "Software",
@@ -1539,7 +1694,8 @@
     "tabs": {
       "library": "Library",
       "installed": "Installed software",
-      "browsers": "Browsers"
+      "browsers": "Browsers",
+      "sets": "Sets"
     },
     "library_one": "{{count}} package",
     "library_other": "{{count}} packages",
@@ -1586,7 +1742,10 @@
     "sources": {
       "winget": "winget",
       "upload": "Upload",
-      "apt": "apt"
+      "apt": "apt",
+      "url": "Link",
+      "script": "Script",
+      "m365": "Microsoft 365"
     },
     "state": {
       "pending": "Waiting",
@@ -1630,7 +1789,13 @@
       "apt": "apt package",
       "aptHint": "Installed with apt-get.",
       "deb": "Debian package (.deb)",
-      "debHint": "Installed with apt-get, which also fetches the dependencies."
+      "debHint": "Installed with apt-get, which also fetches the dependencies.",
+      "zip": "ZIP archive",
+      "zipHint": "Unpacked on the device; then your command runs inside it.",
+      "script": "Script",
+      "scriptHint": "A PowerShell script.",
+      "odt": "Office Deployment Tool",
+      "odtHint": "Microsoft's setup.exe with a configuration.xml."
     },
     "deploy": {
       "titleInstall": "Deploy {{name}}",
@@ -1671,9 +1836,17 @@
         "winget": "winget catalog",
         "wingetHint": "Search thousands of applications. Always the official installer from the vendor.",
         "upload": "Upload installer",
-        "uploadHint": "Your own MSI or EXE for Windows, or a .deb for Linux.",
+        "uploadHint": "Your own MSI, EXE or ZIP for Windows, or a .deb for Linux.",
         "apt": "apt package",
-        "aptHint": "A package from the repositories your Linux devices already use."
+        "aptHint": "A package from the repositories your Linux devices already use.",
+        "template": "From a template",
+        "templateHint": "Tested recipes for common software, with options you can set.",
+        "url": "Download link",
+        "urlHint": "A vendor link that always serves the newest installer.",
+        "script": "PowerShell script",
+        "scriptHint": "A script that installs or configures something, without a file.",
+        "m365": "Microsoft 365 Apps",
+        "m365Hint": "Word, Excel, Outlook and more, straight from Microsoft's cloud. Nothing to upload."
       },
       "aptPackage": "apt package name",
       "aptPackageHint": "The exact package name, such as htop or curl.",
@@ -1725,6 +1898,246 @@
       "none": "No devices.",
       "current": "Up to date",
       "outdated": "A newer version is available"
+    },
+    "categories": {
+      "browser": "Browsers",
+      "communication": "Communication",
+      "office": "Office",
+      "utility": "Utilities",
+      "development": "Development",
+      "media": "Media",
+      "runtime": "Runtimes",
+      "security": "Security",
+      "other": "Other"
+    },
+    "templates": {
+      "search": "Search templates",
+      "all": "All",
+      "import": "Import",
+      "export": "Export own",
+      "own": "Own",
+      "options_one": "{{count}} option",
+      "options_other": "{{count}} options",
+      "none": "No templates match.",
+      "pickHint": "Pick a template to see what it does and set its options.",
+      "website": "Vendor website",
+      "use": "Use this template",
+      "imported_one": "{{count}} template imported.",
+      "imported_other": "{{count}} templates imported.",
+      "importFailed": "Not imported: {{names}}."
+    },
+    "builder": {
+      "navNew": "Package builder",
+      "title": "New package",
+      "editTitle": "Edit {{name}}",
+      "subtitle": "Build a package step by step: installer, detection, requirements and dependencies.",
+      "back": "Back to the library",
+      "steps": "Steps",
+      "prev": "Back",
+      "next": "Next",
+      "create": "Add to library",
+      "saveTemplate": "Save as template",
+      "templateSaved": "{{name}} is saved as your own template.",
+      "recommended": "Recommended",
+      "otherSource": "Other source",
+      "downloadUrl": "Download link",
+      "downloadUrlHint": "An https link to the installer. Devices download it straight from the vendor.",
+      "fileName": "File name",
+      "fileNameHint": "Only needed when the link does not end in the file name (setup.exe, app.msi).",
+      "urlNote": "A link that always serves the newest version cannot be checked against a fixed hash. Detection decides whether the install worked.",
+      "script": "Script",
+      "scriptHint": "Runs as SYSTEM in Windows PowerShell. Exit code 0 means success.",
+      "category": "Category",
+      "description": "Description",
+      "command": "Command in the archive",
+      "commandHint": "The first word is a file inside the ZIP (setup.exe, install.ps1, install.cmd or an .msi), then its arguments.",
+      "preScript": "Script before",
+      "preScriptHint": "PowerShell, for example to stop a service. A non-zero exit stops the install.",
+      "postScript": "Script after",
+      "postScriptHint": "PowerShell, for example to copy a settings file.",
+      "successCodes": "Extra success codes",
+      "successCodesHint": "Besides 0, 3010 and 1641. Separate with commas.",
+      "rebootCodes": "Restart codes",
+      "rebootCodesHint": "Exit codes that mean: worked, restart needed.",
+      "uninstallArgs": "Uninstall arguments",
+      "uninstallArgsHint": "Used when another package replaces this one and removes it first.",
+      "rules": "Detection rules",
+      "rulesHint": "All rules must match for the package to count as installed. With rules, the name and product code above are not used.",
+      "addRule": "Add a rule…",
+      "noRules": "No rules: the name or product code above detects the program.",
+      "and": "and",
+      "op": "Check",
+      "version": "Version or value",
+      "programName": "Name in Apps & features (start)",
+      "path": "File path",
+      "regKey": "Registry key",
+      "regValue": "Value (empty: key exists)",
+      "regData": "Expected data",
+      "detectScript": "Detection script",
+      "detectScriptHint": "PowerShell. Exit 0 means installed, any other code means not installed.",
+      "arch": "Architecture",
+      "archHint": "Nothing selected: every architecture.",
+      "minBuild": "Minimum Windows version",
+      "minBuildHint": "Older devices skip the package as not applicable.",
+      "anyBuild": "Any version",
+      "minFree": "Free disk space (MB)",
+      "minFreeHint": "On the system drive. 0: no check.",
+      "dependencies": "Dependencies",
+      "dependenciesHint": "Installed first, in this order, when they are missing.",
+      "addDependency": "Add a dependency…",
+      "noDependencies": "No dependencies.",
+      "supersedes": "Replaces",
+      "supersedesHint": "Older packages this one replaces. Devices that have them can be updated in one go from the library.",
+      "addSupersedes": "Add an older package…",
+      "noSupersedes": "Replaces nothing.",
+      "uninstallFirst": "Remove it first",
+      "uninstallFirstHint": "For programs that cannot upgrade in place.",
+      "up": "Move up",
+      "down": "Move down",
+      "offer": "Offer in the self-service catalog",
+      "offerHint": "Users can then install it themselves from the tray app.",
+      "offerCategory": "Catalog category",
+      "offerApproval": "A technician approves each request",
+      "ops": {
+        "exists": "exists",
+        "ge": "at least",
+        "eq": "equals",
+        "has": "list contains"
+      },
+      "rule": {
+        "program": "Program",
+        "file": "File",
+        "registry": "Registry",
+        "msi": "MSI product",
+        "script": "Script"
+      },
+      "step": {
+        "source": "Source",
+        "files": "Files",
+        "install": "Install",
+        "detect": "Detection",
+        "requirements": "Requirements",
+        "links": "Dependencies",
+        "selfservice": "Self-service",
+        "office": "Microsoft 365"
+      },
+      "stepHint": {
+        "source": "Where the package comes from.",
+        "files": "The installer, link or script.",
+        "install": "How it installs unattended, with scripts before and after.",
+        "detect": "How FleetWarden knows it is installed, so devices that have it are skipped.",
+        "requirements": "Devices that do not meet these skip the package.",
+        "links": "What must be installed first and what this package replaces.",
+        "selfservice": "Let users install it themselves.",
+        "office": "Products, apps, channel, languages and updates."
+      }
+    },
+    "upgradeOlder": "Update devices with an older version",
+    "noOlderDevices": "No devices have a package this one replaces.",
+    "savedNotice": "{{name}} is saved.",
+    "m365": {
+      "cdnTitle": "Installs straight from Microsoft's Office CDN",
+      "cdnHint": "The agent downloads Microsoft's Office Deployment Tool, checks Microsoft's signature and installs with the configuration below. Nothing is stored on your server; users activate by signing in with their Microsoft 365 account.",
+      "products": "Products",
+      "product": {
+        "none": "No suite (only add-ons)",
+        "O365ProPlusRetail": "Microsoft 365 Apps for enterprise",
+        "O365ProPlusEEANoTeamsRetail": "Microsoft 365 Apps for enterprise (EEA, without Teams)",
+        "O365BusinessRetail": "Microsoft 365 Apps for business",
+        "O365BusinessEEANoTeamsRetail": "Microsoft 365 Apps for business (EEA, without Teams)",
+        "VisioProRetail": "Visio Plan 2",
+        "VisioStdRetail": "Visio Standard",
+        "ProjectProRetail": "Project Plan 3/5",
+        "ProjectStdRetail": "Project Standard"
+      },
+      "apps": "Apps",
+      "appsHint": "Click an app to leave it out.",
+      "app": {
+        "Word": "Word",
+        "Excel": "Excel",
+        "PowerPoint": "PowerPoint",
+        "Outlook": "Outlook (classic)",
+        "OutlookForWindows": "New Outlook",
+        "OneNote": "OneNote",
+        "Access": "Access",
+        "Teams": "Teams",
+        "OneDrive": "OneDrive",
+        "Groove": "OneDrive for Business (old sync)",
+        "Lync": "Skype for Business",
+        "Publisher": "Publisher (retired)"
+      },
+      "channel": "Update channel",
+      "channelHint": "How often new features arrive.",
+      "channels": {
+        "Current": "Current Channel (monthly)",
+        "MonthlyEnterprise": "Monthly Enterprise Channel",
+        "SemiAnnual": "Semi-Annual Enterprise Channel",
+        "CurrentPreview": "Current Channel (Preview)",
+        "SemiAnnualPreview": "Semi-Annual Enterprise Channel (Preview)",
+        "BetaChannel": "Beta Channel (test only)"
+      },
+      "latest": "Newest build: {{version}} (version {{name}})",
+      "arch": "Architecture",
+      "archHint": "Must match an Office that is already installed.",
+      "languages": "Languages",
+      "matchOS": "Language of Windows",
+      "matchOSHint": "Falls back to English when Office has no such language.",
+      "addLanguage": "Add language (nl-nl)",
+      "removeLanguage": "Remove {{lang}}",
+      "updates": "Who keeps Office up to date",
+      "updatesMode": {
+        "microsoft": "Microsoft, automatically",
+        "microsoftHint": "Office updates itself from the CDN on its channel. Least work.",
+        "fleetwarden": "FleetWarden, controlled",
+        "fleetwardenHint": "Automatic updates off; FleetWarden brings devices to a build you pin, or to the newest build after a waiting period."
+      },
+      "version": "Build",
+      "versionHint": "Pin a build, or follow the channel.",
+      "follow": "Follow the channel (newest build after the waiting period)",
+      "delay": "Waiting period (days)",
+      "delayHint": "A new build reaches devices only after it has been out this long.",
+      "targetNow": "Devices are brought to build {{version}}. When the target changes, devices in ongoing deployments get the update.",
+      "noTarget": "The list of Office builds is not loaded yet. FleetWarden reads it every 6 hours; until then no device gets this package.",
+      "feedError": "The list of Office builds could not be read: {{error}}",
+      "fetched": "Office builds read {{at}}",
+      "removeMsi": "Remove older Office first",
+      "removeMsiHint": "Removes Office 2010-2016 installed with MSI.",
+      "shared": "Shared computer activation",
+      "sharedHint": "For Remote Desktop servers and shared PCs.",
+      "forceShutdown": "Close open Office apps",
+      "forceShutdownHint": "Users may lose unsaved work.",
+      "xml": "configuration.xml",
+      "signed": "setup.exe must be signed by Microsoft"
+    },
+    "fix": {
+      "badge": "Fixes {{count}} CVEs on {{devices}} devices",
+      "rollOut": "Roll out fix",
+      "rollOutHint": "Install this package on the devices with these open CVEs.",
+      "started": "{{name}} goes to {{count}} devices with open CVEs."
+    },
+    "sets": {
+      "title": "Software sets ({{count}})",
+      "hint": "Packages that belong together, linked to groups. Devices that join a group get the whole set, and new versions go out again.",
+      "add": "New set",
+      "emptyTitle": "No sets yet",
+      "emptyText": "Make a set such as \"Standard workstation\" with the packages every PC needs, and link it to groups.",
+      "newTitle": "New software set",
+      "editTitle": "Edit software set",
+      "name": "Name",
+      "namePlaceholder": "Standard workstation",
+      "description": "Description",
+      "packages": "Packages ({{count}})",
+      "orderHint": "Devices install them in this order.",
+      "noPackages": "Click packages on the right to add them.",
+      "groups": "Groups",
+      "groupsHint": "Taking a group or package out stops what has not started; installed software stays.",
+      "noGroups": "No groups yet",
+      "noDevices": "No devices in these groups",
+      "compliance": "{{pct}}% complete: {{done}} of {{total}} devices have everything",
+      "failedDevices": "{{count}} with a failure",
+      "failedCount": "{{count}} failed",
+      "deleteTitle": "Delete set",
+      "deleteText": "{{name}} is deleted and its deployments stop. Installed software stays on the devices."
     }
   },
   "deployments": {
@@ -2181,19 +2594,22 @@
         "threat": "Threat detected",
         "antivirus": "Antivirus off or out of date",
         "firewall": "Firewall off",
-        "encryption": "System drive not encrypted"
+        "encryption": "System drive not encrypted",
+        "service": "Watched service down"
       },
       "condition": {
         "threat": "Microsoft Defender reports an active threat",
         "antivirus": "No antivirus is on and up to date (Windows)",
         "firewall": "The firewall is off for one or more profiles",
-        "encryption": "Disk encryption is off, suspended or incomplete"
+        "encryption": "Disk encryption is off, suspended or incomplete",
+        "service": "A watched service on a server is stopped and could not be started"
       },
       "hint": {
         "threat": "Opens as soon as Defender reports a threat it has not removed.",
         "antivirus": "Linux devices without antivirus are left out.",
         "firewall": "Looks at every Windows network profile and the Linux firewall.",
-        "encryption": "Usually limited to workstations: laptops get lost, servers rarely."
+        "encryption": "Usually limited to workstations: laptops get lost, servers rarely.",
+        "service": "Set the services to watch on a server's Server tab. One alert per service."
       }
     }
   },
@@ -2549,7 +2965,10 @@
       "desktop": "Desktop",
       "power": "Power",
       "admins": "Local administrators",
-      "firewall": "Firewall"
+      "firewall": "Firewall",
+      "devicecontrol": "Device control",
+      "workstation": "Desktop look",
+      "bitlocker": "BitLocker"
     },
     "typeHints": {
       "browser": "Start page, home button, password manager and forced extensions for Chrome, Edge and Firefox.",
@@ -2560,7 +2979,10 @@
       "desktop": "Wallpaper for every user and locking the PC after a time without input.",
       "power": "When the screen turns off and the PC sleeps or hibernates, on mains power and on battery.",
       "admins": "Accounts and groups that are added to the local Administrators group.",
-      "firewall": "Windows Firewall rules that allow or block traffic by port, address or program."
+      "firewall": "Windows Firewall rules that allow or block traffic by port, address or program.",
+      "devicecontrol": "USB storage, phones and CD/DVD: allowed, read-only, blocked or BitLocker only. Made by Endpoint Management.",
+      "workstation": "Theme, taskbar, search, widgets and desktop icons. Made by Endpoint Management.",
+      "bitlocker": "Encrypt the system drive and other internal drives with BitLocker. Made by Endpoint Management."
     },
     "cols": {
       "name": "Configuration",
@@ -3080,7 +3502,9 @@
       "no_fix": "No fix available yet",
       "no_permission": "You may not deploy software",
       "catalog_not_loaded": "The winget catalog is not loaded yet",
-      "failed": "Could not be started"
+      "failed": "Could not be started",
+      "paused": "Updates are on an emergency stop",
+      "waiting_for_cache": "Waiting for the server cache"
     },
     "kev": "Exploited",
     "kevHint": "In CISA's catalog of Known Exploited Vulnerabilities",
@@ -3204,7 +3628,18 @@
     "deviceClean": "No known vulnerabilities on this device.",
     "unsupported": "FleetWarden checks Windows, Debian and Proxmox VE. Other systems are not checked yet.",
     "pending": "New inventory or update data arrived; the device is checked again shortly.",
-    "showAccepted": "Show accepted risks"
+    "showAccepted": "Show accepted risks",
+    "autoFix": "Fix automatically",
+    "autoFixHint": "Roll out library packages that fix open program CVEs, at most once a day per device. Windows updates keep following the patch policies.",
+    "autoFixSeverity": "From severity",
+    "autoFixSeverityHint": "CVEs at or above this level are fixed without asking.",
+    "autoFixLevel": {
+      "critical": "Critical",
+      "high": "High and critical",
+      "medium": "Medium and above"
+    },
+    "autoFixKev": "Always for exploited CVEs (KEV)",
+    "autoFixKevHint": "Also lower-rated CVEs on CISA's list of exploited vulnerabilities."
   },
   "manage": {
     "title": "Manage",
@@ -4635,7 +5070,7 @@
       "drivers": "Your own driver and BIOS repository from the Dell, HP and Lenovo catalogs.",
       "devicemgmt": "BIOS passwords, BIOS settings and flashing.",
       "security": "CVEs for all scanned software, automatic fixes, BitLocker keys, Defender and firewall.",
-      "osdeploy": "Install Windows 10/11 and Windows Server from a boot medium, with the agent enrolled right away.",
+      "osdeploy": "Install Windows and Linux on new or wiped devices.",
       "power": "Wake-on-LAN through other agents and power schedules.",
       "assets": "Asset register, licences and warranty alerts.",
       "selfservice": "Software catalog and help requests from the tray app, service desk tickets.",
@@ -4655,13 +5090,289 @@
       "drivers": "No driver or firmware installs in patch windows; catalog syncs stop.",
       "devicemgmt": "BIOS management stops.",
       "security": "CVE matching, fixes and security scans stop. Stored BitLocker recovery keys are kept but hidden.",
-      "osdeploy": "Boot media stop answering and installs in progress fail; sources, profiles and registrations are kept.",
+      "osdeploy": "OS installs stop.",
       "power": "Power schedules stop and wake/restart buttons disappear.",
       "assets": "The asset register, licences and warranty alerts disappear.",
       "selfservice": "The tray app no longer offers the catalog or help requests; ticket sync stops.",
       "mcp": "AI assistants lose access at once; tokens are kept.",
       "macos": "Macs are no longer managed.",
       "windows-server": "Server management stops."
+    }
+  },
+  "bios": {
+    "title": "Device management",
+    "subtitle": "BIOS passwords and settings of Dell, HP and Lenovo business devices, through the management interface the vendor builds into the firmware.",
+    "tabs": {
+      "overview": "Overview",
+      "policies": "Password policies",
+      "passwords": "Passwords",
+      "settings": "BIOS settings"
+    },
+    "tiles": {
+      "manageable": "Manageable",
+      "manageableSub": "BIOS can be managed from Windows",
+      "known": "Locked",
+      "knownSub": "password stored in FleetWarden",
+      "open": "Open",
+      "openSub": "no BIOS password",
+      "unknown": "Unknown password",
+      "unknownSub": "locked, password not in FleetWarden",
+      "unsupported": "Not supported",
+      "unsupportedSub": "other vendor, older model or VM"
+    },
+    "filters": {
+      "manageable": "Manageable devices",
+      "open": "Devices without a BIOS password",
+      "known": "Locked devices",
+      "unknown": "Devices with an unknown BIOS password",
+      "unsupported": "Devices without BIOS management",
+      "unreported": "Devices that have not reported",
+      "failed": "Devices whose last change failed"
+    },
+    "allDevices": "All devices",
+    "allDevicesHint": "Click a tile to filter. Open a device to lock it, change its password or show it.",
+    "search": "Search host, serial or model",
+    "noneMatch": "No devices match.",
+    "noDevices": "No devices yet.",
+    "notReported": "Not reported",
+    "state": {
+      "unreported": "Not reported",
+      "unsupported": "Not supported",
+      "open": "Open",
+      "known": "Locked",
+      "unknown": "Unknown password"
+    },
+    "mode": {
+      "none": "Not managed",
+      "unique": "Unique per device",
+      "shared": "Shared group password",
+      "open": "Open (no password)"
+    },
+    "source": {
+      "unique": "Unique password",
+      "shared": "Group password",
+      "entered": "Entered by an administrator"
+    },
+    "passwordState": {
+      "active": "In use",
+      "pending": "Being set",
+      "retired": "Replaced",
+      "failed": "Refused"
+    },
+    "interface": {
+      "dell-wmi": "Dell BIOS WMI",
+      "hp-wmi": "HP BIOS WMI",
+      "lenovo-wmi": "Lenovo BIOS WMI",
+      "none": "None",
+      "firmware-attributes": "Linux firmware-attributes"
+    },
+    "actions": {
+      "lock": "Lock",
+      "rotate": "Change password",
+      "unlock": "Unlock",
+      "takeover": "Take over password",
+      "settings": "Apply settings"
+    },
+    "actionState": {
+      "queued": "Waiting for device",
+      "running": "Running",
+      "completed": "Done",
+      "failed": "Failed",
+      "unknown": "Outcome unknown"
+    },
+    "code": {
+      "access_denied": "The BIOS refused the current password.",
+      "not_supported": "The BIOS does not allow this change from the operating system.",
+      "first_password": "Lenovo: set the first supervisor password in the BIOS setup, then take it over.",
+      "busy": "Restart the device first to apply earlier BIOS changes.",
+      "no_interface": "The device has no BIOS management interface.",
+      "invalid_password": "The BIOS did not accept the password.",
+      "expired": "The device did not connect within 7 days.",
+      "invalid_value": "The BIOS did not accept the value.",
+      "unknown_setting": "The BIOS has no such setting."
+    },
+    "col": {
+      "state": "BIOS password",
+      "interface": "Management",
+      "admin": "Administrator password",
+      "powerOn": "Power-on password",
+      "policy": "Group policy",
+      "bios": "BIOS version",
+      "model": "Model",
+      "lastAction": "Last change",
+      "reported": "Reported"
+    },
+    "device": {
+      "title": "BIOS",
+      "collected": "Read {{when}}",
+      "never": "Not read yet",
+      "neverHint": "The agent reads the BIOS with every inventory. Agents older than this version do not report it.",
+      "refresh": "Read now",
+      "refreshRequested": "The device reads its BIOS again; this takes a few seconds.",
+      "set": "Set",
+      "notSet": "Not set",
+      "partial": "Some parts could not be read",
+      "unsupportedHint": "No BIOS management interface was found on this {{vendor}} device. Supported: Dell business models from 2018 on, HP business models and Lenovo ThinkPad, ThinkCentre and ThinkStation. Virtual machines have none.",
+      "unknownTitle": "FleetWarden does not know this BIOS password",
+      "unknownHint": "Someone set it in the BIOS setup or before FleetWarden managed the device. Use Take over password and enter the current password once; FleetWarden then replaces it with a password it manages.",
+      "lenovoTitle": "Lenovo: first password by hand",
+      "lenovoHint": "Lenovo does not allow setting the first supervisor password from Windows. Set one in the BIOS setup (F1 at start-up), then use Take over password on this page.",
+      "history": "BIOS changes",
+      "byPolicy": "Group policy",
+      "policy": "group policy",
+      "started": "{{action}} started.",
+      "queued": "{{action}} waits until the device connects.",
+      "claimed": "The device already has the group password; it is stored as the password in use.",
+      "pendingReboot": "BIOS changes are waiting for a restart of the device.",
+      "groupSettings": "Settings of the group",
+      "groupSettingsDiffer_one": "{{count}} setting differs from what {{group}} asks for.",
+      "groupSettingsDiffer_other": "{{count}} settings differ from what {{group}} asks for.",
+      "groupSettingsOk": "The device has the BIOS settings {{group}} asks for.",
+      "groupSettingsEdit": "Edit settings",
+      "applySettings": "Apply settings",
+      "settingsResult": "{{ok}} of {{count}} changed"
+    },
+    "dialog": {
+      "lock": {
+        "title": "Lock the BIOS of {{host}}",
+        "text": "FleetWarden sets a BIOS administrator password. Changing BIOS settings or the boot order then needs this password."
+      },
+      "rotate": {
+        "title": "Change the BIOS password of {{host}}",
+        "text": "FleetWarden replaces the current BIOS administrator password. The old one stays available under Passwords."
+      },
+      "unlock": {
+        "title": "Unlock the BIOS of {{host}}",
+        "text": "FleetWarden removes the BIOS administrator password. Anyone at the device can then change BIOS settings.",
+        "policyWarning": "The policy of {{group}} sets a password again at the next check. Change the policy to Open to keep it unlocked."
+      },
+      "takeover": {
+        "title": "Take over the BIOS password of {{host}}",
+        "text": "Enter the BIOS administrator password the device has now. FleetWarden uses it once to replace it with a password it manages.",
+        "current": "Current BIOS password",
+        "currentHint": "4 to 32 characters: letters, digits and ! # $ % * + - . = ? @ _"
+      },
+      "target": {
+        "unique": "The new password is a unique, random password for this device.",
+        "shared": "The new password is the shared password of {{group}}."
+      },
+      "offline": "The device is offline. The change waits until it connects.",
+      "show": "Show password",
+      "hide": "Hide password"
+    },
+    "reveal": {
+      "title": "BIOS password of {{host}}",
+      "show": "Show password",
+      "password": "Password",
+      "auditHint": "Showing a BIOS password is written to the audit log with your name and the reason.",
+      "reason": "Reason",
+      "reasonHint": "For example the ticket number or what the technician needs to do.",
+      "pendingHint": "FleetWarden sent this password to the device but did not hear back. Try it if the password in use does not work.",
+      "retiredHint": "This password was replaced on {{when}}. It only works if the BIOS was reset to an earlier state.",
+      "afterUseTitle": "Change it after use",
+      "afterUse": "Once the technician is done, use Change password so this password no longer works."
+    },
+    "passwords": {
+      "title": "Stored BIOS passwords",
+      "hint": "Passwords FleetWarden set or was given, sealed with the server key.",
+      "search": "Search host or serial",
+      "none": "No passwords stored.",
+      "showOld": "Show replaced and refused",
+      "state": "State",
+      "source": "Kind",
+      "since": "Since",
+      "lastShown": "Last shown",
+      "show": "Show",
+      "deleted": "device deleted",
+      "deviceTitle": "Stored passwords",
+      "deviceHint": "The password in use and earlier ones. Showing one is written to the audit log.",
+      "revealedBy": "shown by {{who}} {{when}}",
+      "sealedNote": "Passwords are encrypted with the server's secret key and are never sent back by an agent."
+    },
+    "policies": {
+      "title": "Password policy per device group",
+      "hint": "FleetWarden checks every minute and changes the BIOS password of online devices that do not match their group's policy.",
+      "devices_one": "{{count}} device",
+      "devices_other": "{{count}} devices",
+      "rotateEvery_one": "changed every day",
+      "rotateEvery_other": "changed every {{count}} days",
+      "noRotate": "never changed automatically",
+      "sharedVersion": "password version {{count}}",
+      "updated": "changed by {{who}}, {{when}}",
+      "saved": "Policy of {{group}} saved.",
+      "settingsRules_one": "{{count}} BIOS setting",
+      "settingsRules_other": "{{count}} BIOS settings",
+      "repairOn": "repaired automatically"
+    },
+    "policy": {
+      "title": "BIOS password policy of {{group}}",
+      "mode": "Policy",
+      "sharedHint": "8 to 32 characters. Older Lenovo models accept at most 12 letters and digits.",
+      "rotateDays": "Change the password every … days",
+      "rotateDaysHint": "0 means never; FleetWarden only changes it by hand.",
+      "shared": "Group password",
+      "newShared": "New group password",
+      "newSharedHint": "Leave empty to keep the current password. A new one is set on every device.",
+      "sharedInvalid": "Use 8 to 32 characters: letters, digits and ! # $ % * + - . = ? @ _",
+      "lenovoNote": "Lenovo devices without a BIOS password are skipped: Lenovo only allows the first supervisor password in the BIOS setup. Set it there, then use Take over password.",
+      "openWarning": "Devices in this group lose their BIOS password. Anyone at the device can then change BIOS settings and the boot order.",
+      "noneModeHint": "FleetWarden leaves the BIOS password alone. You can still lock or unlock devices one by one.",
+      "uniqueModeHint": "Every device gets its own random password of 12 characters. Like LAPS for the BIOS.",
+      "sharedModeHint": "All devices in the group get the same password, which technicians can know by heart.",
+      "openModeHint": "FleetWarden removes the BIOS passwords it knows from the devices in this group."
+    },
+    "settings": {
+      "title_one": "BIOS settings ({{count}})",
+      "title_other": "BIOS settings ({{count}})",
+      "hint": "As the management interface reports them.",
+      "search": "Search setting or value",
+      "name": "Setting",
+      "value": "Value",
+      "options": "Possible values",
+      "readOnly": "read-only"
+    },
+    "groupSettings": {
+      "title": "BIOS settings per group",
+      "hint": "The settings the devices of a group should have. Names and values differ per vendor, so each setting belongs to Dell, HP or Lenovo. Pick a name from what the group's devices report, or type one.",
+      "group": "Device group",
+      "repair": "Change devices that differ automatically",
+      "repairHint": "FleetWarden changes the settings with the BIOS password it keeps, at most once a day per device. Most changes apply after the next restart.",
+      "invalidRule": "Fill in every name and value; commas, semicolons and colons are not allowed.",
+      "saved": "BIOS settings of {{group}} saved.",
+      "empty": "No BIOS settings for this group yet.",
+      "vendor": "Vendor",
+      "name": "Setting",
+      "namePlaceholder": "For example UsbBootSupport",
+      "value": "Value",
+      "remove": "Remove setting",
+      "add": "Add setting",
+      "editorHint": "List settings such as a boot order cannot be set here. Lenovo: set BIOSUpdateByEndUsers to Enable so BIOS updates also install on locked devices.",
+      "devicesTitle": "Devices in this group",
+      "devicesSummary_one": "{{count}} manageable device, {{differs}} differ.",
+      "devicesSummary_other": "{{count}} manageable devices, {{differs}} differ.",
+      "devicesNoRules": "Add settings to compare the devices with them.",
+      "noDevices": "No device in this group reported a BIOS management interface yet.",
+      "passwordUnknown": "Password unknown",
+      "problems_one": "{{count}} cannot be set",
+      "problems_other": "{{count}} cannot be set",
+      "differsCount_one": "{{count}} differs",
+      "differsCount_other": "{{count}} differ",
+      "deviceState": {
+        "ok": "In line",
+        "none": "No settings for this vendor"
+      },
+      "hide": "Hide",
+      "show": "Details",
+      "want": "Wanted",
+      "have": "Device",
+      "status": "Status",
+      "state": {
+        "ok": "In line",
+        "differs": "Differs",
+        "missing": "Not on this device",
+        "readonly": "Read only",
+        "invalid": "Value not offered"
+      }
     }
   },
   "osd": {
@@ -5144,5 +5855,1053 @@
       "hostname_registered": "This computer name belongs to another registered machine.",
       "forbidden": "You need access to all groups for this."
     }
+  },
+  "areas": {
+    "barLabel": "Modules",
+    "more": "More",
+    "startPage": "Start page",
+    "manageModules": "Switch modules on or off",
+    "module": "Module",
+    "howItWorks": "How it works",
+    "howItWorksHint": "Follow the steps in order the first time; each step takes you to where you do it.",
+    "pages": "Pages in this module",
+    "askAdmin": "An administrator does this step.",
+    "updates": {
+      "label": "Updates",
+      "title": "Windows and Linux updates",
+      "tagline": "How patching works, step by step",
+      "intro": "FleetWarden takes over Windows Update and apt: devices scan for missing updates, you decide what is approved, and updates are installed in your own maintenance windows with the restart rules you set.",
+      "steps": {
+        "policy": {
+          "title": "Create a patch policy",
+          "text": "Set the maintenance window, approval rules per category and restart behaviour.",
+          "action": "Open policies"
+        },
+        "groups": {
+          "title": "Assign it to groups",
+          "text": "Devices follow the policy of their group. Without a policy nothing is installed.",
+          "action": "Open groups"
+        },
+        "scan": {
+          "title": "Let devices scan",
+          "text": "Agents scan for missing updates every 6 hours by default; set the interval here.",
+          "action": "Scan settings"
+        },
+        "approve": {
+          "title": "Approve updates",
+          "text": "Rules approve most updates automatically; approve or decline the rest by hand.",
+          "action": "Open updates"
+        },
+        "follow": {
+          "title": "Follow the results",
+          "text": "See which devices are up to date, which need a restart and what failed.",
+          "action": "Open overview"
+        }
+      }
+    },
+    "software": {
+      "label": "Software",
+      "title": "Software deployment",
+      "tagline": "From package to installed, step by step",
+      "intro": "Install and remove software on Windows and Linux devices: from the winget catalog, your own installers or apt packages, for groups that stay up to date automatically.",
+      "steps": {
+        "add": {
+          "title": "Add a package",
+          "text": "Pick an app from the winget catalog, upload your own MSI/EXE/DEB or name an apt package.",
+          "action": "Open library"
+        },
+        "deploy": {
+          "title": "Deploy it",
+          "text": "Choose groups or devices; keep groups up to date so new devices get it too.",
+          "action": "Choose a package"
+        },
+        "follow": {
+          "title": "Follow the results",
+          "text": "See per device what was installed, skipped or failed, with the installer log.",
+          "action": "Open deployments"
+        },
+        "catalog": {
+          "title": "Offer it in self-service",
+          "text": "Users install approved apps themselves from the tray app.",
+          "action": "Open catalog"
+        }
+      }
+    },
+    "remote": {
+      "label": "Remote",
+      "title": "Remote control",
+      "tagline": "Get help on screen, step by step",
+      "intro": "Take over a Windows desktop in the browser, open a terminal on Linux, chat with the user or work unattended, with consent rules per group and a full session log.",
+      "steps": {
+        "consent": {
+          "title": "Set consent per group",
+          "text": "Ask, notify or connect directly; servers usually connect directly.",
+          "action": "Open groups"
+        },
+        "connection": {
+          "title": "Choose the connection",
+          "text": "Direct peer-to-peer (WebRTC) where possible, the relay through the server otherwise.",
+          "action": "Open settings"
+        },
+        "connect": {
+          "title": "Connect to a device",
+          "text": "Open a device and choose Remote control, Terminal or Chat.",
+          "action": "Open devices"
+        },
+        "log": {
+          "title": "Check the session log",
+          "text": "Every session is logged with who, when, how long and why it ended.",
+          "action": "Open sessions"
+        }
+      },
+      "sessions": "Sessions"
+    },
+    "configurations": {
+      "label": "Configurations",
+      "title": "Configuration management",
+      "tagline": "Settings enforced on devices, step by step",
+      "intro": "Enforce browser policies, drive and printer mappings, Windows settings and scripts on devices, also without a domain. Agents re-apply them so they stay as you set them.",
+      "steps": {
+        "create": {
+          "title": "Create a configuration",
+          "text": "One setting or mapping, for Windows or Linux.",
+          "action": "New configuration"
+        },
+        "profile": {
+          "title": "Bundle them in a profile",
+          "text": "A profile groups configurations that belong together, such as a standard workstation.",
+          "action": "Open profiles"
+        },
+        "assign": {
+          "title": "Assign to groups",
+          "text": "Devices in the groups get the profile and keep it.",
+          "action": "Assign a profile"
+        },
+        "follow": {
+          "title": "Check the results",
+          "text": "See per configuration where it applied and where it failed.",
+          "action": "Open configurations"
+        }
+      },
+      "profiles": "Profiles"
+    },
+    "drivers": {
+      "label": "Drivers",
+      "title": "Drivers and firmware",
+      "tagline": "Your own driver repository, step by step",
+      "intro": "Keep drivers and BIOS up to date from the Dell, HP and Lenovo catalogs and your own packages. Nothing installs until you approve it into your repository.",
+      "steps": {
+        "vendors": {
+          "title": "Switch on vendor catalogs",
+          "text": "Choose which vendors FleetWarden checks for your models.",
+          "action": "Vendor catalogs"
+        },
+        "approve": {
+          "title": "Approve into the repository",
+          "text": "Available drivers are downloaded into your repository when you approve them.",
+          "action": "Available drivers"
+        },
+        "policy": {
+          "title": "Allow them in the patch policy",
+          "text": "Drivers and firmware install in the patch window when the policy allows it.",
+          "action": "Open policies"
+        },
+        "follow": {
+          "title": "Follow the repository",
+          "text": "See what is in the repository and on how many devices it is installed.",
+          "action": "Open repository"
+        }
+      }
+    },
+    "security": {
+      "label": "Security",
+      "title": "Security",
+      "tagline": "From CVE to fix, step by step",
+      "intro": "FleetWarden matches all scanned software against known vulnerabilities (NVD, CISA KEV and vendors), rolls out fixes and keeps an eye on BitLocker, Defender and the firewall.",
+      "steps": {
+        "status": {
+          "title": "Check the security status",
+          "text": "Agents report BitLocker, Defender and firewall; recovery keys are stored encrypted.",
+          "action": "Open overview"
+        },
+        "sources": {
+          "title": "Check the CVE sources",
+          "text": "FleetWarden syncs the vulnerability sources daily.",
+          "action": "Open sources"
+        },
+        "fix": {
+          "title": "Roll out fixes",
+          "text": "Pick a CVE and roll out the update or new version that fixes it.",
+          "action": "Open vulnerabilities"
+        },
+        "alerts": {
+          "title": "Get alerted",
+          "text": "Alert rules warn you about new critical CVEs or devices without protection.",
+          "action": "Open alert rules"
+        }
+      },
+      "sources": "CVE sources"
+    },
+    "power": {
+      "label": "Power",
+      "title": "Power management",
+      "tagline": "Wake, restart and shut down, step by step",
+      "intro": "Wake devices with Wake-on-LAN through other agents in the same network, and restart or shut them down on a schedule.",
+      "steps": {
+        "prepare": {
+          "title": "Prepare Wake-on-LAN",
+          "text": "Agents switch on Wake-on-LAN in Windows where the hardware allows it.",
+          "action": "Open settings"
+        },
+        "schedule": {
+          "title": "Create a schedule",
+          "text": "Wake, restart or shut down groups at set times.",
+          "action": "Open schedules"
+        },
+        "now": {
+          "title": "Act right away",
+          "text": "Select devices and wake, restart or shut them down now.",
+          "action": "Open devices"
+        },
+        "history": {
+          "title": "Check the history",
+          "text": "Every power action with its result.",
+          "action": "Open history"
+        }
+      }
+    },
+    "assets": {
+      "label": "Assets",
+      "title": "Asset management",
+      "tagline": "Register, licences and warranty, step by step",
+      "intro": "Keep owner, location, purchase and warranty per device, track software licences against what is installed, and get warned before warranty ends.",
+      "steps": {
+        "data": {
+          "title": "Fill in asset data",
+          "text": "Edit devices one by one, in bulk or import a CSV.",
+          "action": "Open devices"
+        },
+        "licences": {
+          "title": "Add licences",
+          "text": "FleetWarden counts installations against your licences.",
+          "action": "Open licences"
+        },
+        "alerts": {
+          "title": "Warranty alerts",
+          "text": "Get an alert before warranty or a licence expires.",
+          "action": "Open alert rules"
+        }
+      }
+    },
+    "selfservice": {
+      "label": "Self-service",
+      "title": "Self-service and tickets",
+      "tagline": "Help for users from the tray, step by step",
+      "intro": "Users install approved software and ask for help from the tray app; requests land here or in your service desk, with the device details attached.",
+      "steps": {
+        "settings": {
+          "title": "Set up the tray",
+          "text": "Choose what users see and where help requests go.",
+          "action": "Open settings"
+        },
+        "catalog": {
+          "title": "Fill the catalog",
+          "text": "Pick the software users may install themselves, with or without approval.",
+          "action": "Open catalog"
+        },
+        "integrate": {
+          "title": "Connect your service desk",
+          "text": "TOPdesk, Freshservice, Jira, ServiceNow and more, or your own API.",
+          "action": "Open integrations"
+        },
+        "handle": {
+          "title": "Handle requests",
+          "text": "Approve installs and answer help requests, with remote control one click away.",
+          "action": "Open help requests"
+        }
+      }
+    },
+    "osdeploy": {
+      "label": "OS deployment",
+      "title": "OS deployment",
+      "tagline": "Install Windows from a FleetWarden boot medium",
+      "intro": "Install Windows and Windows Server unattended from a USB stick or ISO. The new machine enrolls itself and gets its group, policies and software.",
+      "steps": {
+        "sources": {
+          "title": "Add a Windows image",
+          "text": "Upload a Windows or Windows Server ISO, or point FleetWarden at one.",
+          "action": "Windows images"
+        },
+        "profiles": {
+          "title": "Make a profile",
+          "text": "Choose edition, language, disk layout and the group the machine joins.",
+          "action": "Profiles"
+        },
+        "media": {
+          "title": "Create a boot medium",
+          "text": "Download the boot ISO or put it on a USB stick.",
+          "action": "Boot media"
+        },
+        "deploy": {
+          "title": "Install machines",
+          "text": "Boot a machine from the medium and follow the installation here.",
+          "action": "Deployments"
+        }
+      }
+    },
+    "devicemgmt": {
+      "label": "Device management",
+      "title": "Device management (BIOS)",
+      "tagline": "BIOS passwords under control, step by step",
+      "intro": "Lock Dell, HP and Lenovo business devices with a BIOS administrator password. FleetWarden keeps the passwords encrypted and can change or remove them per device or per group.",
+      "steps": {
+        "report": {
+          "title": "Check what devices report",
+          "text": "Agents report the vendor interface, whether a BIOS password is set and the BIOS settings.",
+          "action": "Open overview"
+        },
+        "policy": {
+          "title": "Choose a password policy per group",
+          "text": "Not managed, unique per device, one shared group password, or open.",
+          "action": "Password policies"
+        },
+        "takeover": {
+          "title": "Take over passwords set by hand",
+          "text": "Enter the current password of devices that already have one, so FleetWarden can manage it.",
+          "action": "Locked devices"
+        },
+        "passwords": {
+          "title": "Look up a password",
+          "text": "Showing a stored password is recorded in the audit log.",
+          "action": "Passwords"
+        },
+        "settings": {
+          "title": "Set the BIOS settings per group",
+          "text": "List the settings the devices should have; FleetWarden shows who differs and can change them.",
+          "action": "BIOS settings"
+        }
+      }
+    },
+    "endpoint": {
+      "label": "Endpoint",
+      "title": "Endpoint Management",
+      "tagline": "Policy sets built with a wizard",
+      "intro": "Build policies from building blocks: USB and device control, BitLocker, a security baseline, the look of the standard workstation, power, browser, drives and printers. Blocks of modules that are off are not offered. FleetWarden turns a policy into configurations that agents enforce and repair.",
+      "steps": {
+        "create": {
+          "title": "Start the wizard",
+          "text": "Pick a template such as Standard workstation, or start from scratch, and answer the questions per building block.",
+          "action": "New policy"
+        },
+        "assign": {
+          "title": "Choose the groups",
+          "text": "In the wizard you pick the device groups. Devices that join a group get the policy automatically.",
+          "action": "Open groups"
+        },
+        "follow": {
+          "title": "Check compliance",
+          "text": "See per policy and per device where it applied, failed or was repaired.",
+          "action": "Open policies"
+        }
+      },
+      "policies": "Policies"
+    },
+    "servers": {
+      "label": "Servers",
+      "title": "Windows Server",
+      "tagline": "Roles, restarts and services of your servers",
+      "intro": "Every Windows Server with its roles and features, a pending restart and the services you want running. The agent restarts watched services and you get an alert when one stays down.",
+      "steps": {
+        "find": {
+          "title": "Find your servers",
+          "text": "Devices that report Windows Server show up here after their first inventory.",
+          "action": "Servers"
+        },
+        "roles": {
+          "title": "Install roles and features",
+          "text": "Open a server, select roles or features on its Server tab and install or remove them.",
+          "action": "Servers"
+        },
+        "watch": {
+          "title": "Watch services",
+          "text": "Add the services that must keep running, such as DNS, NTDS or W3SVC. The agent starts them again when they stop.",
+          "action": "Services down"
+        },
+        "alerts": {
+          "title": "Get alerted",
+          "text": "The rule Watched service down mails you when a service stays down.",
+          "action": "Alert rules"
+        },
+        "harden": {
+          "title": "Harden your servers",
+          "text": "Build a policy for servers in Endpoint Management with the Windows Server baseline: SMB signing, NTLMv2 only, no old TLS.",
+          "action": "New server policy"
+        }
+      }
+    }
+  },
+  "wu": {
+    "pause": {
+      "button": "Emergency stop",
+      "title": "Stop all update installs",
+      "text": "Use this when an update causes trouble. Nothing is lost: approvals, policies and scans stay as they are.",
+      "effects": {
+        "jobs": "No new update jobs start, not in the maintenance window and not by hand. Jobs that are waiting do not install.",
+        "windows": "Windows' own updates are paused too, also on devices FleetWarden does not take over.",
+        "scans": "Scans go on, so you keep seeing what is missing."
+      },
+      "days": "Pause for",
+      "dayOption_one": "{{count}} day",
+      "dayOption_other": "{{count}} days",
+      "reason": "Reason",
+      "reasonHint": "Shown to other administrators, for example the KB number that causes trouble.",
+      "confirm_one": "Stop for {{count}} day",
+      "confirm_other": "Stop for {{count}} days",
+      "activeTitle": "Emergency stop: no updates are installed until {{date}}",
+      "activeText": "Started by {{by}} on {{at}}.",
+      "resume": "Resume updates"
+    },
+    "devices": {
+      "search": "Search devices",
+      "allPlatforms": "All platforms",
+      "filter": {
+        "all": "All",
+        "missing": "Missing updates",
+        "upToDate": "Up to date",
+        "conflict": "Conflicts"
+      },
+      "empty": "No devices match.",
+      "device": "Device",
+      "build": "Version and build",
+      "source": "Source",
+      "missing": "Missing",
+      "status": "Status",
+      "lastScan": "Last scan",
+      "noPolicy": "no patch policy",
+      "critical": "Critical",
+      "securityCount": "Security and cumulative",
+      "other": "Other",
+      "state": {
+        "running": "Job running",
+        "scanError": "Scan failed",
+        "notScanned": "Not scanned yet",
+        "reboot": "Restart pending",
+        "missing": "Missing updates",
+        "upToDate": "Up to date"
+      },
+      "policyLine": "Patch policy: {{name}}",
+      "noPolicyLine": "No patch policy: updates are listed but not installed automatically.",
+      "scanNow": "Scan now",
+      "none": "Nothing is missing.",
+      "notScannedYet": "This device has not been scanned yet.",
+      "kb": {
+        "approved": "Approved",
+        "scheduled": "Approved from {{date}}",
+        "waiting": "Waiting for approval",
+        "declined": "Declined"
+      }
+    },
+    "source": {
+      "windows-update": "Windows Update",
+      "microsoft-update": "Microsoft Update",
+      "wsus": "WSUS",
+      "apt": "apt",
+      "fake": "Test"
+    },
+    "conflict": {
+      "wsus": {
+        "label": "WSUS",
+        "text": "A WSUS server is set by Group Policy. Windows asks WSUS, not Microsoft, for updates."
+      },
+      "intune": {
+        "label": "Intune",
+        "text": "Intune (MDM) sets Windows Update policies on this device."
+      },
+      "deferral": {
+        "label": "Deferral",
+        "text": "Windows Update for Business policies defer or pause updates."
+      },
+      "gpo-auto": {
+        "label": "Group Policy",
+        "text": "Group Policy sets automatic install options that can install updates outside FleetWarden."
+      }
+    },
+    "settings": {
+      "scope": "These settings apply to Windows devices in a group with a patch policy. Whether Windows' own automatic installs are switched off is set per policy.",
+      "policiesLink": "Open the policies",
+      "takeoverTitle": "Takeover",
+      "takeoverText": "How far FleetWarden takes Windows Update out of Windows' and the user's hands.",
+      "microsoftUpdate": "Also update other Microsoft products",
+      "microsoftUpdateHint": "Registers Microsoft Update, so updates for Office (MSI), .NET, Visual C++ and SQL Server tools show up and install too.",
+      "hide": "Hide Windows Update from users",
+      "hideHint": "Users can no longer check for, install or pause updates in Settings. FleetWarden decides.",
+      "pinTitle": "Windows version",
+      "pinText": "Keep devices on one feature version. Newer versions are not offered until you change the version here; feature updates also need approval in the policy.",
+      "pin": "Keep devices on one version",
+      "pinHint": "Sets the target release version policy on the devices.",
+      "product": "Product",
+      "version": "Version",
+      "versionHint": "For example 24H2. Devices on an older version can update up to this one.",
+      "conflictsTitle": "Conflicts",
+      "conflictsText": "What FleetWarden does when WSUS, Intune or deferral policies also manage Windows Update.",
+      "conflicts": {
+        "report": "Report",
+        "reportHint": "Show the conflict on the Devices tab and leave the settings alone.",
+        "override": "Override",
+        "overrideHint": "Point Windows back at Microsoft and remove deferral policies. Restored when you switch back."
+      },
+      "intuneNote": "Intune policies cannot be overridden from the device; they are always only reported.",
+      "saved": "Saved. Devices get the settings within a minute."
+    },
+    "cache": {
+      "sourceTitle": "Where devices get update files",
+      "sourceText": "Windows decides which updates a device needs. Here you choose where the files come from.",
+      "source": {
+        "microsoft": "Straight from Microsoft",
+        "microsoftHint": "Each device downloads its own updates. Nothing to store on the server.",
+        "cache": "Server cache",
+        "cacheHint": "The server downloads each approved update once. Devices and distribution servers get it from there, which saves internet bandwidth."
+      },
+      "cacheOnly": "Only from the cache",
+      "cacheOnlyHint": "An update that is not ready in the cache waits instead of being downloaded from Microsoft. Use this for sites with a slow or metered connection.",
+      "ahead": "Fetch ahead (hours)",
+      "aheadHint": "Updates that become approved within this time are cached already, so they are ready when the maintenance window opens.",
+      "maxGb": "Maximum size (GB)",
+      "maxGbHint": "When the cache is full, the oldest files that no device needs are removed first.",
+      "cleanup": "Remove after (days)",
+      "cleanupHint": "Files that no device has needed for this long are removed.",
+      "bandwidth": "Download limit (kbit/s)",
+      "bandwidthHint": "0 means no limit. Applies to downloads from Microsoft only.",
+      "stats": {
+        "size": "Cache size",
+        "ofMax": "of {{max}}",
+        "ready": "Ready",
+        "files": "files",
+        "downloading": "Downloading",
+        "failed_one": "{{count}} file failed",
+        "failed_other": "{{count}} files failed",
+        "noFailed": "No failures",
+        "served": "Served to devices",
+        "servedHint": "Internet traffic saved on devices"
+      },
+      "updatesTitle": "Cached updates",
+      "updatesText": "Approved updates whose files the server keeps or is fetching.",
+      "retry": "Retry failed",
+      "retried_one": "{{count}} file queued again.",
+      "retried_other": "{{count}} files queued again.",
+      "empty": "Nothing cached yet. Approve updates and the server fetches their files.",
+      "col": {
+        "update": "Update",
+        "devices": "Devices",
+        "files": "Files",
+        "size": "Size",
+        "status": "Status",
+        "needed": "Needed from"
+      },
+      "state": {
+        "ready": "Ready",
+        "downloading": "Downloading",
+        "waiting": "Waiting",
+        "failed": "Failed"
+      },
+      "distTitle": "Distribution servers",
+      "distText": "Distribution servers copy the cached updates, so devices on that site download them locally.",
+      "distNone": "No distribution servers yet.",
+      "distLink": "Add one",
+      "dist": {
+        "inSync": "Up to date",
+        "syncing_one": "{{count}} file to go ({{size}})",
+        "syncing_other": "{{count}} files to go ({{size}})",
+        "error": "Sync error",
+        "last": "Synced {{when}}",
+        "never": "Not synced yet"
+      }
+    }
+  },
+  "endpoint": {
+    "title": "Endpoint management",
+    "subtitle": "Policies built with a wizard: device control, a standard workstation and a security baseline. FleetWarden turns each policy into configurations and keeps them in place on every device.",
+    "new": "New policy",
+    "search": "Search policies",
+    "disabled": "Off",
+    "noGroups": "No groups",
+    "noGroupsHint": "Without groups the policy reaches no devices yet.",
+    "noDevices": "No devices in its groups",
+    "compliantOf": "{{compliant}} of {{devices}} compliant",
+    "appliedOf": "{{applied}} of {{total}} settings applied",
+    "stepsHidden": "{{count}} configurations",
+    "emptyTitle": "Build your first policy",
+    "emptyText": "Pick a starting point. The wizard walks you through every setting and shows what it will make before anything reaches a device.",
+    "stats": {
+      "policies": "Policies",
+      "targets": "Target devices",
+      "compliant": "Compliant",
+      "failed": "With errors",
+      "repaired": "Repaired",
+      "assignments": "Device assignments"
+    },
+    "cols": {
+      "name": "Policy",
+      "steps": "Building blocks",
+      "groups": "Groups",
+      "compliance": "Compliance",
+      "changed": "Changed",
+      "device": "Device",
+      "state": "State",
+      "reported": "Last report"
+    },
+    "states": {
+      "compliant": "Compliant",
+      "failed": "Failed",
+      "pending": "Pending",
+      "disabled": "Off"
+    },
+    "applyNow": "Apply now",
+    "applySent": "Sent to {{count}} devices.",
+    "editWizard": "Edit in wizard",
+    "contents": "What this policy does",
+    "devices": "Devices",
+    "madeOf": "Made of {{count}} configurations in its own profile.",
+    "openProfile": "Open profile",
+    "openPolicy": "Open policy",
+    "policyBadge": "Policy",
+    "managedConfig": "This configuration is part of an Endpoint Management policy. Change it through the policy.",
+    "managedProfile": "This profile belongs to an Endpoint Management policy and changes with it.",
+    "repairedTitle": "Settings were changed outside FleetWarden on {{count}} devices",
+    "deleteTitle": "Delete policy",
+    "deleteText": "Delete \"{{name}}\"? Its configurations and profile go too, and devices remove the settings at their next check.",
+    "modules": {
+      "endpoint-management": "Endpoint management",
+      "security": "Security",
+      "browsers": "Browser management",
+      "software": "Software",
+      "windows-server": "Windows Server"
+    },
+    "templates": {
+      "deviceControl": {
+        "title": "Device control",
+        "text": "Block or limit USB sticks, phones and CD/DVD. Mice and keyboards keep working."
+      },
+      "workstation": {
+        "title": "Standard workstation",
+        "text": "How every workstation looks and works: desktop, taskbar, USB, security and power. Add browser, drives and printers as you go."
+      },
+      "security": {
+        "title": "Security baseline",
+        "text": "Defender, SmartScreen, firewall and old protocols off, BitLocker and USB control."
+      },
+      "blank": {
+        "title": "Start from scratch",
+        "text": "Choose the building blocks yourself."
+      },
+      "server": {
+        "title": "Windows Server baseline",
+        "text": "Hardening and security settings for your servers."
+      }
+    },
+    "steps": {
+      "deviceControl": {
+        "title": "Device control",
+        "text": "What users can do with USB storage, phones and CD/DVD."
+      },
+      "securityBaseline": {
+        "title": "Security baseline",
+        "text": "Windows security settings as policies that users cannot turn off."
+      },
+      "workstation": {
+        "title": "Desktop and taskbar",
+        "text": "Wallpaper, screen lock, theme, taskbar and desktop icons."
+      },
+      "power": {
+        "title": "Power",
+        "text": "Screen, sleep and hibernate timeouts."
+      },
+      "browser": {
+        "title": "Browser",
+        "text": "Start page, home button, password manager and extensions."
+      },
+      "drives": {
+        "title": "Network drives",
+        "text": "Drive letters every user gets at sign-in."
+      },
+      "printers": {
+        "title": "Printers",
+        "text": "Shared and network printers, with a default."
+      },
+      "admins": {
+        "title": "Local administrators",
+        "text": "Accounts and groups in the local Administrators group."
+      },
+      "bitlocker": {
+        "title": "BitLocker",
+        "text": "Encrypt the system drive and the other internal drives; recovery keys are stored in FleetWarden."
+      },
+      "serverHardening": {
+        "title": "Server hardening",
+        "text": "Protocol settings from Microsoft's security baselines for Windows Server: SMB signing, NTLMv2 only, no old TLS."
+      }
+    },
+    "wizard": {
+      "title": "New policy",
+      "editTitle": "Edit {{name}}",
+      "subtitle": "Answer a few questions; FleetWarden does the rest.",
+      "progress": "Wizard steps",
+      "start": "Start",
+      "startHint": "Choose the platform and a starting point.",
+      "blocks": "Building blocks",
+      "blocksHint": "Pick what this policy manages. Blocks of modules that are switched off cannot be chosen.",
+      "assign": "Name and groups",
+      "assignHint": "Name the policy and choose the device groups it applies to.",
+      "review": "Review",
+      "reviewHint": "Check the summary. Saving sends the policy to the devices within a minute.",
+      "template": "Starting point",
+      "platformLabel": "Platform",
+      "platformHint": {
+        "windows": "Windows 10 and 11 workstations and servers",
+        "linux": "Debian, Ubuntu and other Linux systems"
+      },
+      "moduleOff": "Module {{module}} is off",
+      "noSteps": "No building blocks available.",
+      "name": "Name",
+      "description": "Description (optional)",
+      "enabled": "Policy is on",
+      "enabledHint": "Off keeps the policy but removes its settings from the devices.",
+      "groups": "Device groups",
+      "willCreate": "FleetWarden makes these configurations",
+      "nothingYet": "Nothing set yet",
+      "back": "Back",
+      "next": "Next",
+      "create": "Create policy",
+      "saveChanges": "Save changes",
+      "kindLabel": "Device type",
+      "kindHint": "A policy for servers or workstations reaches only those devices in its groups. Some building blocks are only for servers."
+    },
+    "dc": {
+      "inputSafe": "Mice, keyboards, headsets, webcams and docking stations are never blocked: only storage is limited.",
+      "kinds": {
+        "removableStorage": "USB sticks and external disks",
+        "phones": "Phones, tablets and cameras",
+        "optical": "CD, DVD and Blu-ray"
+      },
+      "kindHints": {
+        "removableStorage": "Also memory cards in USB card readers.",
+        "phones": "Devices that connect as a portable device (MTP/PTP). Charging keeps working.",
+        "optical": "Internal and external drives."
+      },
+      "levels": {
+        "none": "Allowed",
+        "readonly": "Read-only",
+        "block": "Blocked",
+        "encrypted": "BitLocker only"
+      },
+      "encryptedHint": "Users can read any USB stick but can only write to sticks protected with BitLocker To Go. They can encrypt a stick themselves from Explorer (right-click, Turn on BitLocker).",
+      "blockHintWin": "The USB storage driver is turned off as well. A stick that is already plugged in keeps working until it is unplugged or the PC restarts.",
+      "blockHintLinux": "The usb-storage, uas and (for CD/DVD) sr_mod kernel modules are disabled. A device in use keeps working until it is unplugged or the system restarts.",
+      "blockExecute": "Block programs on USB storage",
+      "blockExecuteHint": "Programs on removable drives cannot start.",
+      "autorun": "Turn off AutoPlay",
+      "autorunHint": "Nothing starts by itself when a drive or disc is inserted."
+    },
+    "sb": {
+      "defenderRealtime": "Defender real-time protection always on",
+      "defenderRealtimeHint": "Users and malware cannot turn it off.",
+      "puaProtection": "Block potentially unwanted apps",
+      "puaProtectionHint": "Adware, bundleware and crypto miners.",
+      "cloudProtection": "Cloud protection",
+      "cloudProtectionHint": "Faster detection of new threats; safe samples are sent automatically.",
+      "smartScreen": "SmartScreen for apps and files",
+      "smartScreenHint": "Warns before unknown downloads run.",
+      "firewallOn": "Firewall on for every network",
+      "firewallOnHint": "Domain, private and public profiles.",
+      "disableLlmnr": "Turn off LLMNR",
+      "disableLlmnrHint": "An old name lookup that attackers abuse to steal passwords.",
+      "disableSmb1": "Turn off SMBv1 sharing",
+      "disableSmb1Hint": "The protocol WannaCry used. Takes effect after a restart.",
+      "hint": "BitLocker for the system drive comes as its own building block."
+    },
+    "ws": {
+      "wallpaperTitle": "Wallpaper and screen lock",
+      "lookTitle": "Look and taskbar",
+      "iconsTitle": "Desktop icons",
+      "theme": "Theme",
+      "taskbar": "Taskbar",
+      "search": "Search on the taskbar",
+      "themes": {
+        "none": "User's choice",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "align": {
+        "none": "User's choice",
+        "left": "Left",
+        "center": "Centre"
+      },
+      "searchModes": {
+        "none": "User's choice",
+        "hidden": "Hidden",
+        "icon": "Icon",
+        "box": "Search box"
+      },
+      "tri": {
+        "none": "User's choice",
+        "show": "Show",
+        "hide": "Hide"
+      },
+      "hideWidgets": "Hide Widgets",
+      "disableCopilot": "Turn off Copilot",
+      "disableCopilotHint": "Also removes the Copilot app where Windows allows it.",
+      "hideTaskView": "Hide the Task view button",
+      "showExtensions": "Show file extensions",
+      "icons": {
+        "thisPc": "This PC",
+        "recycleBin": "Recycle Bin",
+        "userFiles": "User's files",
+        "network": "Network",
+        "controlPanel": "Control Panel"
+      },
+      "previewCaption": "Preview of the desktop",
+      "hint": "Theme, taskbar and icons are put back when a user changes them. Taskbar changes show at the next sign-in.",
+      "sumWallpaper": "Company wallpaper",
+      "sumLock": "Lock after {{count}} min",
+      "sumTaskbar": "Taskbar {{align}}",
+      "shortcutsTitle": "Desktop shortcuts",
+      "shortcutsText": "Shortcuts on the desktop of every user: a web address or a program. Shortcuts that are taken out of the policy are removed again.",
+      "shortcutName": "Name",
+      "shortcutNamePlaceholder": "Intranet",
+      "shortcutTarget": "Web address or program",
+      "shortcutArgs": "Arguments (optional)",
+      "shortcutIcon": "Icon (optional)",
+      "shortcutIconPlaceholder": "Icon: C:\\path\\app.exe,0",
+      "shortcutAdd": "Add shortcut",
+      "sumShortcuts_one": "{{count}} desktop shortcut",
+      "sumShortcuts_other": "{{count}} desktop shortcuts"
+    },
+    "sum": {
+      "settings": "{{count}} settings"
+    },
+    "bl": {
+      "encryptOs": "Encrypt the system drive",
+      "encryptOsHint": "With the TPM, so users notice nothing at start-up. PCs without a ready TPM report an error.",
+      "encryptFixed": "Encrypt the other internal drives",
+      "encryptFixedHint": "Data drives such as D: unlock automatically once Windows has started.",
+      "usedSpaceOnly": "Encrypt used space only",
+      "usedSpaceOnlyHint": "Much faster. Safe on new PCs; on used PCs deleted files stay readable on the free space until overwritten.",
+      "method": "Encryption",
+      "hint": "Every drive gets a recovery password. The agent sends it straight to FleetWarden; you find it under Security. Encryption runs in the background, users can keep working.",
+      "never": "FleetWarden never decrypts a drive. Removing this step stops enforcing it; drives stay encrypted."
+    },
+    "sh": {
+      "smbSigning": "Require SMB signing",
+      "smbSigningHint": "Server and client sign every SMB packet, so relay attacks fail. Very old NAS devices may no longer connect.",
+      "ntlmv2Only": "Only NTLMv2",
+      "ntlmv2OnlyHint": "Refuses LM and NTLMv1 and stores no LM hashes.",
+      "restrictAnonymous": "No anonymous access",
+      "restrictAnonymousHint": "Anonymous users cannot list accounts and shares.",
+      "legacyTlsOff": "Turn off SSL 3.0, TLS 1.0 and 1.1",
+      "legacyTlsOffHint": "Only TLS 1.2 and newer. Takes effect after a restart.",
+      "rdpNla": "Remote Desktop only with NLA",
+      "rdpNlaHint": "Sign in before a session starts, over TLS with high encryption.",
+      "spoolerOff": "Turn off Print Spooler",
+      "spoolerOffHint": "For servers that do not share printers, such as domain controllers. Takes effect after a restart.",
+      "hint": "Try a hardening policy on one test server first: old clients, printers or applications may depend on what it turns off."
+    },
+    "kinds": {
+      "all": "All devices",
+      "workstation": "Workstations",
+      "server": "Servers"
+    }
+  },
+  "servers": {
+    "title": "Servers",
+    "subtitle": "Roles, features, pending restarts and watched services of your Windows Servers.",
+    "all": "All servers",
+    "allHint": "Devices that report Windows Server as their operating system.",
+    "search": "Search server, domain or role",
+    "none": "No Windows Servers yet. They show up here after their first inventory.",
+    "noneMatch": "No servers match.",
+    "notReported": "not reported yet",
+    "noRoles": "no roles",
+    "no": "no",
+    "build": "build {{build}}",
+    "servicesDown_one": "{{count}} down",
+    "servicesDown_other": "{{count}} down",
+    "servicesOk_one": "{{count}} running",
+    "servicesOk_other": "all {{count}} running",
+    "tiles": {
+      "servers": "Servers",
+      "serversSub": "Windows Server",
+      "reboot": "Restart pending",
+      "rebootSub": "waiting for a restart",
+      "services": "Services down",
+      "servicesSub": "servers with a watched service down",
+      "unreported": "Not reported",
+      "unreportedSub": "no status yet"
+    },
+    "filters": {
+      "reboot": "Servers waiting for a restart",
+      "services": "Servers with a watched service down",
+      "unreported": "Servers without a status"
+    },
+    "col": {
+      "server": "Server",
+      "edition": "Edition",
+      "roles": "Roles",
+      "installed": "Installed",
+      "restart": "Restart",
+      "services": "Watched services",
+      "started": "Started",
+      "reported": "Status from"
+    },
+    "pending": {
+      "cbs": "a role, feature or update was installed",
+      "windows-update": "Windows Update",
+      "file-rename": "files are replaced at the next start",
+      "computer-rename": "the computer was renamed"
+    },
+    "device": {
+      "title": "Windows Server",
+      "collected": "Status from {{when}}",
+      "never": "No status yet",
+      "neverHint": "The agent sends the status of this server after its next inventory, or when you refresh.",
+      "refresh": "Refresh",
+      "refreshRequested": "Asked the server for its status.",
+      "restartPending": "Restart pending",
+      "noRestart": "Not needed",
+      "pendingBecause": "Windows waits for a restart: {{reasons}}.",
+      "partial": "Part of the status could not be read"
+    },
+    "features": {
+      "title": "Roles and features",
+      "subtitle": "What Server Manager shows, read with Get-WindowsFeature. Select to install or remove.",
+      "search": "Search roles and features",
+      "show": "Show",
+      "filter": {
+        "installed": "Installed",
+        "available": "Not installed",
+        "all": "Everything"
+      },
+      "none": "Nothing matches.",
+      "busy": "A change is running on this server. You can pick the next one when it is done.",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "installN_one": "Install {{count}}",
+      "installN_other": "Install {{count}}",
+      "removeN_one": "Remove {{count}}",
+      "removeN_other": "Remove {{count}}",
+      "types": {
+        "role": "Role",
+        "role-service": "Role service",
+        "feature": "Feature"
+      },
+      "states": {
+        "installed": "Installed",
+        "available": "Available",
+        "removed": "Removed from disk",
+        "install-pending": "Installs at restart",
+        "uninstall-pending": "Removed at restart"
+      }
+    },
+    "confirm": {
+      "installTitle": "Install on {{host}}",
+      "removeTitle": "Remove from {{host}}",
+      "tools": "Include management tools",
+      "toolsHint": "The consoles and PowerShell modules that belong to the role.",
+      "restart": "Restart when needed",
+      "restartHint": "Off: the server waits for you, and the Servers page shows it as restart pending.",
+      "removeWarning": "Removing a role stops what it serves. Roles and features that depend on it are removed too."
+    },
+    "actions": {
+      "title": "Changes",
+      "subtitle": "Roles and features installed or removed from FleetWarden.",
+      "none": "No changes yet.",
+      "install": "Install",
+      "remove": "Remove",
+      "restartNeeded": "Restart needed",
+      "bySystem": "OS deployment",
+      "started": "The change has started on the server.",
+      "queued": "The server is offline; the change starts when it connects.",
+      "states": {
+        "queued": "Waiting",
+        "running": "Running",
+        "completed": "Done",
+        "failed": "Failed"
+      }
+    },
+    "watch": {
+      "title": "Watched services",
+      "subtitle": "The agent checks these every minute and starts them again when they stop. A service that stays down opens an alert.",
+      "none": "No services watched yet.",
+      "service": "Service",
+      "state": "State",
+      "autoRestart": "Restart automatically",
+      "lastEvent": "Last event",
+      "remove": "Stop watching",
+      "add": "Watch",
+      "addPlaceholder": "Service name, e.g. DNS or W3SVC",
+      "addHint": "The service name, not the display name (sc query shows it).",
+      "restartFailedHint": "After three failed starts the agent waits until the service runs again.",
+      "states": {
+        "running": "Running",
+        "stopped": "Stopped",
+        "failed": "Failed",
+        "restart_failed": "Start failed",
+        "missing": "Not installed",
+        "starting": "Starting",
+        "stopping": "Stopping",
+        "paused": "Paused"
+      },
+      "events": {
+        "stopped": "Stopped",
+        "restarted": "Started again",
+        "restart_failed": "Start failed",
+        "recovered": "Running again",
+        "missing": "Not installed"
+      }
+    }
+  },
+  "userScreen": {
+    "title": "What the user sees",
+    "hint": "Pop-ups on the computers in the groups with this policy (Windows, through the tray app).",
+    "notifyActivity": "Notify the user about FleetWarden activity",
+    "notifyActivityHint": "A short pop-up at the bottom right when software is installed or removed, or updates install without a progress screen.",
+    "screen": "Progress screen while updates install",
+    "modes": {
+      "off": "Off",
+      "window": "Window",
+      "fullscreen": "Full screen"
+    },
+    "modeHints": {
+      "off": "Only the questions before installing and restarting.",
+      "window": "A progress window at the bottom right with a bar, percentage and time left.",
+      "fullscreen": "Covers the screen with what is happening, the progress and the time left. The user can shrink it unless it is locked."
+    },
+    "lock": "Lock the full screen",
+    "locks": {
+      "never": "Never",
+      "feature": "For feature updates (Windows upgrades)",
+      "reboot": "For updates that need a restart",
+      "always": "For every update job"
+    },
+    "lockHints": {
+      "never": "The user can always shrink the screen and keep working.",
+      "feature": "Large Windows upgrades lock the screen until they are done; other updates do not.",
+      "reboot": "Updates and firmware that need a restart lock the screen until they are done.",
+      "always": "Every update job locks the screen until it is done."
+    },
+    "lockNote": "A locked screen cannot be shrunk or closed until the job ends. It is released when the job finishes or fails, or when the agent stops.",
+    "deadlineTitle": "Restart deadline",
+    "maxHours": "Postpone at most (hours)",
+    "maxHoursHint": "After this the computer restarts anyway.",
+    "warnMinutes": "Warning (minutes before)",
+    "warnMinutesHint": "A notification the user can dismiss.",
+    "finalMinutes": "Countdown (last minutes)",
+    "finalMinutesHint": "Stays on screen until the restart.",
+    "flow": {
+      "pick": "Updates done: the user picks a time within {{hours}} h, or restarts now.",
+      "warn": "{{minutes}} min before: a notification that can be dismissed.",
+      "final": "Last {{minutes}} min: a countdown at the bottom right that stays.",
+      "restart": "Restart at the chosen time, at the latest after {{hours}} h."
+    },
+    "finalTooLong": "The countdown cannot be longer than the warning."
   }
 }

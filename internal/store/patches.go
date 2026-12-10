@@ -47,9 +47,24 @@ type PatchPolicy struct {
 	WakeForWindow    bool                `json:"wakeForWindow"` // wake devices that are off when the window opens
 	ShutdownAfter    bool                `json:"shutdownAfter"` // shut down the devices that were woken once they are done
 	ScanHours        int                 `json:"scanHours"`
+	UserScreen       UserScreen          `json:"userScreen"`
 	CreatedAt        time.Time           `json:"createdAt"`
 	UpdatedAt        time.Time           `json:"updatedAt"`
 	Groups           []GroupRef          `json:"groups"`
+}
+
+// UserScreen is what the logged-on user sees: activity notifications,
+// the progress screen while updates install and the restart deadline.
+type UserScreen struct {
+	NotifyActivity bool   `json:"notifyActivity"`
+	Screen         string `json:"screen"` // off, window, fullscreen (agentproto.Screen*)
+	Lock           string `json:"lock"`   // never, feature, reboot, always (agentproto.Lock*)
+	// The "deadline" reboot policy: restart at the latest RestartMaxHours
+	// after the install; warn RestartWarnMinutes before the restart and keep
+	// a countdown on screen for the last RestartFinalMinutes.
+	RestartMaxHours     int `json:"restartMaxHours"`
+	RestartWarnMinutes  int `json:"restartWarnMinutes"`
+	RestartFinalMinutes int `json:"restartFinalMinutes"`
 }
 
 // GroupRef names a device group.
@@ -60,16 +75,17 @@ type GroupRef struct {
 
 const policyCols = `p.id, p.name, p.description, p.enabled, p.window_days, p.window_start, p.window_minutes, p.time_zone,
 	p.approvals, p.reboot, p.notify_users, p.max_postpones, p.postpone_minutes, p.countdown_seconds, p.take_over,
-	p.scan_hours, p.drivers, p.firmware, p.wake_for_window, p.shutdown_after, p.created_at, p.updated_at,
+	p.scan_hours, p.drivers, p.firmware, p.wake_for_window, p.shutdown_after, p.user_screen, p.created_at, p.updated_at,
 	COALESCE((SELECT json_agg(json_build_object('id', g.id, 'name', g.name) ORDER BY lower(g.name))
 		FROM device_groups g WHERE g.patch_policy_id = p.id), '[]')`
 
 func scanPolicy(row pgx.Row) (PatchPolicy, error) {
 	var p PatchPolicy
 	var days, start, mins, postpones, postponeMins, countdown, scan int16
-	var approvals, groups []byte
+	var approvals, groups, screen []byte
 	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.Enabled, &days, &start, &mins, &p.TimeZone, &approvals, &p.Reboot,
-		&p.NotifyUsers, &postpones, &postponeMins, &countdown, &p.TakeOver, &scan, &p.Drivers, &p.Firmware, &p.WakeForWindow, &p.ShutdownAfter, &p.CreatedAt, &p.UpdatedAt, &groups)
+		&p.NotifyUsers, &postpones, &postponeMins, &countdown, &p.TakeOver, &scan, &p.Drivers, &p.Firmware, &p.WakeForWindow, &p.ShutdownAfter, &screen,
+		&p.CreatedAt, &p.UpdatedAt, &groups)
 	if err != nil {
 		return p, mapErr(err)
 	}
@@ -79,6 +95,7 @@ func scanPolicy(row pgx.Row) (PatchPolicy, error) {
 	_ = json.Unmarshal(approvals, &p.Approvals)
 	p.Groups = []GroupRef{}
 	_ = json.Unmarshal(groups, &p.Groups)
+	_ = json.Unmarshal(screen, &p.UserScreen)
 	return p, nil
 }
 
@@ -107,9 +124,10 @@ func (s *Store) PatchPolicyByID(ctx context.Context, id int64) (PatchPolicy, err
 
 func policyArgs(p PatchPolicy) []any {
 	approvals, _ := json.Marshal(p.Approvals)
+	screen, _ := json.Marshal(p.UserScreen)
 	return []any{p.Name, p.Description, p.Enabled, int16(p.WindowDays), int16(p.WindowStart), int16(p.WindowMinutes), p.TimeZone,
 		approvals, p.Reboot, p.NotifyUsers, int16(p.MaxPostpones), int16(p.PostponeMinutes), int16(p.CountdownSeconds), p.TakeOver,
-		int16(p.ScanHours), p.Drivers, p.Firmware, p.WakeForWindow, p.ShutdownAfter}
+		int16(p.ScanHours), p.Drivers, p.Firmware, p.WakeForWindow, p.ShutdownAfter, screen}
 }
 
 // CreatePatchPolicy inserts a policy.
@@ -117,8 +135,8 @@ func (s *Store) CreatePatchPolicy(ctx context.Context, p PatchPolicy) (PatchPoli
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO patch_policies (name, description, enabled, window_days, window_start, window_minutes,
 		time_zone, approvals, reboot, notify_users, max_postpones, postpone_minutes, countdown_seconds, take_over, scan_hours,
-		drivers, firmware, wake_for_window, shutdown_after) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-		$18, $19) RETURNING id`, policyArgs(p)...).Scan(&id)
+		drivers, firmware, wake_for_window, shutdown_after, user_screen) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+		$18, $19, $20) RETURNING id`, policyArgs(p)...).Scan(&id)
 	if err != nil {
 		return p, mapErr(err)
 	}
@@ -130,7 +148,7 @@ func (s *Store) UpdatePatchPolicy(ctx context.Context, p PatchPolicy) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE patch_policies SET name = $2, description = $3, enabled = $4, window_days = $5,
 		window_start = $6, window_minutes = $7, time_zone = $8, approvals = $9, reboot = $10, notify_users = $11,
 		max_postpones = $12, postpone_minutes = $13, countdown_seconds = $14, take_over = $15, scan_hours = $16,
-		drivers = $17, firmware = $18, wake_for_window = $19, shutdown_after = $20, updated_at = now() WHERE id = $1`, append([]any{p.ID}, policyArgs(p)...)...)
+		drivers = $17, firmware = $18, wake_for_window = $19, shutdown_after = $20, user_screen = $21, updated_at = now() WHERE id = $1`, append([]any{p.ID}, policyArgs(p)...)...)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
@@ -223,6 +241,9 @@ type ScanResult struct {
 	Cluster       string
 	RebootPending bool
 	Patches       []PatchRow
+	OSBuild       string
+	OSVersion     string
+	Conflicts     []string
 }
 
 // SaveScanResult replaces the missing updates of a device. A failed scan
@@ -253,9 +274,14 @@ func (s *Store) SaveScanResult(ctx context.Context, id string, r ScanResult) err
 			return err
 		}
 	}
+	if r.Conflicts == nil {
+		r.Conflicts = []string{}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE devices SET patch_scan_at = now(), patch_scan_requested_at = NULL, patch_scan_error = $2,
-		patch_source = $3, patch_cluster = $4, patch_reboot_pending = $5, vuln_dirty = true WHERE id::text = $1`,
-		id, r.Error, r.Source, r.Cluster, r.RebootPending); err != nil {
+		patch_source = $3, patch_cluster = $4, patch_reboot_pending = $5, vuln_dirty = true,
+		patch_os_build = CASE WHEN $6 = '' THEN patch_os_build ELSE $6 END,
+		patch_os_version = CASE WHEN $6 = '' THEN patch_os_version ELSE $7 END, patch_conflicts = $8 WHERE id::text = $1`,
+		id, r.Error, r.Source, r.Cluster, r.RebootPending, r.OSBuild, r.OSVersion, r.Conflicts); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -324,6 +350,9 @@ type PatchRun struct {
 	RebootRequired bool            `json:"rebootRequired"`
 	Postpones      int             `json:"postpones"`
 	PostponedUntil *time.Time      `json:"postponedUntil"`
+	Progress       int             `json:"progress"`
+	RestartAt      *time.Time      `json:"restartAt"`
+	RestartBy      *time.Time      `json:"restartBy"`
 	RequestedBy    string          `json:"requestedBy"`
 	StartedAt      time.Time       `json:"startedAt"`
 	UpdatedAt      time.Time       `json:"updatedAt"`
@@ -331,12 +360,12 @@ type PatchRun struct {
 }
 
 const patchRunCols = `r.id, r.device_id::text, d.hostname, r.policy_id, r.trigger, r.state, r.message, r.updates, r.results, r.installed,
-	r.failed, r.reboot_required, r.postpones, r.postponed_until, r.requested_by, r.started_at, r.updated_at, r.finished_at`
+	r.failed, r.reboot_required, r.postpones, r.postponed_until, r.progress, r.restart_at, r.restart_by, r.requested_by, r.started_at, r.updated_at, r.finished_at`
 
 func scanPatchRun(row pgx.Row) (PatchRun, error) {
 	var r PatchRun
 	err := row.Scan(&r.ID, &r.DeviceID, &r.Hostname, &r.PolicyID, &r.Trigger, &r.State, &r.Message, &r.Updates, &r.Results,
-		&r.Installed, &r.Failed, &r.RebootRequired, &r.Postpones, &r.PostponedUntil, &r.RequestedBy, &r.StartedAt, &r.UpdatedAt, &r.FinishedAt)
+		&r.Installed, &r.Failed, &r.RebootRequired, &r.Postpones, &r.PostponedUntil, &r.Progress, &r.RestartAt, &r.RestartBy, &r.RequestedBy, &r.StartedAt, &r.UpdatedAt, &r.FinishedAt)
 	return r, mapErr(err)
 }
 
@@ -387,6 +416,9 @@ type PatchRunUpdate struct {
 	RebootRequired bool
 	Postpones      int
 	PostponedUntil *time.Time
+	Progress       int
+	RestartAt      *time.Time
+	RestartBy      *time.Time
 	Finished       bool
 }
 
@@ -401,9 +433,12 @@ func (s *Store) UpdatePatchRun(ctx context.Context, id int64, deviceID string, u
 		installed = CASE WHEN $5::jsonb = '[]'::jsonb THEN installed ELSE $6 END,
 		failed = CASE WHEN $5::jsonb = '[]'::jsonb THEN failed ELSE $7 END,
 		reboot_required = $8, postpones = GREATEST(postpones, $9), postponed_until = $10, updated_at = now(),
-		finished_at = CASE WHEN $11 THEN now() END
+		finished_at = CASE WHEN $11 THEN now() END,
+		progress = CASE WHEN $11 AND $3 = 'completed' THEN 100 WHEN $12::smallint > 0 THEN $12::smallint ELSE progress END,
+		restart_at = COALESCE($13, restart_at), restart_by = COALESCE($14, restart_by)
 		WHERE id = $1 AND device_id::text = $2 AND finished_at IS NULL`,
-		id, deviceID, u.State, u.Message, u.Results, u.Installed, u.Failed, u.RebootRequired, u.Postpones, u.PostponedUntil, u.Finished)
+		id, deviceID, u.State, u.Message, u.Results, u.Installed, u.Failed, u.RebootRequired, u.Postpones, u.PostponedUntil, u.Finished,
+		int16(min(max(u.Progress, 0), 100)), u.RestartAt, u.RestartBy)
 	if err != nil {
 		return err
 	}
@@ -579,4 +614,82 @@ func (s *Store) PatchDecisions(ctx context.Context) (map[string]string, error) {
 		out[id] = d
 	}
 	return out, rows.Err()
+}
+
+// PatchDeviceRow is one device on the Updates > Devices tab.
+type PatchDeviceRow struct {
+	ID            string     `json:"id"`
+	Hostname      string     `json:"hostname"`
+	Platform      string     `json:"platform"`
+	Online        bool       `json:"online"` // filled in by the server
+	GroupID       int64      `json:"groupId"`
+	GroupName     string     `json:"groupName"`
+	PolicyID      *int64     `json:"policyId"`
+	PolicyName    string     `json:"policyName"`
+	ScanAt        *time.Time `json:"scanAt"`
+	ScanError     string     `json:"scanError"`
+	Source        string     `json:"source"`
+	OSBuild       string     `json:"osBuild"`
+	OSVersion     string     `json:"osVersion"`
+	Conflicts     []string   `json:"conflicts"`
+	RebootPending bool       `json:"rebootPending"`
+	Critical      int        `json:"critical"` // critical updates and security updates rated Critical
+	Security      int        `json:"security"` // other security and cumulative updates
+	Other         int        `json:"other"`
+	RunState      string     `json:"runState"` // state of the open patch job, if any
+	LastRunState  string     `json:"lastRunState"`
+	LastRunAt     *time.Time `json:"lastRunAt"`
+}
+
+// PatchDeviceQuery filters the device list.
+type PatchDeviceQuery struct {
+	Scope     Scope
+	Platforms []string // empty: every platform
+	Search    string
+}
+
+// ListPatchDevices returns the update status per device within a scope.
+func (s *Store) ListPatchDevices(ctx context.Context, q PatchDeviceQuery) ([]PatchDeviceRow, error) {
+	if q.Platforms == nil {
+		q.Platforms = []string{}
+	}
+	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.platform, false,
+		g.id, g.name, pp.id, COALESCE(pp.name, ''), d.patch_scan_at, d.patch_scan_error, d.patch_source, d.patch_os_build,
+		d.patch_os_version, d.patch_conflicts, d.patch_reboot_pending,
+		count(p.update_id) FILTER (WHERE p.category = 'critical' OR (p.category = 'security' AND p.severity = 'Critical'))::int,
+		count(p.update_id) FILTER (WHERE p.category IN ('security', 'cumulative') AND p.severity IS DISTINCT FROM 'Critical')::int,
+		count(p.update_id) FILTER (WHERE p.category NOT IN ('critical', 'security', 'cumulative'))::int,
+		COALESCE(o.state, ''), COALESCE(l.state, ''), l.finished_at
+		FROM devices d JOIN device_groups g ON g.id = d.group_id LEFT JOIN patch_policies pp ON pp.id = g.patch_policy_id
+		LEFT JOIN device_patches p ON p.device_id = d.id
+		LEFT JOIN LATERAL (SELECT r.state FROM patch_runs r WHERE r.device_id = d.id AND r.finished_at IS NULL
+			ORDER BY r.id DESC LIMIT 1) o ON true
+		LEFT JOIN LATERAL (SELECT r.state, r.finished_at FROM patch_runs r WHERE r.device_id = d.id AND r.finished_at IS NOT NULL
+			ORDER BY r.finished_at DESC LIMIT 1) l ON true
+		WHERE ($1 OR d.group_id = ANY($2)) AND (cardinality($3::text[]) = 0 OR d.platform = ANY($3))
+			AND ($4 = '' OR d.hostname ILIKE $4)
+		GROUP BY d.id, g.id, pp.id, o.state, l.state, l.finished_at
+		ORDER BY lower(d.hostname) LIMIT 5000`, q.Scope.All, q.Scope.groups(), q.Platforms, likePattern(q.Search))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []PatchDeviceRow{}
+	for rows.Next() {
+		var d PatchDeviceRow
+		if err := rows.Scan(&d.ID, &d.Hostname, &d.Platform, &d.Online, &d.GroupID, &d.GroupName, &d.PolicyID, &d.PolicyName,
+			&d.ScanAt, &d.ScanError, &d.Source, &d.OSBuild, &d.OSVersion, &d.Conflicts, &d.RebootPending, &d.Critical, &d.Security,
+			&d.Other, &d.RunState, &d.LastRunState, &d.LastRunAt); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+func likePattern(s string) string {
+	if s == "" {
+		return ""
+	}
+	return "%" + likeEscape(s) + "%"
 }

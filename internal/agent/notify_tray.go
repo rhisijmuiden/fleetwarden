@@ -47,6 +47,17 @@ import (
 //
 //	agent -> tray   {"type":"chat","chat":{...ChatState}}
 //
+// Progress, activity and restarts (see userscreen.go): the progress screen
+// of a running job, short notifications, and the restart plan of the
+// deadline policy, which the user answers.
+//
+//	agent -> tray   {"type":"progress","progress":{...ProgressState}}
+//	agent -> tray   {"type":"progress-end","id":"12"}
+//	agent -> tray   {"type":"activity","activity":{...Activity}}
+//	agent -> tray   {"type":"restart-plan","restart":{...RestartPlan}}
+//	agent -> tray   {"type":"restart-plan-end","id":"12"}
+//	tray  -> agent  {"type":"restart","id":"12","op":"now|at|ack","at":"2026-12-09T22:00:00Z"}
+//
 // Every connected tray shows the prompt; the first answer counts. A tray
 // that connects while a prompt is open gets it too.
 type trayMsg struct {
@@ -69,6 +80,11 @@ type trayMsg struct {
 	Reply  *agentproto.SelfServiceReply `json:"reply,omitempty"`
 	// chat
 	Chat *agentproto.ChatState `json:"chat,omitempty"`
+	// progress, activity, restart-plan, restart
+	Progress *ProgressState `json:"progress,omitempty"`
+	Activity *Activity      `json:"activity,omitempty"`
+	Restart  *RestartPlan   `json:"restart,omitempty"`
+	At       string         `json:"at,omitempty"`
 }
 
 // trayHub implements Notifier for tray apps that connect to the agent.
@@ -106,6 +122,10 @@ type trayHub struct {
 	selfService func(ctx context.Context, req agentproto.SelfServiceRequest) agentproto.SelfServiceReply
 	// chat is the last chat state while the chat is open.
 	chat *agentproto.ChatState
+	// progress and restart are shown to trays that connect later.
+	progress   *ProgressState
+	restart    *RestartPlan
+	restartAns chan RestartAnswer
 }
 
 type remoteBanner struct {
@@ -131,6 +151,7 @@ func newTrayHub(log *slog.Logger) *trayHub {
 		log: log, joinWait: 30 * time.Second, grace: 15 * time.Second,
 		clients: map[*trayClient]struct{}{}, joined: make(chan struct{}),
 		answers: make(chan trayAnswer, 16), closed: make(chan trayMsg, 16), launched: map[uint32]time.Time{}, remote: map[string]remoteBanner{},
+		restartAns: make(chan RestartAnswer, 16),
 	}
 }
 
@@ -208,6 +229,14 @@ func (h *trayHub) handle(conn net.Conn) {
 			if h.chat != nil {
 				banners = append(banners, trayMsg{Type: "chat", Chat: h.chat})
 			}
+			if h.progress != nil {
+				p := *h.progress
+				banners = append(banners, trayMsg{Type: "progress", Progress: &p})
+			}
+			if h.restart != nil {
+				p := *h.restart
+				banners = append(banners, trayMsg{Type: "restart-plan", Restart: &p})
+			}
 			h.mu.Unlock()
 			if cur != nil {
 				_ = c.send(trayMsg{Type: "prompt", Prompt: cur})
@@ -230,6 +259,10 @@ func (h *trayHub) handle(conn net.Conn) {
 				if ok && b.stop != nil {
 					b.stop()
 				}
+			}
+		case "restart":
+			if registered {
+				h.restartAnswer(m)
 			}
 		case "ss":
 			if registered {
@@ -536,4 +569,114 @@ func (h *trayHub) RemoteEnded(id string) {
 	for _, c := range clients {
 		_ = c.send(trayMsg{Type: "remote-ended", ID: id})
 	}
+}
+
+// broadcast sends m to every connected tray.
+func (h *trayHub) broadcast(m trayMsg) {
+	clients, _ := h.snapshot()
+	for _, c := range clients {
+		_ = c.send(m)
+	}
+}
+
+// Progress shows the progress screen on every tray; nil hides it.
+func (h *trayHub) Progress(p *ProgressState) {
+	h.mu.Lock()
+	old := h.progress
+	if p != nil {
+		cp := *p
+		h.progress = &cp
+	} else {
+		h.progress = nil
+	}
+	h.mu.Unlock()
+	if p == nil {
+		if old != nil {
+			h.broadcast(trayMsg{Type: "progress-end", ID: old.ID})
+		}
+		return
+	}
+	if old == nil {
+		h.launchMissing()
+	}
+	cp := *p
+	h.broadcast(trayMsg{Type: "progress", Progress: &cp})
+}
+
+// Activity shows a short notification on every tray.
+func (h *trayHub) Activity(a Activity) {
+	h.broadcast(trayMsg{Type: "activity", Activity: &a})
+}
+
+// RestartPlan shows the restart plan on every tray; nil removes it.
+func (h *trayHub) RestartPlan(p *RestartPlan) {
+	h.mu.Lock()
+	old := h.restart
+	if p != nil {
+		cp := *p
+		h.restart = &cp
+	} else {
+		h.restart = nil
+	}
+	h.mu.Unlock()
+	if p == nil {
+		if old != nil {
+			h.broadcast(trayMsg{Type: "restart-plan-end", ID: old.ID})
+		}
+		return
+	}
+	h.launchMissing()
+	cp := *p
+	h.broadcast(trayMsg{Type: "restart-plan", Restart: &cp})
+}
+
+// RestartAnswers delivers the users' answers to restart plans.
+func (h *trayHub) RestartAnswers() <-chan RestartAnswer { return h.restartAns }
+
+func (h *trayHub) restartAnswer(m trayMsg) {
+	h.mu.Lock()
+	cur := h.restart
+	h.mu.Unlock()
+	if cur == nil || cur.ID != m.ID {
+		return
+	}
+	ans := RestartAnswer{ID: m.ID}
+	switch m.Op {
+	case "now":
+		ans.Now = true
+	case "ack":
+		ans.Ack = true
+	case "at":
+		t, err := time.Parse(time.RFC3339, m.At)
+		if err != nil {
+			return
+		}
+		ans.At = t
+	default:
+		return
+	}
+	select {
+	case h.restartAns <- ans:
+	default:
+	}
+}
+
+// UserPresent reports whether a user is logged on (or, without session
+// information, whether a tray is connected).
+func (h *trayHub) UserPresent() bool {
+	if h.sessions != nil {
+		return h.launchMissing() > 0
+	}
+	clients, _ := h.snapshot()
+	return len(clients) > 0
+}
+
+// progressID is the ID of the progress screen on display ("" for none).
+func (h *trayHub) progressID() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.progress == nil {
+		return ""
+	}
+	return h.progress.ID
 }
