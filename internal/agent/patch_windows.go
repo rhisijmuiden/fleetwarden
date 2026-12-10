@@ -183,9 +183,8 @@ const ssOthers = 3
 
 var offline struct {
 	sync.Mutex
-	mode, cab string
-	key       string // the registered file: path, size and time
-	serviceID string
+	mode, cab  string
+	registered bool // a registration may be left from an earlier run
 }
 
 // SetOfflineScan sets the offline scan mode and catalog (OfflineScanner).
@@ -201,11 +200,35 @@ func offlineSettings() (string, string) {
 	return offline.mode, offline.cab
 }
 
-// searchOffline searches the offline catalog.
+// searchOffline searches the offline catalog. Windows keeps a scan package
+// registration only while the service manager that made it exists, so the
+// catalog is registered for each search (Windows checks Microsoft's
+// signature here) and removed afterwards.
 func searchOffline(session *ole.IDispatch, criteria, cab string) (*ole.IDispatch, error) {
-	id, err := offlineService(cab)
+	if _, err := os.Stat(cab); err != nil {
+		return nil, err
+	}
+	offline.Lock()
+	defer offline.Unlock()
+	sm, err := createDispatch("Microsoft.Update.ServiceManager")
 	if err != nil {
 		return nil, err
+	}
+	defer sm.Release()
+	removeOfflineServices(sm)
+	svc, err := dispCall(sm, "AddScanPackageService", offlineServiceName, cab, 0)
+	if err != nil {
+		return nil, fmt.Errorf("register the offline scan catalog: %w", err)
+	}
+	id := strProp(svc, "ServiceID")
+	svc.Release()
+	offline.registered = true
+	defer func() {
+		_, _ = oleutil.CallMethod(sm, "RemoveService", id)
+		offline.registered = false
+	}()
+	if id == "" {
+		return nil, errors.New("register the offline scan catalog: no service ID")
 	}
 	searcher, err := dispCall(session, "CreateUpdateSearcher")
 	if err != nil {
@@ -220,50 +243,10 @@ func searchOffline(session *ole.IDispatch, criteria, cab string) (*ole.IDispatch
 	}
 	res, err := dispCall(searcher, "Search", criteria)
 	if err != nil {
-		// Some Windows versions only search a scan package when the searcher
-		// is told not to go online.
-		_, _ = oleutil.PutProperty(searcher, "Online", false)
-		var err2 error
-		if res, err2 = dispCall(searcher, "Search", criteria); err2 != nil {
-			return nil, fmt.Errorf("%w; offline: %w", err, err2)
-		}
+		return nil, err
 	}
 	defer res.Release()
 	return dispProp(res, "Updates")
-}
-
-// offlineService registers the catalog with Windows Update once per file
-// version (Windows checks Microsoft's signature here) and returns the
-// service ID. Earlier registrations of FleetWarden are removed.
-func offlineService(cab string) (string, error) {
-	st, err := os.Stat(cab)
-	if err != nil {
-		return "", err
-	}
-	key := fmt.Sprintf("%s|%d|%d", cab, st.Size(), st.ModTime().UnixNano())
-	offline.Lock()
-	defer offline.Unlock()
-	if offline.key == key && offline.serviceID != "" {
-		return offline.serviceID, nil
-	}
-	sm, err := createDispatch("Microsoft.Update.ServiceManager")
-	if err != nil {
-		return "", err
-	}
-	defer sm.Release()
-	removeOfflineServices(sm)
-	offline.key, offline.serviceID = "", ""
-	svc, err := dispCall(sm, "AddScanPackageService", offlineServiceName, cab, 0)
-	if err != nil {
-		return "", fmt.Errorf("register the offline scan catalog: %w", err)
-	}
-	defer svc.Release()
-	id := strProp(svc, "ServiceID")
-	if id == "" {
-		return "", errors.New("register the offline scan catalog: no service ID")
-	}
-	offline.key, offline.serviceID = key, id
-	return id, nil
 }
 
 // removeOfflineServices removes every scan package service FleetWarden
@@ -290,18 +273,19 @@ func removeOfflineServices(sm *ole.IDispatch) {
 	}
 }
 
-// dropOfflineService removes the registration when offline scanning is off.
+// dropOfflineService removes a registration an earlier run may have left
+// when offline scanning is off.
 func dropOfflineService() {
 	offline.Lock()
 	defer offline.Unlock()
-	if offline.serviceID == "" {
+	if !offline.registered {
 		return
 	}
 	if sm, err := createDispatch("Microsoft.Update.ServiceManager"); err == nil {
 		removeOfflineServices(sm)
 		sm.Release()
 	}
-	offline.key, offline.serviceID = "", ""
+	offline.registered = false
 }
 
 func searchFor(session *ole.IDispatch, criteria string) (*ole.IDispatch, error) {

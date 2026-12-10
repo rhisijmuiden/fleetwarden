@@ -55,15 +55,9 @@ func TestWUAOfflineScan(t *testing.T) {
 		t.Fatalf("source %q, want %q", res.Source, agentproto.SourceOfflineScan)
 	}
 	t.Logf("offline scan: %d missing update(s) in %s", len(res.Updates), time.Since(start).Round(time.Second))
-	if n := offlineServices(t); n != 1 {
-		t.Errorf("%d offline scan registrations, want 1", n)
-	}
-	// A second scan reuses the registration.
-	if _, err := be.Scan(ctx); err != nil {
-		t.Fatalf("second offline scan: %v", err)
-	}
-	if n := offlineServices(t); n != 1 {
-		t.Errorf("%d offline scan registrations after a second scan, want 1", n)
+	// Each search registers the catalog and removes it again.
+	if n := offlineServices(t); n != 0 {
+		t.Errorf("%d offline scan registrations after the scan, want 0", n)
 	}
 
 	const maxTotal = 400 << 20
