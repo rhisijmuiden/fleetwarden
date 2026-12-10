@@ -357,3 +357,88 @@ func TestEnrollGroupOverrideStaysInScope(t *testing.T) {
 		t.Errorf("admin token with GROUP=Servers enrolled into %q", got.GroupName)
 	}
 }
+
+// enrollReq posts an enrollment request and returns the status and answer.
+func enrollReq(t *testing.T, e *env, req agentproto.EnrollRequest) (int, agentproto.EnrollResponse) {
+	t.Helper()
+	body, _ := json.Marshal(req)
+	res, err := http.Post(e.ts.URL+agentproto.PathEnroll, "application/json", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var out agentproto.EnrollResponse
+	if res.StatusCode == 200 {
+		json.NewDecoder(res.Body).Decode(&out) //nolint:errcheck
+	}
+	return res.StatusCode, out
+}
+
+func TestReEnrollNeedsProofOfTheOldKey(t *testing.T) {
+	e := newEnv(t)
+	admin, _ := e.signedInAdmin()
+	var lab store.DeviceGroup
+	admin.do("POST", "/api/v1/groups", groupReq{Name: "Lab"}, &lab)
+	_, defInfo := e.createToken(admin, 1)
+	_, labInfo := e.createToken(admin, lab.ID)
+
+	newReq := func(token string) (agentproto.EnrollRequest, ed25519.PrivateKey) {
+		pub, key, _ := ed25519.GenerateKey(rand.Reader)
+		return agentproto.EnrollRequest{Token: token, PublicKey: pub, MachineID: "MID-1", Hostname: "PC-1",
+			Platform: "windows", Arch: "amd64", Proof: ed25519.Sign(key, agentproto.EnrollProof(token, pub))}, key
+	}
+	req, _ := newReq(defInfo.Token)
+	code, first := enrollReq(t, e, req)
+	if code != 200 {
+		t.Fatalf("first enroll: %d", code)
+	}
+
+	// A token for another group plus the machine ID does not take the device over.
+	req, _ = newReq(labInfo.Token)
+	if code, got := enrollReq(t, e, req); code != 200 || got.DeviceID == first.DeviceID {
+		t.Errorf("unproven re-enroll into another group: %d %s", code, got.DeviceID)
+	}
+	// A wrong prior proof is ignored (new record, not a takeover).
+	req, _ = newReq(labInfo.Token)
+	_, bad, _ := ed25519.GenerateKey(rand.Reader)
+	req.PriorDeviceID = first.DeviceID
+	req.PriorProof = ed25519.Sign(bad, agentproto.ReEnrollProof(labInfo.Token, first.DeviceID, req.PublicKey))
+	if _, got := enrollReq(t, e, req); got.DeviceID == first.DeviceID {
+		t.Error("re-enroll with a forged prior proof took over the device")
+	}
+	// Same group, device offline: the record is reused (agent reinstalled).
+	req, k2 := newReq(defInfo.Token)
+	if code, got := enrollReq(t, e, req); code != 200 || got.DeviceID != first.DeviceID {
+		t.Errorf("same-group reinstall: %d %s, want %s", code, got.DeviceID, first.DeviceID)
+	}
+	// With proof of the current key the device may move to another group.
+	req, _ = newReq(labInfo.Token)
+	req.PriorDeviceID = first.DeviceID
+	req.PriorProof = ed25519.Sign(k2, agentproto.ReEnrollProof(labInfo.Token, first.DeviceID, req.PublicKey))
+	if code, got := enrollReq(t, e, req); code != 200 || got.DeviceID != first.DeviceID || got.GroupName != "Lab" {
+		t.Errorf("proven re-enroll: %d %+v", code, got)
+	}
+}
+
+func TestReEnrollOfAnOnlineDeviceMakesANewRecord(t *testing.T) {
+	e := newEnv(t)
+	admin, _ := e.signedInAdmin()
+	_, info := e.createToken(admin, 1)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	a := newTestAgent(t, e, info.Token, "ONLINE-1", false)
+	a.MachineID = "machine-online"
+	go a.Run(ctx) //nolint:errcheck
+	d := e.onlineDevice(admin, "ONLINE-1")
+
+	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	req := agentproto.EnrollRequest{Token: info.Token, PublicKey: pub, MachineID: "machine-online", Hostname: "ONLINE-1",
+		Platform: d.Platform, Arch: "amd64", Proof: ed25519.Sign(key, agentproto.EnrollProof(info.Token, pub))}
+	// A clone sharing the machine ID (or an attacker) gets its own record.
+	if code, got := enrollReq(t, e, req); code != 200 || got.DeviceID == d.ID {
+		t.Errorf("unproven re-enroll of an online device: %d %s, want a new record", code, got.DeviceID)
+	}
+	if !e.srv.hub.online(d.ID) {
+		t.Error("the real agent was disconnected")
+	}
+}

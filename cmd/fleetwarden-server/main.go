@@ -328,6 +328,9 @@ func run(log *slog.Logger) error {
 		Addr:              cfg.Listen,
 		Handler:           app.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
+		// Close idle keep-alive connections; no global ReadTimeout, because
+		// WebSockets and large uploads legitimately take long.
+		IdleTimeout: 120 * time.Second,
 	}
 	errc := make(chan error, 1)
 	go func() {

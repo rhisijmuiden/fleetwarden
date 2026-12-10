@@ -31,3 +31,11 @@ func collectInventory(_ context.Context) (agentproto.Inventory, error) {
 	inv.Hardware.Network = networkInterfaces()
 	return inv, nil
 }
+
+// hardenStateDir secures the agent's state folder at every start.
+func hardenStateDir(dir string) error {
+	if _, err := os.Lstat(dir); err != nil {
+		return nil //nolint:nilerr // not created yet
+	}
+	return restrictDir(dir)
+}

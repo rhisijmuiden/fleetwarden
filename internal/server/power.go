@@ -352,6 +352,7 @@ func (s *Server) wakeDevices(ctx context.Context, devs []store.PowerDevice, peer
 		relays := relaysFor(pn, peers)
 		for _, r := range relays {
 			a.Relays = append(a.Relays, r.dev.Hostname)
+			a.RelayIDs = append(a.RelayIDs, r.dev.ID)
 		}
 		if cfg.ServerWake {
 			a.Relays = append(a.Relays, "server")
@@ -594,11 +595,11 @@ func (s *Server) handlePowerStatusMsg(ctx context.Context, c *agentConn, e *agen
 	}
 	if st.Wake {
 		if st.State == agentproto.PowerFailed {
-			host := c.deviceID
-			if d, err := s.st.DeviceByID(ctx, c.deviceID); err == nil {
-				host = d.Hostname
+			d, err := s.st.DeviceByID(ctx, c.deviceID)
+			if err != nil {
+				return nil //nolint:nilerr // unknown device: nothing to note
 			}
-			return s.st.NoteWakeRelay(ctx, st.ID, cleanText(host+": "+st.Message, 1000))
+			return s.st.NoteWakeRelay(ctx, st.ID, c.deviceID, cleanText(d.Hostname+": "+st.Message, 1000))
 		}
 		return nil
 	}

@@ -182,7 +182,15 @@ func configure(args []string) error {
 	if strings.TrimSpace(*token) == "" {
 		return errors.New("--token is required")
 	}
-	cfg = agent.Config{Server: srv, Token: strings.TrimSpace(*token), Group: strings.TrimSpace(*group)}
+	next := agent.Config{Server: srv, Token: strings.TrimSpace(*token), Group: strings.TrimSpace(*group)}
+	// Keep the current key so the server can tell this is the same device.
+	switch {
+	case cfg.Enrolled():
+		next.PriorDeviceID, next.PriorKey = cfg.DeviceID, cfg.PrivateKey
+	case cfg.PriorDeviceID != "":
+		next.PriorDeviceID, next.PriorKey = cfg.PriorDeviceID, cfg.PriorKey
+	}
+	cfg = next
 	if err := agent.SaveConfig(path, cfg); err != nil {
 		return err
 	}

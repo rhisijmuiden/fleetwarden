@@ -80,6 +80,8 @@ type Answer struct {
 	// session prompt.
 	Answered bool `json:"answered,omitempty"`
 	Allow    bool `json:"allow,omitempty"`
+	// User is the account that answered (DOMAIN\name), when known.
+	User string `json:"user,omitempty"`
 }
 
 // Notifier shows prompts to the logged-on users.

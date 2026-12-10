@@ -184,17 +184,44 @@ func viewOfLocation(l store.BackupLocation, c backup.Location) locationView {
 }
 
 // mergeLocation applies a form to the stored settings of the same location.
-func mergeLocation(cur backup.Location, req locationRequest) backup.Location {
+// Stored secrets are only reused for the same server and account: otherwise
+// the form could send a stored password, which is never shown, to a server of
+// the caller's choice. errSecretRequired asks for the secret again.
+func mergeLocation(cur backup.Location, req locationRequest) (backup.Location, error) {
 	next := req.Location
 	sameType := cur.Type == next.Type
-	if next.Password == "" && sameType {
-		next.Password = cur.Password
+	probe := next
+	probe.Normalize()
+	sameTarget := sameType && strings.EqualFold(cur.Host, probe.Host) && cur.Port == probe.Port &&
+		cur.Username == probe.Username && cur.ImplicitTLS == probe.ImplicitTLS &&
+		cur.TenantID == probe.TenantID && cur.ClientID == probe.ClientID && cur.DriveUser == probe.DriveUser
+	reuse := func(supplied *string, stored string) error {
+		if *supplied != "" || stored == "" {
+			return nil
+		}
+		if !sameTarget {
+			return errSecretRequired
+		}
+		*supplied = stored
+		return nil
 	}
-	if next.ClientSecret == "" && sameType {
-		next.ClientSecret = cur.ClientSecret
-	}
-	if next.PrivateKey == "" && sameType {
-		next.PrivateKey = cur.PrivateKey
+	sftpKey := next.Type == backup.TypeSFTP && req.SSHAuth == "key"
+	switch {
+	case next.Type == backup.TypeOneDrive:
+		if err := reuse(&next.ClientSecret, cur.ClientSecret); err != nil {
+			return next, err
+		}
+	case sftpKey:
+		// A private key never leaves the server (only a signature does), so
+		// pointing the location at another server reveals nothing; generated
+		// keys could not be typed in again anyway.
+		if next.PrivateKey == "" && sameType {
+			next.PrivateKey = cur.PrivateKey
+		}
+	default:
+		if err := reuse(&next.Password, cur.Password); err != nil {
+			return next, err
+		}
 	}
 	if next.Type == backup.TypeSFTP {
 		if req.SSHAuth == "key" {
@@ -213,8 +240,10 @@ func mergeLocation(cur backup.Location, req locationRequest) backup.Location {
 		}
 	}
 	next.Normalize()
-	return next
+	return next, nil
 }
+
+var errSecretRequired = errors.New("secret_required")
 
 func (s *Server) locationViews(ctx context.Context) ([]locationView, error) {
 	list, err := s.st.ListBackupLocations(ctx)
@@ -253,7 +282,8 @@ func (s *Server) handleListLocations(w http.ResponseWriter, r *http.Request) {
 // when it names an existing location.
 func (s *Server) formLocation(ctx context.Context, req locationRequest) (backup.Location, *store.BackupLocation, error) {
 	if req.ID == 0 {
-		return mergeLocation(backup.Location{Type: req.Type}, req), nil, nil
+		next, err := mergeLocation(backup.Location{Type: req.Type}, req)
+		return next, nil, err
 	}
 	l, err := s.st.BackupLocation(ctx, req.ID)
 	if err != nil {
@@ -263,7 +293,8 @@ func (s *Server) formLocation(ctx context.Context, req locationRequest) (backup.
 	if err != nil {
 		return backup.Location{}, nil, err
 	}
-	return mergeLocation(cur, req), &l, nil
+	next, err := mergeLocation(cur, req)
+	return next, &l, err
 }
 
 func (s *Server) saveLocation(w http.ResponseWriter, r *http.Request, id int64) {
@@ -280,6 +311,10 @@ func (s *Server) saveLocation(w http.ResponseWriter, r *http.Request, id int64) 
 	c, existing, err := s.formLocation(r.Context(), req)
 	if errors.Is(err, store.ErrNotFound) {
 		apiError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	if errors.Is(err, errSecretRequired) {
+		apiError(w, http.StatusBadRequest, "secret_required")
 		return
 	}
 	if err != nil {
@@ -438,6 +473,10 @@ func (s *Server) handleTestLocation(w http.ResponseWriter, r *http.Request) {
 	c, _, err := s.formLocation(r.Context(), req)
 	if errors.Is(err, store.ErrNotFound) {
 		apiError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	if errors.Is(err, errSecretRequired) {
+		apiError(w, http.StatusBadRequest, "secret_required")
 		return
 	}
 	if err != nil {

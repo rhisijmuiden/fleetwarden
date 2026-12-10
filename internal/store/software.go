@@ -487,22 +487,31 @@ func (s *Store) ListSoftwareJobs(ctx context.Context, q JobQuery) ([]SoftwareJob
 	return out, rows.Err()
 }
 
-// CancelDeployment stops a deployment: jobs that did not start are cancelled.
-func (s *Store) CancelDeployment(ctx context.Context, id int64, by string) error {
+// CancelDeployment stops a deployment: jobs that did not start, on devices
+// in the scope, are cancelled. The deployment itself (no new jobs for devices
+// that join its groups) is only marked cancelled when the scope covers all of
+// it, so a user limited to some groups cannot stop it for other groups.
+func (s *Store) CancelDeployment(ctx context.Context, id int64, by string, sc Scope) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
-	tag, err := tx.Exec(ctx, "UPDATE software_deployments SET cancelled_at = COALESCE(cancelled_at, now()) WHERE id = $1", id)
-	if err != nil {
+	var exists bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM software_deployments WHERE id = $1)", id).Scan(&exists); err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if !exists {
 		return ErrNotFound
 	}
-	if _, err := tx.Exec(ctx, `UPDATE software_jobs SET state = 'cancelled', message = $2, updated_at = now(), finished_at = now()
-		WHERE deployment_id = $1 AND state = 'pending'`, id, "cancelled by "+by); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE software_jobs j SET state = 'cancelled', message = $2, updated_at = now(), finished_at = now()
+		FROM devices d WHERE d.id = j.device_id AND j.deployment_id = $1 AND j.state = 'pending'
+		AND ($3 OR d.group_id = ANY($4))`, id, "cancelled by "+by, sc.All, sc.groups()); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE software_deployments x SET cancelled_at = COALESCE(cancelled_at, now()) WHERE x.id = $1
+		AND ($2 OR (x.group_ids <@ $3::bigint[] AND NOT EXISTS (SELECT 1 FROM software_jobs j JOIN devices d ON d.id = j.device_id
+			WHERE j.deployment_id = x.id AND NOT d.group_id = ANY($3))))`, id, sc.All, sc.groups()); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

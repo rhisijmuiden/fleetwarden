@@ -705,6 +705,11 @@ func (s *Server) handlePatchDecision(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, "bad_request")
 		return
 	}
+	// A decision applies to every device in the fleet, so a technician who
+	// only sees some groups may not make it.
+	if !s.rulesAllowed(w, r) {
+		return
+	}
 	u, _ := currentUser(r)
 	if err := s.st.SetPatchDecision(r.Context(), req.UpdateID, req.Decision, u.Username); err != nil {
 		s.internalError(w, r, err)

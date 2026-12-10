@@ -241,6 +241,7 @@ type PowerAction struct {
 	State          string     `json:"state"`
 	Message        string     `json:"message"`
 	Relays         []string   `json:"relays"`
+	RelayIDs       []string   `json:"-"` // device IDs of Relays, for checking their reports
 	Postpones      int        `json:"postpones"`
 	PostponedUntil *time.Time `json:"postponedUntil"`
 	RequestedBy    string     `json:"requestedBy"`
@@ -268,13 +269,16 @@ func (s *Store) CreatePowerAction(ctx context.Context, a PowerAction, finished b
 	if a.Relays == nil {
 		a.Relays = []string{}
 	}
+	if a.RelayIDs == nil {
+		a.RelayIDs = []string{}
+	}
 	if a.State == "" {
 		a.State = "sent"
 	}
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO power_actions (device_id, action, trigger, schedule_id, state, message, relays, requested_by,
-		finished_at) VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $9 THEN now() END) RETURNING id`,
-		a.DeviceID, a.Action, a.Trigger, a.ScheduleID, a.State, a.Message, a.Relays, a.RequestedBy, finished).Scan(&id)
+		finished_at, relay_ids) VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $9 THEN now() END, $10) RETURNING id`,
+		a.DeviceID, a.Action, a.Trigger, a.ScheduleID, a.State, a.Message, a.Relays, a.RequestedBy, finished, a.RelayIDs).Scan(&id)
 	if err != nil {
 		return a, mapErr(err)
 	}
@@ -310,10 +314,12 @@ func (s *Store) UpdatePowerAction(ctx context.Context, id int64, deviceID string
 	return nil
 }
 
-// NoteWakeRelay records what a relay reported about an open wake.
-func (s *Store) NoteWakeRelay(ctx context.Context, id int64, message string) error {
+// NoteWakeRelay records what a relay reported about an open wake. Only a
+// device that was asked to relay that wake (by device ID: host names are
+// chosen by the agent and not unique) may write to it.
+func (s *Store) NoteWakeRelay(ctx context.Context, id int64, relayDeviceID, message string) error {
 	_, err := s.pool.Exec(ctx, `UPDATE power_actions SET message = CASE WHEN message = '' THEN $2 ELSE message END, updated_at = now()
-		WHERE id = $1 AND action = 'wake' AND finished_at IS NULL`, id, message)
+		WHERE id = $1 AND action = 'wake' AND finished_at IS NULL AND $3 = ANY(relay_ids)`, id, message, relayDeviceID)
 	return err
 }
 

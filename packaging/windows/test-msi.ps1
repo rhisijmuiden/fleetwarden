@@ -120,6 +120,10 @@ if ($scan.source -notin 'windows-update', 'microsoft-update', 'wsus') { throw "u
 # Reinstall without settings (the update path) keeps the configuration.
 Invoke-Msi "/i `"$msi`" REINSTALL=ALL REINSTALLMODE=vomus" "$env:RUNNER_TEMP\repair.log"
 if ((& $exe status) -notmatch 'Waiting to enroll') { throw "repair lost the configuration" }
+# A repair with other settings (which a standard user can start) must not
+# re-point the SYSTEM agent to another server.
+Invoke-Msi "/i `"$msi`" REINSTALL=ALL REINSTALLMODE=vomus SERVER=http://127.0.0.1:7 TOKEN=$token FORCEENROLL=1" "$env:RUNNER_TEMP\repair-settings.log"
+if ((& $exe status) -notmatch 'Waiting to enroll with http://127.0.0.1:9') { throw "a repair changed the enrollment settings" }
 
 if ($NextMsi) {
 # A running tray app must not block the upgrade.

@@ -96,8 +96,8 @@ if [[ -z "$DEB" ]]; then
         base="https://github.com/${REPO}/releases/download/v${VERSION}"
         name="fleetwarden-distribution_${VERSION}_${ARCH}.deb"
         log "Downloading $name"
-        curl -fsSL --retry 3 -o "$work/SHA256SUMS" "$base/SHA256SUMS" || die "Release v$VERSION not found."
-        curl -fsSL --retry 3 -o "$work/$name" "$base/$name" || die "Release v$VERSION has no distribution server package for $ARCH."
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$work/SHA256SUMS" "$base/SHA256SUMS" || die "Release v$VERSION not found."
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$work/$name" "$base/$name" || die "Release v$VERSION has no distribution server package for $ARCH."
         (cd "$work" && grep -E "  $name\$" SHA256SUMS | sha256sum -c --status) || die "Checksum mismatch for $name."
         DEB="$work/$name"
     else
@@ -110,12 +110,17 @@ if [[ -z "$DEB" ]]; then
         # Only releases that ship this package (not, for example, the LXC template release).
         filter="$filter | select(any(.assets[]?; .name | test(\"^fleetwarden-distribution_.*_${ARCH}\\\\.deb$\")))]"
         filter="$filter | sort_by(.published_at) | last"
-        url=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases?per_page=100" |
+        url=$(curl -fsSL --proto '=https' "https://api.github.com/repos/${REPO}/releases?per_page=100" |
             jq -r "$filter | .assets[]? | select(.name | test(\"^fleetwarden-distribution_.*_${ARCH}\\\\.deb$\")) | .browser_download_url" | head -n1)
         [[ -n "$url" && "$url" != "null" ]] || die "No ${CHANNEL} release with a distribution server package for ${ARCH} found."
         DEB="$work/$(basename "$url")"
         log "Downloading $(basename "$url")"
-        curl -fsSL -o "$DEB" "$url"
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$DEB" "$url"
+        # Check the package against the SHA256SUMS of the same release.
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$(dirname "$DEB")/SHA256SUMS" "$(dirname "$url")/SHA256SUMS" ||
+            die "Could not download SHA256SUMS for $(basename "$url")."
+        (cd "$(dirname "$DEB")" && grep -E "  $(basename "$DEB")\$" SHA256SUMS | sha256sum -c --status) ||
+            die "Checksum mismatch for $(basename "$DEB")."
     fi
 fi
 [[ -f "$DEB" ]] || die "Package not found: $DEB"

@@ -157,6 +157,9 @@ func (a *Agent) runRemote(ctx context.Context, st agentproto.RemoteStart, send f
 		}
 		send(agentproto.TypeRemoteStatus, agentproto.RemoteStatus{SessionID: st.SessionID, State: agentproto.RemoteStateConsent})
 		ans, err := notifier.Ask(ctx, prompt)
+		if err == nil && ans.Answered {
+			a.Log.Info("remote session consent answered", "session", st.SessionID, "operator", st.Operator, "allow", ans.Allow, "user", ans.User)
+		}
 		switch {
 		case errors.Is(err, ErrNoTray) && st.Unattended:
 			// Somebody is signed in but the tray app does not run: the

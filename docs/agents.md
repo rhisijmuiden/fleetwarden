@@ -53,6 +53,14 @@ is just `msiexec /i fleetwarden-agent_X_x64.msi /qn`. Uninstalling removes the
 local enrollment; the device stays in FleetWarden until you delete it. The
 wizard is in English for now.
 
+`SERVER`, `TOKEN`, `GROUP` and `FORCEENROLL` only apply to a **new install**
+(or a major upgrade to a newer version). A repair, or running the same MSI
+version again with other values, no longer changes the enrollment: a standard
+user could otherwise start a repair and point the SYSTEM agent at their own
+server. To move an installed agent to another server or token, run as
+administrator `"C:\Program Files\FleetWarden Agent\fleetwarden-agent.exe"
+configure --force --server URL --token TOKEN`, or uninstall and install again.
+
 ## Enrollment tokens
 
 A token belongs to one device group. It can expire and can be revoked under
@@ -77,6 +85,12 @@ Administrators can also create a token on the server console:
   [reverse-proxy.md](reverse-proxy.md) for the proxy settings.
 - Deleting a device in the web interface makes a connected agent forget its
   enrollment and stop.
+- Enrolling again does not take over an existing device on the machine ID
+  alone (any local user can read it). The existing record (with its history)
+  is reused when the agent proves it holds the device's current key
+  (`configure --force` does this), or when the device is offline and is in
+  the token's group or was enrolled with the same token. Otherwise, also while
+  the existing device is online (e.g. a cloned image), a new device is added.
 
 ## Device groups and roles
 

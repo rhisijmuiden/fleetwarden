@@ -44,14 +44,16 @@ ct systemctl is-active ssh.service >/dev/null || { echo "ssh did not start" >&2;
 [[ -z "$(ct find /usr/lib/fleetwarden-template -name '*.deb')" ]] || { echo "bundled package was not removed" >&2; exit 1; }
 [[ -n "$(ct cat /etc/machine-id)" ]] || { echo "no machine-id was generated" >&2; exit 1; }
 
-# Console screen: URL, username and password only.
+# Console screen: URL, username and where to read the password. The
+# password itself must not be on it: /etc/issue is world-readable.
 issue=$(ct cat /etc/issue)
 echo "--- /etc/issue"; echo "$issue"; echo "---"
 pw=$(ct sed -n 2p /var/lib/fleetwarden/initial-admin-password)
 grep -q 'URL: *http://\\4:8080' <<<"$issue" || { echo "issue has no URL" >&2; exit 1; }
 grep -q 'Username: *admin' <<<"$issue" || { echo "issue has no username" >&2; exit 1; }
-grep -qF "$pw" <<<"$issue" || { echo "issue has no password" >&2; exit 1; }
-[[ "$(grep -c . <<<"$issue")" -eq 3 ]] || { echo "issue shows more than URL, username and password" >&2; exit 1; }
+if grep -qF "$pw" <<<"$issue"; then echo "issue shows the admin password" >&2; exit 1; fi
+grep -qF 'Password:  log in as root and run: cat /var/lib/fleetwarden/initial-admin-password' <<<"$issue" || { echo "issue has no password hint" >&2; exit 1; }
+[[ "$(grep -c . <<<"$issue")" -eq 3 ]] || { echo "issue shows more than URL, username and password hint" >&2; exit 1; }
 
 # Signing ct and changing the password removes it from the console screen.
 api() { ct curl -fsS -b /tmp/c -c /tmp/c -H 'X-Requested-With: fleetwarden' -H 'Content-Type: application/json' "$@"; }

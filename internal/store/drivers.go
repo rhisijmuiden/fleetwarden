@@ -138,7 +138,7 @@ func (s *Store) SaveDriverScan(ctx context.Context, deviceID string, r DriverSca
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 	if r.Error == "" || len(r.Updates) > 0 {
-		if err := saveDeviceDrivers(ctx, tx, deviceID, r.Platform, r.Updates, agentDriverSources); err != nil {
+		if err := saveDeviceDrivers(ctx, tx, deviceID, r.Platform, r.Updates, agentDriverSources, false); err != nil {
 			return err
 		}
 	}
@@ -156,27 +156,15 @@ func (s *Store) SaveVendorMatches(ctx context.Context, deviceID, platform string
 		return err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
-	if err := saveDeviceDrivers(ctx, tx, deviceID, platform, items, vendorDriverSources); err != nil {
+	if err := saveDeviceDrivers(ctx, tx, deviceID, platform, items, vendorDriverSources, true); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
 }
 
-// saveDeviceDrivers upserts catalog entries and makes them the device's
-// list for the given sources.
-func saveDeviceDrivers(ctx context.Context, tx pgx.Tx, deviceID, platform string, items []DriverScanItem, sources []string) error {
-	keep := make([]int64, 0, len(items))
-	for _, it := range items {
-		u := it.Update
-		files, _ := json.Marshal(u.Files)
-		if u.ExitCodes == nil {
-			u.ExitCodes = []int{}
-		}
-		var id int64
-		err := tx.QueryRow(ctx, `INSERT INTO driver_updates (source, source_id, kind, platform, title, vendor, class, version,
-			released_at, size_bytes, hardware_id, description, reboot, files, installer, command, exit_codes, critical)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-			ON CONFLICT (source, source_id) DO UPDATE SET last_seen_at = now(),
+// vendorUpdate refreshes a catalog entry from the server's own vendor
+// catalogs (trusted): corrections to an entry that is not approved apply.
+const vendorUpdate = `
 				title = CASE WHEN driver_updates.state IN ('available', 'rejected', 'failed') THEN $5 ELSE driver_updates.title END,
 				vendor = CASE WHEN driver_updates.state IN ('available', 'rejected', 'failed') THEN $6 ELSE driver_updates.vendor END,
 				class = CASE WHEN driver_updates.state IN ('available', 'rejected', 'failed') THEN $7 ELSE driver_updates.class END,
@@ -189,7 +177,37 @@ func saveDeviceDrivers(ctx context.Context, tx pgx.Tx, deviceID, platform string
 				installer = CASE WHEN driver_updates.state IN ('available', 'rejected', 'failed') THEN $15 ELSE driver_updates.installer END,
 				command = CASE WHEN driver_updates.state IN ('available', 'rejected', 'failed') THEN $16 ELSE driver_updates.command END,
 				exit_codes = CASE WHEN driver_updates.state IN ('available', 'rejected', 'failed') THEN $17 ELSE driver_updates.exit_codes END,
-				critical = $18
+				critical = $18`
+
+// agentUpdate handles a report from a device (untrusted). Entries are shared
+// by all devices, so a device must not rewrite what an administrator reviews
+// and approves (title, vendor, files, command, ...). Only an entry that has
+// no files yet (and is not approved) gets them from a report.
+const agentUpdate = `
+				files = CASE WHEN driver_updates.state IN ('available', 'rejected', 'failed') AND
+					jsonb_array_length(driver_updates.files) = 0 THEN $14::jsonb ELSE driver_updates.files END,
+				critical = driver_updates.critical OR $18`
+
+// saveDeviceDrivers upserts catalog entries and makes them the device's list
+// for the given sources. trusted is true for the server's vendor catalogs;
+// device reports only insert new entries (see agentUpdate).
+func saveDeviceDrivers(ctx context.Context, tx pgx.Tx, deviceID, platform string, items []DriverScanItem, sources []string, trusted bool) error {
+	update := agentUpdate
+	if trusted {
+		update = vendorUpdate
+	}
+	keep := make([]int64, 0, len(items))
+	for _, it := range items {
+		u := it.Update
+		files, _ := json.Marshal(u.Files)
+		if u.ExitCodes == nil {
+			u.ExitCodes = []int{}
+		}
+		var id int64
+		err := tx.QueryRow(ctx, `INSERT INTO driver_updates (source, source_id, kind, platform, title, vendor, class, version,
+			released_at, size_bytes, hardware_id, description, reboot, files, installer, command, exit_codes, critical)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+			ON CONFLICT (source, source_id) DO UPDATE SET last_seen_at = now(),`+update+`
 			RETURNING id`,
 			u.Source, u.SourceID, u.Kind, platform, u.Title, u.Vendor, u.Class, u.Version, u.ReleasedAt, u.SizeBytes, u.HardwareID,
 			u.Description, u.Reboot, files, u.Installer, u.Command, u.ExitCodes, u.Critical).Scan(&id)
