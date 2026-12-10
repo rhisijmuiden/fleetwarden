@@ -53,11 +53,15 @@ func (b *localBackend) Put(_ context.Context, name string, data []byte) error {
 }
 
 func (b *localBackend) Get(_ context.Context, name string) ([]byte, error) {
-	data, err := os.ReadFile(b.p(name))
+	f, err := os.Open(b.p(name))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("%s: %w", name, ErrNotExist)
 	}
-	return data, err
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return readObject(name, f)
 }
 
 func (b *localBackend) List(_ context.Context, dir string) ([]Entry, error) {

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -175,10 +176,16 @@ func (s *Server) buildIntegration(ctx context.Context, req integrationReq, cur *
 		}
 		out.Custom = raw
 	}
+	sameTarget := cur == nil || integrationTarget(info, cur.Settings, cur.Custom) == integrationTarget(info, out.Settings, out.Custom)
 	for _, k := range secretKeys {
 		v := req.Secrets[k]
 		if len(v) > 4096 {
 			return out, cfg, k + " is too long", nil
+		}
+		if v == "" && cur != nil && cur.Secrets[k] != "" && !slices.Contains(req.Clear, k) && !sameTarget {
+			// Never send a stored secret to a different server or account:
+			// that would let the form reveal a secret that is never shown.
+			return out, cfg, "the server or account changed: enter " + k + " again", nil
 		}
 		if v == "" && cur != nil && !slices.Contains(req.Clear, k) {
 			old, err := s.box.Open(cur.Secrets[k])
@@ -432,6 +439,33 @@ func (s *Server) integrationConfig(i store.Integration) (integrations.Config, er
 		cfg.Custom = &c
 	}
 	return cfg, nil
+}
+
+// integrationTarget sums up where an integration's secrets are sent: the
+// server URLs and account fields. Stored secrets are only reused while it
+// stays the same.
+func integrationTarget(info integrations.KindInfo, settings map[string]string, custom json.RawMessage) string {
+	var b strings.Builder
+	for _, f := range info.Fields {
+		switch {
+		case f.Type == "url", f.Key == "email", f.Key == "username", f.Key == "tenant", f.Key == "clientId":
+			b.WriteString(f.Key + "=" + strings.ToLower(settings[f.Key]) + "\n")
+		}
+	}
+	if len(custom) > 0 && string(custom) != "null" {
+		var c integrations.CustomAPI
+		if json.Unmarshal(custom, &c) == nil {
+			origin := func(raw string) string {
+				u, err := url.Parse(raw)
+				if err != nil {
+					return raw
+				}
+				return strings.ToLower(u.Scheme + "://" + u.Host)
+			}
+			fmt.Fprintf(&b, "custom=%s|%s|%s|%s|%s|%s\n", origin(c.URL), c.Auth, c.Username, c.HeaderName, c.TokenURL, c.ClientID)
+		}
+	}
+	return b.String()
 }
 
 type integrationResult struct {

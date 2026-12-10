@@ -39,6 +39,7 @@ func platformNotifier(ctx context.Context, log *slog.Logger) Notifier {
 	h.sessions = activeSessions
 	h.session = pipeClientSession
 	h.user = pipeClientUser
+	h.console = windows.WTSGetActiveConsoleSessionId
 	if exe, err := os.Executable(); err == nil {
 		tray := filepath.Join(filepath.Dir(exe), TrayExe)
 		if _, err := os.Stat(tray); err == nil {

@@ -51,19 +51,33 @@ func (s *Server) handleGetMail(w http.ResponseWriter, r *http.Request) {
 
 // mergeMail applies a form to the stored configuration: empty secrets keep the
 // stored value.
-func mergeMail(cur, req mail.Config) mail.Config {
+func mergeMail(cur, req mail.Config) (mail.Config, bool) {
 	req.Host = strings.TrimSpace(req.Host)
 	req.Username = strings.TrimSpace(req.Username)
 	req.FromAddress = strings.TrimSpace(req.FromAddress)
 	req.OAuthTenant = strings.TrimSpace(req.OAuthTenant)
 	req.OAuthClient = strings.TrimSpace(req.OAuthClient)
+	// A stored secret is only reused for the same server and account. Otherwise
+	// an administrator (or a hijacked session) could point the form at their
+	// own server and receive the stored password, which is never shown.
+	same := strings.EqualFold(req.Host, cur.Host) && req.Port == cur.Port && req.Security == cur.Security &&
+		req.Username == cur.Username && req.OAuthTenant == cur.OAuthTenant && req.OAuthClient == cur.OAuthClient
+	missing := false
 	if req.Password == "" {
-		req.Password = cur.Password
+		if same {
+			req.Password = cur.Password
+		} else if cur.Password != "" && (req.Auth == mail.AuthPlain || req.Auth == mail.AuthLogin) {
+			missing = true
+		}
 	}
 	if req.OAuthSecret == "" {
-		req.OAuthSecret = cur.OAuthSecret
+		if same {
+			req.OAuthSecret = cur.OAuthSecret
+		} else if cur.OAuthSecret != "" && req.Auth == mail.AuthXOAuth2 {
+			missing = true
+		}
 	}
-	return req
+	return req, missing
 }
 
 func (s *Server) handlePutMail(w http.ResponseWriter, r *http.Request) {
@@ -76,7 +90,11 @@ func (s *Server) handlePutMail(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	next := mergeMail(cur, req)
+	next, missing := mergeMail(cur, req)
+	if missing {
+		apiError(w, http.StatusBadRequest, "secret_required")
+		return
+	}
 	if next.Enabled {
 		if err := next.Validate(); err != nil {
 			apiErrorDetail(w, http.StatusBadRequest, "invalid_mail_config", err.Error())
@@ -97,7 +115,7 @@ func (s *Server) handlePutMail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "settings.mail", next.Host, true, map[string]any{"enabled": next.Enabled, "host": next.Host, "port": next.Port,
-		"security": next.Security, "auth": next.Auth, "from": next.FromAddress, "secretChanged": req.Password != "" || req.OAuthSecret != ""})
+		"security": next.Security, "auth": next.Auth, "from": next.FromAddress, "secretChanged": next.Password != cur.Password || next.OAuthSecret != cur.OAuthSecret})
 	writeJSON(w, http.StatusOK, viewOf(next))
 }
 
@@ -126,7 +144,11 @@ func (s *Server) handleTestMail(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	cfg := mergeMail(cur, req.Config)
+	cfg, missing := mergeMail(cur, req.Config)
+	if missing {
+		apiError(w, http.StatusBadRequest, "secret_required")
+		return
+	}
 	cfg.Enabled = true
 	if err := cfg.Validate(); err != nil {
 		apiErrorDetail(w, http.StatusBadRequest, "invalid_mail_config", err.Error())

@@ -301,13 +301,13 @@ func (s *Server) mcpAuthenticate(w http.ResponseWriter, r *http.Request, m mcpSe
 		s.mcpUnauthorized(w, r, m, "a bearer token is required")
 		return nil, false
 	}
-	if s.mcpFails.Blocked(ip) {
+	if s.mcpFails.Blocked(limiterIPKey(ip)) {
 		apiError(w, http.StatusTooManyRequests, "too_many_attempts")
 		return nil, false
 	}
 	t, err := s.st.MCPTokenBySecret(r.Context(), secret)
 	if errors.Is(err, store.ErrNotFound) {
-		s.mcpFails.Fail(ip)
+		s.mcpFails.Fail(limiterIPKey(ip))
 		s.mcpUnauthorized(w, r, m, "the token is unknown, revoked or expired")
 		return nil, false
 	}

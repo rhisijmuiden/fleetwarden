@@ -239,6 +239,18 @@ type EnrollRequest struct {
 	// Proof is an Ed25519 signature over EnrollProof(token, publicKey): it
 	// proves the agent holds the private key it registers.
 	Proof []byte `json:"proof"`
+	// PriorDeviceID and PriorProof are sent when an already enrolled agent
+	// enrolls again (configure --force): PriorProof is a signature with the
+	// device's current key over ReEnrollProof. Only with it may the server
+	// hand the existing device record (and its history) to the new key.
+	PriorDeviceID string `json:"priorDeviceId,omitempty"`
+	PriorProof    []byte `json:"priorProof,omitempty"`
+}
+
+// ReEnrollProof is what the agent signs with its previous device key when it
+// enrolls again.
+func ReEnrollProof(token, deviceID string, newPub []byte) []byte {
+	return append([]byte("fleetwarden-reenroll-v1\x00"+token+"\x00"+deviceID+"\x00"), newPub...)
 }
 
 // EnrollProof is what the agent signs in an enrollment request.

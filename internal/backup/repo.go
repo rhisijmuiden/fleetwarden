@@ -89,6 +89,9 @@ func OpenRepo(ctx context.Context, be Backend, passphrase string, create bool) (
 	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.Format != formatV1 || cfg.KDF.Algorithm != "argon2id" {
 		return nil, fmt.Errorf("unsupported backup repository format")
 	}
+	if err := checkKDF(cfg); err != nil {
+		return nil, err
+	}
 	kek := deriveKEK(passphrase, cfg.KDF.Salt, cfg.KDF.Time, cfg.KDF.Memory, cfg.KDF.Threads)
 	master, err := unwrapKey(kek, cfg.Key)
 	if err != nil {
@@ -99,6 +102,19 @@ func OpenRepo(ctx context.Context, be Backend, passphrase string, create bool) (
 		return nil, err
 	}
 	return &Repo{be: be, cfg: cfg, keys: k, master: master}, nil
+}
+
+// checkKDF rejects Argon2 parameters outside what FleetWarden writes (with
+// headroom). They are read from the location before anything is
+// authenticated, so a hostile location could otherwise make the server try to
+// allocate terabytes of memory or hash for hours.
+func checkKDF(cfg repoConfig) error {
+	k := cfg.KDF
+	if k.Time < 1 || k.Time > 10 || k.Memory < 8 || k.Memory > 1<<20 || k.Threads < 1 || k.Threads > 16 ||
+		len(k.Salt) < 8 || len(k.Salt) > 64 {
+		return fmt.Errorf("unsupported backup repository format: key derivation parameters out of range")
+	}
+	return nil
 }
 
 func newConfig(passphrase string, master []byte) (repoConfig, error) {

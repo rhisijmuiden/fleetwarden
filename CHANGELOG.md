@@ -163,6 +163,37 @@ published as `X.Y.Z-test.N` before a release.
   style stays in branding/fleetwarden/. White-label colours set under
   Administration > Branding still override it.
 
+### Security
+- Security review of the whole code base (server, agent, web interface,
+  Windows installer and tray, installers, CI). Dependencies updated: Go
+  1.26.12, golang.org/x/crypto 0.60.0 and the other golang.org/x modules,
+  web packages within their ranges; govulncheck and npm audit report nothing.
+- Windows: the agent makes `C:\ProgramData\FleetWarden` owned by SYSTEM with
+  access for SYSTEM and Administrators only, also when a user created the
+  folder before the install. An MSI repair can no longer change the server or
+  token. The tray only talks to a pipe owned by SYSTEM or Administrators, and
+  remote-control consent is only accepted from the user at the console.
+- Enrolling again no longer takes over a device on its machine ID alone (see
+  docs/agents.md); an unproven enrollment never disconnects the real agent.
+- Sign-in: a correct password no longer resets the failed two-factor
+  attempts, two-factor codes have their own limit, and IPv6 addresses count
+  per /64 in every rate limit.
+- Stored passwords and keys (mail, integrations, backup locations) are only
+  reused for the same server and account; changing the host asks for the
+  secret again (SFTP keys excepted, they never leave the server).
+- Technicians limited to some groups can no longer change licences, fleet-wide
+  update decisions or cancel jobs outside their groups; script output is
+  hidden from users who may not see script settings; apt arguments are
+  limited to safe options.
+- Devices can no longer rewrite shared driver catalog entries or report on
+  wake-ups they were not asked to relay. MCP sign-in errors show a page
+  instead of redirecting, and the consent page shows the full return address.
+- Updaters refuse older versions and use HTTPS only; install.sh,
+  install-gateway.sh and install-distribution.sh check SHA256SUMS. The LXC
+  console no longer shows the admin password. CSV exports also escape
+  `-1+...` formulas. Backup locations: key-derivation settings and object
+  sizes are bounded.
+
 ### Fixed
 - Approved agent versions did not reach agents on 1.0.0: test builds were
   still numbered 1.0.0-test.N, which sorts below the release 1.0.0, so those

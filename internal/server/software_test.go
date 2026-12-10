@@ -434,3 +434,62 @@ func TestSoftwareDeployment(t *testing.T) {
 		t.Errorf("read-only deploy: %d", code)
 	}
 }
+
+// A technician limited to one group cancels only the jobs in that group, and
+// the deployment goes on for the other groups.
+func TestCancelDeploymentStaysInScope(t *testing.T) {
+	e := newEnv(t)
+	admin, _ := e.signedInAdmin()
+	var lab, servers store.DeviceGroup
+	admin.do("POST", "/api/v1/groups", groupReq{Name: "Lab"}, &lab)
+	admin.do("POST", "/api/v1/groups", groupReq{Name: "Servers"}, &servers)
+	_, labTok := e.createToken(admin, lab.ID)
+	_, srvTok := e.createToken(admin, servers.ID)
+	d1 := enrollRaw(t, e, labTok.Token, "LAB-PC", "")
+	d2 := enrollRaw(t, e, srvTok.Token, "SRV-PC", "")
+	if code := admin.do("POST", "/api/v1/users", createUserReq{Username: "labtech", Role: "technician", Password: "blue-kettle-orbit-91",
+		Scoped: true, ScopeGroups: []int64{lab.ID}}, nil); code != 201 {
+		t.Fatalf("create scoped user: %d", code)
+	}
+	tech := e.client()
+	tech.login("labtech", "blue-kettle-orbit-91")
+	tech.do("POST", "/api/v1/me/password", map[string]string{"current": "blue-kettle-orbit-91", "new": "green-lantern-pivot-37"}, nil)
+
+	var dep deploymentCreated
+	if code := admin.do("POST", "/api/v1/deployments", map[string]any{"action": "uninstall", "groupIds": []int64{lab.ID, servers.ID},
+		"startAt":   time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339),
+		"uninstall": map[string]any{"name": "Mozilla Firefox", "platform": "windows"}}, &dep); code != 201 || dep.Jobs != 2 {
+		t.Fatalf("deploy: %d %+v", code, dep)
+	}
+	if code := tech.do("POST", fmt.Sprintf("/api/v1/deployments/%d/cancel", dep.ID), nil, nil); code != 204 {
+		t.Fatalf("cancel: %d", code)
+	}
+	var v deploymentView
+	admin.do("GET", fmt.Sprintf("/api/v1/deployments/%d", dep.ID), nil, &v)
+	states := map[string]string{}
+	for _, j := range v.Jobs {
+		states[j.DeviceID] = j.State
+	}
+	if states[d1.DeviceID] != "cancelled" || states[d2.DeviceID] != "pending" || v.Deployment.CancelledAt != nil {
+		t.Errorf("after a scoped cancel: %+v cancelledAt=%v", states, v.Deployment.CancelledAt)
+	}
+	if code := admin.do("POST", fmt.Sprintf("/api/v1/deployments/%d/cancel", dep.ID), nil, nil); code != 204 {
+		t.Fatalf("admin cancel: %d", code)
+	}
+	admin.do("GET", fmt.Sprintf("/api/v1/deployments/%d", dep.ID), nil, &v)
+	if v.Deployment.CancelledAt == nil {
+		t.Error("admin cancel did not mark the deployment cancelled")
+	}
+}
+
+func TestUninstallRejectsUnsafeAptArgs(t *testing.T) {
+	e := newEnv(t)
+	admin, _ := e.signedInAdmin()
+	_, tok := e.createToken(admin, 1)
+	d := enrollRaw(t, e, tok.Token, "DEB-1", "")
+	code := admin.do("POST", "/api/v1/deployments", map[string]any{"action": "uninstall", "deviceIds": []string{d.DeviceID},
+		"uninstall": map[string]any{"name": "bc", "platform": "linux", "args": "-oDPkg::Pre-Invoke::=sh${IFS}-c${IFS}id"}}, nil)
+	if code != 400 {
+		t.Errorf("unsafe apt args: %d, want 400", code)
+	}
+}

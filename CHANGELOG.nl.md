@@ -177,6 +177,41 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   Windows-traypop-up. De oude stijl blijft in branding/fleetwarden/.
   Eigen kleuren onder Beheer > Huisstijl gaan er nog steeds boven.
 
+### Beveiliging
+- Beveiligingsreview van de hele code (server, agent, webinterface,
+  Windows-installer en tray, installers, CI). Afhankelijkheden bijgewerkt: Go
+  1.26.12, golang.org/x/crypto 0.60.0 en de andere golang.org/x-modules,
+  webpakketten binnen hun bereik; govulncheck en npm audit melden niets.
+- Windows: de agent maakt `C:\ProgramData\FleetWarden` eigendom van SYSTEM met
+  alleen toegang voor SYSTEM en Administrators, ook als een gebruiker de map
+  vóór de installatie aanmaakte. Een MSI-reparatie kan de server of het token
+  niet meer wijzigen. De tray praat alleen met een pipe van SYSTEM of
+  Administrators, en toestemming voor overname telt alleen van de gebruiker
+  aan de console.
+- Opnieuw inschrijven neemt een apparaat niet meer over op alleen de
+  machine-ID (zie docs/agents.nl.md); een onbewezen inschrijving verbreekt
+  nooit de echte agent.
+- Inloggen: een juist wachtwoord zet de mislukte tweestapspogingen niet meer
+  op nul, tweestapscodes hebben een eigen limiet, en IPv6-adressen tellen per
+  /64 in elke limiet.
+- Opgeslagen wachtwoorden en sleutels (mail, koppelingen, back-uplocaties)
+  worden alleen hergebruikt voor dezelfde server en hetzelfde account; een
+  andere host vraagt het geheim opnieuw (behalve SFTP-sleutels, die verlaten
+  de server nooit).
+- Technici die beperkt zijn tot enkele groepen kunnen geen licenties,
+  updatebeslissingen voor de hele vloot of taken buiten hun groepen meer
+  wijzigen; scriptuitvoer is verborgen voor wie scriptinstellingen niet mag
+  zien; apt-argumenten zijn beperkt tot veilige opties.
+- Apparaten kunnen gedeelde drivercatalogus-items niet meer herschrijven en
+  niet rapporteren over wake-ups die ze niet moesten doorsturen.
+  MCP-inlogfouten tonen een pagina in plaats van door te sturen, en de
+  toestemmingspagina toont het volledige terugkeeradres.
+- Updaters weigeren oudere versies en gebruiken alleen HTTPS; install.sh,
+  install-gateway.sh en install-distribution.sh controleren SHA256SUMS. De
+  LXC-console toont het admin-wachtwoord niet meer. CSV-exports escapen ook
+  `-1+...`-formules. Back-uplocaties: sleutelafleiding en objectgroottes zijn
+  begrensd.
+
 ### Opgelost
 - Goedgekeurde agentversies kwamen niet aan bij agents op 1.0.0: testversies
   heetten nog 1.0.0-test.N, wat lager sorteert dan de release 1.0.0, dus die

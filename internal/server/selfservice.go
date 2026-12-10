@@ -841,7 +841,7 @@ func (s *Server) handleDecideSelfServiceRequest(approve bool) http.HandlerFunc {
 			return
 		}
 		if ok, err := s.st.DecideSelfServiceRequest(ctx, id, "approved", u.Username, note, &depID); err != nil || !ok {
-			_ = s.st.CancelDeployment(ctx, depID, u.Username)
+			_ = s.st.CancelDeployment(ctx, depID, u.Username, store.Scope{All: true})
 			if err != nil {
 				s.internalError(w, r, err)
 			} else {

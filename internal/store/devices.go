@@ -337,6 +337,15 @@ func (s *Store) DeviceByMachine(ctx context.Context, machineID string) (Device, 
 	return scanDevice(s.pool.QueryRow(ctx, "SELECT "+deviceCols+deviceFrom+"WHERE d.machine_id = $1 ORDER BY d.enrolled_at DESC LIMIT 1", machineID))
 }
 
+// DeviceByMachineForToken finds the newest earlier enrollment of the same
+// machine on the same platform that is in the given group or was enrolled
+// with the given token.
+func (s *Store) DeviceByMachineForToken(ctx context.Context, machineID, platform string, groupID, tokenID int64) (Device, error) {
+	return scanDevice(s.pool.QueryRow(ctx, "SELECT "+deviceCols+deviceFrom+
+		"WHERE d.machine_id = $1 AND d.platform = $2 AND (d.group_id = $3 OR d.token_id = $4) ORDER BY d.enrolled_at DESC LIMIT 1",
+		machineID, platform, groupID, tokenID))
+}
+
 // DeviceQuery filters the device list.
 type DeviceQuery struct {
 	Scope      Scope

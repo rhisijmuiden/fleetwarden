@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -164,7 +165,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Username = strings.ToLower(strings.TrimSpace(req.Username))
-	ip := ClientIP(r)
+	ip := limiterIPKey(ClientIP(r))
 	if s.ipFails.Blocked(ip) || s.usrFails.Blocked(req.Username) {
 		s.auditAs(r, nil, req.Username, "auth.login", req.Username, false, map[string]any{"reason": "rate_limited"})
 		apiError(w, http.StatusTooManyRequests, "too_many_attempts")
@@ -199,7 +200,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusForbidden, "network_restricted")
 		return
 	}
-	s.usrFails.Reset(req.Username)
+	// With MFA the password step alone is not a successful login: keep the
+	// failure counter until the TOTP code is accepted, so attackers cannot
+	// reset it by logging in again between code guesses.
+	if !u.TOTPEnabled {
+		s.usrFails.Reset(req.Username)
+	}
 	if err := s.startSession(w, r, u, u.TOTPEnabled); err != nil {
 		s.internalError(w, r, err)
 		return
@@ -254,8 +260,9 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusUnauthorized, "unauthenticated")
 		return
 	}
-	ip := ClientIP(r)
-	if s.ipFails.Blocked(ip) || s.usrFails.Blocked(u.Username) {
+	ip := limiterIPKey(ClientIP(r))
+	totpKey := strconv.FormatInt(u.ID, 10)
+	if s.ipFails.Blocked(ip) || s.usrFails.Blocked(u.Username) || s.totpFails.Blocked(totpKey) {
 		apiError(w, http.StatusTooManyRequests, "too_many_attempts")
 		return
 	}
@@ -275,6 +282,7 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		s.ipFails.Fail(ip)
 		s.usrFails.Fail(u.Username)
+		s.totpFails.Fail(totpKey)
 		s.auditAs(r, &u, "", "auth.login", u.Username, false, map[string]any{"reason": "wrong_totp"})
 		apiError(w, http.StatusUnauthorized, "invalid_code")
 		return
@@ -286,6 +294,7 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.usrFails.Reset(u.Username)
+	s.totpFails.Reset(totpKey)
 	s.auditAs(r, &u, "", "auth.login", u.Username, true, map[string]any{"method": "password+totp"})
 	me := s.meFor(r.Context(), u)
 	writeJSON(w, http.StatusOK, loginResp{User: &me})
@@ -498,4 +507,23 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, "user.totp_disable", u.Username, true, nil)
 	u.TOTPEnabled = false
 	writeJSON(w, http.StatusOK, s.meFor(r.Context(), u))
+}
+
+// limiterIPKey groups IPv6 clients by their /64 network, because a single
+// host usually controls a whole /64 and could otherwise rotate addresses to
+// escape the per-IP failure limit. IPv4 addresses are used as they are.
+func limiterIPKey(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	a = a.Unmap()
+	if a.Is4() {
+		return a.String()
+	}
+	p, err := a.Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return p.String()
 }

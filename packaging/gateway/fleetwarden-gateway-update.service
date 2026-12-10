@@ -11,3 +11,11 @@ TimeoutStartSec=15min
 # Runs as root: it installs packages. It only accepts a version number from
 # the request file and downloads from the official GitHub releases.
 PrivateTmp=true
+# Defence in depth. Package maintainer scripts run here, so no
+# NoNewPrivileges, read-only /proc/sys or module restrictions.
+ProtectHome=true
+ProtectKernelLogs=true
+ProtectClock=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native

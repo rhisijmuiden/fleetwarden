@@ -130,11 +130,13 @@ container alleen:
 ```
   URL:       http://192.168.1.50:8080
   Username:  admin
-  Password:  xxxxx-xxxxx-xxxxx-xxxxx
+  Password:  log in as root and run: cat /var/lib/fleetwarden/initial-admin-password
 ```
 
-Open de URL, log in en kies je eigen wachtwoord; het wachtwoord verdwijnt dan
-van de console. Zet de container daarna achter je reverse proxy
+Het wachtwoord zelf staat niet op de console, omdat elk lokaal account het
+daar kan lezen. Log in als root (of voer op de Proxmox-host `pct exec <id> --
+cat /var/lib/fleetwarden/initial-admin-password` uit), open de URL, log in en
+kies je eigen wachtwoord; de hint verdwijnt dan van de console. Zet de container daarna achter je reverse proxy
 ([reverse-proxy.nl.md](reverse-proxy.nl.md)) en voeg het IP van de proxy toe
 onder **Administratie > Reverse proxy > Vertrouwde proxy's**.
 

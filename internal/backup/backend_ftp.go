@@ -198,7 +198,7 @@ func (b *ftpBackend) Get(ctx context.Context, name string) ([]byte, error) {
 			return err
 		}
 		defer r.Close()
-		out, err = io.ReadAll(r)
+		out, err = readObject(name, r)
 		return err
 	})
 	return out, err

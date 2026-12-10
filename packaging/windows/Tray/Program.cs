@@ -275,15 +275,42 @@ namespace FleetWarden.Tray
             }
         }
 
-        // FromService reports whether the pipe server runs in session 0, where
-        // services run and users cannot start programs.
+        // FromService reports whether the pipe was created by the agent: its
+        // server runs in session 0, where services run and users cannot start
+        // programs, and the pipe is owned by LocalSystem or Administrators.
+        // Session 0 alone is not enough: low-privileged services (LocalService,
+        // NetworkService, app pools) run there too and could set up the pipe
+        // while the agent restarts. They cannot make SYSTEM or Administrators
+        // the owner of an object they create.
         static bool FromService(NamedPipeClientStream pipe)
         {
-            return GetNamedPipeServerSessionId(pipe.SafePipeHandle.DangerousGetHandle(), out var session) && session == 0;
+            var handle = pipe.SafePipeHandle.DangerousGetHandle();
+            if (!GetNamedPipeServerSessionId(handle, out var session) || session != 0) return false;
+            IntPtr sd = IntPtr.Zero;
+            try
+            {
+                if (GetSecurityInfo(handle, SeKernelObject, OwnerSecurityInformation, out var owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out sd) != 0 || owner == IntPtr.Zero)
+                    return false;
+                var sid = new System.Security.Principal.SecurityIdentifier(owner);
+                return sid.IsWellKnown(System.Security.Principal.WellKnownSidType.LocalSystemSid) ||
+                       sid.IsWellKnown(System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid);
+            }
+            catch (Exception) { return false; }
+            finally { if (sd != IntPtr.Zero) LocalFree(sd); }
         }
+
+        const int SeKernelObject = 6;
+        const uint OwnerSecurityInformation = 0x1;
 
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool GetNamedPipeServerSessionId(IntPtr pipe, out uint serverSessionId);
+
+        [DllImport("advapi32.dll")]
+        static extern uint GetSecurityInfo(IntPtr handle, int objectType, uint securityInfo, out IntPtr owner,
+            IntPtr group, IntPtr dacl, IntPtr sacl, out IntPtr securityDescriptor);
+
+        [DllImport("kernel32.dll")]
+        static extern IntPtr LocalFree(IntPtr mem);
 
         void Handle(string line)
         {

@@ -714,6 +714,20 @@ func canSeeSettings(r *http.Request) bool {
 
 func hideSettings(c *store.Configuration) { c.Settings = json.RawMessage("null") }
 
+// hideRunOutput blanks script output for users who may not read the
+// settings: output often echoes the same secrets the settings hold.
+func hideRunOutput(r *http.Request, runs []store.ConfigRun, items []store.DeviceConfigState) {
+	if canSeeSettings(r) {
+		return
+	}
+	for i := range runs {
+		runs[i].Output = ""
+	}
+	for i := range items {
+		items[i].RunOutput = ""
+	}
+}
+
 func (s *Server) handleListConfigs(w http.ResponseWriter, r *http.Request) {
 	list, err := s.st.ListConfigurations(r.Context(), s.scope(r))
 	if err != nil {
@@ -957,6 +971,7 @@ func (s *Server) handleConfigRuns(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	hideRunOutput(r, runs, nil)
 	writeJSON(w, http.StatusOK, runs)
 }
 
@@ -980,6 +995,7 @@ func (s *Server) handleDeviceConfigs(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	hideRunOutput(r, runs, items)
 	writeJSON(w, http.StatusOK, deviceConfigsView{Items: items, Runs: runs})
 }
 

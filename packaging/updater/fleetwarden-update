@@ -37,6 +37,10 @@ status() { # state message
     echo "fleetwarden-update: $1 ${2:-}"
 }
 
+# Semver pre-releases (1.2.0-test.3) are packaged as 1.2.0~test.3 so that
+# dpkg sorts them below the release, like the server does.
+deb_version() { echo "${1/-test./~test.}"; }
+
 installed_version() {
     /usr/bin/fleetwarden-server -version 2>/dev/null | awk '{print $2}'
 }
@@ -46,8 +50,8 @@ download_release() { # version destdir -> prints path of the verified .deb
     base="https://github.com/$REPO/releases/download/v$version"
     deb="fleetwarden-server_${version}_amd64.deb"
     # Called in an `if` context, where set -e does not apply: check every step.
-    curl -fsSL --retry 3 -o "$dest/SHA256SUMS" "$base/SHA256SUMS" || return 1
-    curl -fsSL --retry 3 -o "$dest/$deb" "$base/$deb" || return 1
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$dest/SHA256SUMS" "$base/SHA256SUMS" || return 1
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$dest/$deb" "$base/$deb" || return 1
     (cd "$dest" && grep -E "  $deb\$" SHA256SUMS | sha256sum -c --status) || { echo "checksum mismatch for $deb" >&2; return 1; }
     echo "$dest/$deb"
 }
@@ -91,6 +95,18 @@ main() {
     FROM=$(installed_version)
     if [[ ! "$TO" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-test\.[0-9]+)?$ ]]; then
         status failed "invalid version requested"
+        exit 1
+    fi
+    if [[ "$TO" == "$FROM" ]]; then
+        status completed "Already on $TO"
+        exit 0
+    fi
+    # Never install an older (or the same) release on request: migrations are
+    # forward-only and an old release may have known vulnerabilities. The
+    # server checks this too, but the request file is written by the service
+    # user, so root checks it again. Only the rollback below goes back.
+    if [[ -n "$FROM" ]] && ! dpkg --compare-versions "$(deb_version "$TO")" gt "$(deb_version "$FROM")"; then
+        status failed "Refusing to install $TO: it is not newer than $FROM"
         exit 1
     fi
 

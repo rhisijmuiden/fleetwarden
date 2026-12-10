@@ -221,7 +221,7 @@ func (s *Server) handleDeleteSoftwareSet(w http.ResponseWriter, r *http.Request)
 	deps, err := s.st.SetDeployments(r.Context(), x.ID, store.Scope{All: true})
 	if err == nil {
 		for _, d := range deps {
-			if err = s.st.CancelDeployment(r.Context(), d.ID, u.Username); err != nil {
+			if err = s.st.CancelDeployment(r.Context(), d.ID, u.Username, store.Scope{All: true}); err != nil {
 				break
 			}
 		}
@@ -246,7 +246,7 @@ func (s *Server) syncSoftwareSet(ctx context.Context, x store.SoftwareSet, by st
 	have := map[int64]store.Deployment{}
 	for _, d := range deps {
 		if d.PackageID == nil || !slices.Contains(x.PackageIDs, *d.PackageID) {
-			if err := s.st.CancelDeployment(ctx, d.ID, by); err != nil {
+			if err := s.st.CancelDeployment(ctx, d.ID, by, store.Scope{All: true}); err != nil {
 				return err
 			}
 			continue

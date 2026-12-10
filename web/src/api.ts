@@ -2884,6 +2884,7 @@ export type DeviceBIOS = {
 export type McpConsent = {
   clientName: string;
   redirectHost: string;
+  redirectUri: string;
   requested: McpLevel;
   maxLevel: McpLevel;
 };

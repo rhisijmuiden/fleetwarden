@@ -154,11 +154,11 @@ func (s *Server) handleMCPRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := ClientIP(r)
-	if s.mcpRegs.Blocked(ip) {
+	if s.mcpRegs.Blocked(limiterIPKey(ip)) {
 		oauthError(w, http.StatusTooManyRequests, "slow_down", "too many registrations from this address")
 		return
 	}
-	s.mcpRegs.Fail(ip) // counts every registration
+	s.mcpRegs.Fail(limiterIPKey(ip)) // counts every registration
 	var req struct {
 		ClientName   string   `json:"client_name"`
 		RedirectURIs []string `json:"redirect_uris"`
@@ -232,12 +232,11 @@ func (s *Server) handleMCPAuthorize(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unknown client or redirect URI. Remove the connector in your assistant and add it again.", http.StatusBadRequest)
 		return
 	}
+	// Errors are shown here and never redirected: clients register
+	// themselves without signing in, so a redirect before consent would turn
+	// this trusted address into an open redirect.
 	fail := func(code, desc string) {
-		v := url.Values{"error": {code}, "error_description": {desc}, "iss": {s.baseURL(r)}}
-		if st := q.Get("state"); st != "" {
-			v.Set("state", st)
-		}
-		http.Redirect(w, r, withQuery(redirect, v), http.StatusFound)
+		http.Error(w, "Authorization request refused ("+code+"): "+desc+".", http.StatusBadRequest)
 	}
 	if q.Get("response_type") != "code" {
 		fail("unsupported_response_type", "only the code flow is supported")
@@ -276,8 +275,11 @@ func requestedLevel(scope string, m mcpSettings) mcpLevel {
 type mcpConsentView struct {
 	ClientName   string `json:"clientName"`
 	RedirectHost string `json:"redirectHost"`
-	Requested    string `json:"requested"`
-	MaxLevel     string `json:"maxLevel"`
+	// RedirectURI is the full address the code goes to. Client names are
+	// chosen by whoever registered the client, so the page shows this too.
+	RedirectURI string `json:"redirectUri"`
+	Requested   string `json:"requested"`
+	MaxLevel    string `json:"maxLevel"`
 }
 
 func (s *Server) handleMCPOAuthRequest(w http.ResponseWriter, r *http.Request) {
@@ -295,7 +297,7 @@ func (s *Server) handleMCPOAuthRequest(w http.ResponseWriter, r *http.Request) {
 	if u, err := url.Parse(redirect); err == nil {
 		host = u.Scheme + "://" + u.Host
 	}
-	writeJSON(w, http.StatusOK, mcpConsentView{ClientName: c.Name, RedirectHost: host, Requested: requestedLevel(q.Get("scope"), m).String(), MaxLevel: m.MaxLevel})
+	writeJSON(w, http.StatusOK, mcpConsentView{ClientName: c.Name, RedirectHost: host, RedirectURI: redirect, Requested: requestedLevel(q.Get("scope"), m).String(), MaxLevel: m.MaxLevel})
 }
 
 type mcpApproveReq struct {
@@ -373,7 +375,7 @@ func (s *Server) handleMCPToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := ClientIP(r)
-	if s.mcpFails.Blocked(ip) {
+	if s.mcpFails.Blocked(limiterIPKey(ip)) {
 		oauthError(w, http.StatusTooManyRequests, "slow_down", "too many failed attempts")
 		return
 	}
@@ -387,7 +389,7 @@ func (s *Server) handleMCPToken(w http.ResponseWriter, r *http.Request) {
 		code, ok := s.mcpCodes.take(f.Get("code"), now)
 		if !ok || code.clientID != f.Get("client_id") || (f.Get("redirect_uri") != "" && code.redirectURI != f.Get("redirect_uri")) ||
 			!pkceOK(f.Get("code_verifier"), code.challenge) {
-			s.mcpFails.Fail(ip)
+			s.mcpFails.Fail(limiterIPKey(ip))
 			oauthError(w, http.StatusBadRequest, "invalid_grant", "the code is unknown, used, expired or does not match")
 			return
 		}
@@ -408,7 +410,7 @@ func (s *Server) handleMCPToken(w http.ResponseWriter, r *http.Request) {
 		var err error
 		t, err = s.st.RefreshMCPToken(r.Context(), f.Get("refresh_token"), f.Get("client_id"), access, refresh, exp, rexp)
 		if errors.Is(err, store.ErrNotFound) {
-			s.mcpFails.Fail(ip)
+			s.mcpFails.Fail(limiterIPKey(ip))
 			oauthError(w, http.StatusBadRequest, "invalid_grant", "the refresh token is unknown, used or expired")
 			return
 		}

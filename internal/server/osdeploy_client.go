@@ -78,7 +78,8 @@ func osdCode() string {
 
 func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(ip) || s.osd.hellos.Blocked(ip) {
+	key := limiterIPKey(ip)
+	if s.agentFails.Blocked(key) || s.osd.hellos.Blocked(ip) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
@@ -96,7 +97,7 @@ func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, r, err)
 			return
 		}
-		s.agentFails.Fail(ip)
+		s.agentFails.Fail(key)
 		s.auditAs(r, nil, "osdeploy", "osdeploy.hello", "", false, map[string]any{"reason": "invalid_boot_key"})
 		apiError(w, http.StatusUnauthorized, "invalid_boot_key")
 		return
@@ -246,7 +247,7 @@ func (s *Server) cancelOSDDuplicates(ctx context.Context, hw osdproto.Hardware) 
 
 // osdSession authenticates a client call.
 func (s *Server) osdSession(w http.ResponseWriter, r *http.Request) (store.OSDDeployment, bool) {
-	ip := ClientIP(r)
+	ip := limiterIPKey(ClientIP(r))
 	if s.agentFails.Blocked(ip) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return store.OSDDeployment{}, false
