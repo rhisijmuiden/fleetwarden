@@ -191,7 +191,8 @@ const usoNonVolatileService = 1
 var offline struct {
 	sync.Mutex
 	mode, cab  string
-	registered bool // a registration may be left from an earlier run
+	registered bool // a registration may be left behind
+	swept      bool // registrations of earlier runs were looked for
 }
 
 // SetOfflineScan sets the offline scan mode and catalog (OfflineScanner).
@@ -308,14 +309,14 @@ func removeOfflineServices(sm *ole.IDispatch) {
 func dropOfflineService() {
 	offline.Lock()
 	defer offline.Unlock()
-	if !offline.registered {
+	if offline.swept && !offline.registered {
 		return
 	}
 	if sm, err := createDispatch("Microsoft.Update.ServiceManager"); err == nil {
 		removeOfflineServices(sm)
 		sm.Release()
 	}
-	offline.registered = false
+	offline.registered, offline.swept = false, true
 }
 
 func searchFor(session *ole.IDispatch, criteria string) (*ole.IDispatch, error) {
