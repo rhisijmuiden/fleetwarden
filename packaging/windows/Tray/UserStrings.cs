@@ -127,6 +127,17 @@ namespace FleetWarden.Tray
             return local.ToString(Strings.Dutch ? "ddd d MMM HH:mm" : "ddd d MMM HH:mm", Strings.Dutch ? new CultureInfo("nl-NL") : new CultureInfo("en-GB"));
         }
 
+        // When reads "at 15:23", "tomorrow at 00:23" or "on Fri 11 Dec at 00:23".
+        public static string When(DateTime utc)
+        {
+            var local = utc.ToLocalTime();
+            var time = local.ToString("HH:mm", CultureInfo.InvariantCulture);
+            if (local.Date == DateTime.Now.Date) return T($"at {time}", $"om {time}");
+            if (local.Date == DateTime.Now.Date.AddDays(1)) return T($"tomorrow at {time}", $"morgen om {time}");
+            var day = local.ToString("ddd d MMM", Strings.Dutch ? new CultureInfo("nl-NL") : new CultureInfo("en-GB"));
+            return T($"on {day} at {time}", $"op {day} om {time}");
+        }
+
         public static string In(TimeSpan d)
         {
             var m = (int)Math.Round(Math.Max(d.TotalMinutes, 0));
@@ -138,8 +149,8 @@ namespace FleetWarden.Tray
 
         public static string AskTitle => T("Restart needed to finish the updates", "Herstart nodig om de updates af te ronden");
         public static string AskBody(RestartPlan p) => T(
-            $"Choose when it suits you. Your computer restarts at {Clock(p.ByTime)} at the latest.",
-            $"Kies een moment dat jou uitkomt. Uiterlijk om {Clock(p.ByTime)} wordt je computer opnieuw opgestart.");
+            $"Choose when it suits you. Your computer restarts {When(p.ByTime)} at the latest.",
+            $"Kies een moment dat jou uitkomt. Uiterlijk {When(p.ByTime)} wordt je computer opnieuw opgestart.");
         public static string Pick => T("Restart at", "Herstarten om");
         public static string Choice(DateTime at, bool latest) => latest
             ? T($"At the latest ({Clock(at)})", $"Zo laat mogelijk ({Clock(at)})")
@@ -148,7 +159,7 @@ namespace FleetWarden.Tray
         public static string RestartNow => T("Restart now", "Nu herstarten");
         public static string Later => T("Later", "Later");
         public static string Dismiss => T("OK", "OK");
-        public static string WarnTitle(RestartPlan p) => T($"Your computer restarts at {Clock(p.AtTime)}", $"Je computer herstart om {Clock(p.AtTime)}");
+        public static string WarnTitle(RestartPlan p) => T($"Your computer restarts {When(p.AtTime)}", $"Je computer herstart {When(p.AtTime)}");
         public static string WarnBody(RestartPlan p) => T(
             $"That is in {In(p.AtTime - DateTime.UtcNow)}. Save your work and close your programs in time.",
             $"Dat is over {In(p.AtTime - DateTime.UtcNow)}. Sla je werk op en sluit op tijd je programma's.");
@@ -156,7 +167,7 @@ namespace FleetWarden.Tray
         public static string FinalBody => T("Save your work now. The restart can no longer be postponed.", "Sla je werk nu op. De herstart kan niet meer worden uitgesteld.");
         public static string Countdown => T("Restarting in", "Herstart over");
         public static string Postpone => T("Postpone", "Uitstellen");
-        public static string TrayPlanned(RestartPlan p) => T($"Restart planned at {Clock(p.AtTime)}", $"Herstart gepland om {Clock(p.AtTime)}");
+        public static string TrayPlanned(RestartPlan p) => T($"Restart planned {When(p.AtTime)}", $"Herstart gepland {When(p.AtTime)}");
         public static string TrayRestartNow => T("Restart now to finish updates", "Nu herstarten om updates af te ronden");
         public static string TrayChange => T("Change restart time…", "Herstarttijd wijzigen…");
     }

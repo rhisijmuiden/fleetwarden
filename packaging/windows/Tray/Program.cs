@@ -46,6 +46,13 @@ namespace FleetWarden.Tray
             }
 
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            if (demo == null)
+            {
+                // A glitch in a pop-up must not take the tray away from the
+                // user: report it and keep running.
+                app.DispatcherUnhandledException += (s, e) => { Crash.Report(e.Exception, false); e.Handled = true; };
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash.Report(e.ExceptionObject as Exception, true);
+            }
             if (demo == "selfservice") return SelfServiceDemo.Run(app, ssPage, screenshot);
             if (demo == "chat") return ChatDemo(app, screenshot);
             if (demo != null && (demo.StartsWith("progress") || demo.StartsWith("activity") || demo.StartsWith("restart-"))) return UserScreenDemo.Run(app, demo, screenshot);
@@ -607,6 +614,26 @@ namespace FleetWarden.Tray
         {
             icon.Visible = false;
             icon.Dispose();
+        }
+    }
+
+    // Crash writes unexpected errors to stderr (read by the agent's tests)
+    // and to %LOCALAPPDATA%\FleetWarden\tray-errors.log for support.
+    static class Crash
+    {
+        public static void Report(Exception e, bool fatal)
+        {
+            var line = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) + (fatal ? " fatal " : " unhandled ") + e;
+            try { Console.Error.WriteLine("FleetWardenTray " + line); Console.Error.Flush(); } catch (Exception) { }
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FleetWarden");
+                Directory.CreateDirectory(dir);
+                var file = Path.Combine(dir, "tray-errors.log");
+                if (File.Exists(file) && new FileInfo(file).Length > 256 * 1024) File.Delete(file);
+                File.AppendAllText(file, line + Environment.NewLine);
+            }
+            catch (Exception) { }
         }
     }
 
