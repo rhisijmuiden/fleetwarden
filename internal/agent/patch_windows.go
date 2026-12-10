@@ -220,7 +220,13 @@ func searchOffline(session *ole.IDispatch, criteria, cab string) (*ole.IDispatch
 	}
 	res, err := dispCall(searcher, "Search", criteria)
 	if err != nil {
-		return nil, err
+		// Some Windows versions only search a scan package when the searcher
+		// is told not to go online.
+		_, _ = oleutil.PutProperty(searcher, "Online", false)
+		var err2 error
+		if res, err2 = dispCall(searcher, "Search", criteria); err2 != nil {
+			return nil, fmt.Errorf("%w; offline: %w", err, err2)
+		}
 	}
 	defer res.Release()
 	return dispProp(res, "Updates")
@@ -316,12 +322,28 @@ func searchFor(session *ole.IDispatch, criteria string) (*ole.IDispatch, error) 
 func dispCall(d *ole.IDispatch, name string, args ...any) (*ole.IDispatch, error) {
 	v, err := oleutil.CallMethod(d, name, args...)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
+		return nil, fmt.Errorf("%s: %w%s", name, err, comCode(err))
 	}
 	if v.VT != ole.VT_DISPATCH || v.ToIDispatch() == nil {
 		return nil, fmt.Errorf("%s: no object", name)
 	}
 	return v.ToIDispatch(), nil
+}
+
+// comCode names the HRESULT behind a COM exception, such as
+// " (0x8024402c)", which Windows Update's error descriptions often leave out.
+func comCode(err error) string {
+	var oe *ole.OleError
+	if !errors.As(err, &oe) {
+		return ""
+	}
+	if ex, ok := oe.SubError().(ole.EXCEPINFO); ok && ex.SCODE() != 0 {
+		return fmt.Sprintf(" (%#x)", ex.SCODE())
+	}
+	if oe.Code() != 0 {
+		return fmt.Sprintf(" (%#x)", uint32(oe.Code()))
+	}
+	return ""
 }
 
 func describeUpdate(u *ole.IDispatch) agentproto.PatchUpdate {
