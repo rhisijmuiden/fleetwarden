@@ -184,6 +184,10 @@ const offlineServiceName = "FleetWarden offline scan"
 // ssOthers: search the service named by ServiceID.
 const ssOthers = 3
 
+// usoNonVolatileService keeps a scan package registration in Windows
+// Update's data store until it is removed.
+const usoNonVolatileService = 1
+
 var offline struct {
 	sync.Mutex
 	mode, cab  string
@@ -222,7 +226,9 @@ func searchOffline(session *ole.IDispatch, criteria, cab string) (*ole.IDispatch
 	// them; the searcher's session uses the same ID.
 	_, _ = oleutil.PutProperty(sm, "ClientApplicationID", wuaClientID)
 	removeOfflineServices(sm)
-	svc, err := dispCall(sm, "AddScanPackageService", offlineServiceName, cab, 0)
+	// usoNonVolatileService: a volatile registration (0) is unknown to the
+	// searcher on current Windows versions (0x80248014); it is removed below.
+	svc, err := dispCall(sm, "AddScanPackageService", offlineServiceName, cab, int32(usoNonVolatileService))
 	if err != nil {
 		return nil, fmt.Errorf("register the offline scan catalog: %w", err)
 	}
@@ -259,7 +265,7 @@ func searchService(session *ole.IDispatch, criteria, id string) (*ole.IDispatch,
 		return nil, err
 	}
 	defer searcher.Release()
-	if _, err := oleutil.PutProperty(searcher, "ServerSelection", ssOthers); err != nil {
+	if _, err := oleutil.PutProperty(searcher, "ServerSelection", int32(ssOthers)); err != nil {
 		return nil, err
 	}
 	if _, err := oleutil.PutProperty(searcher, "ServiceID", id); err != nil {
