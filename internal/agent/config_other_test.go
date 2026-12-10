@@ -79,3 +79,31 @@ func TestConfigLinuxScript(t *testing.T) {
 		t.Errorf("timeout: %+v", run)
 	}
 }
+
+// TestConfigLinuxBrowserRecommended writes recommended policies of a browser
+// module profile to the "recommended" folder.
+func TestConfigLinuxBrowserRecommended(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Linux paths")
+	}
+	root := t.TempDir()
+	be := NewUnixConfigBackend(root, t.TempDir())
+	a := testConfigAgent(t, be)
+	pol := agentproto.ConfigPolicy{Items: []agentproto.ConfigItem{{ID: -3, Revision: 2, Type: agentproto.ConfigBrowser,
+		Browser: &agentproto.BrowserPolicy{Browsers: []string{"edge"},
+			Extra:       map[string]map[string]any{"edge": {"FavoritesBarEnabled": true}},
+			Recommended: map[string]map[string]any{"edge": {"HomepageLocation": "https://intranet"}}}}}}
+	a.applyConfig(context.Background(), pol, nil, nil)
+	man, _ := os.ReadFile(filepath.Join(root, "etc/opt/edge/policies/managed/fleetwarden.json"))
+	rec, _ := os.ReadFile(filepath.Join(root, "etc/opt/edge/policies/recommended/fleetwarden.json"))
+	if !strings.Contains(string(man), `"FavoritesBarEnabled": true`) || strings.Contains(string(man), "HomepageLocation") {
+		t.Errorf("managed: %s", man)
+	}
+	if !strings.Contains(string(rec), `"HomepageLocation": "https://intranet"`) {
+		t.Errorf("recommended: %s", rec)
+	}
+	a.applyConfig(context.Background(), agentproto.ConfigPolicy{}, nil, nil)
+	if _, err := os.Stat(filepath.Join(root, "etc/opt/edge/policies/recommended/fleetwarden.json")); !os.IsNotExist(err) {
+		t.Errorf("recommended file still there: %v", err)
+	}
+}

@@ -29,6 +29,7 @@ Specific effects:
 | Manage without takeover | Processes, services, logs and files cannot be opened. |
 | Configuration management | Agents pause enforcing; what was applied stays. |
 | Endpoint Management | The policy wizards disappear; configurations of existing policies stay and keep being enforced (they need Configuration management). |
+| Browser management | Browser profiles are no longer sent; agents remove the Edge and Chrome policies FleetWarden set. Profiles are kept. |
 | Drivers and firmware | No driver or BIOS installs in patch windows; catalog syncs stop. |
 | Security | CVE matching, fixes and security scans stop; BitLocker keys are kept but hidden. |
 | OS deployment | Boot media stop answering (installs in progress fail), the page disappears; sources, profiles and registrations are kept. |

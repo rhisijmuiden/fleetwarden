@@ -2,7 +2,7 @@
 // page (/start/<id>) that explains the process step by step, and the pages
 // of the module. Texts are under "areas.<id>" in the translations.
 import type { LucideIcon } from "lucide-react";
-import { CircuitBoard, Cpu, HardDriveDownload, LifeBuoy, MonitorCog, Server, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
+import { CircuitBoard, Cpu, Globe, HardDriveDownload, LifeBuoy, MonitorCog, Server, MonitorPlay, Package, Power, ShieldCheck, ShieldEllipsis, SlidersHorizontal, Boxes } from "lucide-react";
 import type { Permission } from "./api";
 import { patchModules, type ModuleKey } from "./modules";
 
@@ -106,6 +106,19 @@ export const areas: Area[] = [
       { id: "profile", to: "/configurations/profiles", label: "" },
       { id: "assign", to: "/configurations/profiles", label: "", perm: "config.manage" },
       { id: "follow", to: "/configurations", label: "" },
+    ],
+  },
+  {
+    id: "browsers",
+    modules: ["browsers"],
+    icon: Globe,
+    perm: "devices.view",
+    tint: "browsers",
+    pages: [{ to: "/browsers", label: "areas.browsers.profiles" }],
+    steps: [
+      { id: "create", to: "/browsers/profiles/new", label: "", perm: "config.manage" },
+      { id: "assign", to: "/browsers", label: "", perm: "config.manage" },
+      { id: "follow", to: "/browsers", label: "" },
     ],
   },
   {

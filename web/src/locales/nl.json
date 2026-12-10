@@ -49,7 +49,8 @@
     "deviceManagement": "Apparaatbeheer",
     "osdeploy": "OS-installatie",
     "endpointManagement": "Endpointbeheer",
-    "servers": "Servers"
+    "servers": "Servers",
+    "browsers": "Browsers"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -550,7 +551,20 @@
     "too_many_settings": "Een groep kan hooguit 200 BIOS-instellingen hebben.",
     "invalid_offline_scan": "Kies uit, terugval of altijd, en hooguit 100 bestaande groepen.",
     "offline_needs_cache": "Apparaten die altijd offline scannen kunnen niet bij Microsoft downloaden: zet de updatebron eerst op de FleetWarden-servercache.",
-    "offline_scan_off": "Offline scannen staat uit."
+    "offline_scan_off": "Offline scannen staat uit.",
+    "expected_bool": "Deze policy is aan of uit.",
+    "expected_number": "Deze policy verwacht een heel getal.",
+    "out_of_range": "Het getal valt buiten het bereik.",
+    "unknown_option": "Deze keuze bestaat niet voor de policy.",
+    "expected_text": "Deze policy verwacht tekst.",
+    "invalid_text": "De tekst is leeg of te lang.",
+    "expected_list": "Deze policy verwacht een lijst met teksten.",
+    "invalid_list": "De lijst is leeg of te lang.",
+    "invalid_json": "Dit is geen geldige JSON voor de policy.",
+    "not_recommendable": "Deze policy kan alleen verplicht zijn.",
+    "too_many_policies": "Een profiel bevat maximaal 1.000 policies.",
+    "browser_cannot_change": "De browser van een profiel kan niet veranderen.",
+    "invalid_value": "Deze waarde kan niet gebruikt worden."
   },
   "login": {
     "title": "Inloggen",
@@ -5982,6 +5996,30 @@
       },
       "profiles": "Profielen"
     },
+    "browsers": {
+      "label": "Browsers",
+      "title": "Browserbeheer",
+      "tagline": "Edge- en Chrome-beleid, stap voor stap",
+      "intro": "Beheer Microsoft Edge en Google Chrome met elke policy uit de Group Policy-templates van de makers: startpagina's, favorietenbalk, snelkoppelingen, cookies, extensies en beveiliging. Agents zetten gewijzigde policies terug.",
+      "steps": {
+        "create": {
+          "title": "Maak een browserprofiel",
+          "text": "Begin met een sjabloon of leeg, gebruik de snelle setup of de volledige policyboom.",
+          "action": "Nieuw profiel"
+        },
+        "assign": {
+          "title": "Koppel aan groepen",
+          "text": "Koppel het profiel aan apparaatgroepen en stel de prioriteit in.",
+          "action": "Profielen openen"
+        },
+        "follow": {
+          "title": "Controleer de resultaten",
+          "text": "Zie per profiel op welke apparaten het is toegepast, mislukt of hersteld.",
+          "action": "Browsers openen"
+        }
+      },
+      "profiles": "Profielen"
+    },
     "drivers": {
       "label": "Drivers",
       "title": "Drivers en firmware",
@@ -6923,5 +6961,203 @@
       "restart": "Herstart op de gekozen tijd, uiterlijk na {{hours}} uur."
     },
     "finalTooLong": "De aftelling kan niet langer zijn dan de waarschuwing."
+  },
+  "browsers": {
+    "title": "Browsers",
+    "subtitle": "Neem het beheer van Microsoft Edge en Google Chrome over: startpagina's, favorietenbalk, snelkoppelingen, cookies, extensies en elke andere Group Policy-instelling, per apparaatgroep.",
+    "new": "Nieuw browserprofiel",
+    "continue": "Verder",
+    "pickBrowser": "Browser",
+    "pickTemplate": "Beginnen met",
+    "template": {
+      "business": "Zakelijke basis",
+      "businessHint": "Cookies van derden geblokkeerd, phishingbescherming aan, geen welkomstschermen. Pas aan naar wens.",
+      "empty": "Leeg profiel",
+      "emptyHint": "Niets ingesteld; kies elke policy zelf."
+    },
+    "templates": "templates {{version}}",
+    "profileCount_one": "{{count}} profiel",
+    "profileCount_other": "{{count}} profielen",
+    "policyCount_one": "{{count}} policy",
+    "policyCount_other": "{{count}} policies",
+    "recommendedCount_one": "{{count}} aanbevolen",
+    "recommendedCount_other": "{{count}} aanbevolen",
+    "appliedOf": "{{applied}} van {{total}} toegepast",
+    "failedCount_one": "{{count}} mislukt",
+    "failedCount_other": "{{count}} mislukt",
+    "disabled": "Uit",
+    "noDevices": "Geen apparaten",
+    "noGroups": "Niet toegewezen",
+    "search": "Profielen zoeken",
+    "emptyTitle": "Nog geen browserprofielen",
+    "emptyText": "Een profiel bevat Edge- of Chrome-policies. Wijs het toe aan apparaatgroepen en de agents passen het toe en houden het vast, ook op computers die niet in een domein zitten.",
+    "cols": {
+      "profile": "Profiel",
+      "policies": "Policies",
+      "groups": "Apparaatgroepen",
+      "state": "Status",
+      "changed": "Gewijzigd"
+    },
+    "revision": "revisie {{n}}",
+    "saved": "Profiel opgeslagen. Online apparaten krijgen het binnen een minuut.",
+    "unsaved": "Je hebt niet-opgeslagen wijzigingen.",
+    "needName": "Geef het profiel een naam op het tabblad Instellingen.",
+    "problems_one": "{{count}} policy heeft nog een waarde nodig",
+    "problems_other": "{{count}} policies hebben nog een waarde nodig",
+    "discard": "Wijzigingen weggooien",
+    "applyNow": "Nu toepassen",
+    "applySent_one": "Verstuurd naar {{count}} online apparaat.",
+    "applySent_other": "Verstuurd naar {{count}} online apparaten.",
+    "duplicate": "Dupliceren",
+    "copyName": "Kopie van {{name}}",
+    "export": "JSON exporteren",
+    "deleteTitle": "Browserprofiel verwijderen?",
+    "deleteText": "\"{{name}}\" wordt verwijderd. Apparaten halen de policies weg bij hun volgende controle.",
+    "tabs": {
+      "quick": "Snel instellen",
+      "all": "Alle policies ({{count}})",
+      "settings": "Instellingen & toewijzing",
+      "devices": "Apparaten ({{count}})"
+    },
+    "quick": {
+      "startup": {
+        "title": "Opstarten en startpagina",
+        "hint": "Wat de browser opent bij het starten, en waar de startknop naartoe gaat."
+      },
+      "favorites": {
+        "title": "Favorietenbalk",
+        "hint": "Toon de favorietenbalk en zet er een beheerde map met bedrijfslinks op. Gebruikers kunnen de beheerde map niet wijzigen.",
+        "hintChrome": "Toon de bladwijzerbalk en zet er een beheerde map met bedrijfslinks op. Gebruikers kunnen de beheerde map niet wijzigen."
+      },
+      "quicklinks": {
+        "title": "Snelkoppelingen op de nieuwe-tabbladpagina",
+        "hint": "Tegels op de nieuwe-tabbladpagina die elke gebruiker krijgt."
+      },
+      "cookies": {
+        "title": "Cookies en tracking",
+        "hint": "Hoe de browser omgaat met cookies van derden en sitegegevens."
+      },
+      "extensions": {
+        "title": "Extensies",
+        "hint": "Installeer extensies automatisch, of blokkeer en sta ze toe. Gebruik de extensie-ID uit de store."
+      },
+      "search": {
+        "title": "Zoekmachine",
+        "hint": "De standaardzoekmachine in de adresbalk."
+      },
+      "security": {
+        "title": "Beveiliging en aanmelden",
+        "hint": "Phishingbescherming, opgeslagen wachtwoorden, aanmelden en synchroniseren, privévensters en ontwikkelaarshulpmiddelen."
+      }
+    },
+    "policy": {
+      "configure": "{{name}} instellen",
+      "info": "Uitleg",
+      "deprecated": "Verouderd",
+      "canRecommend": "Kan aanbevolen worden",
+      "since": "Vanaf versie {{version}}",
+      "domainOnlyShort": "Alleen beheerde pc's",
+      "domainOnly": {
+        "edge": "Edge past deze policy alleen toe op Windows-pc's die lid zijn van Active Directory of Entra ID, of zijn aangemeld bij apparaatbeheer (MDM). Op andere pc's wordt hij genegeerd.",
+        "chrome": "Chrome past deze policy alleen toe op Windows-pc's die lid zijn van Active Directory of Entra ID, of zijn aangemeld bij Chrome Enterprise Core (gratis; stel CloudManagementEnrollmentToken in). Op andere pc's wordt hij genegeerd."
+      },
+      "docs": {
+        "edge": "Documentatie van Microsoft",
+        "chrome": "Documentatie van Google"
+      }
+    },
+    "level": {
+      "label": "Hoe streng",
+      "mandatory": "Verplicht",
+      "recommended": "Aanbevolen",
+      "mandatoryHint": "Gebruikers kunnen het niet wijzigen.",
+      "recommendedHint": "Een standaard die gebruikers mogen wijzigen."
+    },
+    "value": {
+      "enabled": "Aan",
+      "disabled": "Uit",
+      "addEntry": "Regel toevoegen",
+      "pasteMany": "Lijst plakken",
+      "pasteHint": "Eén regel per item.",
+      "add": "Toevoegen",
+      "useExample": "Voorbeeld invullen"
+    },
+    "problem": {
+      "empty": "Vul een waarde in.",
+      "number": "Vul een heel getal in.",
+      "range": "Het getal valt buiten het bereik.",
+      "json": "Dit is geen geldige JSON."
+    },
+    "types": {
+      "bool": "Aan/uit",
+      "int": "Getal",
+      "enum": "Keuze",
+      "string": "Tekst",
+      "list": "Lijst",
+      "json": "JSON"
+    },
+    "links": {
+      "visual": "Bewerken als lijst",
+      "json": "Bewerken als JSON",
+      "topFolder": "Naam van de beheerde map",
+      "name": "Naam",
+      "up": "Omhoog",
+      "down": "Omlaag",
+      "addLink": "Link toevoegen",
+      "addFolder": "Map toevoegen",
+      "pinned": "Vastgezet",
+      "locked": "Gebruikers kunnen niet wijzigen of verwijderen"
+    },
+    "all": {
+      "configured": "Ingesteld in dit profiel",
+      "everything": "Alle policies",
+      "general": "Algemeen",
+      "search": "Zoek in {{count}} policies op naam of omschrijving",
+      "showDeprecated": "Verouderde tonen",
+      "noneConfigured": "Nog niets ingesteld. Kies links een categorie of zoek een policy.",
+      "more": "Nog {{count}} tonen",
+      "custom": "Policies buiten de catalogus",
+      "customHint": "Geïmporteerde policies die de templates van deze FleetWarden-versie niet kennen (nieuwere browserversies). Ze worden ongewijzigd verstuurd."
+    },
+    "settings": {
+      "general": "Algemeen",
+      "name": "Naam",
+      "description": "Omschrijving",
+      "priority": "Volgorde",
+      "priorityHint": "Profielen met een hoger getal worden later toegepast en winnen als twee profielen dezelfde policy zetten.",
+      "enabled": "Actief",
+      "enabledHint": "Uit: apparaten halen de policies van dit profiel weg.",
+      "assign": "Apparaatgroepen",
+      "assignHint": "Windows- en Linux-apparaten in deze groepen krijgen het profiel.",
+      "noGroupsHint": "Niet aan een groep toegewezen: nog geen enkel apparaat krijgt dit profiel.",
+      "howTitle": "Zo werkt het",
+      "how1": "Agents schrijven de policies waar de browser ze leest: de Policies-sleutel in het register op Windows, de policies-map onder /etc op Linux.",
+      "how2": "Elke 30 minuten controleert de agent ze en zet terug wat iemand heeft veranderd. Een browser die nog niet geïnstalleerd is, krijgt de policies zodra hij er is.",
+      "how3": "Verplichte policies zijn vergrendeld voor gebruikers; aanbevolen policies zijn standaarden die gebruikers mogen wijzigen. Controleer het resultaat op een pc via edge://policy of chrome://policy."
+    },
+    "devices": {
+      "none": "Nog geen apparaten in de toegewezen groepen.",
+      "device": "Apparaat",
+      "state": "Status",
+      "message": "Melding",
+      "checked": "Gecontroleerd",
+      "notDomain": "niet in een domein",
+      "notDomainHint": "Sommige policies werken alleen op pc's in een domein, Entra ID of apparaatbeheer; ze zijn gemarkeerd in het profiel.",
+      "repaired_one": "{{count}} teruggezet",
+      "repaired_other": "{{count}} teruggezet",
+      "repairedHint": "Iemand heeft deze policies op het apparaat veranderd; de agent heeft ze teruggezet."
+    },
+    "import": {
+      "button": "Importeren",
+      "title": "{{browser}}-policies importeren",
+      "hint": "Plak of open een JSON-bestand: {\"PolicyNaam\": waarde}, een export van edge://policy of chrome://policy, of een bestand gemaakt met JSON exporteren. Geïmporteerde policies zijn verplicht; pas dat daarna per policy aan.",
+      "file": "JSON-bestand openen",
+      "invalid": "Dit is geen geldige JSON.",
+      "apply_one": "{{count}} policy importeren",
+      "apply_other": "{{count}} policies importeren",
+      "unknown": "Niet in de catalogus van deze versie (worden ongewijzigd verstuurd): {{names}}"
+    },
+    "deviceTitle": "Browserprofielen",
+    "deviceHint": "Edge- en Chrome-profielen uit de module Browsers die dit apparaat bereiken."
   }
 }

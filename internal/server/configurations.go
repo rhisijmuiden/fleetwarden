@@ -41,6 +41,9 @@ func (s *Server) configTick(ctx context.Context) {
 	if err := s.st.PruneDeviceConfigurations(ctx); err != nil {
 		s.log.Warn("configurations", "err", err)
 	}
+	if err := s.st.PruneDeviceBrowserProfiles(ctx); err != nil && !canceled(err) {
+		s.log.Warn("browser profiles", "err", err)
+	}
 	s.pushConfigPolicies(ctx, s.hub.onlineIDs())
 }
 
@@ -55,6 +58,16 @@ func (s *Server) pushConfigPolicies(ctx context.Context, ids []string) {
 		}
 		return
 	}
+	var browserProfiles []store.BrowserProfile
+	if s.browserModuleOn(ctx) {
+		browserProfiles, err = s.st.EnabledBrowserProfiles(ctx)
+		if err != nil {
+			if !canceled(err) {
+				s.log.Warn("browser profiles", "err", err)
+			}
+			return
+		}
+	}
 	targets, err := s.st.ConfigTargets(ctx, ids)
 	if err != nil {
 		if !canceled(err) {
@@ -68,6 +81,9 @@ func (s *Server) pushConfigPolicies(ctx context.Context, ids []string) {
 		p, ok := cache[key]
 		if !ok {
 			p = configPolicyFor(configs, t.GroupID, t.Platform, t.Kind)
+			// Browser profiles come last: they win over browser
+			// configurations that set the same policy.
+			p.Items = append(p.Items, browserProfileItems(browserProfiles, t.GroupID, t.Platform)...)
 			cache[key] = p
 		}
 		s.hub.sendChanged(t.DeviceID, configPolicyKey, agentproto.TypeConfigPolicy, p)
@@ -152,6 +168,7 @@ func (s *Server) handleConfigStatusMsg(ctx context.Context, c *agentConn, e *age
 	}
 	at := s.now()
 	items := make([]store.ConfigItemReport, 0, len(st.Items))
+	var browserItems []store.ConfigItemReport
 	for _, it := range st.Items {
 		switch it.State {
 		case agentproto.ConfigApplied, agentproto.ConfigFailed, agentproto.ConfigWaiting, agentproto.ConfigUnsupported:
@@ -172,7 +189,14 @@ func (s *Server) handleConfigStatusMsg(ctx context.Context, c *agentConn, e *age
 			r.Runs = append(r.Runs, store.ConfigRun{At: when, User: cleanText(run.User, 255), ExitCode: run.ExitCode,
 				Output: cleanOutput(run.Output, maxConfigOutput), Error: cleanText(run.Error, 1000), DurationMs: max(run.DurationMs, 0)})
 		}
+		if r.ConfigurationID < 0 {
+			browserItems = append(browserItems, r)
+			continue
+		}
 		items = append(items, r)
+	}
+	if err := s.saveBrowserReports(ctx, c.deviceID, browserItems); err != nil {
+		return err
 	}
 	return s.st.SaveConfigReport(ctx, c.deviceID, items, at)
 }

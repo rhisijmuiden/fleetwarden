@@ -2982,3 +2982,78 @@ export type ServerRow = {
   watched: number;
   servicesDown: number;
 };
+
+// ---- browser module ----
+
+export type ManagedBrowser = "edge" | "chrome";
+export type BrowserPolicyType = "bool" | "int" | "enum" | "string" | "list" | "json";
+export type BrowserPolicyLevel = "mandatory" | "recommended";
+
+export type CatalogPolicy = {
+  name: string;
+  category: string;
+  type: BrowserPolicyType;
+  caption: string;
+  options?: { value: number | string; label: string }[];
+  min?: number;
+  max?: number;
+  recommended?: boolean;
+  since?: string;
+  deprecated?: boolean;
+  domainOnly?: boolean;
+  example?: unknown;
+  explain?: string;
+};
+
+export type BrowserCatalog = {
+  browser: ManagedBrowser;
+  version: string;
+  categories: { id: string; parent?: string; name: string }[];
+  policies: CatalogPolicy[];
+};
+
+export type BrowserPolicyValue = { value: unknown; level: BrowserPolicyLevel };
+
+export type BrowserProfile = {
+  id: number;
+  name: string;
+  description: string;
+  browser: ManagedBrowser;
+  policies: Record<string, BrowserPolicyValue>;
+  enabled: boolean;
+  groupIds: number[];
+  priority: number;
+  revision: number;
+  createdBy: string;
+  updatedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  devices: number;
+  applied: number;
+  failed: number;
+  repaired: number;
+};
+
+export type BrowserProfileList = { items: BrowserProfile[]; versions: Record<ManagedBrowser, string> };
+
+export type DeviceBrowserState = {
+  deviceId: string;
+  hostname: string;
+  platform: string;
+  groupId: number;
+  domainJoined: boolean;
+  online: boolean;
+  profileId: number;
+  profileName: string;
+  browser: ManagedBrowser;
+  currentRevision: number;
+  revision: number;
+  state: ConfigState;
+  message: string;
+  repairedTotal: number;
+  repairedAt: string | null;
+  appliedAt: string | null;
+  reportedAt: string | null;
+};
+
+export type BrowserProfileView = { profile: BrowserProfile; devices: DeviceBrowserState[] };
