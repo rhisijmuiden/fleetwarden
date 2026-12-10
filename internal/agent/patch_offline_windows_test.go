@@ -75,7 +75,7 @@ func TestWUAOfflineScan(t *testing.T) {
 		return resp.ContentLength
 	}
 	already := downloadedIDs(t, ctx)
-	bestID, bestSize, withFiles := "", int64(-1), 0
+	bestID, bestSize, bestFiles, withFiles := "", int64(-1), 0, 0
 	for _, u := range res.Updates {
 		var total int64
 		for _, f := range u.Files {
@@ -91,8 +91,10 @@ func TestWUAOfflineScan(t *testing.T) {
 			continue
 		}
 		withFiles++
-		if total > 0 && total <= maxTotal && (bestSize < 0 || total < bestSize) {
-			bestID, bestSize = u.ID, total
+		// Fewest files first (one file is the plain case), then the smallest.
+		better := bestSize < 0 || len(u.Files) < bestFiles || (len(u.Files) == bestFiles && total < bestSize)
+		if total > 0 && total <= maxTotal && better {
+			bestID, bestSize, bestFiles = u.ID, total, len(u.Files)
 		}
 	}
 	if withFiles == 0 {

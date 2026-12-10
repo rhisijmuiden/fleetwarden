@@ -519,7 +519,7 @@ func copyToCache(u *ole.IDispatch, leaves map[string][]string) error {
 			}
 		}
 		if _, err := oleutil.CallMethod(d, "CopyToCache", coll); err != nil {
-			return fmt.Errorf("CopyToCache: %w", err)
+			return fmt.Errorf("CopyToCache: %w%s", err, comCode(err))
 		}
 		return nil
 	}
