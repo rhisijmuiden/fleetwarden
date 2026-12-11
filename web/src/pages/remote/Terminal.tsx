@@ -53,6 +53,38 @@ export function TerminalViewer() {
   const started = useRef(-1);
   const platform = useRef<string>("");
 
+  // Output is handed to xterm once per frame, so a console repaint that
+  // arrives in several messages is never drawn half done.
+  const pending = useRef<Uint8Array[]>([]);
+  const outFrame = useRef(0);
+  const queueOutput = useCallback((data: Uint8Array) => {
+    // A hidden tab gets no frames; xterm keeps its own buffer meanwhile.
+    if (document.hidden && pending.current.length === 0) {
+      term.current?.write(data);
+      return;
+    }
+    pending.current.push(data);
+    if (outFrame.current) return;
+    outFrame.current = requestAnimationFrame(() => {
+      outFrame.current = 0;
+      const parts = pending.current;
+      pending.current = [];
+      const x = term.current;
+      if (!x || parts.length === 0) return;
+      if (parts.length === 1) {
+        x.write(parts[0]);
+        return;
+      }
+      const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      let at = 0;
+      for (const p of parts) {
+        all.set(p, at);
+        at += p.length;
+      }
+      x.write(all);
+    });
+  }, []);
+
   const send = useCallback((m: ArrayBuffer) => {
     const s = ws.current;
     if (s && s.readyState === WebSocket.OPEN) s.send(m);
@@ -223,7 +255,7 @@ export function TerminalViewer() {
           const type = new Uint8Array(buf, 0, 1)[0];
           switch (type) {
             case TermMsg.Output:
-              term.current?.write(new Uint8Array(buf, 1));
+              queueOutput(new Uint8Array(buf, 1));
               break;
             case TermMsg.Info: {
               const i = decodeJSON<TermInfo>(buf);
@@ -272,7 +304,13 @@ export function TerminalViewer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deviceId, attempt]);
 
-  useEffect(() => () => ws.current?.close(), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(outFrame.current);
+      ws.current?.close();
+    },
+    [],
+  );
 
   useEffect(() => {
     const onFs = () => setFull(document.fullscreenElement != null);

@@ -49,6 +49,10 @@ apparaatpagina of vanuit **Op afstand overnemen**.
   werken.
 - **Windows**: PowerShell, of Opdrachtprompt (te kiezen in de werkbalk), als
   SYSTEM op een ConPTY-pseudoconsole.
+  SYSTEM op een ConPTY-pseudoconsole. PowerShell start met voortgangsbalken
+  uit (`$ProgressPreference = 'SilentlyContinue'`), net als bij PowerShell
+  remoting: ze overspoelen de console met hertekeningen en vertragen
+  opdrachten zoals `Expand-Archive`. Zet hem op `'Continue'` om ze te zien.
 
 De werkbalk kopieert de selectie (Ctrl+Shift+C; op Windows ook Ctrl+C als er
 tekst geselecteerd is) en plakt (Ctrl+Shift+V; op Windows ook Ctrl+V), en
