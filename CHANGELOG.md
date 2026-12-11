@@ -199,6 +199,10 @@ published as `X.Y.Z-test.N` before a release.
   sizes are bounded.
 
 ### Fixed
+- Remote terminal: the console no longer flickers. At some window heights the
+  terminal resized itself tens of times per second (and Windows redrew the
+  whole console each time); it now fits once per frame and tells the agent
+  only when the size has settled.
 - Approved agent versions did not reach agents on 1.0.0: test builds were
   still numbered 1.0.0-test.N, which sorts below the release 1.0.0, so those
   agents counted as up to date. The version is now 1.1.0, so test builds are
