@@ -232,6 +232,14 @@ De catalogus bevat alleen beveiligingsupdates en cumulatieve updates: geen
 functie-updates, drivers, Defender-definities of andere Microsoft-producten.
 Gaat offline scannen uit, dan verwijderen de server en de agents de catalogus.
 
+Cumulatieve updates voor Windows en .NET zijn bundels. De catalogus beschrijft
+hun bestanden niet, dus Windows Update kan ze niet uit de cache nemen
+(`CopyToCache` geeft 0x80248007). Op apparaten die niet bij Microsoft mogen
+downloaden (alleen cache, of altijd offline) voegt de agent de gecachte
+`.cab`- en `.msu`-pakketten van die update dan zelf toe met
+`dism /Online /Add-Package` en vraagt om een herstart als DISM die wil.
+Apparaten met internet halen zulke updates nog steeds bij Microsoft.
+
 ## Debian, Ubuntu en Proxmox VE
 
 De agent draait `apt-get update` en simuleert `apt-get dist-upgrade` om
