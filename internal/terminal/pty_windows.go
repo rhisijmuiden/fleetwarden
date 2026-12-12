@@ -37,7 +37,11 @@ func shellCommand(shell string) (path, cmdline, name string) {
 		return p, `"` + p + `"`, "cmd.exe"
 	}
 	p := filepath.Join(sys, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-	return p, `"` + p + `" -NoLogo -NoExit -ExecutionPolicy Bypass`, "powershell.exe"
+	// Progress bars off, as in PowerShell remoting: Windows PowerShell 5.1
+	// redraws its progress block for every step (Expand-Archive: every
+	// file), which floods the console with repaints and slows the command
+	// itself down a lot. $ProgressPreference = 'Continue' turns them back on.
+	return p, `"` + p + `" -NoLogo -NoExit -ExecutionPolicy Bypass -Command "$ProgressPreference = 'SilentlyContinue'"`, "powershell.exe"
 }
 
 // Start starts PowerShell (or Command Prompt) on a pseudo console, as the

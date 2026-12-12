@@ -53,6 +53,38 @@ export function TerminalViewer() {
   const started = useRef(-1);
   const platform = useRef<string>("");
 
+  // Output is handed to xterm once per frame, so a console repaint that
+  // arrives in several messages is never drawn half done.
+  const pending = useRef<Uint8Array[]>([]);
+  const outFrame = useRef(0);
+  const queueOutput = useCallback((data: Uint8Array) => {
+    // A hidden tab gets no frames; xterm keeps its own buffer meanwhile.
+    if (document.hidden && pending.current.length === 0) {
+      term.current?.write(data);
+      return;
+    }
+    pending.current.push(data);
+    if (outFrame.current) return;
+    outFrame.current = requestAnimationFrame(() => {
+      outFrame.current = 0;
+      const parts = pending.current;
+      pending.current = [];
+      const x = term.current;
+      if (!x || parts.length === 0) return;
+      if (parts.length === 1) {
+        x.write(parts[0]);
+        return;
+      }
+      const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      let at = 0;
+      for (const p of parts) {
+        all.set(p, at);
+        at += p.length;
+      }
+      x.write(all);
+    });
+  }, []);
+
   const send = useCallback((m: ArrayBuffer) => {
     const s = ws.current;
     if (s && s.readyState === WebSocket.OPEN) s.send(m);
@@ -136,16 +168,33 @@ export function TerminalViewer() {
       for (let i = 0; i < d.length; i++) b[i + 1] = d.charCodeAt(i) & 0xff;
       send(b.buffer);
     });
-    const size = x.onResize(({ cols, rows }) => send(resize(cols, rows)));
+    // Every resize makes the remote console repaint the whole screen (on
+    // Windows ConPTY clears and redraws), so tell the agent only once the
+    // size has settled, e.g. at the end of a window drag.
+    let sizeTimer = 0;
+    const size = x.onResize(({ cols, rows }) => {
+      clearTimeout(sizeTimer);
+      sizeTimer = window.setTimeout(() => send(resize(cols, rows)), 120);
+    });
+    // Fit at most once per frame. The host has no padding and clips its
+    // content, so fitting can never change the host's own size; a fit that
+    // did (padding the addon doesn't subtract, page scroll bars coming and
+    // going) looped tens of times per second and made the console flicker.
+    let frame = 0;
     const ro = new ResizeObserver(() => {
-      try {
-        f.fit();
-      } catch {
-        // not laid out yet
-      }
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        try {
+          f.fit();
+        } catch {
+          // not laid out yet
+        }
+      });
     });
     ro.observe(el);
     return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(sizeTimer);
       ro.disconnect();
       data.dispose();
       bin.dispose();
@@ -206,7 +255,7 @@ export function TerminalViewer() {
           const type = new Uint8Array(buf, 0, 1)[0];
           switch (type) {
             case TermMsg.Output:
-              term.current?.write(new Uint8Array(buf, 1));
+              queueOutput(new Uint8Array(buf, 1));
               break;
             case TermMsg.Info: {
               const i = decodeJSON<TermInfo>(buf);
@@ -255,7 +304,13 @@ export function TerminalViewer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deviceId, attempt]);
 
-  useEffect(() => () => ws.current?.close(), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(outFrame.current);
+      ws.current?.close();
+    },
+    [],
+  );
 
   useEffect(() => {
     const onFs = () => setFull(document.fullscreenElement != null);
@@ -283,7 +338,7 @@ export function TerminalViewer() {
   const windows = (info?.platform ?? device?.platform) === "windows";
 
   return (
-    <div className="flex h-full flex-col bg-[#120a15] text-fg">
+    <div className="flex h-full flex-col overflow-hidden bg-[#120a15] text-fg">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="grid size-7 place-items-center rounded-md bg-primary/10 text-primary">
@@ -349,8 +404,8 @@ export function TerminalViewer() {
         </div>
       </header>
 
-      <div className="relative min-h-0 flex-1">
-        <div ref={host} className="absolute inset-0 p-2" aria-label={t("remote.term.screen", { host: hostname })} />
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div ref={host} className="absolute inset-2 overflow-hidden" aria-label={t("remote.term.screen", { host: hostname })} />
 
         {notice && (
           <div role="status" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-md border border-line bg-surface px-4 py-2 text-sm shadow-xl">

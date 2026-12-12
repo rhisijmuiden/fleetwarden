@@ -218,6 +218,14 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   begrensd.
 
 ### Opgelost
+- Externe terminal: geen geknipper meer van voortgangsbalken en andere
+  schermupdates. De agent stuurt de uitvoer gebundeld, de viewer tekent die
+  één keer per frame, en PowerShell start met voortgangsbalken uit (net als
+  bij PowerShell remoting), wat `Expand-Archive` ook veel sneller maakt.
+- Externe terminal: de console knippert niet meer. Bij sommige vensterhoogtes
+  veranderde de terminal tientallen keren per seconde van grootte (en Windows
+  tekende de hele console steeds opnieuw); hij past zich nu één keer per frame
+  aan en meldt de agent de grootte pas als die stilstaat.
 - Goedgekeurde agentversies kwamen niet aan bij agents op 1.0.0: testversies
   heetten nog 1.0.0-test.N, wat lager sorteert dan de release 1.0.0, dus die
   agents telden als bijgewerkt. De versie is nu 1.1.0, dus testversies heten

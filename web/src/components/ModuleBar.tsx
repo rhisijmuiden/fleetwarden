@@ -99,7 +99,7 @@ export function ModuleBar() {
               onClick={() => setOpen((o) => (o === a.id ? null : a.id))}
               className={`${tabBase} ${active ? "text-topbar-fg" : "text-topbar-fg/70 hover:bg-topbar-active hover:text-topbar-fg"} ${open === a.id ? "bg-topbar-active" : ""}`}
             >
-              <a.icon className="size-4" style={{ color: active ? `var(--fw-module-${a.tint}, var(--fw-primary))` : undefined }} strokeWidth={1.9} />
+              <a.icon className="size-4" style={{ color: `var(--fw-module-${a.tint}, var(--fw-primary))` }} strokeWidth={1.9} />
               {t(`areas.${a.id}.label`)}
               <ChevronDown className={`size-3.5 transition-transform ${open === a.id ? "rotate-180" : ""}`} />
               {active && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-topbar-indicator" />}

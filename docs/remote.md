@@ -45,6 +45,10 @@ without SSH or RDP. It opens in its own tab from the device page or from
   locale. Full-screen programs such as `htop`, `nano`, `vim` and `mc` work.
 - **Windows**: PowerShell, or Command Prompt (choose it in the toolbar), as
   SYSTEM on a ConPTY pseudo console.
+  SYSTEM on a ConPTY pseudo console. PowerShell starts with progress bars
+  off (`$ProgressPreference = 'SilentlyContinue'`), as in PowerShell
+  remoting: they flood the console with repaints and slow commands such as
+  `Expand-Archive` down. Set it to `'Continue'` to see them.
 
 The toolbar copies the selection (Ctrl+Shift+C; on Windows also Ctrl+C when
 text is selected) and pastes (Ctrl+Shift+V; on Windows also Ctrl+V), and makes
