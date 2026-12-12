@@ -184,6 +184,14 @@ func tryCopy(t *testing.T, what string, d *ole.IDispatch, paths []string) {
 		try("only "+filepath.Base(p), []string{p})
 	}
 	t.Logf("%s after variants: IsDownloaded=%v", what, boolProp(d, "IsDownloaded"))
+	// Experiment: add the packages with DISM, as the agent would for a
+	// device without internet.
+	for _, p := range moved {
+		start := time.Now()
+		reboot, out, err := dismAddPackage(context.Background(), p)
+		t.Logf("%s dism %s: reboot=%v err=%v in %s; %s", what, filepath.Base(p), reboot, err, time.Since(start).Round(time.Second), lastLine(out))
+	}
+	t.Logf("%s after dism: IsInstalled=%v", what, boolProp(d, "IsInstalled"))
 }
 
 // describeTree logs an update and its bundle with their download files.
