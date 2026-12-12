@@ -127,9 +127,22 @@ func stageMultiFile(t *testing.T, ctx context.Context, be wuaBackend) {
 	if err != nil {
 		t.Fatalf("stage: %v", err)
 	}
-	if !downloadedIDs(t, ctx)[strings.ToLower(pick.ID)] {
-		t.Errorf("update %s is not downloaded after staging", pick.ID)
+	if downloadedIDs(t, ctx)[strings.ToLower(pick.ID)] {
+		t.Logf("update %s staged by Windows Update", pick.ID)
+		return
 	}
+	// Windows Update has no file data for the leaves (the offline catalog
+	// gives 0x80248007), so the agent adds the packages itself.
+	var files []string
+	for _, ps := range leaves {
+		files = append(files, ps...)
+	}
+	start := time.Now()
+	reboot, err := be.InstallPackages(ctx, files)
+	if err != nil {
+		t.Fatalf("install packages of %s: %v", pick.ID, err)
+	}
+	t.Logf("installed %s with DISM in %s, reboot=%v", pick.ID, time.Since(start).Round(time.Second), reboot)
 }
 
 func tryCopy(t *testing.T, what string, d *ole.IDispatch, paths []string) {
@@ -148,50 +161,9 @@ func tryCopy(t *testing.T, what string, d *ole.IDispatch, paths []string) {
 	}
 	if _, err := oleutil.CallMethod(d, "CopyToCache", coll); err != nil {
 		t.Logf("%s: CopyToCache %v%s (files %v)", what, err, comCode(err), paths)
-	} else {
-		t.Logf("%s: CopyToCache ok (%d files)", what, len(paths))
 		return
 	}
-	if len(paths) < 2 {
-		return
-	}
-	// Variants: all files in one folder, and each file on its own.
-	one := t.TempDir()
-	var moved []string
-	for _, p := range paths {
-		dst := filepath.Join(one, filepath.Base(p))
-		if b, err := os.ReadFile(p); err == nil && os.WriteFile(dst, b, 0o600) == nil {
-			moved = append(moved, dst)
-		}
-	}
-	try := func(label string, ps []string) {
-		c, err := createDispatch("Microsoft.Update.StringColl")
-		if err != nil {
-			return
-		}
-		defer c.Release()
-		for _, p := range ps {
-			_, _ = oleutil.CallMethod(c, "Add", p)
-		}
-		if _, err := oleutil.CallMethod(d, "CopyToCache", c); err != nil {
-			t.Logf("%s %s: %v%s", what, label, err, comCode(err))
-			return
-		}
-		t.Logf("%s %s: ok", what, label)
-	}
-	try("one folder", moved)
-	for _, p := range moved {
-		try("only "+filepath.Base(p), []string{p})
-	}
-	t.Logf("%s after variants: IsDownloaded=%v", what, boolProp(d, "IsDownloaded"))
-	// Experiment: add the packages with DISM, as the agent would for a
-	// device without internet.
-	for _, p := range moved {
-		start := time.Now()
-		reboot, out, err := dismAddPackage(context.Background(), p)
-		t.Logf("%s dism %s: reboot=%v err=%v in %s; %s", what, filepath.Base(p), reboot, err, time.Since(start).Round(time.Second), lastLine(out))
-	}
-	t.Logf("%s after dism: IsInstalled=%v", what, boolProp(d, "IsInstalled"))
+	t.Logf("%s: CopyToCache ok (%d files)", what, len(paths))
 }
 
 // describeTree logs an update and its bundle with their download files.

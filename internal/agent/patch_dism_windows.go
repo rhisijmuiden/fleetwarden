@@ -52,11 +52,42 @@ func dismAddPackage(ctx context.Context, pkg string) (reboot bool, out string, e
 			return true, out, nil
 		case 0x800f081e: // CBS_E_NOT_APPLICABLE
 			return false, out, fmt.Errorf("%w: not applicable to this Windows", errNotAPackage)
-		case 0x800f0805, 0x80070057, 0x800f082f: // invalid package / parameter
+		case 2, 0x800f0805, 0x80070057, 0x800f082f: // no package in the file, invalid package
 			return false, out, fmt.Errorf("%w (%#x)", errNotAPackage, uint32(code))
 		default:
 			return false, out, fmt.Errorf("dism exit %#x: %s", uint32(code), lastLine(out))
 		}
 	}
 	return false, out, err
+}
+
+// InstallPackages adds the update packages among files with DISM
+// (PackageInstaller). Metadata files are skipped; it fails when no package
+// was added or a package failed.
+func (wuaBackend) InstallPackages(ctx context.Context, files []string) (bool, error) {
+	reboot, added := false, 0
+	var errs []error
+	for _, f := range files {
+		ext := strings.ToLower(filepath.Ext(f))
+		if ext != ".cab" && ext != ".msu" {
+			continue
+		}
+		r, _, err := dismAddPackage(ctx, f)
+		switch {
+		case errors.Is(err, errNotAPackage):
+			continue
+		case err != nil:
+			errs = append(errs, fmt.Errorf("%s: %w", filepath.Base(f), err))
+		default:
+			added++
+			reboot = reboot || r
+		}
+	}
+	if len(errs) > 0 {
+		return reboot, errors.Join(errs...)
+	}
+	if added == 0 {
+		return false, errors.New("no installable package among the files")
+	}
+	return reboot, nil
 }

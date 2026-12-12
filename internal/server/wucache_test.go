@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha1" //nolint:gosec
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -203,4 +204,111 @@ func TestWindowsUpdateCache(t *testing.T) {
 	if code := admin.do("POST", "/api/v1/patches/windows/cache/retry", nil, &retry); code != 200 || retry["queued"] != 1 {
 		t.Errorf("retry: %d %v", code, retry)
 	}
+}
+
+// packageFake refuses CopyToCache (as Windows does for bundled updates found
+// with the offline catalog) and adds the packages itself.
+type packageFake struct {
+	*wuCacheFake
+	pmu      sync.Mutex
+	packages []string // contents of the files it was asked to add
+}
+
+func (f *packageFake) Stage(_ context.Context, files map[string]map[string][]string) map[string]error {
+	out := map[string]error{}
+	for id := range files {
+		out[id] = errors.New("CopyToCache: Exception occurred. (0x80248007)")
+	}
+	return out
+}
+
+func (f *packageFake) InstallPackages(_ context.Context, files []string) (bool, error) {
+	f.pmu.Lock()
+	defer f.pmu.Unlock()
+	for _, p := range files {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return false, err
+		}
+		f.packages = append(f.packages, string(b))
+	}
+	f.mu.Lock()
+	f.missing = f.missing[:0]
+	f.mu.Unlock()
+	return true, nil
+}
+
+// TestCachedUpdateFromPackages: a cached update Windows won't take is added
+// as packages by the agent when the device can't download from Microsoft.
+func TestCachedUpdateFromPackages(t *testing.T) {
+	e := newEnv(t)
+	admin, _ := e.signedInAdmin()
+	const pkg = "ndp481 package"
+	ms := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/d/ndp481.cab" {
+			w.Write([]byte(pkg)) //nolint:errcheck
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(ms.Close)
+	e.srv.drivers.allowHost = func(_, host string) bool { return host == "127.0.0.1" }
+	var pv policyView
+	if code := admin.do("POST", "/api/v1/patches/policies", allDayPolicy("Offline"), &pv); code != 201 {
+		t.Fatalf("create policy: %d", code)
+	}
+	if code := admin.do("PUT", "/api/v1/groups/1", map[string]any{"name": "Default", "updateRing": 1, "patchPolicyId": pv.ID}, nil); code != 200 {
+		t.Fatalf("assign policy: %d", code)
+	}
+	_, info := e.createToken(admin, 1)
+	a := newTestAgent(t, e, info.Token, "PC-PKG", false)
+	fp := &packageFake{wuCacheFake: &wuCacheFake{fakePatches: &fakePatches{missing: []agentproto.PatchUpdate{
+		{ID: "net-1", Title: "2026-12 Cumulative Update for .NET Framework (KB5137282)", KB: "KB5137282", Category: "security"},
+	}}, files: map[string][]agentproto.UpdateFile{"net-1": {{URL: ms.URL + "/d/ndp481.cab", Leaf: "leaf-1"}}}, staged: map[string]map[string][]string{}}}
+	a.Patches, a.Notify, a.Minute = fp, &fakeNotifier{}, 10*time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	go a.Run(ctx) //nolint:errcheck
+	d := e.onlineDevice(admin, "PC-PKG")
+	setPlatform(t, d.ID, "windows")
+	if code := admin.do("PUT", "/api/v1/patches/windows/settings", map[string]any{"source": "cache", "cacheOnly": true}, nil); code != 200 {
+		t.Fatalf("settings: %d", code)
+	}
+	waitFor(t, "cache setting on the agent", func() bool { return fp.config().CacheUpdates })
+	e.srv.patchTick(ctx)
+	waitFor(t, "scan with files", func() bool {
+		_, complete, _ := e.st.WUReadyFiles(ctx, []string{"net-1"})
+		_, known := complete["net-1"]
+		return known
+	})
+	e.srv.wuCacheTick(ctx)
+	waitFor(t, "cached", func() bool {
+		_, complete, _ := e.st.WUReadyFiles(ctx, []string{"net-1"})
+		return complete["net-1"]
+	})
+	e.srv.patchTick(ctx)
+	var runs []store.PatchRun
+	// DISM reports 3010, so the job ends waiting for the restart.
+	waitFor(t, "patch job", func() bool {
+		admin.do("GET", "/api/v1/patches/runs?device="+d.ID, nil, &runs)
+		return len(runs) == 1 && (runs[0].State == agentproto.PatchRebooting || agentproto.PatchFinished(runs[0].State))
+	})
+	if !runs[0].RebootRequired {
+		t.Errorf("reboot not reported: %+v", runs[0])
+	}
+	if runs[0].Installed != 1 || runs[0].Failed != 0 {
+		t.Errorf("run: %+v", runs[0])
+	}
+	fp.pmu.Lock()
+	if len(fp.packages) != 1 || fp.packages[0] != pkg {
+		t.Errorf("packages: %q", fp.packages)
+	}
+	fp.pmu.Unlock()
+	fp.mu.Lock()
+	for _, ids := range fp.installed {
+		if slices.Contains(ids, "net-1") {
+			t.Errorf("Windows Update was asked to install it too")
+		}
+	}
+	fp.mu.Unlock()
 }
