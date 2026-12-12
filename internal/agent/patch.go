@@ -53,6 +53,41 @@ type PackageInstaller interface {
 	InstallPackages(ctx context.Context, files []string) (reboot bool, err error)
 }
 
+// UnstagedError is the Stage error for an update whose files Windows Update
+// refused. Offered names the files Windows itself lists for the update
+// (OfferedKey of leaf and file name): only those may be added as packages,
+// so a file another device reported for the update never reaches DISM.
+type UnstagedError struct {
+	Err     error
+	Offered map[string]bool
+}
+
+func (e *UnstagedError) Error() string { return e.Err.Error() }
+func (e *UnstagedError) Unwrap() error { return e.Err }
+
+// OfferedKey is the UnstagedError.Offered key of a file of an update leaf
+// (empty leaf: the update itself).
+func OfferedKey(leaf, name string) string {
+	return strings.ToLower(leaf) + "/" + strings.ToLower(name)
+}
+
+// offeredPackages returns the files of leaves that Windows lists for the
+// update, sorted by leaf and name so DISM adds them in a stable order.
+func offeredPackages(leaves map[string][]string, offered map[string]bool) []string {
+	var out []string
+	for leaf, paths := range leaves {
+		for _, p := range paths {
+			if offered[OfferedKey(leaf, filepath.Base(p))] {
+				out = append(out, p)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		return strings.Compare(strings.ToLower(filepath.Base(a)), strings.ToLower(filepath.Base(b)))
+	})
+	return out
+}
+
 // maxWUFileSize caps one Windows Update file from the server cache.
 const maxWUFileSize = 12 << 30
 
@@ -906,17 +941,19 @@ func (a *Agent) stageCached(ctx context.Context, be PatchBackend, job agentproto
 			if err == nil {
 				continue
 			}
-			if canInstall && noMicrosoft {
+			var unstaged *UnstagedError
+			if canInstall && noMicrosoft && errors.As(err, &unstaged) {
 				// Windows won't take the files (the offline catalog lacks the
 				// file data of bundled updates): add the packages directly.
-				var all []string
-				for _, paths := range files[id] {
-					all = append(all, paths...)
-				}
+				all := offeredPackages(files[id], unstaged.Offered)
 				progress(fmt.Sprintf("installing update %s from its packages", id))
-				r, perr := pi.InstallPackages(ctx, all)
+				r, perr := false, errors.New("Windows lists none of the cached files")
+				if len(all) > 0 {
+					r, perr = pi.InstallPackages(ctx, all)
+				}
+				reboot = reboot || r // a partial install may still need one
 				if perr == nil {
-					installed[id], reboot = true, reboot || r
+					installed[id] = true
 					a.Log.Info("cached update installed from its packages", "update", id, "reboot", r)
 					continue
 				}

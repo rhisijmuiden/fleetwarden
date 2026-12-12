@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rhisijmuiden/fleetwarden/internal/agent"
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
 )
@@ -217,7 +218,10 @@ type packageFake struct {
 func (f *packageFake) Stage(_ context.Context, files map[string]map[string][]string) map[string]error {
 	out := map[string]error{}
 	for id := range files {
-		out[id] = errors.New("CopyToCache: Exception occurred. (0x80248007)")
+		out[id] = &agent.UnstagedError{
+			Err:     errors.New("CopyToCache: Exception occurred. (0x80248007)"),
+			Offered: map[string]bool{agent.OfferedKey("leaf-1", "ndp481.cab"): true},
+		}
 	}
 	return out
 }
