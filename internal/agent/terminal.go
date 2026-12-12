@@ -22,6 +22,10 @@ type TerminalStarter func(terminal.Options) (terminal.Session, error)
 const (
 	terminalSizeWait = 2 * time.Second // for the viewer's first size before the shell starts
 	terminalChunk    = 32 << 10
+	// Output is sent in batches: what the shell writes within this time,
+	// up to terminalBatchMax bytes, goes to the viewer as one message.
+	terminalBatchWait = 8 * time.Millisecond
+	terminalBatchMax  = 256 << 10
 )
 
 var endShellExited = remoteEnd{agentproto.RemoteStateEnded, "shell_exited"}
@@ -159,20 +163,38 @@ func (a *Agent) relayTerminal(ctx context.Context, ws *websocket.Conn, ciph *age
 		}
 	}()
 
-	// shell -> viewer
-	buf := make([]byte, terminalChunk)
-	for {
-		n, err := sh.Read(buf)
-		if n > 0 {
-			msg := append([]byte{remote.MsgTermOutput}, buf[:n]...)
-			if werr := write(msg); werr != nil {
-				cancel(remoteEnd{agentproto.RemoteStateEnded, "closed"})
-				break
+	// shell -> viewer. A console repaint (a PowerShell progress bar, a
+	// full-screen program) often reaches us in several reads; sent one by
+	// one the viewer can draw a half-repainted screen, which flickers.
+	// Gather what arrives within a few milliseconds into one message.
+	outC := make(chan []byte, 16)
+	go func() {
+		defer close(outC)
+		for {
+			buf := make([]byte, terminalChunk)
+			n, err := sh.Read(buf)
+			if n > 0 {
+				select {
+				case outC <- buf[:n]:
+				case <-ctx.Done():
+					return
+				}
+			}
+			if err != nil {
+				if !errors.Is(err, io.EOF) && ctx.Err() == nil {
+					a.Log.Warn("remote terminal: read", "session", st.SessionID, "err", err)
+				}
+				return
 			}
 		}
-		if err != nil {
-			if !errors.Is(err, io.EOF) && ctx.Err() == nil {
-				a.Log.Warn("remote terminal: read", "session", st.SessionID, "err", err)
+	}()
+	batches := coalesce(outC, terminalBatchWait, terminalBatchMax)
+	for out := range batches {
+		if werr := write(append([]byte{remote.MsgTermOutput}, out...)); werr != nil {
+			// Cancelling closes the shell, which ends the reader; take what
+			// is left so nothing blocks on the way out.
+			cancel(remoteEnd{agentproto.RemoteStateEnded, "closed"})
+			for range batches { //nolint:revive // drain
 			}
 			break
 		}
@@ -183,4 +205,38 @@ func (a *Agent) relayTerminal(ctx context.Context, ws *websocket.Conn, ciph *age
 	code, _ := sh.Wait()
 	_ = write(remote.JSONMessage(remote.MsgTermExit, remote.TermExit{Code: code}))
 	return endShellExited
+}
+
+// coalesce joins chunks from in that arrive within wait of the first one
+// (up to limit bytes) and sends each batch on the returned channel, which is
+// closed after in is closed and the last batch was taken.
+func coalesce(in <-chan []byte, wait time.Duration, limit int) <-chan []byte {
+	out := make(chan []byte)
+	go func() {
+		defer close(out)
+		for first := range in {
+			batch := first
+			timer := time.NewTimer(wait)
+			open := true
+		gather:
+			for len(batch) < limit {
+				select {
+				case more, ok := <-in:
+					if !ok {
+						open = false
+						break gather
+					}
+					batch = append(batch, more...)
+				case <-timer.C:
+					break gather
+				}
+			}
+			timer.Stop()
+			out <- batch
+			if !open {
+				return
+			}
+		}
+	}()
+	return out
 }

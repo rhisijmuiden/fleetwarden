@@ -218,6 +218,10 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   begrensd.
 
 ### Opgelost
+- Externe terminal: geen geknipper meer van voortgangsbalken en andere
+  schermupdates. De agent stuurt de uitvoer gebundeld, de viewer tekent die
+  één keer per frame, en PowerShell start met voortgangsbalken uit (net als
+  bij PowerShell remoting), wat `Expand-Archive` ook veel sneller maakt.
 - Externe terminal: de console knippert niet meer. Bij sommige vensterhoogtes
   veranderde de terminal tientallen keren per seconde van grootte (en Windows
   tekende de hele console steeds opnieuw); hij past zich nu één keer per frame
