@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -67,7 +68,12 @@ func stageMultiFile(t *testing.T, ctx context.Context, be wuaBackend) {
 	dir := t.TempDir()
 	leaves := map[string][]string{}
 	for i, f := range pick.Files {
-		p := filepath.Join(dir, fmt.Sprintf("%d-%s", i, path.Base(f.URL)))
+		// Windows matches staged files by their original name.
+		sub := filepath.Join(dir, fmt.Sprint(i))
+		if err := os.Mkdir(sub, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(sub, path.Base(f.URL))
 		download(t, ctx, client, f.URL, p)
 		leaves[f.Leaf] = append(leaves[f.Leaf], p)
 		t.Logf("file %s leaf %q", path.Base(f.URL), f.Leaf)
