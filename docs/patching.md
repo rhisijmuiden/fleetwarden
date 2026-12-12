@@ -228,6 +228,14 @@ The catalog only holds security updates and cumulative updates: no feature
 updates, drivers, Defender definitions or other Microsoft products. When
 offline scanning goes off, the server and the agents delete the catalog.
 
+Cumulative updates for Windows and .NET are bundles. The catalog doesn't
+describe their files, so Windows Update can't take them from the cache
+(`CopyToCache` answers 0x80248007). On devices that may not download from
+Microsoft (cache only, or always offline) the agent then adds the cached
+`.cab` and `.msu` packages of that update itself with
+`dism /Online /Add-Package` and asks for a restart when DISM wants one.
+Devices with internet still get such updates from Microsoft.
+
 ## Debian, Ubuntu and Proxmox VE
 
 The agent runs `apt-get update` and simulates `apt-get dist-upgrade` to find

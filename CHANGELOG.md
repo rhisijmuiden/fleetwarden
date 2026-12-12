@@ -7,6 +7,10 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Windows Update cache: devices without internet (cache only or always
+  offline) now install cumulative Windows and .NET updates found with the
+  offline catalog. Windows Update can't stage these bundles from the cache,
+  so the agent adds their cached packages with DISM.
 - Browsers module: manage Microsoft Edge and Google Chrome with every policy
   of the vendors' Group Policy templates (about 640 Edge and 520 Chrome
   policies, in English and Dutch). Browser profiles per device group with a

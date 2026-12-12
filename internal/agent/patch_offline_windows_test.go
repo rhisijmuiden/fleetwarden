@@ -120,13 +120,16 @@ func TestWUAOfflineScan(t *testing.T) {
 	if err := errs[bestID]; err != nil {
 		t.Fatalf("CopyToCache: %v", err)
 	}
-	for try := 0; try < 4; try++ {
-		if downloadedIDs(t, ctx)[strings.ToLower(bestID)] {
-			return
+	staged := false
+	for try := 0; try < 4 && !staged; try++ {
+		if staged = downloadedIDs(t, ctx)[strings.ToLower(bestID)]; !staged {
+			time.Sleep(10 * time.Second)
 		}
-		time.Sleep(10 * time.Second)
 	}
-	t.Fatalf("update %s is not downloaded after CopyToCache", bestID)
+	if !staged {
+		t.Fatalf("update %s is not downloaded after CopyToCache", bestID)
+	}
+	t.Run("MultiFile", func(t *testing.T) { stageMultiFile(t, ctx, be) })
 }
 
 // offlineServices counts FleetWarden's scan package registrations.

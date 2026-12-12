@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"runtime"
 	"strconv"
 	"strings"
@@ -488,7 +489,15 @@ func (wuaBackend) Stage(ctx context.Context, files map[string]map[string][]strin
 				ident.Release()
 			}
 			if leaves, ok := files[id]; ok {
-				out[id] = copyToCache(u, leaves)
+				if err := copyToCache(u, leaves); err != nil {
+					offered := map[string]bool{}
+					for _, f := range updateFiles(u) {
+						offered[OfferedKey(f.Leaf, path.Base(f.URL))] = true
+					}
+					out[id] = &UnstagedError{Err: err, Offered: offered}
+				} else {
+					out[id] = nil
+				}
 			}
 			u.Release()
 		}

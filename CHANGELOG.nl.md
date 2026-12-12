@@ -7,6 +7,10 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Windows Update-cache: apparaten zonder internet (alleen cache of altijd
+  offline) installeren nu cumulatieve Windows- en .NET-updates die de offline
+  catalogus vindt. Windows Update kan deze bundels niet uit de cache
+  klaarzetten, dus de agent voegt de gecachte pakketten toe met DISM.
 - Module Browsers: beheer Microsoft Edge en Google Chrome met elke policy uit
   de Group Policy-templates van de leveranciers (ongeveer 640 Edge- en 520
   Chrome-policies, in het Engels en Nederlands). Browserprofielen per

@@ -44,6 +44,50 @@ type PatchStager interface {
 	Stage(ctx context.Context, files map[string]map[string][]string) map[string]error
 }
 
+// PackageInstaller is a PatchBackend that can add update packages from the
+// server cache itself, for updates whose files Windows Update won't take
+// (bundled updates found with the offline catalog).
+type PackageInstaller interface {
+	// InstallPackages adds the packages among files; files that are no
+	// package (metadata) are skipped. It fails when none was added.
+	InstallPackages(ctx context.Context, files []string) (reboot bool, err error)
+}
+
+// UnstagedError is the Stage error for an update whose files Windows Update
+// refused. Offered names the files Windows itself lists for the update
+// (OfferedKey of leaf and file name): only those may be added as packages,
+// so a file another device reported for the update never reaches DISM.
+type UnstagedError struct {
+	Err     error
+	Offered map[string]bool
+}
+
+func (e *UnstagedError) Error() string { return e.Err.Error() }
+func (e *UnstagedError) Unwrap() error { return e.Err }
+
+// OfferedKey is the UnstagedError.Offered key of a file of an update leaf
+// (empty leaf: the update itself).
+func OfferedKey(leaf, name string) string {
+	return strings.ToLower(leaf) + "/" + strings.ToLower(name)
+}
+
+// offeredPackages returns the files of leaves that Windows lists for the
+// update, sorted by leaf and name so DISM adds them in a stable order.
+func offeredPackages(leaves map[string][]string, offered map[string]bool) []string {
+	var out []string
+	for leaf, paths := range leaves {
+		for _, p := range paths {
+			if offered[OfferedKey(leaf, filepath.Base(p))] {
+				out = append(out, p)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		return strings.Compare(strings.ToLower(filepath.Base(a)), strings.ToLower(filepath.Base(b)))
+	})
+	return out
+}
+
 // maxWUFileSize caps one Windows Update file from the server cache.
 const maxWUFileSize = 12 << 30
 
@@ -418,11 +462,12 @@ func (a *Agent) runPatchJob(base context.Context, job agentproto.PatchInstall) {
 		if len(job.Drivers) > 0 && len(ids) > 0 {
 			updShare = 0.85
 		}
+		stageReboot := false
 		if len(job.Cache) > 0 && len(ids) > 0 {
-			var failed []agentproto.PatchResult
+			var staged []agentproto.PatchResult
 			r.step(PatchStep{Phase: PhasePreparing, Total: len(ids), Ceiling: 0.02, Expect: time.Minute})
-			ids, failed, cleanup = a.stageCached(ctx, be, job, progress)
-			results = append(results, failed...)
+			ids, staged, stageReboot, cleanup = a.stageCached(ctx, be, job, progress)
+			results = append(results, staged...)
 		}
 		if len(ids) > 0 {
 			var res []agentproto.PatchResult
@@ -430,6 +475,7 @@ func (a *Agent) runPatchJob(base context.Context, job agentproto.PatchInstall) {
 			res, reboot, err = r.install(ctx, be, ids, progress)
 			results = append(results, res...)
 		}
+		reboot = reboot || stageReboot
 		cleanup()
 		if err == nil && len(job.Drivers) > 0 && ctx.Err() == nil {
 			r.segment(1-updShare, 1)
@@ -840,18 +886,20 @@ func validCachedFile(f agentproto.CachedFile) bool {
 
 // stageCached fetches the cached update files from the server (or a
 // distribution server) and hands them to the update system. It returns the
-// updates to install: with CacheOnly an update whose files could not be
-// staged fails here; otherwise Windows downloads it from Microsoft.
-func (a *Agent) stageCached(ctx context.Context, be PatchBackend, job agentproto.PatchInstall, progress func(string)) ([]string, []agentproto.PatchResult, func()) {
+// updates still to install and the results of updates done or failed here:
+// with CacheOnly (or on a device that always scans offline) an update whose
+// files Windows won't take is added as packages by the agent itself, or
+// fails; otherwise Windows downloads it from Microsoft.
+func (a *Agent) stageCached(ctx context.Context, be PatchBackend, job agentproto.PatchInstall, progress func(string)) ([]string, []agentproto.PatchResult, bool, func()) {
 	noop := func() {}
 	stager, ok := be.(PatchStager)
 	if !ok {
-		return job.Updates, nil, noop
+		return job.Updates, nil, false, noop
 	}
 	dir, err := os.MkdirTemp(a.stateDir(), "wucache-")
 	if err != nil {
 		a.Log.Warn("update cache folder", "err", err)
-		return job.Updates, nil, noop
+		return job.Updates, nil, false, noop
 	}
 	cleanup := func() { _ = os.RemoveAll(dir) }
 	want := map[string]bool{}
@@ -883,30 +931,57 @@ func (a *Agent) stageCached(ctx context.Context, be PatchBackend, job agentproto
 		leaf := strings.ToLower(f.Leaf)
 		files[id][leaf] = append(files[id][leaf], dst)
 	}
+	noMicrosoft := job.CacheOnly || a.patchConfig().OfflineScan == agentproto.OfflineScanAlways
+	installed := map[string]bool{}
+	reboot := false
 	if len(files) > 0 {
 		progress(fmt.Sprintf("handing %d cached update(s) to Windows Update", len(files)))
+		pi, canInstall := be.(PackageInstaller)
 		for id, err := range stager.Stage(ctx, files) {
-			if err != nil {
-				broken[id] = err
+			if err == nil {
+				continue
 			}
+			var unstaged *UnstagedError
+			if canInstall && noMicrosoft && errors.As(err, &unstaged) {
+				// Windows won't take the files (the offline catalog lacks the
+				// file data of bundled updates): add the packages directly.
+				all := offeredPackages(files[id], unstaged.Offered)
+				progress(fmt.Sprintf("installing update %s from its packages", id))
+				r, perr := false, errors.New("Windows lists none of the cached files")
+				if len(all) > 0 {
+					r, perr = pi.InstallPackages(ctx, all)
+				}
+				reboot = reboot || r // a partial install may still need one
+				if perr == nil {
+					installed[id] = true
+					a.Log.Info("cached update installed from its packages", "update", id, "reboot", r)
+					continue
+				}
+				err = fmt.Errorf("%w; install the packages: %w", err, perr)
+			}
+			broken[id] = err
 		}
 	}
 	var ids []string
-	var failed []agentproto.PatchResult
+	var done []agentproto.PatchResult
 	for _, id := range job.Updates {
+		if installed[strings.ToLower(id)] {
+			done = append(done, agentproto.PatchResult{ID: id, OK: true})
+			continue
+		}
 		err := broken[strings.ToLower(id)]
 		if err == nil {
 			ids = append(ids, id)
 			continue
 		}
 		a.Log.Warn("cached update", "update", id, "err", err)
-		if job.CacheOnly {
-			failed = append(failed, agentproto.PatchResult{ID: id, Error: err.Error()})
+		if noMicrosoft {
+			done = append(done, agentproto.PatchResult{ID: id, Error: err.Error()})
 		} else {
 			ids = append(ids, id) // Windows downloads it from Microsoft
 		}
 	}
-	return ids, failed, cleanup
+	return ids, done, reboot, cleanup
 }
 
 // jobWithoutSecrets is a job as it may be written to disk: without BIOS
