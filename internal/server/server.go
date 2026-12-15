@@ -98,6 +98,7 @@ type Server struct {
 	gateways   gatewayManager
 	dist       distState
 	sats       satTunnels // live satellite server tunnels
+	tunnelSigs usedSigs   // tunnel signatures already used
 	sites      siteCache
 	eps        endpointsState // the address list agents get
 	drivers    driverRepo

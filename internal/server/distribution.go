@@ -137,6 +137,17 @@ func (s *Server) invalidateDistManifest() {
 
 func distIdentity(id int64) string { return distproto.IDPrefix + strconv.FormatInt(id, 10) }
 
+// distAuthValue is the signature of a request from a distribution server:
+// the header, or for the tunnel also the query, as some reverse proxies
+// drop custom headers on WebSocket upgrades.
+func distAuthValue(r *http.Request) string {
+	v := r.Header.Get(agentproto.HeaderAuth)
+	if v == "" && r.URL.Path == distproto.PathTunnel {
+		v = r.URL.Query().Get(agentproto.QueryAuth)
+	}
+	return v
+}
+
 // distFromRequest checks a request signed by a distribution server.
 func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.DistributionServer, bool) {
 	ip := ClientIP(r)
@@ -144,12 +155,7 @@ func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return store.DistributionServer{}, false
 	}
-	authValue := r.Header.Get(agentproto.HeaderAuth)
-	if authValue == "" && r.URL.Path == distproto.PathTunnel {
-		// Some reverse proxies drop custom headers on WebSocket upgrades.
-		authValue = r.URL.Query().Get(agentproto.QueryAuth)
-	}
-	ident, ts, sig, err := agentproto.ParseRequestAuth(authValue)
+	ident, ts, sig, err := agentproto.ParseRequestAuth(distAuthValue(r))
 	var d store.DistributionServer
 	if err == nil {
 		id, perr := strconv.ParseInt(strings.TrimPrefix(ident, distproto.IDPrefix), 10, 64)

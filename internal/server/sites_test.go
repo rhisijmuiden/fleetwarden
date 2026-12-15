@@ -1,15 +1,21 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"github.com/rhisijmuiden/fleetwarden/internal/agent"
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
@@ -276,4 +282,76 @@ func TestSatelliteRelay(t *testing.T) {
 	if ep := e.srv.endpointsMessage(ctx); len(ep.Routes) != 0 {
 		t.Errorf("route without a relaying satellite: %+v", ep.Routes)
 	}
+}
+
+// TestSatelliteTunnelReplay: the tunnel signature travels in the query, so
+// it can end up in a reverse proxy's access log. Within its five minutes it
+// must not open a second tunnel, which would replace the satellite's own.
+func TestSatelliteTunnelReplay(t *testing.T) {
+	e := newEnv(t)
+	t.Cleanup(e.srv.bgCancel)
+	admin, _ := e.signedInAdmin()
+	var created distTokenView
+	if code := admin.do("POST", "/api/v1/distribution", distReq{Name: "sat-replay"}, &created); code != 201 {
+		t.Fatalf("create: %d", code)
+	}
+	pub, key, _ := ed25519.GenerateKey(nil)
+	raw, _ := json.Marshal(distproto.EnrollRequest{Token: created.Token, PublicKey: pub, CertSHA256: strings.Repeat("ab", 32)})
+	res, err := http.Post(e.ts.URL+distproto.PathEnroll, "application/json", bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var enr distproto.EnrollResponse
+	_ = json.NewDecoder(res.Body).Decode(&enr)
+	res.Body.Close()
+	if res.StatusCode != 200 || enr.ID == "" {
+		t.Fatalf("enroll: %d", res.StatusCode)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	auth := agentproto.SignRequest(key, enr.ID, http.MethodGet, distproto.PathTunnel, time.Now())
+	u := "ws" + strings.TrimPrefix(e.ts.URL, "http") + distproto.PathTunnel + "?" + agentproto.QueryAuth + "=" + url.QueryEscape(auth)
+	ws, _, err := websocket.Dial(ctx, u, nil)
+	if err != nil {
+		t.Fatalf("first tunnel: %v", err)
+	}
+	defer ws.CloseNow() //nolint:errcheck
+	waitFor(t, "tunnel", func() bool { return e.srv.sats.connected(created.Server.ID) })
+	first := e.srv.sats.get(created.Server.ID)
+
+	// The same signature again, in the query or in the header, and with
+	// the timestamp spelled differently: refused, the first tunnel stays.
+	parts := strings.Split(auth, ":")
+	for _, replay := range []struct {
+		url    string
+		header http.Header
+	}{
+		{url: u},
+		{url: "ws" + strings.TrimPrefix(e.ts.URL, "http") + distproto.PathTunnel, header: http.Header{agentproto.HeaderAuth: {auth}}},
+		{url: "ws" + strings.TrimPrefix(e.ts.URL, "http") + distproto.PathTunnel + "?" + agentproto.QueryAuth + "=" +
+			url.QueryEscape(parts[0]+":0"+parts[1]+":"+parts[2])},
+	} {
+		ws2, res, err := websocket.Dial(ctx, replay.url, &websocket.DialOptions{HTTPHeader: replay.header})
+		if err == nil {
+			ws2.CloseNow() //nolint:errcheck
+			t.Fatalf("replayed tunnel signature accepted (%s)", replay.url)
+		}
+		if res == nil || res.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("replay: %v %v", res, err)
+		}
+	}
+	if e.srv.sats.get(created.Server.ID) != first || first.sess.IsClosed() {
+		t.Fatal("the replay replaced the satellite's tunnel")
+	}
+
+	// A fresh signature still opens a new tunnel (the satellite reconnecting).
+	fresh := agentproto.SignRequest(key, enr.ID, http.MethodGet, distproto.PathTunnel, time.Now().Add(time.Second))
+	ws3, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(e.ts.URL, "http")+distproto.PathTunnel+"?"+agentproto.QueryAuth+"="+
+		url.QueryEscape(fresh), nil)
+	if err != nil {
+		t.Fatalf("fresh signature: %v", err)
+	}
+	defer ws3.CloseNow() //nolint:errcheck
+	waitFor(t, "new tunnel", func() bool { return e.srv.sats.get(created.Server.ID) != first })
 }

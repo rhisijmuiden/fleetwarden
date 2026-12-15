@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"encoding/hex"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -12,6 +14,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/hashicorp/yamux"
 
+	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/distproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/gwproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
@@ -28,6 +31,36 @@ const satelliteCtxKey ctxKey = 101
 func satelliteFrom(r *http.Request) (satelliteRef, bool) {
 	v, ok := r.Context().Value(satelliteCtxKey).(satelliteRef)
 	return v, ok
+}
+
+// tunnelSigKeep is how long a used tunnel signature is remembered: longer
+// than the five minutes either way that VerifyRequest accepts.
+const tunnelSigKeep = 11 * time.Minute
+
+// usedSigs remembers the tunnel signatures already used, so each opens
+// one tunnel only.
+type usedSigs struct {
+	mu   sync.Mutex
+	seen map[string]time.Time // signature -> when it may be forgotten
+}
+
+// firstUse records a signature and reports whether it was new.
+func (u *usedSigs) firstUse(key string, now time.Time) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.seen == nil {
+		u.seen = map[string]time.Time{}
+	}
+	for k, until := range u.seen {
+		if now.After(until) {
+			delete(u.seen, k)
+		}
+	}
+	if _, ok := u.seen[key]; ok {
+		return false
+	}
+	u.seen[key] = now.Add(tunnelSigKeep)
+	return true
 }
 
 // satTunnel is one live tunnel from a satellite server.
@@ -126,6 +159,16 @@ func (s *Server) handleDistTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	if !d.Enabled || !d.Relay {
 		apiError(w, http.StatusForbidden, "relay_off")
+		return
+	}
+	// The signature may sit in a proxy's access log (it travels in the
+	// query): it opens one tunnel only, or a replay within its five minutes
+	// would replace the satellite's own tunnel.
+	if ident, ts, sig, err := agentproto.ParseRequestAuth(distAuthValue(r)); err != nil ||
+		!s.tunnelSigs.firstUse(ident+":"+strconv.FormatInt(ts, 10)+":"+hex.EncodeToString(sig), s.now()) {
+		s.agentFails.Fail(limiterIPKey(ClientIP(r)))
+		s.log.Warn("satellite tunnel: signature used before, refused", "satellite", d.Name, "ip", ClientIP(r))
+		apiError(w, http.StatusUnauthorized, "replayed_signature")
 		return
 	}
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionDisabled})
