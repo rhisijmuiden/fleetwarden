@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowRight, Loader2, Undo2, MapPin, MapPinOff, Pencil, Plus, Server, Trash2, X } from "lucide-react";
 import { ApiError, del, get, post, put, type Site, type SiteBody, type SiteList, type SitePreview } from "../../api";
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Spinner, Switch, useErrorText } from "../../components/ui";
-import { SatelliteDot } from "../../components/Sites";
+import { primeSites, SatelliteDot } from "../../components/Sites";
 
 const maxSubnets = 50;
 
@@ -38,12 +38,16 @@ export function Sites() {
 
   const load = useCallback(() => {
     get<SiteList>("/sites")
-      .then(setData)
+      .then((l) => {
+        primeSites(l);
+        setData(l);
+      })
       .catch((e) => setMsg({ tone: "danger", text: errorText(e) }));
   }, []);
   useEffect(() => {
     load();
-    const id = setInterval(load, 15000);
+    // Refresh the satellite states and counts, but not in a hidden tab.
+    const id = setInterval(() => document.visibilityState === "visible" && load(), 15000);
     return () => clearInterval(id);
   }, [load]);
 
@@ -517,6 +521,10 @@ function Preview({ open, siteId, subnets }: { open: boolean; siteId: number; sub
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
+  // Answers per subnet list while the dialog is open: removing a subnet again
+  // or toggling back shows the earlier answer without asking the server.
+  const answers = useRef(new Map<string, SitePreview>());
+  useEffect(() => answers.current.clear(), [open, siteId]);
 
   useEffect(() => {
     if (!open) return;
@@ -527,10 +535,18 @@ function Preview({ open, siteId, subnets }: { open: boolean; siteId: number; sub
       setError(null);
       return;
     }
+    const known = answers.current.get(key);
+    if (known) {
+      setData(known);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     setLoading(true);
     const id = setTimeout(() => {
       post<SitePreview>("/sites/preview", { id: siteId, subnets: valid })
         .then((d) => {
+          answers.current.set(key, d);
           if (n !== seq.current) return;
           setData(d);
           setError(null);

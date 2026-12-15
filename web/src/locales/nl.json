@@ -4452,7 +4452,7 @@
     "urlHint": "HTTPS-adres waarmee agents op de locatie deze server bereiken. Het certificaat mag zelfondertekend zijn: agents controleren de vingerafdruk.",
     "urlHintNew": "Laat leeg om het adres te gebruiken dat de server bij het aanmelden doorgeeft (poort {{port}}). Gebruik een DNS-naam als je die hebt.",
     "bandwidth": "Max. downloadsnelheid vanaf de beheerserver",
-    "bandwidthHint": "Begrenst hoe snel deze server synchroniseert vanaf de beheerserver, zodat de internetverbinding van de locatie niet volloopt. Leeg of 0 voor geen limiet.",
+    "bandwidthHint": "Begrenst hoe snel deze server bestanden downloadt van de beheerserver (synchroniseren en bestanden waar agents om vragen), zodat de internetverbinding van de locatie niet volloopt. Leeg of 0 voor geen limiet.",
     "bandwidthValue": "{{mbit}} Mbit/s",
     "unlimited": "Geen limiet",
     "agents": "Agents die ervan downloaden",

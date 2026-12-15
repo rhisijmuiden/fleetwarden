@@ -78,6 +78,11 @@ type agentConn struct {
 	satellite int64
 	viaName   string            // name of the gateway or satellite
 	sent      map[string]string // last value of settings messages, guarded by the hub
+	// site is the site last stored for the device by this session (0:
+	// none), valid when siteKnown; guarded by the hub. Heartbeats that
+	// match the same site skip the database.
+	site      int64
+	siteKnown bool
 	// sendMu makes signing and queueing one step: the agent rejects a
 	// message whose sequence number is lower than the previous one, so two
 	// goroutines must not queue their messages in a different order than
@@ -220,6 +225,60 @@ func (h *agentHub) sendID(id, typ, msgID string, v any) bool {
 	return c.enqueue(typ, msgID, v)
 }
 
+// knownSite returns the site last stored for a connected device.
+func (h *agentHub) knownSite(id string) (int64, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	c := h.conns[id]
+	if c == nil || !c.siteKnown {
+		return 0, false
+	}
+	return c.site, true
+}
+
+// setSites records the stored site of connected devices (0: none).
+func (h *agentHub) setSites(sites map[string]int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, site := range sites {
+		if c := h.conns[id]; c != nil {
+			c.site, c.siteKnown = site, true
+		}
+	}
+}
+
+// broadcastChanged sends the same settings message to every connected
+// agent that did not get this value yet. The value is encoded once.
+func (h *agentHub) broadcastChanged(key, typ string, raw json.RawMessage) int {
+	val := string(raw) // shared by every session's sent map
+	h.mu.RLock()
+	todo := make([]*agentConn, 0, len(h.conns))
+	for _, c := range h.conns {
+		if c.sent[key] != val {
+			todo = append(todo, c)
+		}
+	}
+	h.mu.RUnlock()
+	var done []*agentConn
+	for _, c := range todo {
+		if c.enqueue(typ, "", raw) {
+			done = append(done, c)
+		}
+	}
+	if len(done) == 0 {
+		return 0
+	}
+	h.mu.Lock()
+	for _, c := range done {
+		if c.sent == nil {
+			c.sent = map[string]string{}
+		}
+		c.sent[key] = val
+	}
+	h.mu.Unlock()
+	return len(done)
+}
+
 // sendChanged sends a settings message unless the session already got the
 // same value.
 func (h *agentHub) sendChanged(id, key, typ string, v any) {
@@ -227,11 +286,16 @@ func (h *agentHub) sendChanged(id, key, typ string, v any) {
 	if err != nil {
 		return
 	}
+	h.sendChangedRaw(id, key, typ, raw)
+}
+
+// sendChangedRaw is sendChanged for a value that is already encoded.
+func (h *agentHub) sendChangedRaw(id, key, typ string, raw json.RawMessage) {
 	h.mu.RLock()
 	c := h.conns[id]
 	same := c != nil && c.sent[key] == string(raw)
 	h.mu.RUnlock()
-	if c == nil || same || !h.send(id, typ, v) {
+	if c == nil || same || !c.enqueue(typ, "", raw) {
 		return
 	}
 	h.mu.Lock()
@@ -514,12 +578,14 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	defer s.hub.remove(c)
 	// The interval and the modules that are on.
 	s.pushAgentConfig(dev.ID, intervals)
-	s.sendEndpoints(dev.ID, s.endpointsMessage(ctx))
+	s.sendEndpoints(dev.ID, s.currentEndpoints(ctx))
+	// The site first: a laptop that moved gets the caches of its new site
+	// in the distribution list right away.
+	s.updateDeviceSite(context.WithoutCancel(ctx), dev.ID, dev.LocalIPs, ip)
 	go s.sendDistribution(ctx, dev.ID)
 	agentVersion := cleanText(a.AgentVersion, 50)
 	_ = s.st.TouchDevice(context.WithoutCancel(ctx), dev.ID, ip, agentVersion, dev.LoggedInUser, dev.LocalIPs, nil)
 	_ = s.st.SetDeviceVia(context.WithoutCancel(ctx), dev.ID, via)
-	s.updateDeviceSite(context.WithoutCancel(ctx), dev.ID, dev.LocalIPs, ip)
 	if dev.UpdateVersion != "" && dev.UpdateVersion == agentVersion && dev.UpdateState != "completed" {
 		_ = s.st.CompleteDeviceUpdate(context.WithoutCancel(ctx), dev.ID, agentVersion)
 		s.log.Info("agent updated", "device", dev.ID, "host", dev.Hostname, "version", agentVersion)

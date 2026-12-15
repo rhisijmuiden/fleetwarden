@@ -80,8 +80,11 @@ are distributed.
    groups add caches on top of that (they never make the server a contact
    point).
 2. Optionally set a **download limit** in Mbit/s so syncing does not fill the
-   office's internet connection. The limit is what the satellite downloads
-   from the management server to fill its cache; relayed agent traffic is not
+   office's internet connection. The limit covers every file the satellite
+   downloads from the management server, together: filling its cache, a file
+   an agent asked for that it does not hold yet (fetched once, however many
+   agents wait for it) and files it relays without caching them. Other relayed
+   agent traffic (the agent connection, remote control, small requests) is not
    limited.
 3. Copy the **install command** that appears and run it as root on the
    machine. It installs the matching version, enrolls with the one-time token

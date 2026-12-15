@@ -105,24 +105,44 @@ func (c Config) CandidatesFor(addrs []netip.Addr) []string {
 	return c.Candidates()
 }
 
-// localAddrs returns this machine's current addresses.
+// localAddrs returns this machine's current addresses: those of the
+// interfaces that are up, without loopback and link-local ones (as in the
+// inventory), straight from the system without a detour through strings.
 func localAddrs() []netip.Addr {
+	ifs, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
 	var out []netip.Addr
-	for _, v := range localIPs() {
-		if a, err := netip.ParseAddr(v); err == nil {
-			out = append(out, a.Unmap())
+	for _, i := range ifs {
+		if i.Flags&net.FlagLoopback != 0 || i.Flags&net.FlagUp == 0 {
+			continue
+		}
+		addrs, _ := i.Addrs()
+		for _, v := range addrs {
+			ipn, ok := v.(*net.IPNet)
+			if !ok || ipn.IP.IsLinkLocalUnicast() || ipn.IP.IsLoopback() {
+				continue
+			}
+			if a, ok := netip.AddrFromSlice(ipn.IP); ok {
+				out = append(out, a.Unmap())
+			}
 		}
 	}
 	return out
 }
 
-// candidates are the addresses to try now, preferred first.
+// candidates are the addresses to try now, preferred first. The machine's
+// addresses are only read when there are routes to match them against.
 func (a *Agent) candidates(cfg Config) []string {
-	addrs := localAddrs()
-	if a.LocalAddrs != nil {
-		addrs = a.LocalAddrs()
+	if len(cfg.EndpointRoutes) == 0 {
+		return cfg.Candidates()
 	}
-	return cfg.CandidatesFor(addrs)
+	addrs := a.LocalAddrs
+	if addrs == nil {
+		addrs = localAddrs
+	}
+	return cfg.CandidatesFor(addrs())
 }
 
 // shouldRoam decides whether a working session on active moves to the
@@ -136,6 +156,9 @@ func shouldRoam(active, preferred string, since, now time.Time) bool {
 // preferred address must answer first, so a working session is never left
 // for an address that does not work.
 func (a *Agent) roamTarget(ctx context.Context, active string, since time.Time) string {
+	if time.Since(since) < roamMinStay {
+		return "" // too early to move: not even worth reading the config
+	}
 	cfg, err := LoadConfig(a.ConfigPath)
 	if err != nil || !cfg.Enrolled() {
 		return ""

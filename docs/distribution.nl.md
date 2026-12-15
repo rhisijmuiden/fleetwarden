@@ -82,8 +82,12 @@ beheerserver staan, worden verspreid.
    een aanspreekpunt).
 2. Stel eventueel een **downloadlimiet** in Mbit/s in, zodat het
    synchroniseren de internetverbinding van de vestiging niet volzet. De
-   limiet geldt voor wat de satelliet van de beheerserver downloadt om zijn
-   cache te vullen; doorgestuurd agentverkeer wordt niet begrensd.
+   limiet geldt voor alle bestanden die de satelliet van de beheerserver
+   downloadt, samen: het vullen van zijn cache, een bestand waar een agent om
+   vraagt en dat hij nog niet heeft (één keer opgehaald, hoeveel agents er ook
+   op wachten) en bestanden die hij doorstuurt zonder ze te cachen. Ander
+   doorgestuurd agentverkeer (de agentverbinding, overname op afstand, kleine
+   verzoeken) wordt niet begrensd.
 3. Kopieer de **installatieopdracht** die verschijnt en voer hem als root uit
    op de machine. Die installeert dezelfde versie, meldt aan met het eenmalige
    token (24 uur geldig) en start de dienst. Kwijt? Kies **Nieuwe

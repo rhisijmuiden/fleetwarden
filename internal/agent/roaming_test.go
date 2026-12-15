@@ -121,3 +121,52 @@ func TestPinnedTransport(t *testing.T) {
 		t.Fatalf("a CA-signed certificate was refused: %v", err)
 	}
 }
+
+// The roaming check stays cheap: it reads the machine's addresses only when
+// there are routes and the session is old enough to move, and asks the
+// preferred address only when it differs from the one in use.
+func TestRoamTargetCheap(t *testing.T) {
+	var hellos, reads int
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == agentproto.PathHello {
+			hellos++
+		}
+	}))
+	defer ts.Close()
+	path := t.TempDir() + "/agent.json"
+	cfg := Config{Server: "https://fleet.lan", DeviceID: "d", PrivateKey: make([]byte, 32), ServerPublicKey: make([]byte, 32)}
+	if err := SaveConfig(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	a := &Agent{ConfigPath: path, HTTP: &http.Client{Transport: http.DefaultTransport},
+		LocalAddrs: func() []netip.Addr { reads++; return addrs("10.1.2.3") }}
+	old := time.Now().Add(-time.Hour)
+
+	// No routes: the addresses are not read; the preferred address is in use.
+	if to := a.roamTarget(t.Context(), "https://fleet.lan", old); to != "" || reads != 0 || hellos != 0 {
+		t.Fatalf("no routes: %q reads=%d hellos=%d", to, reads, hellos)
+	}
+	cfg.EndpointRoutes = []agentproto.EndpointRoute{{Subnets: []string{"10.1.0.0/16"}, URLs: []string{ts.URL}}}
+	if err := SaveConfig(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	// A young session does nothing at all.
+	if to := a.roamTarget(t.Context(), "https://fleet.lan", time.Now()); to != "" || reads != 0 || hellos != 0 {
+		t.Fatalf("young session: %q reads=%d hellos=%d", to, reads, hellos)
+	}
+	// Already on the preferred address: no hello.
+	if to := a.roamTarget(t.Context(), ts.URL, old); to != "" || reads != 1 || hellos != 0 {
+		t.Fatalf("on the preferred address: %q reads=%d hellos=%d", to, reads, hellos)
+	}
+	// A closer address that answers: move there.
+	if to := a.roamTarget(t.Context(), "https://fleet.lan", old); to != ts.URL || hellos != 1 {
+		t.Fatalf("closer address: %q hellos=%d", to, hellos)
+	}
+}
+
+func BenchmarkLocalAddrs(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		_ = localAddrs()
+	}
+}

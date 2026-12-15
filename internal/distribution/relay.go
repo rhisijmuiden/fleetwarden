@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -28,7 +29,17 @@ const (
 	tunnelReadLimit   = 64 << 20
 	relayMaxBody      = 64 << 20 // agents post small JSON; inventories go over the WebSocket
 	relayIdleCheck    = 30 * time.Second
+	relayIdleConns    = 64
+	relayBufSize      = 32 << 10
 )
+
+// relayBuffers reuses the copy buffers of relayed responses.
+type relayBuffers struct{}
+
+var relayBufPool = sync.Pool{New: func() any { b := make([]byte, relayBufSize); return &b }}
+
+func (relayBuffers) Get() []byte  { return *relayBufPool.Get().(*[]byte) }
+func (relayBuffers) Put(b []byte) { relayBufPool.Put(&b) }
 
 var errTunnelDown = errors.New("the tunnel to the management server is down")
 
@@ -55,14 +66,32 @@ func (s *Server) initRelay() {
 			}
 			return sess.Open()
 		},
-		MaxIdleConnsPerHost:   32,
+		// Streams are cheap, but reusing them spares a round trip per
+		// request: keep enough idle ones for a busy site.
+		MaxIdleConns:          relayIdleConns,
+		MaxIdleConnsPerHost:   relayIdleConns,
 		IdleConnTimeout:       90 * time.Second,
 		ResponseHeaderTimeout: 5 * time.Minute, // remote sessions wait for the agent's consent prompt
+		// Pass what the agent asked for as is: no gzip added (and then
+		// unpacked here) behind the agent's back.
+		DisableCompression: true,
+		ReadBufferSize:     relayBufSize,
+		WriteBufferSize:    relayBufSize,
 	}
 	r.proxy = &httputil.ReverseProxy{
 		Rewrite:       rewriteRelay,
 		Transport:     r.transport,
 		FlushInterval: -1,
+		BufferPool:    relayBuffers{},
+		// Files relayed for agents (those this satellite does not cache)
+		// count against the bandwidth limit like its own downloads; the
+		// small control traffic does not.
+		ModifyResponse: func(res *http.Response) error {
+			if res.StatusCode == http.StatusOK && res.Request != nil && distproto.Served(res.Request.URL.Path) {
+				res.Body = &pacedBody{ReadCloser: res.Body, lr: limitedReader{ctx: res.Request.Context(), r: res.Body, p: &s.pace}}
+			}
+			return nil
+		},
 		ErrorHandler: func(w http.ResponseWriter, req *http.Request, err error) {
 			s.log.Warn("relay failed", "path", req.URL.Path, "err", err)
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "server_unavailable"})
@@ -109,12 +138,7 @@ func (s *Server) inManifest(p string) bool {
 	name := path.Base(p)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, f := range s.manifest.Files {
-		if f.SHA256 == name || (f.Name != "" && f.Name == name) {
-			return true
-		}
-	}
-	return false
+	return name != "" && s.manifestIdx[name]
 }
 
 // handleAgentRequest serves cached files itself and relays everything else

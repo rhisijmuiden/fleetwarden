@@ -218,9 +218,15 @@ address itself. `agentproto.Endpoints` also carries
 - Device objects: `siteId`/`siteName` are `null` without a site;
   `managedBy` is `{ "kind": "server" }` (no id/name) for a direct connection.
 - A satellite that has relay on and is asked for a cached file it does not
-  hold yet fetches it through the tunnel for the agent (instead of 503
-  `Retry-After`), because agents that use it as their server would otherwise
-  be sent back to it; it still fetches the file into its cache with priority.
+  hold yet serves it to the agent anyway (instead of 503 `Retry-After`),
+  because agents that use it as their server would otherwise be sent back to
+  it. (DevPiet:) it fetches the file into its cache once, under the
+  bandwidth limit, and every agent asking meanwhile waits for that one
+  download (headers with `Content-Length` go out at once); a failed fetch
+  breaks off the agent's response so the agent tries its next source.
+  `bandwidthKbps` covers all file downloads from the main server together
+  (cache sync, these fetches, files relayed without caching), not the
+  other relayed agent traffic.
 
 ## Satellite <-> main server tunnel
 

@@ -6,17 +6,48 @@ import { useTranslation } from "react-i18next";
 import { get, type DistributionState, type ManagedBy, type Site, type SiteList } from "../api";
 import { useAuth } from "../auth";
 
-// useSiteOptions loads the sites when the user may read them (settings.manage);
-// null while loading or when not allowed.
+// The site list is shared: the device list filter, the satellite server dialog
+// and the Sites page use one GET /sites (contract: devices.view) instead of
+// each fetching it again. Only ids and names are read from it here, which do
+// not depend on the user's scope.
+const sitesFresh = 30_000;
+let sitesCache: { at: number; sites: Site[] } | null = null;
+let sitesLoading: Promise<Site[]> | null = null;
+
+function loadSites(): Promise<Site[]> {
+  if (sitesCache && Date.now() - sitesCache.at < sitesFresh) return Promise.resolve(sitesCache.sites);
+  sitesLoading ??= get<SiteList>("/sites")
+    .then((l) => {
+      primeSites(l);
+      return l.sites ?? [];
+    })
+    .finally(() => {
+      sitesLoading = null;
+    });
+  return sitesLoading;
+}
+
+// primeSites hands a freshly loaded list to the other users of the site list.
+export function primeSites(l: SiteList) {
+  sitesCache = { at: Date.now(), sites: l.sites ?? [] };
+}
+
+// useSiteOptions loads the sites when the user may read them (devices.view);
+// null while loading or when not allowed. A change of reload asks again (a
+// recent list is reused).
 export function useSiteOptions(reload = 0): Site[] | null {
   const { can } = useAuth();
-  const allowed = can("settings.manage");
-  const [sites, setSites] = useState<Site[] | null>(null);
+  const allowed = can("devices.view");
+  const [sites, setSites] = useState<Site[] | null>(() => (allowed && sitesCache ? sitesCache.sites : null));
   useEffect(() => {
     if (!allowed) return;
-    get<SiteList>("/sites")
-      .then((l) => setSites(l.sites ?? []))
-      .catch(() => setSites(null));
+    let live = true;
+    loadSites()
+      .then((s) => live && setSites(s))
+      .catch(() => live && setSites(null));
+    return () => {
+      live = false;
+    };
   }, [allowed, reload]);
   return sites;
 }

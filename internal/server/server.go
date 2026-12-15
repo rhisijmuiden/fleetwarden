@@ -99,6 +99,7 @@ type Server struct {
 	dist       distState
 	sats       satTunnels // live satellite server tunnels
 	sites      siteCache
+	eps        endpointsState // the address list agents get
 	drivers    driverRepo
 	wuc        wuCacheState
 	vendors    vendorSync

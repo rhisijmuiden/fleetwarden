@@ -4452,7 +4452,7 @@
     "urlHint": "HTTPS address agents at the site use to reach this server. The certificate may be self-signed: agents check its fingerprint.",
     "urlHintNew": "Leave empty to use the address the server reports when it enrolls (port {{port}}). Use a DNS name if you have one.",
     "bandwidth": "Max download speed from the management server",
-    "bandwidthHint": "Limits how fast this server syncs from the management server, so it does not fill the site's internet connection. Empty or 0 for no limit.",
+    "bandwidthHint": "Limits how fast this server downloads files from the management server (syncing and files agents ask for), so it does not fill the site's internet connection. Empty or 0 for no limit.",
     "bandwidthValue": "{{mbit}} Mbit/s",
     "unlimited": "No limit",
     "agents": "Agents downloading from it",

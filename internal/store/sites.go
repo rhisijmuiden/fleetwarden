@@ -30,12 +30,13 @@ type SiteSatellite struct {
 	State string `json:"state"`
 }
 
-const siteCols = `s.id, s.name, s.description, s.subnets, s.server_location, s.created_by, s.created_at, s.updated_at,
-	(SELECT count(*) FROM devices d WHERE d.site_id = s.id)::int`
+// Devices is filled in separately (SiteDeviceCounts): one grouped query
+// within the user's scope instead of a count per site.
+const siteCols = `s.id, s.name, s.description, s.subnets, s.server_location, s.created_by, s.created_at, s.updated_at`
 
 func scanSite(row pgx.Row) (Site, error) {
 	var s Site
-	err := row.Scan(&s.ID, &s.Name, &s.Description, &s.Subnets, &s.ServerLocation, &s.CreatedBy, &s.CreatedAt, &s.UpdatedAt, &s.Devices)
+	err := row.Scan(&s.ID, &s.Name, &s.Description, &s.Subnets, &s.ServerLocation, &s.CreatedBy, &s.CreatedAt, &s.UpdatedAt)
 	if s.Subnets == nil {
 		s.Subnets = []string{}
 	}
@@ -147,11 +148,25 @@ func (s *Store) DeleteSite(ctx context.Context, id int64) error {
 	return nil
 }
 
-// UnassignedDeviceCount counts the devices without a site.
-func (s *Store) UnassignedDeviceCount(ctx context.Context) (int, error) {
-	var n int
-	err := s.pool.QueryRow(ctx, "SELECT count(*) FROM devices WHERE site_id IS NULL").Scan(&n)
-	return n, err
+// SiteDeviceCounts counts the devices per site within a scope, in one
+// grouped query; key 0 holds the devices without a site.
+func (s *Store) SiteDeviceCounts(ctx context.Context, sc Scope) (map[int64]int, error) {
+	rows, err := s.pool.Query(ctx, `SELECT COALESCE(site_id, 0), count(*)::int FROM devices
+		WHERE $1 OR group_id = ANY($2) GROUP BY site_id`, sc.All, sc.groups())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]int{}
+	for rows.Next() {
+		var id int64
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }
 
 // DeviceAddr is what site matching needs of a device.
@@ -179,6 +194,31 @@ func (s *Store) DeviceAddrs(ctx context.Context) ([]DeviceAddr, error) {
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+// SiteChange is a device's new site (nil: unknown).
+type SiteChange struct {
+	ID     string
+	SiteID *int64
+}
+
+// SetDeviceSites stores many devices' sites in one statement, writing only
+// the rows that really change. It returns the number of rows written.
+func (s *Store) SetDeviceSites(ctx context.Context, changes []SiteChange) (int64, error) {
+	if len(changes) == 0 {
+		return 0, nil
+	}
+	ids, sites := make([]string, len(changes)), make([]*int64, len(changes))
+	for i, c := range changes {
+		ids[i], sites[i] = c.ID, c.SiteID
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE devices d SET site_id = u.site_id
+		FROM unnest($1::uuid[], $2::bigint[]) AS u(id, site_id)
+		WHERE d.id = u.id AND d.site_id IS DISTINCT FROM u.site_id`, ids, sites)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }
 
 // SetDeviceSite stores a device's site (nil: unknown) when it changed. It

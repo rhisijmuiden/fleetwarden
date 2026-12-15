@@ -33,6 +33,10 @@ type siteCache struct {
 	mu     sync.Mutex
 	list   []siteNet
 	loaded bool
+	// writeMu orders the writes of devices' sites: a full recompute and a
+	// heartbeat that moves a device never interleave, so the site the hub
+	// remembers per session is always the one stored.
+	writeMu sync.Mutex
 }
 
 func toSiteNets(sites []store.Site) []siteNet {
@@ -115,23 +119,69 @@ func siteIDOf(sites []siteNet, i int) *int64 {
 	return &id
 }
 
+// siteKeyOf is the matched site id, 0 for none.
+func siteKeyOf(sites []siteNet, local []string, remote string) int64 {
+	if i, _ := matchSite(sites, local, remote); i >= 0 {
+		return sites[i].ID
+	}
+	return 0
+}
+
+func sitePtr(id int64) *int64 {
+	if id == 0 {
+		return nil
+	}
+	return &id
+}
+
 // updateDeviceSite stores the site of a device after a heartbeat or
-// inventory; it reports whether the site changed.
+// inventory; it reports whether the site changed. Matching runs in memory;
+// the database is only written when the site differs from the one this
+// session stored last (once per session, then only on a move).
 func (s *Server) updateDeviceSite(ctx context.Context, id string, local []string, remote string) bool {
 	sites, err := s.siteNets(ctx)
 	if err != nil {
 		return false
 	}
-	i, _ := matchSite(sites, local, remote)
-	changed, err := s.st.SetDeviceSite(ctx, id, siteIDOf(sites, i))
+	want := siteKeyOf(sites, local, remote)
+	if cur, ok := s.hub.knownSite(id); ok && cur == want {
+		return false
+	}
+	s.sites.writeMu.Lock()
+	defer s.sites.writeMu.Unlock()
+	if sites, err = s.siteNets(ctx); err != nil { // a recompute may have changed the list meanwhile
+		return false
+	}
+	want = siteKeyOf(sites, local, remote)
+	changed, err := s.st.SetDeviceSite(ctx, id, sitePtr(want))
 	if err != nil {
 		s.log.Warn("device site", "device", id, "err", err)
+		return false
 	}
+	s.hub.setSites(map[string]int64{id: want})
 	return changed
 }
 
-// recomputeSites matches every device again after a site changed.
+// siteChanges matches every device and returns those whose site differs
+// from the stored one, and the matched site of every device.
+func siteChanges(sites []siteNet, devs []store.DeviceAddr) ([]store.SiteChange, map[string]int64) {
+	var out []store.SiteChange
+	all := make(map[string]int64, len(devs))
+	for _, d := range devs {
+		want := siteKeyOf(sites, d.LocalIPs, d.RemoteIP)
+		all[d.ID] = want
+		if cur := d.SiteID; (cur == nil) != (want == 0) || (cur != nil && *cur != want) {
+			out = append(out, store.SiteChange{ID: d.ID, SiteID: sitePtr(want)})
+		}
+	}
+	return out, all
+}
+
+// recomputeSites matches every device again after a site changed: in
+// memory, then one statement for all devices that moved.
 func (s *Server) recomputeSites(ctx context.Context) error {
+	s.sites.writeMu.Lock()
+	defer s.sites.writeMu.Unlock()
 	s.invalidateSites()
 	sites, err := s.siteNets(ctx)
 	if err != nil {
@@ -141,16 +191,11 @@ func (s *Server) recomputeSites(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, d := range devs {
-		i, _ := matchSite(sites, d.LocalIPs, d.RemoteIP)
-		want := siteIDOf(sites, i)
-		if (want == nil) == (d.SiteID == nil) && (want == nil || *want == *d.SiteID) {
-			continue
-		}
-		if _, err := s.st.SetDeviceSite(ctx, d.ID, want); err != nil {
-			return err
-		}
+	changes, all := siteChanges(sites, devs)
+	if _, err := s.st.SetDeviceSites(ctx, changes); err != nil {
+		return err
 	}
+	s.hub.setSites(all)
 	return nil
 }
 
@@ -206,8 +251,8 @@ func (s *Server) endpointsMessage(ctx context.Context) agentproto.Endpoints {
 
 func (s *Server) siteRoutes(mux *http.ServeMux) {
 	adm := func(h http.HandlerFunc) http.Handler { return s.authed(auth.PermSettingsManage, 0, h) }
-	// Every user who sees devices gets the site filter in the device list.
-	// TODO(DevPiet): device counts are not limited to the user's group scope.
+	// Every user who sees devices gets the site filter in the device list;
+	// the device counts are those within the user's group scope.
 	mux.Handle("GET /api/v1/sites", s.authed(auth.PermDevicesView, 0, s.handleListSites))
 	mux.Handle("POST /api/v1/sites", adm(s.handleCreateSite))
 	mux.Handle("POST /api/v1/sites/preview", adm(s.handlePreviewSite))
@@ -220,37 +265,45 @@ type siteListView struct {
 	UnassignedDevices int          `json:"unassignedDevices"`
 }
 
-// withSatellites fills in the satellite servers of the sites.
-func (s *Server) withSatellites(ctx context.Context, sites []store.Site) error {
+// withDetails fills in the satellite servers of the sites and their device
+// counts within the scope (one grouped query); it returns the number of
+// devices in the scope without a site.
+func (s *Server) withDetails(ctx context.Context, sites []store.Site, sc store.Scope) (int, error) {
 	all, err := s.st.ListDistributionServers(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
+	counts, err := s.st.SiteDeviceCounts(ctx, sc)
+	if err != nil {
+		return 0, err
+	}
+	idx := make(map[int64]int, len(sites))
 	for i := range sites {
-		for _, d := range all {
-			if d.SiteID != nil && *d.SiteID == sites[i].ID {
-				sites[i].Satellites = append(sites[i].Satellites, store.SiteSatellite{ID: d.ID, Name: d.Name, State: s.distStateOf(d)})
-			}
+		idx[sites[i].ID] = i
+		sites[i].Devices = counts[sites[i].ID]
+	}
+	for _, d := range all {
+		if d.SiteID == nil {
+			continue
+		}
+		if i, ok := idx[*d.SiteID]; ok {
+			sites[i].Satellites = append(sites[i].Satellites, store.SiteSatellite{ID: d.ID, Name: d.Name, State: s.distStateOf(d)})
 		}
 	}
-	return nil
+	return counts[0], nil
 }
 
 func (s *Server) handleListSites(w http.ResponseWriter, r *http.Request) {
 	sites, err := s.st.ListSites(r.Context())
+	var unassigned int
 	if err == nil {
-		err = s.withSatellites(r.Context(), sites)
+		unassigned, err = s.withDetails(r.Context(), sites, s.scope(r))
 	}
 	if err != nil {
 		s.internalError(w, r, err)
 		return
 	}
-	n, err := s.st.UnassignedDeviceCount(r.Context())
-	if err != nil {
-		s.internalError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, siteListView{Sites: sites, UnassignedDevices: n})
+	writeJSON(w, http.StatusOK, siteListView{Sites: sites, UnassignedDevices: unassigned})
 }
 
 type siteReq struct {
@@ -303,13 +356,13 @@ func (s *Server) sitesChanged(ctx context.Context) {
 	s.assignDistribution(ctx)
 }
 
-func (s *Server) siteView(ctx context.Context, id int64) (store.Site, error) {
-	st, err := s.st.SiteByID(ctx, id)
+func (s *Server) siteView(r *http.Request, id int64) (store.Site, error) {
+	st, err := s.st.SiteByID(r.Context(), id)
 	if err != nil {
 		return st, err
 	}
 	list := []store.Site{st}
-	err = s.withSatellites(ctx, list)
+	_, err = s.withDetails(r.Context(), list, s.scope(r))
 	return list[0], err
 }
 
@@ -331,7 +384,7 @@ func (s *Server) handleCreateSite(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, "site.create", st.Name, true, map[string]any{"subnets": st.Subnets, "serverLocation": st.ServerLocation})
 	s.sitesChanged(r.Context())
-	if st, err = s.siteView(r.Context(), st.ID); err != nil {
+	if st, err = s.siteView(r, st.ID); err != nil {
 		s.internalError(w, r, err)
 		return
 	}
@@ -376,7 +429,7 @@ func (s *Server) handleUpdateSite(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, "site.update", st.Name, true, map[string]any{"subnets": st.Subnets, "serverLocation": st.ServerLocation})
 	s.sitesChanged(r.Context())
-	st, err := s.siteView(r.Context(), st.ID)
+	st, err := s.siteView(r, st.ID)
 	if err != nil {
 		s.internalError(w, r, err)
 		return

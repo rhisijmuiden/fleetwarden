@@ -154,8 +154,11 @@ func (s *Server) handleDistTunnel(w http.ResponseWriter, r *http.Request) {
 		<-ctx.Done()
 		_ = sess.Close()
 	}()
-	srv := &http.Server{Handler: s.satelliteAgentHandler(t), ReadHeaderTimeout: 30 * time.Second}
+	// IdleTimeout ends streams the satellite keeps for reuse but forgot
+	// (its own idle timeout is 90 seconds).
+	srv := &http.Server{Handler: s.satelliteAgentHandler(t), ReadHeaderTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 	_ = srv.Serve(sess) // returns when the session closes
+	_ = srv.Close()     // and with it every stream still being served
 }
 
 // satelliteAgentHandler serves the agent requests a satellite relays. Only
