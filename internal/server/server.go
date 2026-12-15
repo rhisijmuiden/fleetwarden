@@ -98,6 +98,10 @@ type Server struct {
 	restore    restorePrep
 	gateways   gatewayManager
 	dist       distState
+	sats       satTunnels // live satellite server tunnels
+	tunnelSigs usedSigs   // tunnel signatures already used
+	sites      siteCache
+	eps        endpointsState // the address list agents get
 	drivers    driverRepo
 	wuc        wuCacheState
 	vendors    vendorSync
@@ -237,6 +241,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.chatRoutes(mux)
 	s.gatewayRoutes(mux)
 	s.distributionRoutes(mux)
+	s.siteRoutes(mux)
 	s.proxyRoutes(mux)
 	s.integrationRoutes(mux)
 	s.mcpRoutes(mux)
@@ -366,6 +371,7 @@ const (
 	userKey
 	tokenKey
 	mcpCallKey
+	limiterNSKey // namespace of the per-IP failure limits (relayed requests)
 )
 
 // ClientIP returns the client address, taking trusted reverse proxies into account.

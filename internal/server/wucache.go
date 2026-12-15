@@ -397,7 +397,7 @@ func (s *Server) wuJobFiles(ctx context.Context, set wuSettings, updateIDs []str
 // ---- agents fetch files ----
 
 func (s *Server) handleWUCacheFile(w http.ResponseWriter, r *http.Request) {
-	ip := limiterIPKey(ClientIP(r))
+	ip := limiterKey(r, ClientIP(r))
 	if s.agentFails.Blocked(ip) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return

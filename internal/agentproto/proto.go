@@ -12,6 +12,9 @@
 //     data); sequence numbers strictly increase, so messages cannot be
 //     replayed, reordered or moved to another session.
 //   - File downloads (agent updates) carry a signed request header.
+//   - When both sides support it, the session is also encrypted end to end
+//     (channel.go), so a TLS-terminating relay such as a satellite server
+//     cannot read it.
 //
 // Messages address one device, so a later DMZ gateway can relay them without
 // understanding them.
@@ -53,7 +56,7 @@ const (
 // Message types.
 const (
 	// server -> agent
-	TypeChallenge        = "challenge"          // first message, unsigned nonce
+	TypeChallenge        = "challenge"          // first message: nonce, channel offer (signed by newer servers)
 	TypeWelcome          = "welcome"            // auth accepted, carries settings
 	TypeInventoryRequest = "inventory.request"  // send a full inventory now
 	TypeUpdate           = "agent.update"       // install another agent version
@@ -75,6 +78,9 @@ type Envelope struct {
 	Seq  uint64          `json:"seq"`
 	Data json.RawMessage `json:"d,omitempty"`
 	Sig  []byte          `json:"sig,omitempty"`
+	// Box is the sealed signed envelope of an encrypted session (Type
+	// TypeSealed); see channel.go.
+	Box []byte `json:"box,omitempty"`
 }
 
 func signingBytes(nonce []byte, dir Direction, e *Envelope) []byte {
@@ -122,11 +128,16 @@ func NewEnvelope(typ, id string, seq uint64, v any) (*Envelope, error) {
 	return e, nil
 }
 
-// Challenge opens a session.
+// Challenge opens a session. Newer servers sign it (sequence 0) and offer
+// an encrypted channel; older agents ignore both.
 type Challenge struct {
 	Nonce           []byte    `json:"nonce"`
 	ServerTime      time.Time `json:"serverTime"`
 	ProtocolVersion int       `json:"protocolVersion"`
+	// Channel is the channel version offered (ChannelV1) with the server's
+	// ephemeral X25519 key; empty from older servers.
+	Channel    string `json:"channel,omitempty"`
+	ChannelKey []byte `json:"channelKey,omitempty"`
 }
 
 // Auth is the agent's answer to the challenge (sequence 1, signed).
@@ -134,6 +145,10 @@ type Auth struct {
 	DeviceID        string `json:"deviceId"`
 	AgentVersion    string `json:"agentVersion"`
 	ProtocolVersion int    `json:"protocolVersion"`
+	// Channels lists the channel versions the agent supports; ChannelKey is
+	// its ephemeral X25519 key when it accepts the offered channel.
+	Channels   []string `json:"channels,omitempty"`
+	ChannelKey []byte   `json:"channelKey,omitempty"`
 }
 
 // Welcome confirms the session (signed by the server).
@@ -175,8 +190,25 @@ func (c AgentConfig) ModuleOn(key string) bool {
 // agent tries them in turn when the connection fails; the server key it
 // pinned at enrollment makes any of them equally trustworthy. An empty list
 // means: only use the configured server address.
+//
+// Pins holds, per endpoint URL, the lowercase hex SHA-256 of the leaf
+// certificate (self-signed satellite servers): a matching certificate is
+// accepted, any other one needs normal CA verification.
+//
+// Routes let the agent pick the closest address itself (roaming laptops):
+// the most specific route subnet that holds one of its local addresses
+// wins and its URLs are tried before URLs. A route with no URLs (the site
+// the server itself is on) means: use URLs directly.
 type Endpoints struct {
-	URLs []string `json:"urls"`
+	URLs   []string          `json:"urls"`
+	Pins   map[string]string `json:"pins,omitempty"`
+	Routes []EndpointRoute   `json:"routes,omitempty"`
+}
+
+// EndpointRoute is a site's subnets and the satellite servers there.
+type EndpointRoute struct {
+	Subnets []string `json:"subnets"`
+	URLs    []string `json:"urls"`
 }
 
 // Distribution lists the distribution servers near the agent, best first.

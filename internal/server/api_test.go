@@ -23,6 +23,7 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/rhisijmuiden/fleetwarden/internal/auth"
@@ -38,6 +39,9 @@ import (
 
 func init() { auth.Argon2Params.Memory, auth.Argon2Params.Time = 1024, 1 }
 
+// testTracer, when set, sees every query of the next testDB (query counts).
+var testTracer pgx.QueryTracer
+
 // testDB returns a store on an empty schema. Integration tests need
 // FW_TEST_DATABASE_URL (CI provides a PostgreSQL service).
 func testDB(t *testing.T) *store.Store {
@@ -47,7 +51,14 @@ func testDB(t *testing.T) *store.Store {
 		t.Skip("FW_TEST_DATABASE_URL not set")
 	}
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, url)
+	pcfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if testTracer != nil {
+		pcfg.ConnConfig.Tracer = testTracer
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, pcfg)
 	if err != nil {
 		t.Fatal(err)
 	}

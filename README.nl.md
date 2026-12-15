@@ -55,7 +55,7 @@ Proxmox VE-nodes via een lichte agent.
 - Agentupdates door een van de vijf nieuwste versies goed te keuren
 - Chatten met de aangemelde gebruiker en onbeheerde overname
 - Tickets vanuit de tray-app en koppelingen met servicedesks
-- Distributieservers voor nevenvestigingen
+- Locaties met subnets en satellietservers voor nevenvestigingen (doorsturen, cache, roaming)
 - Directe WebRTC-verbinding voor overnamesessies
 
 ### Schermafbeeldingen
@@ -143,7 +143,7 @@ eerste login kies je je eigen wachtwoord. Kwijt? Voer
 - Secure gateway in de DMZ voor agents buiten het netwerk: [docs/gateway.nl.md](docs/gateway.nl.md)
 - Koppelingen met servicedesks (TOPdesk, Freshservice, Jira Service Management, ServiceNow, Zendesk, HaloITSM, Zammad, GLPI) en eigen API's: [docs/integrations.nl.md](docs/integrations.nl.md)
 - AI-assistenten zoals Claude via de ingebouwde MCP-server: [docs/mcp.nl.md](docs/mcp.nl.md)
-- Distributieservers op vestigingen (cache voor installatiebestanden, drivers en agent-updates): [docs/distribution.nl.md](docs/distribution.nl.md)
+- Locaties en satellietservers op vestigingen (aanspreekpunt en cache voor installatiebestanden, drivers en agent-updates): [docs/distribution.nl.md](docs/distribution.nl.md)
 - Belastingtest en dimensionering: [docs/load-test.nl.md](docs/load-test.nl.md)
 - Wat is er veranderd: [CHANGELOG.nl.md](CHANGELOG.nl.md)
 

@@ -35,7 +35,7 @@ func (s *Server) deviceQueryFrom(w http.ResponseWriter, r *http.Request) (store.
 func (s *Server) deviceQueryFromValues(w http.ResponseWriter, r *http.Request, q url.Values) (store.DeviceQuery, bool) {
 	text := func(k string) string { return cleanText(q.Get(k), maxFilterLen) }
 	dq := store.DeviceQuery{Scope: s.scope(r), Search: text("search"), Platform: text("platform"), Software: text("software"),
-		OSName: text("osName"), OSBuild: text("osBuild"), OSVersion: text("osVersion"), Manufacturer: text("manufacturer"), Model: text("model")}
+		OSName: text("osName"), OSBuild: text("osBuild"), OSVersion: text("osVersion"), Manufacturer: text("manufacturer"), Model: text("model"), Site: text("site")}
 	if v := q.Get("group"); v != "" {
 		id, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || id <= 0 {

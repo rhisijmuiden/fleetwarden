@@ -38,6 +38,7 @@ import { AgentUpdates } from "./pages/admin/AgentUpdates";
 import { Gateways } from "./pages/admin/Gateways";
 import { IntegrationEditor, Integrations } from "./pages/admin/Integrations";
 import { Distribution } from "./pages/admin/Distribution";
+import { Sites } from "./pages/admin/Sites";
 import { Patches } from "./pages/patches/Patches";
 import { Drivers } from "./pages/drivers/Drivers";
 import { Vulnerabilities } from "./pages/vulnerabilities/Vulnerabilities";
@@ -223,6 +224,7 @@ const adminPages: {
     element: <AgentUpdates />,
   },
   { path: "/admin/gateways", perm: "settings.manage", element: <Gateways /> },
+  { path: "/admin/sites", perm: "settings.manage", element: <Sites /> },
   {
     path: "/admin/distribution",
     perm: "settings.manage",

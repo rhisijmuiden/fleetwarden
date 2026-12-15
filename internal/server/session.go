@@ -509,6 +509,17 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.meFor(r.Context(), u))
 }
 
+// limiterKey is limiterIPKey within the request's limiter namespace: the
+// requests a satellite server relays count apart per satellite
+// ("sat:<id>|<ip>"), so a satellite can only lock out its own clients.
+func limiterKey(r *http.Request, ip string) string {
+	k := limiterIPKey(ip)
+	if ns, ok := r.Context().Value(limiterNSKey).(string); ok && ns != "" {
+		return ns + k
+	}
+	return k
+}
+
 // limiterIPKey groups IPv6 clients by their /64 network, because a single
 // host usually controls a whole /64 and could otherwise rotate addresses to
 // escape the per-IP failure limit. IPv4 addresses are used as they are.

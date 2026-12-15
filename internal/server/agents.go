@@ -29,7 +29,7 @@ const (
 	agentHeartbeat     = 60 * time.Second
 	agentPingInterval  = 30 * time.Second
 	agentWriteTimeout  = 20 * time.Second
-	agentReadLimit     = 16 << 20 // a full inventory with thousands of programs
+	agentReadLimit     = 22 << 20 // a full inventory with thousands of programs (16 MiB), base64-encoded on an encrypted session
 	maxSoftwareEntries = 10000
 )
 
@@ -73,8 +73,17 @@ type agentConn struct {
 	out      chan *agentproto.Envelope
 	cancel   context.CancelFunc
 	since    time.Time
-	gateway  int64             // the gateway the agent came through; 0 for direct
-	sent     map[string]string // last value of settings messages, guarded by the hub
+	gateway  int64 // the gateway the agent came through; 0 for direct
+	// satellite is the satellite server that relays the session; 0 for none.
+	satellite int64
+	viaName   string            // name of the gateway or satellite
+	encrypted bool              // the session is end-to-end encrypted
+	sent      map[string]string // last value of settings messages, guarded by the hub
+	// site is the site last stored for the device by this session (0:
+	// none), valid when siteKnown; guarded by the hub. Heartbeats that
+	// match the same site skip the database.
+	site      int64
+	siteKnown bool
 	// sendMu makes signing and queueing one step: the agent rejects a
 	// message whose sequence number is lower than the previous one, so two
 	// goroutines must not queue their messages in a different order than
@@ -142,13 +151,53 @@ func (h *agentHub) via(id string) (bool, int64) {
 	return true, c.gateway
 }
 
+// channelEncrypted reports whether a device's session is end-to-end
+// encrypted; false when it is offline.
+func (h *agentHub) channelEncrypted(id string) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	c, ok := h.conns[id]
+	return ok && c.encrypted
+}
+
+// managedBy says how a device is connected now; nil when it is offline.
+func (h *agentHub) managedBy(id string) *store.ManagedBy {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	c, ok := h.conns[id]
+	switch {
+	case !ok:
+		return nil
+	case c.satellite != 0:
+		return &store.ManagedBy{Kind: "satellite", ID: c.satellite, Name: c.viaName}
+	case c.gateway != 0:
+		return &store.ManagedBy{Kind: "gateway", ID: c.gateway, Name: c.viaName}
+	}
+	return &store.ManagedBy{Kind: "server"}
+}
+
+// satelliteCounts counts connected agents per satellite server.
+func (h *agentHub) satelliteCounts() map[int64]int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	out := map[int64]int{}
+	for _, c := range h.conns {
+		if c.satellite != 0 {
+			out[c.satellite]++
+		}
+	}
+	return out
+}
+
 // viaCounts counts connected agents per gateway (0: direct).
 func (h *agentHub) viaCounts() map[int64]int {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	out := map[int64]int{}
 	for _, c := range h.conns {
-		out[c.gateway]++
+		if c.satellite == 0 { // agents behind a satellite are not direct
+			out[c.gateway]++
+		}
 	}
 	return out
 }
@@ -183,7 +232,66 @@ func (h *agentHub) sendID(id, typ, msgID string, v any) bool {
 	if c == nil {
 		return false
 	}
+	// A transfer key only travels on an end-to-end encrypted session: the
+	// device may have reconnected (e.g. an older agent) since the caller checked.
+	if m, ok := v.(agentproto.ManageRequest); ok && len(m.TransferKey) > 0 && !c.encrypted {
+		return false
+	}
 	return c.enqueue(typ, msgID, v)
+}
+
+// knownSite returns the site last stored for a connected device.
+func (h *agentHub) knownSite(id string) (int64, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	c := h.conns[id]
+	if c == nil || !c.siteKnown {
+		return 0, false
+	}
+	return c.site, true
+}
+
+// setSites records the stored site of connected devices (0: none).
+func (h *agentHub) setSites(sites map[string]int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, site := range sites {
+		if c := h.conns[id]; c != nil {
+			c.site, c.siteKnown = site, true
+		}
+	}
+}
+
+// broadcastChanged sends the same settings message to every connected
+// agent that did not get this value yet. The value is encoded once.
+func (h *agentHub) broadcastChanged(key, typ string, raw json.RawMessage) int {
+	val := string(raw) // shared by every session's sent map
+	h.mu.RLock()
+	todo := make([]*agentConn, 0, len(h.conns))
+	for _, c := range h.conns {
+		if c.sent[key] != val {
+			todo = append(todo, c)
+		}
+	}
+	h.mu.RUnlock()
+	var done []*agentConn
+	for _, c := range todo {
+		if c.enqueue(typ, "", raw) {
+			done = append(done, c)
+		}
+	}
+	if len(done) == 0 {
+		return 0
+	}
+	h.mu.Lock()
+	for _, c := range done {
+		if c.sent == nil {
+			c.sent = map[string]string{}
+		}
+		c.sent[key] = val
+	}
+	h.mu.Unlock()
+	return len(done)
 }
 
 // sendChanged sends a settings message unless the session already got the
@@ -193,11 +301,16 @@ func (h *agentHub) sendChanged(id, key, typ string, v any) {
 	if err != nil {
 		return
 	}
+	h.sendChangedRaw(id, key, typ, raw)
+}
+
+// sendChangedRaw is sendChanged for a value that is already encoded.
+func (h *agentHub) sendChangedRaw(id, key, typ string, raw json.RawMessage) {
 	h.mu.RLock()
 	c := h.conns[id]
 	same := c != nil && c.sent[key] == string(raw)
 	h.mu.RUnlock()
-	if c == nil || same || !h.send(id, typ, v) {
+	if c == nil || same || !c.enqueue(typ, "", raw) {
 		return
 	}
 	h.mu.Lock()
@@ -260,7 +373,7 @@ func validPlatform(p string) bool { return p == "windows" || p == "linux" }
 
 func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(limiterIPKey(ip)) {
+	if s.agentFails.Blocked(limiterKey(r, ip)) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
@@ -282,7 +395,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, r, err)
 			return
 		}
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		s.auditAs(r, nil, "agent", "device.enroll", req.Hostname, false, map[string]any{"reason": "invalid_token", "platform": req.Platform})
 		apiError(w, http.StatusUnauthorized, "invalid_token")
 		return
@@ -399,7 +512,7 @@ func newUUID() string {
 // messages both ways.
 func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(limiterIPKey(ip)) {
+	if s.agentFails.Blocked(limiterKey(r, ip)) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
@@ -416,9 +529,18 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	if _, err := rand.Read(nonce); err != nil {
 		return
 	}
+	// The challenge offers an encrypted channel (agentproto/channel.go):
+	// signed with the server key the agent pinned, so a relay can neither
+	// swap the key nor remove the offer unnoticed.
+	chKey, err := agentproto.NewChannelKey()
+	if err != nil {
+		return
+	}
 	ch, _ := agentproto.NewEnvelope(agentproto.TypeChallenge, "", 0, agentproto.Challenge{
 		Nonce: nonce, ServerTime: s.now().UTC(), ProtocolVersion: agentproto.Version,
+		Channel: agentproto.ChannelV1, ChannelKey: chKey.Public(),
 	})
+	ch.Sign(s.agentKey, nonce, agentproto.ToAgent)
 	if err := writeEnvelope(ctx, ws, ch); err != nil {
 		return
 	}
@@ -438,7 +560,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	dev, err := s.st.DeviceByID(ctx, a.DeviceID)
 	if errors.Is(err, store.ErrNotFound) {
 		s.log.Info("unknown device tried to connect", "device", a.DeviceID, "version", a.AgentVersion, "ip", ip)
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		ws.Close(4404, "unknown device") //nolint:errcheck
 		return
 	}
@@ -448,7 +570,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := agentproto.NewSession(nonce, s.agentKey, ed25519.PublicKey(dev.PublicKey), agentproto.ToAgent)
 	if err := sess.Open(first); err != nil {
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		ws.Close(4401, "bad signature") //nolint:errcheck
 		return
 	}
@@ -456,10 +578,32 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		ws.Close(4426, "unsupported protocol version") //nolint:errcheck
 		return
 	}
+	// Encrypt when the agent took the offer. An agent that supports the
+	// channel but sent no key did not see the offer: something on the way
+	// removed it, so the session must not continue in plaintext.
+	encrypted := false
+	switch {
+	case len(a.ChannelKey) > 0:
+		if !agentproto.SupportsChannel(a.Channels) || sess.StartChannel(chKey, a.ChannelKey) != nil {
+			ws.Close(4401, "bad channel key") //nolint:errcheck
+			return
+		}
+		encrypted = true
+	case agentproto.SupportsChannel(a.Channels):
+		s.log.Warn("agent channel offer did not arrive, refused", "device", dev.ID, "ip", ip)
+		ws.Close(4401, "channel offer removed") //nolint:errcheck
+		return
+	}
 
-	c := &agentConn{deviceID: dev.ID, groupID: dev.GroupID, sess: sess, ws: ws, out: make(chan *agentproto.Envelope, 32), cancel: cancel, since: s.now()}
+	c := &agentConn{deviceID: dev.ID, groupID: dev.GroupID, sess: sess, ws: ws, out: make(chan *agentproto.Envelope, 32), cancel: cancel, since: s.now(),
+		encrypted: encrypted}
+	var via *int64
 	if g, ok := gatewayFrom(r); ok {
-		c.gateway = g.ID
+		c.gateway, c.viaName = g.ID, g.Name
+	}
+	if sat, ok := satelliteFrom(r); ok {
+		c.satellite, c.viaName = sat.ID, sat.Name
+		via = &sat.ID
 	}
 	intervals := s.loadScanSettings(ctx)
 	if g, err := s.st.GroupByID(ctx, dev.GroupID); err == nil {
@@ -476,15 +620,19 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	defer s.hub.remove(c)
 	// The interval and the modules that are on.
 	s.pushAgentConfig(dev.ID, intervals)
-	s.sendEndpoints(dev.ID, s.agentEndpoints(ctx))
+	s.sendEndpoints(dev.ID, s.currentEndpoints(ctx))
+	// The site first: a laptop that moved gets the caches of its new site
+	// in the distribution list right away.
+	s.updateDeviceSite(context.WithoutCancel(ctx), dev.ID, dev.LocalIPs, ip)
 	go s.sendDistribution(ctx, dev.ID)
 	agentVersion := cleanText(a.AgentVersion, 50)
 	_ = s.touchDevice(context.WithoutCancel(ctx), dev.ID, ip, agentVersion, dev.LoggedInUser, dev.LocalIPs, nil)
+	_ = s.st.SetDeviceVia(context.WithoutCancel(ctx), dev.ID, via)
 	if dev.UpdateVersion != "" && dev.UpdateVersion == agentVersion && dev.UpdateState != "completed" {
 		_ = s.st.CompleteDeviceUpdate(context.WithoutCancel(ctx), dev.ID, agentVersion)
 		s.log.Info("agent updated", "device", dev.ID, "host", dev.Hostname, "version", agentVersion)
 	}
-	s.log.Info("agent connected", "device", dev.ID, "host", dev.Hostname, "ip", ip, "gateway", c.gateway)
+	s.log.Info("agent connected", "device", dev.ID, "host", dev.Hostname, "ip", ip, "gateway", c.gateway, "encrypted", encrypted)
 	defer s.log.Info("agent disconnected", "device", dev.ID, "host", dev.Hostname)
 
 	go s.agentWriter(ctx, c)
@@ -585,8 +733,13 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		if err := s.saveVolumes(ctx, c.deviceID, hb.Volumes); err != nil {
 			return err
 		}
-		return s.touchDevice(ctx, c.deviceID, ip, cleanText(hb.AgentVersion, 50), cleanText(hb.LoggedInUser, 255),
-			cleanList(hb.LocalIPs, 32, 64), validTime(hb.BootTime))
+		local := cleanList(hb.LocalIPs, 32, 64)
+		if err := s.touchDevice(ctx, c.deviceID, ip, cleanText(hb.AgentVersion, 50), cleanText(hb.LoggedInUser, 255),
+			local, validTime(hb.BootTime)); err != nil {
+			return err
+		}
+		s.siteSeen(ctx, c.deviceID, local, ip)
+		return nil
 	case agentproto.TypeInventory:
 		var inv agentproto.Inventory
 		if err := e.Decode(&inv); err != nil {
@@ -605,8 +758,13 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		if err := s.saveVolumes(ctx, c.deviceID, inv.Volumes); err != nil {
 			return err
 		}
-		return s.touchDevice(ctx, c.deviceID, ip, cleanText(inv.AgentVersion, 50), cleanText(inv.LoggedInUser, 255),
-			cleanList(inv.LocalIPs, 32, 64), validTime(inv.BootTime))
+		local := cleanList(inv.LocalIPs, 32, 64)
+		if err := s.touchDevice(ctx, c.deviceID, ip, cleanText(inv.AgentVersion, 50), cleanText(inv.LoggedInUser, 255),
+			local, validTime(inv.BootTime)); err != nil {
+			return err
+		}
+		s.siteSeen(ctx, c.deviceID, local, ip)
+		return nil
 	case agentproto.TypeUpdateStatus:
 		return s.handleUpdateStatusMsg(ctx, c, e)
 	case agentproto.TypePatchScanResult:
@@ -743,4 +901,12 @@ func (s *Server) saveVolumes(ctx context.Context, deviceID string, vols []agentp
 		return err
 	}
 	return s.st.SaveVolumes(ctx, deviceID, raw)
+}
+
+// siteSeen matches the device to a site again; a device that moved gets
+// the download caches of its new site.
+func (s *Server) siteSeen(ctx context.Context, id string, local []string, ip string) {
+	if s.updateDeviceSite(ctx, id, local, ip) {
+		go s.sendDistribution(context.WithoutCancel(ctx), id)
+	}
 }

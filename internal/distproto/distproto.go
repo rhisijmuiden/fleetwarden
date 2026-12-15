@@ -28,7 +28,16 @@ const (
 	PathManifest  = "/agent/v1/dist/manifest"
 	PathContent   = "/agent/v1/dist/content/" // + sha256
 	PathAuthorize = "/agent/v1/dist/authorize"
+	// PathTunnel is the WebSocket a satellite server keeps open to relay
+	// the agent traffic of its site (yamux streams, one per request). The
+	// signature is also accepted in the query (QueryAuth), as reverse
+	// proxies may drop custom headers on WebSocket upgrades.
+	PathTunnel = "/agent/v1/dist/tunnel"
 )
+
+// DistPrefix holds the paths only distribution servers use; a relay never
+// forwards them for an agent.
+const DistPrefix = "/agent/v1/dist/"
 
 // Headers of an authorize request: the agent's own signature and the path
 // it asked the distribution server for.
@@ -118,6 +127,15 @@ type Status struct {
 	ReportedAt    time.Time  `json:"reportedAt"`
 	Errors        []string   `json:"errors,omitempty"`
 	Recent        []Download `json:"recent,omitempty"` // last files served
+	Tunnel        *Tunnel    `json:"tunnel,omitempty"` // the relay tunnel, when relay is on
+}
+
+// Tunnel is the satellite's view of its relay tunnel to the main server.
+type Tunnel struct {
+	Connected bool       `json:"connected"`
+	Since     *time.Time `json:"since,omitempty"`
+	Error     string     `json:"error,omitempty"`
+	Requests  int64      `json:"requests"` // relayed since start
 }
 
 // Download is one file served to an agent.
@@ -143,6 +161,7 @@ type StatusReply struct {
 	BandwidthKbps int    `json:"bandwidthKbps"`    // 0: unlimited
 	Update        string `json:"update,omitempty"` // install this release
 	Enabled       bool   `json:"enabled"`
+	Relay         bool   `json:"relay"` // keep the tunnel open and relay agent traffic
 }
 
 // AuthorizeReply says which file an agent may have.

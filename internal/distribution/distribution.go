@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -50,9 +51,17 @@ type Server struct {
 
 	kick      chan struct{}
 	bandwidth atomic.Int64 // kbit/s, 0 = unlimited
+	pace      pacer        // the bandwidth cap, shared by every file download from the main server
+	// bg lives as long as the server loop: a file fetched for an agent
+	// keeps coming when that agent hangs up, the next one gets it.
+	bg atomic.Pointer[context.Context]
+
+	fetchMu  sync.Mutex
+	fetching map[string]*fetchCall // sha256 -> the download in progress
 
 	mu          sync.Mutex
 	manifest    distproto.Manifest
+	manifestIdx map[string]bool // sha256 and package names in the manifest
 	wanted      string          // manifest version the management server has
 	have        map[string]bool // sha256 -> stored and checked
 	priority    []string        // asked for by agents, fetch first
@@ -65,6 +74,8 @@ type Server struct {
 	servedBytes atomic.Int64
 	misses      atomic.Int64
 	refused     atomic.Int64
+
+	relay relayState // the tunnel that relays agent traffic
 }
 
 // New loads the key, identity and certificate. The server must be enrolled.
@@ -96,6 +107,7 @@ func New(cfg Config, log *slog.Logger, version string) (*Server, error) {
 	}
 	s := &Server{cfg: cfg, log: log, version: version, key: key, id: id, cert: cert, certSHA: distproto.CertSHA256(cert.Certificate[0]),
 		client: client, started: time.Now().UTC(), now: time.Now, kick: make(chan struct{}, 1), have: map[string]bool{}, enabled: true}
+	s.init()
 	s.scanContent()
 	return s, nil
 }
@@ -247,7 +259,7 @@ func (s *Server) Status() distproto.Status {
 	st := distproto.Status{Version: s.version, Hostname: host, Port: s.cfg.Port(), Addresses: localAddresses(), CertSHA256: s.certSHA,
 		StartedAt: s.started, ServedFiles: s.served.Load(), ServedBytes: s.servedBytes.Load(), Misses: s.misses.Load(),
 		Refused: s.refused.Load(), Updatable: s.updatable(), Update: s.updateStatus(), BandwidthKbps: int(s.bandwidth.Load()),
-		ReportedAt: s.now().UTC()}
+		ReportedAt: s.now().UTC(), Tunnel: s.tunnelStatus()}
 	if free, total, ok := diskSpace(s.cfg.ContentDir); ok {
 		st.DiskFree, st.DiskTotal = int64(free), int64(total) //nolint:gosec // disk sizes fit
 	}
@@ -292,6 +304,7 @@ func (s *Server) Report(ctx context.Context) error {
 		return err
 	}
 	s.bandwidth.Store(int64(max(reply.BandwidthKbps, 0)))
+	s.relay.wanted.Store(reply.Enabled && reply.Relay)
 	s.mu.Lock()
 	s.enabled = reply.Enabled
 	changed := reply.Manifest != "" && reply.Manifest != s.manifest.Version
@@ -333,8 +346,15 @@ func (s *Server) Sync(ctx context.Context) error {
 			want[f.SHA256] = f
 		}
 	}
+	idx := make(map[string]bool, 2*len(m.Files))
+	for _, f := range m.Files {
+		idx[f.SHA256] = true
+		if f.Name != "" {
+			idx[f.Name] = true
+		}
+	}
 	s.mu.Lock()
-	s.manifest = m
+	s.manifest, s.manifestIdx = m, idx
 	s.mu.Unlock()
 	// Files no longer approved go first: they free the space.
 	if entries, err := os.ReadDir(s.cfg.ContentDir); err == nil {
@@ -354,7 +374,7 @@ func (s *Server) Sync(ctx context.Context) error {
 		if !ok {
 			break
 		}
-		if err := s.fetch(ctx, f); err != nil {
+		if err := s.fetchShared(ctx, f).wait(ctx); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -437,7 +457,7 @@ func (s *Server) fetch(ctx context.Context, f distproto.File) error {
 		return err
 	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(out, h), &limitedReader{ctx: ctx, r: io.LimitReader(res.Body, f.Size+1), rate: &s.bandwidth})
+	n, err := io.Copy(io.MultiWriter(out, h), &limitedReader{ctx: ctx, r: io.LimitReader(res.Body, f.Size+1), p: &s.pace})
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
@@ -461,37 +481,128 @@ func (s *Server) fetch(ctx context.Context, f distproto.File) error {
 	return nil
 }
 
-// limitedReader keeps the download under the bandwidth limit.
-type limitedReader struct {
-	ctx   context.Context
-	r     io.Reader
-	rate  *atomic.Int64
-	start time.Time
-	n     int64
+// pacer keeps all downloads from the management server together under the
+// bandwidth limit: concurrent downloads share it instead of each getting
+// the full rate.
+type pacer struct {
+	rate *atomic.Int64 // kbit/s, 0 = unlimited
+	mu   sync.Mutex
+	next time.Time // when the bytes reserved so far have passed
 }
 
-func (l *limitedReader) Read(p []byte) (int, error) {
-	kbps := l.rate.Load()
-	if kbps > 0 && len(p) > 64<<10 {
-		p = p[:64<<10]
+// paceBurst is how far an idle pacer lets a download run ahead.
+const paceBurst = 250 * time.Millisecond
+
+// delay reserves n bytes and returns how long to wait before they may pass.
+func (p *pacer) delay(n int, now time.Time) time.Duration {
+	kbps := p.rate.Load()
+	if kbps <= 0 || n <= 0 {
+		return 0
 	}
-	n, err := l.r.Read(p)
-	if kbps <= 0 || n == 0 {
-		return n, err
+	d := time.Duration(float64(n) * 8 / float64(kbps*1000) * float64(time.Second))
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if floor := now.Add(-paceBurst); p.next.Before(floor) {
+		p.next = floor
 	}
-	if l.start.IsZero() {
-		l.start = time.Now()
+	p.next = p.next.Add(d)
+	return p.next.Sub(now)
+}
+
+func (p *pacer) wait(ctx context.Context, n int) error {
+	wait := p.delay(n, time.Now())
+	if wait <= 0 {
+		return nil
 	}
-	l.n += int64(n)
-	due := time.Duration(float64(l.n*8) / float64(kbps*1000) * float64(time.Second))
-	if wait := due - time.Since(l.start); wait > 0 {
-		select {
-		case <-l.ctx.Done():
-			return n, l.ctx.Err()
-		case <-time.After(wait):
-		}
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+// limitedReader keeps a download under the bandwidth limit.
+type limitedReader struct {
+	ctx context.Context
+	r   io.Reader
+	p   *pacer
+}
+
+func (l *limitedReader) Read(b []byte) (int, error) {
+	if l.p.rate.Load() > 0 && len(b) > 64<<10 {
+		b = b[:64<<10]
+	}
+	n, err := l.r.Read(b)
+	if werr := l.p.wait(l.ctx, n); werr != nil {
+		return n, werr
 	}
 	return n, err
+}
+
+// pacedBody is a relayed file response under the bandwidth limit.
+type pacedBody struct {
+	io.ReadCloser
+	lr limitedReader
+}
+
+func (b *pacedBody) Read(p []byte) (int, error) { return b.lr.Read(p) }
+
+// init sets up what New and tests share.
+func (s *Server) init() {
+	s.pace.rate = &s.bandwidth
+	s.fetching = map[string]*fetchCall{}
+	s.initRelay()
+}
+
+func (s *Server) background() context.Context {
+	if p := s.bg.Load(); p != nil {
+		return *p
+	}
+	return context.Background()
+}
+
+// fetchCall is one download of a file into the cache; everyone who needs
+// the file meanwhile waits for it instead of downloading it again.
+type fetchCall struct {
+	done chan struct{}
+	err  error
+}
+
+func (c *fetchCall) wait(ctx context.Context) error {
+	select {
+	case <-c.done:
+		return c.err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// fetchShared downloads a file into the cache once, however many callers
+// (the sync loop, agents waiting for it) ask for it at the same time. The
+// download runs on ctx of the caller that started it.
+func (s *Server) fetchShared(ctx context.Context, f distproto.File) *fetchCall {
+	s.fetchMu.Lock()
+	defer s.fetchMu.Unlock()
+	if c := s.fetching[f.SHA256]; c != nil {
+		return c
+	}
+	c := &fetchCall{done: make(chan struct{})}
+	if s.stored(f.SHA256, f.Size) { // it came in just before this call
+		close(c.done)
+		return c
+	}
+	s.fetching[f.SHA256] = c
+	go func() {
+		c.err = s.fetch(ctx, f)
+		s.fetchMu.Lock()
+		delete(s.fetching, f.SHA256)
+		s.fetchMu.Unlock()
+		close(c.done)
+	}()
+	return c
 }
 
 // ---- serving agents ----
@@ -504,7 +615,7 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "name": s.id.Name, "version": s.version, "files": st.Files,
 			"pendingFiles": st.PendingFiles, "manifest": st.Manifest})
 	})
-	mux.HandleFunc("GET /agent/v1/", s.handleAgent)
+	mux.HandleFunc("/agent/", s.handleAgentRequest)
 	return mux
 }
 
@@ -545,6 +656,12 @@ func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) {
 		}
 		s.mu.Unlock()
 		s.wake()
+		if s.relay.wanted.Load() && s.TunnelConnected() {
+			// Agents that use this satellite as their server would only be
+			// sent back here: get it from the management server for them.
+			s.serveFetched(w, r, ans, dev)
+			return
+		}
 		w.Header().Set("Retry-After", "60")
 		http.Error(w, "not stored here yet", http.StatusServiceUnavailable)
 		return
@@ -560,14 +677,52 @@ func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeContent(cw, r, ans.SHA256, st.ModTime(), f)
+	s.noteServed(ans.SHA256, dev, cw.n)
+}
+
+func (s *Server) noteServed(sum, dev string, n int64) {
 	s.served.Add(1)
-	s.servedBytes.Add(cw.n)
+	s.servedBytes.Add(n)
 	s.mu.Lock()
-	s.recent = append([]distproto.Download{{SHA256: ans.SHA256, Device: dev, Bytes: cw.n, At: s.now().UTC()}}, s.recent...)
+	s.recent = append([]distproto.Download{{SHA256: sum, Device: dev, Bytes: n, At: s.now().UTC()}}, s.recent...)
 	if len(s.recent) > maxRecent {
 		s.recent = s.recent[:maxRecent]
 	}
 	s.mu.Unlock()
+}
+
+// serveFetched answers an agent that asked for a file this satellite does
+// not hold yet: the file comes into the cache once (under the bandwidth
+// limit, shared with every other agent asking for it meanwhile) and the
+// agent gets it from there. The headers go out at once, so the agent's
+// header timeout does not run out while the file comes in.
+func (s *Server) serveFetched(w http.ResponseWriter, r *http.Request, ans distproto.AuthorizeReply, dev string) {
+	if r.Method == http.MethodHead || ans.Size <= 0 {
+		s.relayRequest(w, r) // no file moves, or its size is unknown
+		return
+	}
+	call := s.fetchShared(s.background(), distproto.File{SHA256: ans.SHA256, Size: ans.Size})
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Length", strconv.FormatInt(ans.Size, 10))
+	w.WriteHeader(http.StatusOK)
+	_ = http.NewResponseController(w).Flush()
+	if err := call.wait(r.Context()); err != nil {
+		if r.Context().Err() == nil {
+			s.log.Warn("fetching a file for an agent", "sha256", ans.SHA256, "err", err)
+		}
+		panic(http.ErrAbortHandler) // the agent sees a broken download and tries the next source
+	}
+	f, err := os.Open(s.contentPath(ans.SHA256))
+	if err != nil {
+		panic(http.ErrAbortHandler)
+	}
+	defer f.Close()
+	n, err := io.Copy(w, f)
+	s.noteServed(ans.SHA256, dev, n)
+	if err == nil && n != ans.Size {
+		panic(http.ErrAbortHandler)
+	}
 }
 
 // authorize forwards the agent's signed request to the management server.
@@ -621,8 +776,10 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 // Certificate is the agent-facing certificate (tests serve it themselves).
 func (s *Server) Certificate() tls.Certificate { return s.cert }
 
-// Loop reports and syncs until ctx ends.
+// Loop reports, syncs and keeps the relay tunnel open until ctx ends.
 func (s *Server) Loop(ctx context.Context) {
+	s.bg.Store(&ctx)
+	go s.runTunnel(ctx)
 	go func() {
 		t := time.NewTicker(reportEvery)
 		defer t.Stop()

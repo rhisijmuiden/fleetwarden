@@ -69,6 +69,9 @@ type transfer struct {
 	sha    string    // of an upload
 	hash   hash.Hash // of the chunks of a download so far
 	seen   time.Time
+	// key encrypts the file between agent and server (encrypted session);
+	// nil: it travels as it is (older agent).
+	key []byte
 }
 
 type manageHub struct {
@@ -690,6 +693,12 @@ func (s *Server) runTransfer(id, deviceID string, req agentproto.ManageRequest) 
 			}
 		}
 	}()
+	// On an encrypted session the file is encrypted too, with a key only
+	// the agent can read: a satellite relaying the transfer sees sizes only.
+	if s.hub.channelEncrypted(deviceID) {
+		req.TransferKey = agentproto.NewTransferKey()
+		s.updateTransfer(id, func(t *transfer) { t.key = req.TransferKey })
+	}
 	res, err := s.askAgent(ctx, deviceID, req, 6*time.Hour)
 	s.updateTransfer(id, func(t *transfer) {
 		switch {
@@ -829,19 +838,19 @@ func contentDisposition(name string) string {
 // agentTransfer checks the signature and returns the device's transfer.
 func (s *Server) agentTransfer(w http.ResponseWriter, r *http.Request) (*transfer, bool) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(limiterIPKey(ip)) {
+	if s.agentFails.Blocked(limiterKey(r, ip)) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return nil, false
 	}
 	id, ts, sig, err := agentproto.ParseRequestAuth(r.Header.Get(agentproto.HeaderAuth))
 	if err != nil {
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		http.Error(w, "signature required", http.StatusUnauthorized)
 		return nil, false
 	}
 	dev, err := s.st.DeviceByID(r.Context(), id)
 	if err != nil || !agentproto.VerifyRequest(dev.PublicKey, dev.ID, r.Method, r.URL.Path, ts, sig, s.now(), 5*time.Minute) {
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
 		return nil, false
 	}
@@ -874,10 +883,48 @@ func (s *Server) handleAgentTransferGet(w http.ResponseWriter, r *http.Request) 
 	s.updateTransfer(t.ID, func(t *transfer) { t.State, t.seen = transferRunning, s.now() })
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "no-store")
-	pw := &progressWriter{w: w, fn: func(n int64) {
+	progress := func(n int64) {
 		s.updateTransfer(t.ID, func(t *transfer) { t.Done, t.seen = n, s.now() })
-	}}
-	http.ServeContent(pw, r, "", time.Time{}, f)
+	}
+	s.manage.mu.Lock()
+	key := t.key
+	s.manage.mu.Unlock()
+	if key != nil {
+		s.serveSealed(w, f, t.ID, key, progress)
+		return
+	}
+	http.ServeContent(&progressWriter{w: w, fn: progress}, r, "", time.Time{}, f)
+}
+
+// serveSealed sends an upload as sealed records (agentproto.TransferCipher).
+func (s *Server) serveSealed(w http.ResponseWriter, f *os.File, id string, key []byte, progress func(int64)) {
+	tc, err := agentproto.NewTransferCipher(key, id, agentproto.ToAgent)
+	if err != nil {
+		http.Error(w, "no such transfer", http.StatusNotFound)
+		return
+	}
+	buf := make([]byte, agentproto.TransferSegment)
+	var done, last int64
+	for n := uint64(0); ; n++ {
+		k, rerr := io.ReadFull(f, buf)
+		if k > 0 || n == 0 {
+			if _, err := w.Write(tc.Seal(n, buf[:k])); err != nil {
+				return
+			}
+			done += int64(k)
+			if done-last >= 256<<10 {
+				last = done
+				progress(done)
+			}
+		}
+		if rerr == io.EOF || rerr == io.ErrUnexpectedEOF {
+			return
+		}
+		if rerr != nil {
+			s.log.Warn("transfer read", "transfer", id, "err", rerr)
+			return
+		}
+	}
 }
 
 // progressWriter reports how much was written, at most every 256 KiB.
@@ -937,6 +984,20 @@ func (s *Server) handleAgentTransferPost(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		http.Error(w, "bad chunk", http.StatusBadRequest)
 		return
+	}
+	s.manage.mu.Lock()
+	key := t.key
+	s.manage.mu.Unlock()
+	if key != nil {
+		// Sealed chunks start on a record boundary.
+		tc, cerr := agentproto.NewTransferCipher(key, t.ID, agentproto.ToServer)
+		if cerr == nil && off%agentproto.TransferSegment == 0 {
+			data, cerr = tc.Open(uint64(off/agentproto.TransferSegment), data)
+		}
+		if cerr != nil || off%agentproto.TransferSegment != 0 {
+			http.Error(w, "bad chunk", http.StatusBadRequest)
+			return
+		}
 	}
 	// Check the real size too: a chunked request has no Content-Length.
 	if off+int64(len(data)) > agentproto.MaxTransferSize {

@@ -146,6 +146,11 @@ func TestManageWithoutTakeover(t *testing.T) {
 	go a.Run(ctx)
 	id := waitOnline(t, admin)
 	base := "/api/v1/devices/" + id + "/manage"
+	// The session is end-to-end encrypted, and so are the transfers below.
+	var dev store.Device
+	if code := admin.do("GET", "/api/v1/devices/"+id, nil, &dev); code != 200 || !dev.ChannelEncrypted {
+		t.Fatalf("channel not encrypted: %d %v", code, dev.ChannelEncrypted)
+	}
 
 	// Processes: the agent marks itself.
 	var pl processList
@@ -248,6 +253,12 @@ func TestManageWithoutTakeover(t *testing.T) {
 	tr = waitTransfer(t, admin, tr.ID)
 	if tr.State != transferReady || tr.Size != int64(len(big)) || tr.Name != "app.log" {
 		t.Fatalf("download: %+v", tr)
+	}
+	e.srv.manage.mu.Lock()
+	keyed := len(e.srv.manage.transfers[tr.ID].key) == agentproto.TransferKeySize
+	e.srv.manage.mu.Unlock()
+	if !keyed {
+		t.Error("transfer not encrypted on an encrypted session")
 	}
 	res, data := admin.raw("GET", "/api/v1/transfers/"+tr.ID+"/file", nil)
 	if res.StatusCode != 200 || !bytes.Equal(data, big) || !strings.Contains(res.Header.Get("Content-Disposition"), "app.log") {

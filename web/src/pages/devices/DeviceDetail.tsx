@@ -57,6 +57,7 @@ import { DeviceIntuneTab } from "../intune/DeviceIntune";
 import { TicketBanner } from "../selfservice/Tickets";
 import { ReinstallButton } from "../osdeploy/Migrations";
 import { patchModules, useModules, type ModuleKey } from "../../modules";
+import { useManagedByText } from "../../components/Sites";
 import { ChatButton, ChatPanel } from "./Chat";
 import {
   KindIcon,
@@ -109,6 +110,7 @@ const deviceTabs: Tab[] = [
 export function DeviceDetail() {
   const { id = "" } = useParams();
   const { t, i18n } = useTranslation();
+  const managedBy = useManagedByText();
   const { can } = useAuth();
   const { on } = useModules();
   const navigate = useNavigate();
@@ -306,6 +308,25 @@ export function DeviceDetail() {
                 [t("devices.user"), device.loggedInUser || t("devices.nobody")],
                 [t("devices.localIps"), (device.localIps ?? []).join(", ")],
                 [t("devices.remoteIp"), device.remoteIp],
+                [
+                  t("devices.site"),
+                  device.siteName ||
+                    (device.siteId === null ? t("devices.unknownSite") : ""),
+                ],
+                [
+                  t("devices.managedBy"),
+                  managedBy(device.managedBy, device.online),
+                ],
+                [
+                  t("devices.channelEncrypted"),
+                  device.online
+                    ? t(
+                        device.channelEncrypted
+                          ? "devices.channelEncryptedYes"
+                          : "devices.channelEncryptedNo",
+                      )
+                    : "",
+                ],
                 [
                   t("devices.bootTime"),
                   device.bootTime

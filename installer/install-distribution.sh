@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # FleetWarden distribution server installer for a Debian machine in a branch
-# office. The web interface (Admin > Distribution servers) shows the exact
+# office. The web interface (Admin > Satellite servers) shows the exact
 # command with a one-time token, for example:
 #
 #   curl -fsSL https://github.com/rhisijmuiden/fleetwarden/releases/download/v1.0.0/install-distribution.sh \
@@ -75,7 +75,7 @@ ARCH="$(dpkg --print-architecture)"
 ENROLLED=0
 [[ -f "$DATA/identity.json" ]] && ENROLLED=1
 if [[ $ENROLLED -eq 0 && ( -z "$SERVER" || -z "$TOKEN" ) ]]; then
-    die "A first install needs --server and --token; copy the command from Admin > Distribution servers in the web interface."
+    die "A first install needs --server and --token; copy the command from Admin > Satellite servers in the web interface."
 fi
 
 if [[ $ASSUME_YES -eq 0 ]] && { exec 3</dev/tty; } 2>/dev/null; then
@@ -172,7 +172,7 @@ Next steps
   1. Firewall: allow the agents in this office to reach this machine on TCP ${port:-8445}.
      It only connects out to the management server (like an agent), so no
      rule towards it is needed.
-  2. In the web interface, under Admin > Distribution servers, check the address
+  2. In the web interface, under Admin > Satellite servers, check the address
      agents use and the networks this server serves. Files arrive within minutes.
 
 Configuration: $ENV_FILE    Logs: journalctl -u fleetwarden-distribution

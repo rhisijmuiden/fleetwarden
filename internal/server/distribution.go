@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,15 +28,17 @@ import (
 )
 
 const (
-	distTokenTTL       = 24 * time.Hour
-	distOnlineFor      = 3 * time.Minute // a server that reported within this is online
-	distManifestCache  = 30 * time.Second
-	distMaxPerAgent    = 3
-	distAssignKey      = "agent.distribution"
-	distMaxBandwidth   = 10_000_000 // kbit/s (10 Gbit/s)
-	distMaxNetworks    = 50
-	distInstallerRepo  = "rhisijmuiden/fleetwarden"
-	distReportBodySize = 256 << 10
+	distTokenTTL      = 24 * time.Hour
+	distOnlineFor     = 3 * time.Minute // a server that reported within this is online
+	distManifestCache = 30 * time.Second
+	distMaxPerAgent   = 3
+	distAssignKey     = "agent.distribution"
+	distMaxBandwidth  = 10_000_000 // kbit/s (10 Gbit/s)
+	distMaxNetworks   = 50
+	// distMaxNetworkInput bounds the entries read, blanks and repeats included.
+	distMaxNetworkInput = 500
+	distInstallerRepo   = "rhisijmuiden/fleetwarden"
+	distReportBodySize  = 256 << 10
 )
 
 // distState is what the server keeps in memory about distribution servers.
@@ -137,14 +138,25 @@ func (s *Server) invalidateDistManifest() {
 
 func distIdentity(id int64) string { return distproto.IDPrefix + strconv.FormatInt(id, 10) }
 
+// distAuthValue is the signature of a request from a distribution server:
+// the header, or for the tunnel also the query, as some reverse proxies
+// drop custom headers on WebSocket upgrades.
+func distAuthValue(r *http.Request) string {
+	v := r.Header.Get(agentproto.HeaderAuth)
+	if v == "" && r.URL.Path == distproto.PathTunnel {
+		v = r.URL.Query().Get(agentproto.QueryAuth)
+	}
+	return v
+}
+
 // distFromRequest checks a request signed by a distribution server.
 func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.DistributionServer, bool) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(limiterIPKey(ip)) {
+	if s.agentFails.Blocked(limiterKey(r, ip)) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return store.DistributionServer{}, false
 	}
-	ident, ts, sig, err := agentproto.ParseRequestAuth(r.Header.Get(agentproto.HeaderAuth))
+	ident, ts, sig, err := agentproto.ParseRequestAuth(distAuthValue(r))
 	var d store.DistributionServer
 	if err == nil {
 		id, perr := strconv.ParseInt(strings.TrimPrefix(ident, distproto.IDPrefix), 10, 64)
@@ -156,7 +168,7 @@ func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.
 		}
 	}
 	if err != nil {
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
 		return d, false
 	}
@@ -166,7 +178,7 @@ func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.
 // handleDistEnroll uses a one-time token from the web interface.
 func (s *Server) handleDistEnroll(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(limiterIPKey(ip)) {
+	if s.agentFails.Blocked(limiterKey(r, ip)) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return
 	}
@@ -187,12 +199,17 @@ func (s *Server) handleDistEnroll(w http.ResponseWriter, r *http.Request) {
 	u := ""
 	if a := firstLANAddress(req.Addresses); a != "" {
 		u = "https://" + net.JoinHostPort(a, strconv.Itoa(port))
+		// Never an address of the server itself or a gateway: the admin
+		// sets one by hand then.
+		if taken, err := s.serverAddressTaken(r.Context(), u); err != nil || taken {
+			u = ""
+		}
 	}
 	d, err := s.st.EnrollDistributionServer(r.Context(), hashDistToken(req.Token), store.DistributionEnroll{
 		PublicKey: req.PublicKey, Hostname: cleanText(req.Hostname, 100), Version: cleanText(req.Version, 50), CertSHA256: cert, URL: u,
 	})
 	if errors.Is(err, store.ErrNotFound) {
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		s.auditAs(r, nil, "distribution", "distribution.enroll", cleanText(req.Hostname, 100), false, map[string]any{"error": "invalid_token"})
 		apiError(w, http.StatusUnauthorized, "invalid_token")
 		return
@@ -259,7 +276,7 @@ func (s *Server) handleDistStatus(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	reply := distproto.StatusReply{Enabled: d.Enabled, BandwidthKbps: d.BandwidthKbps}
+	reply := distproto.StatusReply{Enabled: d.Enabled, BandwidthKbps: d.BandwidthKbps, Relay: d.Relay}
 	if d.UpdateVersion != "" && d.UpdateVersion != ver {
 		// Sent once; pressing Update again asks again.
 		reply.Update = d.UpdateVersion
@@ -274,7 +291,10 @@ func (s *Server) handleDistStatus(w http.ResponseWriter, r *http.Request) {
 		reply.Manifest = m.Version
 	}
 	if !wasOnline || cert != d.CertSHA256 {
-		go s.assignDistribution(context.WithoutCancel(r.Context())) // agents learn about it now, not in a minute
+		go func(ctx context.Context) { // agents learn about it now, not in a minute
+			s.assignDistribution(ctx)
+			s.broadcastEndpoints(ctx)
+		}(context.WithoutCancel(r.Context()))
 	}
 	writeJSON(w, http.StatusOK, reply)
 }
@@ -461,6 +481,9 @@ func distServersFor(dev store.PowerDevice, cands []distCandidate) []agentproto.D
 		if best < 0 && groupsOverlap(c.groups, deviceGroups(dev.GroupID, dev.GroupIDs)) {
 			best = 0
 		}
+		if dev.SiteID != nil && c.srv.SiteID != nil && *dev.SiteID == *c.srv.SiteID {
+			best = 1000 // the satellites of the device's own site come first
+		}
 		if best >= 0 {
 			hits = append(hits, hit{c, best})
 		}
@@ -546,6 +569,7 @@ func (s *Server) sendDistribution(ctx context.Context, id string) {
 func (s *Server) distributionTick(ctx context.Context) {
 	s.invalidateDistManifest()
 	s.assignDistribution(ctx)
+	s.broadcastEndpoints(ctx) // satellites that went offline drop out of the routes
 }
 
 // ---- API ----
@@ -556,6 +580,7 @@ func (s *Server) distributionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+distproto.PathManifest, s.handleDistManifest)
 	mux.HandleFunc("GET "+distproto.PathContent+"{sha}", s.handleDistContent)
 	mux.HandleFunc("GET "+distproto.PathAuthorize, s.handleDistAuthorize)
+	mux.HandleFunc("GET "+distproto.PathTunnel, s.handleDistTunnel)
 
 	adm := func(h http.HandlerFunc) http.Handler { return s.authed(auth.PermSettingsManage, 0, h) }
 	mux.Handle("GET /api/v1/distribution", adm(s.handleListDistribution))
@@ -571,6 +596,7 @@ type distView struct {
 	State  string            `json:"state"` // pending, online, offline, disabled
 	Agents int               `json:"agents"`
 	Status *distproto.Status `json:"status"`
+	Tunnel *tunnelView       `json:"tunnel"` // nil: relay off or never connected
 }
 
 type distListView struct {
@@ -584,17 +610,23 @@ type distListView struct {
 	Port          int        `json:"port"`
 }
 
-func (s *Server) distViewOf(d store.DistributionServer) distView {
-	v := distView{DistributionServer: d}
+// distStateOf is pending, online, offline or disabled.
+func (s *Server) distStateOf(d store.DistributionServer) string {
 	switch {
 	case !d.Enrolled:
-		v.State = "pending"
+		return "pending"
 	case !d.Enabled:
-		v.State = "disabled"
+		return "disabled"
 	case d.LastSeenAt != nil && s.now().Sub(*d.LastSeenAt) < distOnlineFor:
-		v.State = "online"
-	default:
-		v.State = "offline"
+		return "online"
+	}
+	return "offline"
+}
+
+func (s *Server) distViewOf(d store.DistributionServer) distView {
+	v := distView{DistributionServer: d, State: s.distStateOf(d)}
+	if d.Relay {
+		v.Tunnel = s.tunnelViewOf(d.ID, s.hub.satelliteCounts())
 	}
 	if len(d.Status) > 0 {
 		var st distproto.Status
@@ -637,11 +669,18 @@ type distReq struct {
 	GroupIDs      []int64  `json:"groupIds"`
 	BandwidthKbps int      `json:"bandwidthKbps"`
 	Enabled       *bool    `json:"enabled"`
+	SiteID        *int64   `json:"siteId"`
+	Relay         *bool    `json:"relay"` // default true
 }
 
-// normalizeNetworks accepts CIDRs and single addresses.
+// normalizeNetworks accepts CIDRs and single addresses, at most
+// distMaxNetworks different ones (and at most distMaxNetworkInput entries).
 func normalizeNetworks(in []string) ([]string, bool) {
+	if len(in) > distMaxNetworkInput {
+		return nil, false
+	}
 	out := []string{}
+	seen := make(map[string]bool, len(in))
 	for _, v := range in {
 		v = strings.TrimSpace(v)
 		if v == "" {
@@ -653,12 +692,15 @@ func normalizeNetworks(in []string) ([]string, bool) {
 		} else if p, err = netip.ParsePrefix(v); err != nil {
 			return nil, false
 		}
-		p = p.Masked()
-		if s := p.String(); !slices.Contains(out, s) {
+		if s := p.Masked().String(); !seen[s] {
+			seen[s] = true
 			out = append(out, s)
+			if len(out) > distMaxNetworks {
+				return nil, false
+			}
 		}
 	}
-	return out, len(out) <= distMaxNetworks
+	return out, true
 }
 
 // normalizeDistURL validates the HTTPS address agents use.
@@ -680,9 +722,61 @@ func normalizeDistURL(v string) (string, bool) {
 	return "https://" + u.Host, true
 }
 
+// urlHostPort is the lowercase host:port of an address (default port by
+// scheme), "" when it does not parse.
+func urlHostPort(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return ""
+	}
+	port := u.Port()
+	if port == "" {
+		port = "443"
+		if u.Scheme == "http" || u.Scheme == "ws" {
+			port = "80"
+		}
+	}
+	return net.JoinHostPort(strings.ToLower(u.Hostname()), port)
+}
+
+// serverAddressTaken reports whether a satellite address has the host:port
+// of the management server's public URL or of a gateway. Agents match
+// certificate pins by host:port, so such an address would let the
+// satellite's certificate be accepted for the server itself.
+func (s *Server) serverAddressTaken(ctx context.Context, satURL string) (bool, error) {
+	hp := urlHostPort(satURL)
+	if hp == "" {
+		return false, nil
+	}
+	var gen generalSettings
+	if err := s.st.GetSetting(ctx, keyGeneral, &gen); err != nil && !errors.Is(err, store.ErrNotFound) {
+		return false, err
+	}
+	if urlHostPort(gen.PublicURL) == hp {
+		return true, nil
+	}
+	gws, err := s.st.ListGateways(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, g := range gws {
+		if urlHostPort(g.PublicURL) == hp {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (s *Server) validDistReq(w http.ResponseWriter, r *http.Request, req *distReq, id int64) bool {
 	req.Name = cleanText(req.Name, 100)
-	nets, okN := normalizeNetworks(req.Networks)
+	nets, okN := normalizeSubnets(req.Networks) // as wide as a site at most: forwarded client addresses are trusted inside them
 	u, okU := normalizeDistURL(req.URL)
 	switch {
 	case req.Name == "":
@@ -699,8 +793,28 @@ func (s *Server) validDistReq(w http.ResponseWriter, r *http.Request, req *distR
 		return false
 	}
 	req.Networks, req.URL = nets, u
+	if taken, err := s.serverAddressTaken(r.Context(), u); err != nil {
+		s.internalError(w, r, err)
+		return false
+	} else if taken {
+		apiError(w, http.StatusBadRequest, "invalid_url")
+		return false
+	}
 	if req.GroupIDs == nil {
 		req.GroupIDs = []int64{}
+	}
+	if req.Relay == nil {
+		on := true
+		req.Relay = &on
+	}
+	if req.SiteID != nil {
+		if _, err := s.st.SiteByID(r.Context(), *req.SiteID); errors.Is(err, store.ErrNotFound) {
+			apiError(w, http.StatusBadRequest, "invalid_site")
+			return false
+		} else if err != nil {
+			s.internalError(w, r, err)
+			return false
+		}
 	}
 	taken, err := s.st.DistributionNameTaken(r.Context(), req.Name, id)
 	if err != nil {
@@ -757,7 +871,7 @@ func (s *Server) handleCreateDistribution(w http.ResponseWriter, r *http.Request
 	u, _ := currentUser(r)
 	tok, hash, exp := s.newDistToken()
 	d, err := s.st.CreateDistributionServer(r.Context(), store.DistributionServer{Name: req.Name, URL: req.URL, Networks: req.Networks,
-		GroupIDs: req.GroupIDs, BandwidthKbps: req.BandwidthKbps, CreatedBy: u.Username}, hash, exp)
+		GroupIDs: req.GroupIDs, BandwidthKbps: req.BandwidthKbps, CreatedBy: u.Username, SiteID: req.SiteID, Relay: *req.Relay}, hash, exp)
 	if errors.Is(err, store.ErrConflict) {
 		apiError(w, http.StatusConflict, "name_taken")
 		return
@@ -766,7 +880,8 @@ func (s *Server) handleCreateDistribution(w http.ResponseWriter, r *http.Request
 		s.internalError(w, r, err)
 		return
 	}
-	s.audit(r, "distribution.create", d.Name, true, map[string]any{"networks": d.Networks, "groups": d.GroupIDs, "url": d.URL})
+	s.audit(r, "distribution.create", d.Name, true, map[string]any{"networks": d.Networks, "groups": d.GroupIDs, "url": d.URL,
+		"siteId": d.SiteID, "relay": d.Relay})
 	writeJSON(w, http.StatusCreated, distTokenView{Server: s.distViewOf(d), Token: tok, Expires: exp, Command: s.distInstallCommand(r, tok)})
 }
 
@@ -802,6 +917,7 @@ func (s *Server) handleUpdateDistribution(w http.ResponseWriter, r *http.Request
 		return
 	}
 	d.Name, d.URL, d.Networks, d.GroupIDs, d.BandwidthKbps = req.Name, req.URL, req.Networks, req.GroupIDs, req.BandwidthKbps
+	d.SiteID, d.Relay = req.SiteID, *req.Relay
 	if req.Enabled != nil {
 		d.Enabled = *req.Enabled
 	}
@@ -814,8 +930,12 @@ func (s *Server) handleUpdateDistribution(w http.ResponseWriter, r *http.Request
 		return
 	}
 	s.audit(r, "distribution.update", d.Name, true, map[string]any{"networks": d.Networks, "groups": d.GroupIDs, "url": d.URL,
-		"enabled": d.Enabled, "bandwidthKbps": d.BandwidthKbps})
+		"enabled": d.Enabled, "bandwidthKbps": d.BandwidthKbps, "siteId": d.SiteID, "relay": d.Relay})
+	if !d.Enabled || !d.Relay {
+		s.sats.close(d.ID)
+	}
 	s.assignDistribution(r.Context())
+	s.broadcastEndpoints(r.Context())
 	d, _ = s.st.DistributionServerByID(r.Context(), d.ID)
 	writeJSON(w, http.StatusOK, s.distViewOf(d))
 }
@@ -847,7 +967,9 @@ func (s *Server) handleDeleteDistribution(w http.ResponseWriter, r *http.Request
 		return
 	}
 	s.audit(r, "distribution.delete", d.Name, true, map[string]any{"url": d.URL})
+	s.sats.close(d.ID)
 	s.assignDistribution(r.Context())
+	s.broadcastEndpoints(r.Context())
 	w.WriteHeader(http.StatusNoContent)
 }
 

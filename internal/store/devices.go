@@ -13,6 +13,14 @@ import (
 	"github.com/rhisijmuiden/fleetwarden/internal/grouprules"
 )
 
+// ManagedBy says what an online agent is connected to: the main server
+// directly, a satellite server or a secure gateway.
+type ManagedBy struct {
+	Kind string `json:"kind"` // server, satellite, gateway
+	ID   int64  `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+}
+
 // Scope limits which device groups a user sees. All means no limit.
 type Scope struct {
 	All    bool
@@ -359,6 +367,18 @@ type Device struct {
 	// ConnectedVia names the secure gateway of the current connection;
 	// empty for a direct connection (filled in by the server).
 	ConnectedVia string `json:"connectedVia,omitempty"`
+	// SiteID and SiteName are the site the device's addresses match (nil:
+	// unknown site).
+	SiteID   *int64  `json:"siteId"`
+	SiteName *string `json:"siteName"`
+	// ManagedBy is how the agent is connected now; nil when offline
+	// (filled in by the server).
+	ManagedBy *ManagedBy `json:"managedBy"`
+	// ChannelEncrypted: the agent's current session is end-to-end
+	// encrypted (filled in by the server; false when offline).
+	ChannelEncrypted bool `json:"channelEncrypted"`
+	// ViaDistributionID is the satellite the last session came through.
+	ViaDistributionID *int64 `json:"-"`
 
 	UpdateVersion string     `json:"updateVersion"` // agent update: target version
 	UpdateState   string     `json:"updateState"`
@@ -387,7 +407,8 @@ const deviceCols = `d.id::text, d.group_id, g.name, d.token_id, d.public_key, d.
 	d.patch_scan_at, d.patch_scan_error, d.patch_source, d.patch_cluster, d.patch_reboot_pending,
 	(SELECT count(*) FROM device_patches p WHERE p.device_id = d.id)::int, d.group_ids,
 	COALESCE((SELECT jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) ORDER BY lower(x.name)) FROM device_groups x
-		WHERE x.id = ANY(d.group_ids) AND x.rules IS NOT NULL), '[]'::jsonb), ` + deviceIPExpr
+		WHERE x.id = ANY(d.group_ids) AND x.rules IS NOT NULL), '[]'::jsonb), ` + deviceIPExpr + `,
+	d.site_id, (SELECT st.name FROM sites st WHERE st.id = d.site_id), d.via_distribution_id`
 
 // deviceIPExpr is the address shown in the list: the first local address,
 // else the remote address.
@@ -400,7 +421,7 @@ func scanDevice(row pgx.Row) (Device, error) {
 		&d.Model, &d.Serial, &d.CPU, &d.CPUCores, &d.MemoryBytes, &d.LoggedInUser, &d.RemoteIP, &d.LocalIPs, &d.BootTime,
 		&d.Hardware, &d.EnrolledAt, &d.LastSeenAt, &d.InventoryAt, &d.Notes, &d.UpdateVersion, &d.UpdateState, &d.UpdateMessage, &d.UpdateAt,
 		&d.PatchScanAt, &d.PatchScanError, &d.PatchSource, &d.PatchCluster, &d.PatchRebootPending, &d.PatchMissing,
-		&d.GroupIDs, &d.DynamicGroups, &d.IP)
+		&d.GroupIDs, &d.DynamicGroups, &d.IP, &d.SiteID, &d.SiteName, &d.ViaDistributionID)
 	return d, mapErr(err)
 }
 
@@ -442,6 +463,7 @@ type DeviceQuery struct {
 	DomainJoined *bool
 	Manufacturer string // exact, case-insensitive
 	Model        string // exact, case-insensitive
+	Site         string // site id, or "none" for devices without a site
 	// Sort is one of DeviceSorts (default hostname); Desc reverses it.
 	Sort string
 	Desc bool
@@ -469,6 +491,7 @@ var deviceSorts = map[string]string{
 	"enrolled":     "d.enrolled_at",
 	"agentVersion": "fw_version_key(d.agent_version)",
 	"patchMissing": "(SELECT count(*) FROM device_patches p WHERE p.device_id = d.id)",
+	"site":         "lower((SELECT st.name FROM sites st WHERE st.id = d.site_id))",
 	"status":       "", // filled in with the online list
 }
 
@@ -498,6 +521,11 @@ func (s *Store) ListDevices(ctx context.Context, q DeviceQuery) ([]Device, int, 
 	}
 	if q.Software != "" {
 		add("EXISTS (SELECT 1 FROM device_software s WHERE s.device_id = d.id AND s.name ILIKE ?)", "%"+likeEscape(q.Software)+"%")
+	}
+	if q.Site == "none" {
+		where = append(where, "d.site_id IS NULL")
+	} else if id, err := strconv.ParseInt(q.Site, 10, 64); err == nil && id > 0 {
+		add("d.site_id = ?", id)
 	}
 	if q.IDs != nil {
 		add("d.id::text = ANY(?)", q.IDs)

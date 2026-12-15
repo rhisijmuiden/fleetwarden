@@ -15,9 +15,9 @@ import (
 	"log/slog"
 	"math/big"
 	"net/http"
+	"net/netip"
 	"os"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -99,6 +99,12 @@ type Agent struct {
 	MachineID string
 	// BootTime returns when the system started; tests replace it.
 	BootTime func() time.Time
+	// LocalAddrs returns this machine's addresses for picking the closest
+	// server address; tests replace it.
+	LocalAddrs func() []netip.Addr
+	// RoamEvery is how often a session checks for a closer address
+	// (default a minute); tests shorten it.
+	RoamEvery time.Duration
 
 	mu  sync.Mutex
 	cfg Config
@@ -146,10 +152,11 @@ func (a *Agent) init() {
 		a.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
 	if a.HTTP == nil {
-		a.HTTP = &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{
+		// Satellite servers have pinned (usually self-signed) certificates.
+		a.HTTP = &http.Client{Timeout: 60 * time.Second, Transport: newPinTransport(&http.Transport{
 			Proxy: http.ProxyFromEnvironment, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 			TLSHandshakeTimeout: 15 * time.Second, IdleConnTimeout: 90 * time.Second,
-		}}
+		})}
 	}
 	if a.Collect == nil {
 		a.Collect = CollectInventory
@@ -280,7 +287,8 @@ func (a *Agent) Run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		cands := cfg.Candidates()
+		a.setPins(cfg.usablePins())
+		cands := a.candidates(cfg)
 		if next >= len(cands) {
 			next = 0
 		}
@@ -300,6 +308,9 @@ func (a *Agent) Run(ctx context.Context) error {
 		}
 		next = 0 // after a lost session or a full round, start with the preferred address again
 		switch {
+		case errors.Is(err, errRoam):
+			a.Log.Info("moving to a closer server address", "from", active.Server)
+			continue
 		case errors.Is(err, ErrRemoved):
 			a.Log.Warn("the server removed this device; clearing the enrollment")
 			cfg.DeviceID, cfg.PrivateKey, cfg.ServerPublicKey = "", nil, nil
@@ -351,7 +362,8 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		return fmt.Errorf("%w: %w", errDial, err)
 	}
 	defer ws.CloseNow() //nolint:errcheck
-	ws.SetReadLimit(4 << 20)
+	// 4 MiB messages, base64-encoded in a sealed envelope on an encrypted session.
+	ws.SetReadLimit(6 << 20)
 
 	ch, err := readEnvelope(ctx, ws, 30*time.Second)
 	if err != nil {
@@ -363,9 +375,29 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 	}
 	a.noteServerTime(c.ServerTime)
 	sess := agentproto.NewSession(c.Nonce, cfg.Key(), ed25519.PublicKey(cfg.ServerPublicKey), agentproto.ToServer)
-	auth, _ := sess.Seal(agentproto.TypeAuth, "", agentproto.Auth{DeviceID: cfg.DeviceID, AgentVersion: version.Version, ProtocolVersion: agentproto.Version})
+	// Take the server's offer of an encrypted channel (agentproto/channel.go).
+	// The offer must carry the signature of the pinned server key; the
+	// agent always says it supports the channel, so the server notices an
+	// offer that was removed on the way.
+	am := agentproto.Auth{DeviceID: cfg.DeviceID, AgentVersion: version.Version, ProtocolVersion: agentproto.Version, Channels: []string{agentproto.ChannelV1}}
+	var chKey *agentproto.ChannelKey
+	if c.Channel == agentproto.ChannelV1 && len(c.ChannelKey) > 0 {
+		if !ch.Verify(ed25519.PublicKey(cfg.ServerPublicKey), c.Nonce, agentproto.ToAgent) {
+			return errors.New("the server's signature does not match the pinned server key")
+		}
+		if chKey, err = agentproto.NewChannelKey(); err != nil {
+			return err
+		}
+		am.ChannelKey = chKey.Public()
+	}
+	auth, _ := sess.Seal(agentproto.TypeAuth, "", am)
 	if err := writeEnvelope(ctx, ws, auth); err != nil {
 		return err
+	}
+	if chKey != nil {
+		if err := sess.StartChannel(chKey, c.ChannelKey); err != nil {
+			return fmt.Errorf("encrypted channel: %w", err)
+		}
 	}
 	wel, err := readEnvelope(ctx, ws, 30*time.Second)
 	if err != nil {
@@ -376,7 +408,7 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		// The server could not prove it holds the key we pinned.
 		return errors.New("the server's signature does not match the pinned server key")
 	}
-	a.Log.Info("connected", "server", cfg.Server, "device", cfg.DeviceID)
+	a.Log.Info("connected", "server", cfg.Server, "device", cfg.DeviceID, "encrypted", sess.Encrypted())
 	a.markConnected()
 
 	out := make(chan *agentproto.Envelope, 16)
@@ -405,7 +437,7 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		}
 	}
 	reply := func(id string, v any) { replyAs(agentproto.TypeManageResult, id, v) }
-	errc := make(chan error, 2)
+	errc := make(chan error, 3)
 	go func() { // writer
 		for {
 			select {
@@ -476,6 +508,27 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 			}
 		}
 	}()
+	go func() { // roaming: move to a closer address when there is one
+		every := a.RoamEvery
+		if every <= 0 {
+			every = roamEvery
+		}
+		t := time.NewTicker(every)
+		defer t.Stop()
+		since := time.Now() // a new session is a move too: stay at least two minutes
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+			if to := a.roamTarget(ctx, cfg.Server, since); to != "" {
+				a.Log.Info("a closer server address answers", "from", cfg.Server, "to", to)
+				errc <- errRoam
+				return
+			}
+		}
+	}()
 	go func() { // reader
 		for {
 			e, err := readEnvelope(ctx, ws, 0)
@@ -510,7 +563,7 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 			case agentproto.TypeEndpoints:
 				var ep agentproto.Endpoints
 				if e.Decode(&ep) == nil {
-					a.saveEndpoints(ep.URLs)
+					a.saveEndpoints(ep)
 				}
 			case agentproto.TypeDistribution:
 				var d agentproto.Distribution
@@ -630,27 +683,6 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		ws.Close(websocket.StatusGoingAway, "agent stopping") //nolint:errcheck
 		return ctx.Err()
 	}
-}
-
-// saveEndpoints stores the server's address list when it changed.
-func (a *Agent) saveEndpoints(urls []string) {
-	eps := cleanEndpoints(urls)
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	cfg, err := LoadConfig(a.ConfigPath)
-	if err != nil || !cfg.Enrolled() || slices.Equal(cfg.Endpoints, eps) || (len(cfg.Endpoints) == 0 && len(eps) == 0) {
-		return
-	}
-	cfg.Endpoints = eps
-	if len(eps) == 0 {
-		cfg.Endpoints = nil
-	}
-	if err := SaveConfig(a.ConfigPath, cfg); err != nil {
-		a.Log.Warn("saving server addresses", "err", err)
-		return
-	}
-	a.cfg.Endpoints = cfg.Endpoints
-	a.Log.Info("server addresses updated", "endpoints", eps)
 }
 
 // inventoryInterval turns the server's interval into a duration, never less

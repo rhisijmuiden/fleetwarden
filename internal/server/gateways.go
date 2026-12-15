@@ -350,15 +350,53 @@ func (s *Server) agentEndpoints(ctx context.Context) []string {
 	return out
 }
 
-func (s *Server) sendEndpoints(id string, eps []string) {
-	s.hub.sendChanged(id, gatewayEndpointsKey, agentproto.TypeEndpoints, agentproto.Endpoints{URLs: eps})
+func (s *Server) sendEndpoints(id string, raw json.RawMessage) {
+	if raw == nil {
+		return
+	}
+	s.hub.sendChangedRaw(id, gatewayEndpointsKey, agentproto.TypeEndpoints, raw)
+}
+
+// endpointsFresh is how long a connecting agent gets the last computed
+// address list; every change that matters broadcasts (and so recomputes)
+// anyway, this only spares the database during reconnect storms.
+const endpointsFresh = 15 * time.Second
+
+// endpointsState is the last address list sent to agents, encoded.
+type endpointsState struct {
+	mu  sync.Mutex // one broadcast at a time, so an older list never wins
+	raw json.RawMessage
+	at  time.Time
+}
+
+func (s *Server) encodeEndpoints(ctx context.Context) json.RawMessage {
+	raw, err := json.Marshal(s.endpointsMessage(ctx))
+	if err != nil {
+		return nil
+	}
+	s.eps.raw, s.eps.at = raw, time.Now()
+	return raw
+}
+
+// currentEndpoints is the address list for an agent that just connected.
+func (s *Server) currentEndpoints(ctx context.Context) json.RawMessage {
+	s.eps.mu.Lock()
+	defer s.eps.mu.Unlock()
+	if s.eps.raw != nil && time.Since(s.eps.at) < endpointsFresh {
+		return s.eps.raw
+	}
+	return s.encodeEndpoints(ctx)
 }
 
 // broadcastEndpoints tells every connected agent about changed addresses.
+// Every agent gets the same message: the routes let it pick the satellite
+// server of the site it is at itself. The message is computed and encoded
+// once; agents that already have it get nothing.
 func (s *Server) broadcastEndpoints(ctx context.Context) {
-	eps := s.agentEndpoints(ctx)
-	for _, id := range s.hub.onlineIDs() {
-		s.sendEndpoints(id, eps)
+	s.eps.mu.Lock()
+	defer s.eps.mu.Unlock()
+	if raw := s.encodeEndpoints(ctx); raw != nil {
+		s.hub.broadcastChanged(gatewayEndpointsKey, agentproto.TypeEndpoints, raw)
 	}
 }
 

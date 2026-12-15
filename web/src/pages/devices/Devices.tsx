@@ -33,12 +33,30 @@ import { MenuButton, Popover, type MenuItem } from "./popover";
 import { filtersToRules, isIpOrCidr, platformName, useFacets } from "./rules";
 import { IntuneCell } from "../intune/util";
 import { KindIcon, StatusDot, timeAgo } from "./util";
+import { useManagedByText, useSiteOptions } from "../../components/Sites";
 
 const pageSize = 100;
 /** The bulk API takes at most this many ids. */
 const maxBulk = 5000;
 
-type ColKey = "device" | "status" | "os" | "osVersion" | "osBuild" | "ip" | "group" | "user" | "kind" | "model" | "agentVersion" | "patchMissing" | "intune" | "lastSeen" | "enrolled";
+type ColKey =
+  | "device"
+  | "status"
+  | "os"
+  | "osVersion"
+  | "osBuild"
+  | "ip"
+  | "group"
+  | "user"
+  | "kind"
+  | "model"
+  | "agentVersion"
+  | "patchMissing"
+  | "intune"
+  | "lastSeen"
+  | "enrolled"
+  | "site"
+  | "managedBy";
 type Column = { key: ColKey; sort?: DeviceSort; on: boolean; module?: ModuleKey[]; firstDesc?: boolean; className?: string };
 
 const columns: Column[] = [
@@ -53,6 +71,8 @@ const columns: Column[] = [
   { key: "kind", on: false },
   { key: "model", sort: "model", on: false },
   { key: "agentVersion", sort: "agentVersion", on: false },
+  { key: "site", sort: "site", on: false },
+  { key: "managedBy", on: false },
   { key: "patchMissing", sort: "patchMissing", on: true, module: patchModules, firstDesc: true, className: "text-right" },
   { key: "intune", on: true, module: ["intune"] },
   { key: "lastSeen", sort: "lastSeen", on: true, firstDesc: true },
@@ -83,9 +103,9 @@ function useColumns() {
 }
 
 /** URL parameters that filter the list; the same names go to the API. */
-const filterKeys = ["search", "group", "platform", "status", "kind", "osName", "osVersion", "osBuild", "subnet", "domainJoined", "manufacturer", "model", "software"] as const;
+const filterKeys = ["search", "group", "platform", "status", "kind", "osName", "osVersion", "osBuild", "subnet", "domainJoined", "manufacturer", "model", "software", "site"] as const;
 type FilterKey = (typeof filterKeys)[number];
-const moreFilterKeys: FilterKey[] = ["osVersion", "domainJoined", "manufacturer", "model"];
+const moreFilterKeys: FilterKey[] = ["site", "osVersion", "domainJoined", "manufacturer", "model"];
 
 export function Devices() {
   const { t, i18n } = useTranslation();
@@ -110,6 +130,7 @@ export function Devices() {
   const [reload, setReload] = useState(0);
   const groups = useGroups(reload);
   const facets = useFacets(reload);
+  const sites = useSiteOptions();
   const cols = useColumns();
   const assignKinds = useAssignKinds();
   const manage = can("devices.manage");
@@ -322,7 +343,7 @@ export function Devices() {
   const visibleCols = useMemo(() => columns.filter((c) => cols.visible.includes(c.key) && (!c.module || on(c.module))), [cols.visible, on]);
   const groupById = useMemo(() => new Map((groups ?? []).map((g) => [g.id, g])), [groups]);
   const activeFilters = filterKeys.filter((k) => f[k]);
-  const ruleable = activeFilters.filter((k) => !["search", "group", "status", "software"].includes(k));
+  const ruleable = activeFilters.filter((k) => !["search", "group", "status", "software", "site"].includes(k));
   const moreActive = moreFilterKeys.filter((k) => f[k]).length;
   const filterLabel = (k: FilterKey): string => {
     const v = f[k];
@@ -337,6 +358,8 @@ export function Devices() {
         return t(`devices.kinds.${v}`, { defaultValue: v });
       case "domainJoined":
         return v === "true" ? t("rules.joined") : t("rules.notJoined");
+      case "site":
+        return v === "none" ? t("devices.unknownSite") : ((sites ?? []).find((x) => String(x.id) === v)?.name ?? t("devices.siteNumber", { id: v }));
       default:
         return v;
     }
@@ -443,6 +466,20 @@ export function Devices() {
             >
               {() => (
                 <div className="space-y-3">
+                  <MoreField label={t("devices.site")}>
+                    {(id) => (
+                      <Select id={id} value={f.site} onChange={(e) => setParam("site", e.target.value)}>
+                        <option value="">{t("devices.allSites")}</option>
+                        <option value="none">{t("devices.unknownSite")}</option>
+                        {(sites ?? []).map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.name}
+                          </option>
+                        ))}
+                        {f.site && f.site !== "none" && !(sites ?? []).some((x) => String(x.id) === f.site) && <option value={f.site}>{t("devices.siteNumber", { id: f.site })}</option>}
+                      </Select>
+                    )}
+                  </MoreField>
                   <MoreField label={t("devices.osVersion")}>
                     {(id) => (
                       <Select id={id} value={f.osVersion} onChange={(e) => setParam("osVersion", e.target.value)}>
@@ -956,6 +993,7 @@ function ColumnChooser({ visible, onChange, onReset }: { visible: ColKey[]; onCh
 
 function Cell({ col, d, lang, onGroup }: { col: ColKey; d: Device; lang: string; onGroup: (id: number) => void }) {
   const { t } = useTranslation();
+  const managedBy = useManagedByText();
   const dash = <span className="text-muted">–</span>;
   switch (col) {
     case "device":
@@ -1040,6 +1078,10 @@ function Cell({ col, d, lang, onGroup }: { col: ColKey; d: Device; lang: string;
       return <span className="whitespace-nowrap text-muted">{d.online ? t("devices.now") : timeAgo(d.lastSeenAt, lang)}</span>;
     case "enrolled":
       return <span className="whitespace-nowrap text-muted">{formatDate(d.enrolledAt, lang)}</span>;
+    case "site":
+      return d.siteName ? <span className="block max-w-[160px] truncate">{d.siteName}</span> : d.siteId === null ? <span className="text-muted">{t("devices.unknownSite")}</span> : dash;
+    case "managedBy":
+      return <span className="block max-w-[180px] truncate text-muted">{managedBy(d.managedBy, d.online)}</span>;
   }
 }
 

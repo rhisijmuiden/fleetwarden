@@ -12,6 +12,7 @@ import {
   FolderTree,
   KeyRound,
   LayoutDashboard,
+  MapPin,
   Mail,
   Network,
   Monitor,
@@ -20,8 +21,8 @@ import {
   RefreshCw,
   Settings,
   ShieldHalf,
+  SatelliteDish,
   Users,
-  Warehouse,
 } from "lucide-react";
 
 export type NavItem = {
@@ -71,7 +72,8 @@ export const navigation: NavGroup[] = [
       { path: "/admin/backup", label: "nav.backup", icon: DatabaseBackup, perm: "backup.manage" },
       { path: "/admin/agent-updates", label: "nav.agentUpdates", icon: RefreshCw, perm: "agents.manage" },
       { path: "/admin/gateways", label: "nav.gateways", icon: ShieldHalf, perm: "settings.manage" },
-      { path: "/admin/distribution", label: "nav.distribution", icon: Warehouse, perm: "settings.manage" },
+      { path: "/admin/sites", label: "nav.sites", icon: MapPin, perm: "settings.manage" },
+      { path: "/admin/distribution", label: "nav.distribution", icon: SatelliteDish, perm: "settings.manage" },
       { path: "/admin/reverse-proxy", label: "nav.reverseProxy", icon: Network, perm: "settings.manage" },
       { path: "/admin/branding", label: "nav.branding", icon: Palette, perm: "settings.manage" },
       { path: "/admin/audit", label: "nav.audit", icon: ScrollText, perm: "audit.view" },

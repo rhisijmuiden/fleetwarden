@@ -7,6 +7,20 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Locaties en satellietservers: een locatie heeft eigen subnets (één kan de
+  serverlocatie zijn). Distributieservers heten nu satellietservers: naast
+  het cachen van software, drivers, Windows Update- en agentbestanden zijn
+  ze het aanspreekpunt voor de agents op hun locatie en sturen ze al het
+  agentverkeer, ook overname op afstand, via één uitgaande tunnel naar de
+  beheerserver door, met een bandbreedtelimiet op wat ze daarvandaan
+  downloaden. Agents kiezen zelf de dichtstbijzijnde server op basis van hun
+  adressen (laptops die verhuizen schakelen vanzelf) en wijken uit naar de
+  beheerserver als een satelliet plat ligt. Apparaten tonen hun locatie en
+  door welke server ze beheerd worden. Zie docs/distribution.nl.md.
+- Het agentkanaal is nu end-to-end versleuteld tussen agent en beheerserver
+  (X25519 + AES-256-GCM), inclusief bestandsoverdrachten, zodat een
+  satelliet of reverse proxy die TLS afhandelt niets kan meelezen. Oudere
+  agents werken onversleuteld door; de apparaatpagina laat zien welke.
 - Dynamische apparaatgroepen: naast zijn ene vaste groep is een apparaat lid
   van elke dynamische groep waarvan het aan de regels voldoet (subnet, IP,
   platform, soort, OS-naam, -versie en -build, hostnaam, domein, OU,

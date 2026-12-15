@@ -703,4 +703,6 @@ func (s *Server) markOnline(d *store.Device) {
 	if online && gw != 0 {
 		d.ConnectedVia = s.gatewayName(gw)
 	}
+	d.ManagedBy = s.hub.managedBy(d.ID)
+	d.ChannelEncrypted = s.hub.channelEncrypted(d.ID)
 }
