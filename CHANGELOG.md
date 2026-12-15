@@ -7,6 +7,18 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Dynamic device groups: besides its one static group a device is a member of
+  every dynamic group whose rules it matches (subnet, IP, platform, kind, OS
+  name, version and build, host name, domain, OU, manufacturer, model, user,
+  agent version; version compare, CIDR lists and regex). Memberships follow
+  inventory and address changes, with a preview before saving. Everything
+  that targets groups accepts dynamic groups; a dynamic group may carry a
+  patch policy with a rule priority. See docs/groups.md.
+- Endpoint list: filters on kind, OS name, build and version, subnet, domain
+  joined, manufacturer and model with value counts, sorting on every column,
+  CSV export (safe for spreadsheets) and bulk actions on up to 5,000 devices
+  (refresh inventory, scan for updates, apply configurations, move, and
+  assign a policy, profile or software set to the devices' groups).
 - Windows Update cache: devices without internet (cache only or always
   offline) now install cumulative Windows and .NET updates found with the
   offline catalog. Windows Update can't stage these bundles from the cache,
