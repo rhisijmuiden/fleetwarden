@@ -111,16 +111,30 @@ namespace FleetWarden.Tray
             Layout();
         }
 
+        static bool laying;
+
         public static void Layout()
         {
-            var area = SystemParameters.WorkArea;
-            var bottom = area.Bottom;
-            foreach (var w in windows)
+            // Moving a window raises SizeChanged/IsVisibleChanged (and can close
+            // one), which calls back into Layout and changes the list: work on a
+            // copy and ignore re-entrant calls.
+            if (laying) return;
+            laying = true;
+            try
             {
-                if (!w.IsVisible || w.ActualHeight <= 0) continue;
-                w.Left = area.Right - w.ActualWidth;
-                w.Top = bottom - w.ActualHeight;
-                bottom = w.Top + 16; // the shadow margins overlap
+                var area = SystemParameters.WorkArea;
+                var bottom = area.Bottom;
+                foreach (var w in windows.ToArray())
+                {
+                    if (!w.IsVisible || w.ActualHeight <= 0) continue;
+                    w.Left = area.Right - w.ActualWidth;
+                    w.Top = bottom - w.ActualHeight;
+                    bottom = w.Top + 16; // the shadow margins overlap
+                }
+            }
+            finally
+            {
+                laying = false;
             }
         }
     }
