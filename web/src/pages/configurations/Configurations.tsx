@@ -30,7 +30,7 @@ import { useAuth } from "../../auth";
 import { useGroups } from "../../components/GroupScope";
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Spinner, Switch, formatDate, useErrorText } from "../../components/ui";
 import { PlatformBadge, StatusDot, timeAgo } from "../devices/util";
-import { AdminsForm, BrowserForm, DesktopForm, DrivesForm, FirewallForm, PowerForm, PrintersForm, RegistryForm, ScriptForm, defaultSettings } from "./forms";
+import { LocalGroupsForm, BrowserForm, DesktopForm, DrivesForm, FirewallForm, PowerForm, PrintersForm, RegistryForm, ScriptForm, defaultSettings } from "./forms";
 import { ConfigProgress, ConfigStateBadge, ConfigTabs, TypeBadge, effectiveState, typeIcons, useProfiles } from "./util";
 
 function EmptyState({ onNew, canManage }: { onNew: () => void; canManage: boolean }) {
@@ -321,7 +321,7 @@ export function ConfigEditor() {
           ) : cfg.type === "power" ? (
             <PowerForm value={cfg.settings as PowerSettings} onChange={setSettings} />
           ) : cfg.type === "admins" ? (
-            <AdminsForm value={cfg.settings as AdminSettings} onChange={setSettings} />
+            <LocalGroupsForm value={cfg.settings as AdminSettings} onChange={setSettings} />
           ) : cfg.type === "firewall" ? (
             <FirewallForm value={cfg.settings as FirewallSettings} onChange={setSettings} />
           ) : (

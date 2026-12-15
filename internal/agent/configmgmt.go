@@ -83,7 +83,9 @@ type ConfigBackend interface {
 	PrinterStore(user *ConfigUser) (PolicyStore, error)
 	// SystemStore opens settings of the device: SystemPower (names
 	// powerSettingName, values seconds), SystemAdmins (names "admin:<member>",
-	// values the member) or SystemFirewall (names "rule:<name>", values
+	// values the member, for the Administrators group; names
+	// GroupMemberValue.SettingName, values GroupMemberValue, for other local
+	// groups) or SystemFirewall (names "rule:<name>", values
 	// FirewallRule); nil when the platform has none.
 	SystemStore(kind string) (PolicyStore, error)
 	// Users lists the logged-on users.
@@ -919,6 +921,47 @@ const (
 	SystemFirewall = "firewall"
 )
 
+// GroupMemberValue is a member of a local group other than Administrators.
+type GroupMemberValue struct {
+	Group  string `json:"group"`          // a key of agentproto.LocalGroups, or agentproto.LocalGroupCustom
+	Name   string `json:"name,omitempty"` // the name of a custom group
+	Member string `json:"member"`
+}
+
+// SettingName is the name of the member in the admins store:
+// "member:<group>|<member>", the group being "custom:<name>" for a custom
+// group; the member and the custom name in lower case.
+func (v GroupMemberValue) SettingName() string {
+	g := v.Group
+	if g == agentproto.LocalGroupCustom {
+		g += ":" + strings.ToLower(v.Name)
+	}
+	return "member:" + g + "|" + strings.ToLower(v.Member)
+}
+
+// ParseGroupMemberName reads a name SettingName made; the custom group's
+// name and the member come back in lower case.
+func ParseGroupMemberName(name string) (GroupMemberValue, bool) {
+	rest, ok := strings.CutPrefix(name, "member:")
+	if !ok {
+		return GroupMemberValue{}, false
+	}
+	g, m, ok := strings.Cut(rest, "|")
+	if !ok || m == "" {
+		return GroupMemberValue{}, false
+	}
+	v := GroupMemberValue{Group: g, Member: m}
+	if c, ok := strings.CutPrefix(g, agentproto.LocalGroupCustom+":"); ok {
+		if c == "" {
+			return GroupMemberValue{}, false
+		}
+		v.Group, v.Name = agentproto.LocalGroupCustom, c
+	} else if agentproto.LocalGroups[g] == "" {
+		return GroupMemberValue{}, false
+	}
+	return v, true
+}
+
 // PowerSetting is a Windows power setting: its subgroup and setting GUIDs.
 type PowerSetting struct {
 	Sub, Setting string
@@ -978,6 +1021,16 @@ func (a *Agent) applySystem(be ConfigBackend, st *configState, items []agentprot
 			for _, m := range it.Admins.Members {
 				want[SystemAdmins]["admin:"+strings.ToLower(m)] = m
 			}
+			for _, g := range it.Admins.Groups {
+				for _, m := range g.Members {
+					if g.Group == agentproto.LocalGroupAdministrators {
+						want[SystemAdmins]["admin:"+strings.ToLower(m)] = m
+						continue
+					}
+					v := GroupMemberValue{Group: g.Group, Name: g.Name, Member: m}
+					want[SystemAdmins][v.SettingName()] = v
+				}
+			}
 			ids[SystemAdmins] = appendOnce(ids[SystemAdmins], it.ID)
 		case it.Type == agentproto.ConfigFirewall && it.Firewall != nil:
 			for _, r := range it.Firewall.Rules {
@@ -992,7 +1045,7 @@ func (a *Agent) applySystem(be ConfigBackend, st *configState, items []agentprot
 			ids[SystemShortcuts] = appendOnce(ids[SystemShortcuts], it.ID)
 		}
 	}
-	labels := map[string]string{SystemPower: "power settings", SystemAdmins: "local administrators", SystemFirewall: "firewall rules",
+	labels := map[string]string{SystemPower: "power settings", SystemAdmins: "local groups", SystemFirewall: "firewall rules",
 		SystemBitLocker: "BitLocker", SystemShortcuts: "desktop shortcuts"}
 	for _, kind := range []string{SystemPower, SystemAdmins, SystemFirewall, SystemBitLocker, SystemShortcuts} {
 		open := func() (PolicyStore, error) { return be.SystemStore(kind) }

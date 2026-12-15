@@ -16,8 +16,9 @@ making and changing policies `config.manage` (administrators).
 
 1. **Start**: Windows or Linux, the type of device (*All devices*,
    *Workstations* or *Servers*) and a starting point: *Device control*,
-   *Standard workstation*, *Security baseline*, *Windows Server baseline* or
-   *Start from scratch*.
+   *Standard workstation*, *Security baseline*, *Standalone PC* (no domain:
+   security baseline, Defender, local groups and Remote Desktop), *Windows
+   Server baseline* or *Start from scratch*.
 2. **Building blocks**: what the policy manages. A block whose module is
    switched off cannot be chosen (for example the security baseline needs the
    Security module).
@@ -39,6 +40,7 @@ such as server hardening, are only offered for server policies.
 | --- | --- | --- | --- |
 | Device control | Endpoint management | Windows, Linux | `devicecontrol` |
 | Security baseline | Security | Windows | `registry` |
+| Microsoft Defender | Security | Windows | `registry` |
 | BitLocker | Security | Windows | `bitlocker` |
 | Server hardening (servers only) | Windows Server | Windows | `registry` |
 | Desktop and taskbar | Endpoint management | Windows | `desktop`, `workstation` |
@@ -46,7 +48,8 @@ such as server hardening, are only offered for server policies.
 | Browser | Browser management | Windows, Linux | `browser` |
 | Network drives | Endpoint management | Windows | `drives` |
 | Printers | Endpoint management | Windows | `printers` |
-| Local administrators | Endpoint management | Windows | `admins` |
+| Local groups | Endpoint management | Windows | `admins` |
+| Remote Desktop | Endpoint management | Windows | `registry`, `firewall`, `admins` |
 
 ### Device control
 
@@ -116,6 +119,65 @@ Desktop shortcuts go on the public desktop (every user): an `.url` file for a
 web address, an `.lnk` for a program (full path, `%ProgramFiles%\...` works,
 with optional arguments and icon). The agent marks its shortcuts and only
 removes its own when they leave the policy; a changed shortcut is put back.
+
+### Local groups
+
+Accounts in the local Administrators group and in other local groups:
+Remote Desktop Users, Users, Remote Management Users, Backup Operators,
+Network Configuration Operators, Event Log Readers, Performance Log/Monitor
+Users, Distributed COM Users and Hyper-V Administrators. Built-in groups are
+found by their fixed SID, so they work on every Windows language. *Other
+local group* takes a name; the agent makes that group when it does not
+exist (description "Managed by FleetWarden") and never removes it.
+
+A member is `DOMAIN\name`, a local account, `AzureAD\user@domain` or a SID.
+Members FleetWarden added are removed when they leave the policy; members
+someone else added stay. A member someone removes is put back.
+
+### Remote Desktop
+
+Turns Remote Desktop on or off with the same policy as group policy
+(`fDenyTSConnections`), so it also works on PCs that are not in a domain.
+Windows Home has no Remote Desktop host.
+
+- **Who may sign in**: the accounts go into the local Remote Desktop Users
+  group. Administrators always may.
+- **Allowed from**: the agent opens TCP and UDP 3389 with two rules in the
+  FleetWarden firewall group, only from these addresses (`LocalSubnet`, a
+  VPN subnet, ...) and only on the chosen network profiles. Empty means
+  every address: never open Remote Desktop to the internet. The built-in
+  *Remote Desktop* firewall rules of Windows (which allow every address once
+  someone turned Remote Desktop on by hand) are switched off, so only these
+  rules decide.
+- **Network Level Authentication** over TLS with high encryption (default
+  on), no drive or clipboard redirection, and a limit for idle sessions.
+
+*Off* writes `fDenyTSConnections` = 1 and keeps it there.
+
+### Microsoft Defender
+
+Defender Antivirus settings as policies (`SOFTWARE\Policies\Microsoft\Windows
+Defender`). Windows Security shows them as managed by your organisation and
+users cannot change them. Empty fields are left alone.
+
+- **Protection**: real-time protection, behaviour monitoring, scanning of
+  downloads and scripts, potentially unwanted apps (block or audit), cloud
+  protection level, network protection (block or audit).
+- **Scheduled scan**: day (or every day / never), quick or full, time, an
+  extra daily quick scan, CPU limit, update security intelligence first,
+  catch up a missed scan, scan archives, USB drives and mailbox files, also
+  scan when the PC is in use, update interval and no random delay.
+- **Exclusions**: folders (`C:\...` or `%ProgramData%\...`, no network
+  paths), extensions and processes, at most 50 of each. Every exclusion is a
+  hole in the protection.
+- **Lock**: ignore settings and exclusions that local administrators make
+  (`DisableLocalAdminMerge`), hide *Virus & threat protection* in Windows
+  Security, no Defender notifications.
+
+Tamper Protection cannot be set by policy on PCs outside Intune or Defender
+for Endpoint. With Tamper Protection on, Windows ignores policies that turn
+protection off; FleetWarden only turns protection on, so that does not get in
+the way.
 
 ### Server hardening
 

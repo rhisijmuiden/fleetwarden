@@ -24,7 +24,7 @@ func init() {
 	Register(Step{Key: "browser", Label: "Browser", Module: ModuleBrowsers, Platforms: windowsLinx, Order: 50, Compile: passThrough[agentproto.BrowserPolicy](agentproto.ConfigBrowser)})
 	Register(Step{Key: "drives", Label: "Network drives", Module: ModuleEndpoint, Platforms: windows, Order: 60, Compile: passThrough[agentproto.DriveSettings](agentproto.ConfigDrives)})
 	Register(Step{Key: "printers", Label: "Printers", Module: ModuleEndpoint, Platforms: windows, Order: 70, Compile: passThrough[agentproto.PrinterSettings](agentproto.ConfigPrinters)})
-	Register(Step{Key: "admins", Label: "Local administrators", Module: ModuleEndpoint, Platforms: windows, Order: 80, Compile: passThrough[agentproto.AdminSettings](agentproto.ConfigAdmins)})
+	Register(Step{Key: "admins", Label: "Local groups", Module: ModuleEndpoint, Platforms: windows, Order: 80, Compile: passThrough[agentproto.AdminSettings](agentproto.ConfigAdmins)})
 }
 
 // passThrough is a step whose answers are the settings of one configuration

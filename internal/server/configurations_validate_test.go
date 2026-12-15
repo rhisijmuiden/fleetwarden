@@ -76,6 +76,18 @@ func TestValidateWindowsSettings(t *testing.T) {
 	check("admins", `{"members":[]}`, "nothing_configured")
 	check("admins", `{"members":["a","A"]}`, "duplicate_member")
 	check("admins", `{"members":["bad\"name"]}`, "invalid_member")
+	c = check("admins", `{"members":[],"groups":[{"group":"remoteDesktopUsers","members":[" anna "]},{"group":"custom","name":" App users ","members":["bob"]},{"group":"users","members":[]}]}`, "")
+	if s := string(c.Settings); !strings.Contains(s, `{"group":"remoteDesktopUsers","members":["anna"]}`) || !strings.Contains(s, `"name":"App users"`) || strings.Contains(s, `"users"`) {
+		t.Errorf("groups: %s", s)
+	}
+	check("admins", `{"members":[],"groups":[{"group":"users","members":[]}]}`, "nothing_configured")
+	check("admins", `{"members":[],"groups":[{"group":"wheel","members":["a"]}]}`, "invalid_local_group")
+	check("admins", `{"members":[],"groups":[{"group":"custom","name":"a/b","members":["a"]}]}`, "invalid_group_name")
+	check("admins", `{"members":[],"groups":[{"group":"custom","name":"","members":["a"]}]}`, "invalid_group_name")
+	check("admins", `{"members":[],"groups":[{"group":"custom","name":"X","members":["a"]},{"group":"custom","name":"x","members":["b"]}]}`, "duplicate_group")
+	check("admins", `{"members":[],"groups":[{"group":"users","members":["a","a"]}]}`, "duplicate_member")
+	check("admins", "{\"members\":[\"x\u2019 $(whoami) \u2019\"]}", "invalid_member")
+	check("admins", "{\"members\":[],\"groups\":[{\"group\":\"custom\",\"name\":\"x\u2018y\",\"members\":[\"a\"]}]}", "invalid_group_name")
 
 	c = check("firewall", `{"rules":[{"name":"Web","direction":"in","action":"allow","protocol":"tcp","localPorts":"80, 443,8000-8080",
 		"remoteAddresses":"192.168.1.0/24, localsubnet,10.0.0.1-10.0.0.9","profiles":["public","private","domain"]}]}`, "")
