@@ -253,7 +253,7 @@ function RegistrationDialog({ reg, profiles, drivers, onClose, onSaved }: { reg:
             {(id) => (
               <Select id={id} value={f.groupId ?? ""} onChange={(e) => set({ groupId: e.target.value ? Number(e.target.value) : null })}>
                 <option value="">{profile?.groupName ? t("osd.fields.profileGroup", { name: profile.groupName }) : t("osd.fields.noGroup")}</option>
-                {(groups ?? []).map((g) => (
+                {(groups ?? []).filter((g) => !g.dynamic).map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
                   </option>

@@ -46,7 +46,7 @@ type PolicyConfig struct {
 }
 
 // epPolicyDevices are the target devices of policy p within the scope ($1, $2).
-const epPolicyDevices = `FROM devices d WHERE d.group_id = ANY(p.group_ids) AND d.platform = p.platform AND (p.device_kind = '' OR d.kind = p.device_kind) AND ($1 OR d.group_id = ANY($2))`
+const epPolicyDevices = `FROM devices d WHERE d.group_ids && p.group_ids AND d.platform = p.platform AND (p.device_kind = '' OR d.kind = p.device_kind) AND ($1 OR d.group_id = ANY($2))`
 
 const epPolicyCols = `p.id, p.name, p.description, p.platform, p.device_kind, p.template, p.answers, p.enabled, p.group_ids, p.priority,
 	p.created_by, p.updated_by, p.created_at, p.updated_at,
@@ -197,7 +197,7 @@ func (s *Store) EndpointPolicyDevices(ctx context.Context, id int64, sc Scope) (
 		COALESCE(string_agg(NULLIF(dc.message, ''), E'\n' ORDER BY c.id) FILTER (WHERE dc.state <> 'applied'), ''),
 		max(dc.reported_at)
 		FROM endpoint_policies p
-		JOIN devices d ON d.group_id = ANY(p.group_ids) AND d.platform = p.platform AND (p.device_kind = '' OR d.kind = p.device_kind)
+		JOIN devices d ON d.group_ids && p.group_ids AND d.platform = p.platform AND (p.device_kind = '' OR d.kind = p.device_kind)
 		LEFT JOIN configurations c ON c.policy_id = p.id
 		LEFT JOIN device_configurations dc ON dc.device_id = d.id AND dc.configuration_id = c.id
 		WHERE p.id = $1 AND ($2 OR d.group_id = ANY($3))

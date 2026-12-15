@@ -111,12 +111,12 @@ func (s *Store) SetDeploymentGroups(ctx context.Context, id int64, groups []int6
 	}
 	if _, err := tx.Exec(ctx, `UPDATE software_jobs j SET state = 'cancelled', message = 'the device left the groups of the set',
 		updated_at = now(), finished_at = now() FROM devices d
-		WHERE d.id = j.device_id AND j.deployment_id = $1 AND j.state = 'pending' AND NOT d.group_id = ANY($2)`, id, nonNil(groups)); err != nil {
+		WHERE d.id = j.device_id AND j.deployment_id = $1 AND j.state = 'pending' AND NOT d.group_ids && $2::bigint[]`, id, nonNil(groups)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO software_jobs (deployment_id, device_id)
-		SELECT x.id, d.id FROM software_deployments x JOIN devices d ON d.group_id = ANY(x.group_ids) AND d.platform = x.platform
-		WHERE x.id = $1 ON CONFLICT DO NOTHING`, id); err != nil {
+		SELECT x.id, d.id FROM software_deployments x JOIN devices d ON d.group_ids && x.group_ids AND d.platform = x.platform
+		WHERE x.id = $1 AND `+requesterScope+` ON CONFLICT DO NOTHING`, id); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

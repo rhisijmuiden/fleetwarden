@@ -53,6 +53,7 @@ type osdState struct {
 	// The shipped client's hash, by modification time (guarded by uploadMu).
 	clientSHA string
 	clientMod time.Time
+	mig       osdMigState // profile migrations
 }
 
 func (s *Server) osdTools() osdeploy.Tools {
@@ -126,6 +127,7 @@ func (s *Server) osdeployRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/osdeploy/deployments/{id}/register", deploy(s.handleRegisterFromOSDDeployment))
 	mux.Handle("GET /api/v1/osdeploy/deployments/{id}/password", s.authed(auth.PermSecurityKeys, 0, s.handleOSDPassword))
 	mux.Handle("DELETE /api/v1/osdeploy/deployments/{id}", deploy(s.handleDeleteOSDDeployment))
+	s.osdMigrationRoutes(mux, view, deploy)
 }
 
 // ---- status ----
@@ -782,8 +784,12 @@ func (s *Server) validateOSDProfile(ctx context.Context, r *http.Request, p *sto
 		return "invalid_edition"
 	}
 	if p.GroupID != nil {
-		if _, err := s.st.GroupByID(ctx, *p.GroupID); err != nil || !s.scope(r).Allows(*p.GroupID) {
+		g, err := s.st.GroupByID(ctx, *p.GroupID)
+		if err != nil || !s.scope(r).Allows(*p.GroupID) {
 			return "invalid_group"
+		}
+		if g.Dynamic { // deployed devices enroll into it: a static group
+			return "group_is_dynamic"
 		}
 	}
 	if p.HostnameTemplate != "" && osdeploy.ExpandHostname(p.HostnameTemplate, osdproto.Hardware{Serial: "ABC123", MACs: []string{"00:11:22:33:44:55"}, Model: "X"}) == "" {
@@ -1282,8 +1288,12 @@ func (s *Server) osdRegistration(ctx context.Context, r *http.Request, req osdRe
 	}
 	group := p.GroupID
 	if reg.GroupID != nil {
-		if _, err := s.st.GroupByID(ctx, *reg.GroupID); err != nil {
+		g, err := s.st.GroupByID(ctx, *reg.GroupID)
+		if err != nil {
 			return reg, "invalid_group"
+		}
+		if g.Dynamic {
+			return reg, "group_is_dynamic"
 		}
 		group = reg.GroupID
 	}
@@ -1509,6 +1519,16 @@ func (s *Server) handleApproveOSDDeployment(w http.ResponseWriter, r *http.Reque
 		apiError(w, http.StatusConflict, "not_waiting")
 		return
 	}
+	var mig *store.OSDMigration
+	if d.RegistrationID != nil {
+		if m, err := s.st.OpenOSDMigrationForRegistration(r.Context(), *d.RegistrationID); err == nil {
+			if m.State != store.MigCaptured {
+				apiError(w, http.StatusConflict, "migration_pending")
+				return
+			}
+			mig = &m
+		}
+	}
 	var req osdApproveReq
 	if !decode(w, r, &req) {
 		return
@@ -1531,8 +1551,11 @@ func (s *Server) handleApproveOSDDeployment(w http.ResponseWriter, r *http.Reque
 		apiError(w, http.StatusBadRequest, "group_required")
 		return
 	}
-	if _, err := s.st.GroupByID(r.Context(), *group); err != nil || !s.scope(r).Allows(*group) {
+	if g, err := s.st.GroupByID(r.Context(), *group); err != nil || !s.scope(r).Allows(*group) {
 		apiError(w, http.StatusBadRequest, "invalid_group")
+		return
+	} else if g.Dynamic {
+		apiError(w, http.StatusBadRequest, "group_is_dynamic")
 		return
 	}
 	d.Disk = -1
@@ -1553,6 +1576,9 @@ func (s *Server) handleApproveOSDDeployment(w http.ResponseWriter, r *http.Reque
 		}
 		s.internalError(w, r, err)
 		return
+	}
+	if mig != nil {
+		_ = s.st.LinkOSDMigrationDeployment(r.Context(), mig.ID, d.ID)
 	}
 	s.audit(r, "osdeploy.approve", hostname, true, map[string]any{"deployment": d.ID, "profile": p.Name, "group": *group, "serial": d.Serial})
 	d, _ = s.st.OSDDeploymentByID(r.Context(), d.ID)
@@ -1685,6 +1711,7 @@ func (s *Server) osdHousekeeping(ctx context.Context) {
 			os.Remove(s.osdDir("uploads", e.Name()))
 		}
 	}
+	s.osdMigrationHousekeeping(ctx)
 }
 
 // validPEMCerts reports whether v holds one or more PEM certificates and nothing else.

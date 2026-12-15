@@ -341,6 +341,14 @@ type NewDeployment struct {
 	DeviceIDs []string
 }
 
+// requesterScope limits the jobs of a deployment x to devices d whose static
+// group lies in the scope of the user who asked for it, when that user is
+// scoped. A dynamic group can hold devices of many static groups, so
+// targeting one must not reach devices outside the requester's scope.
+// Requesters that are not users (system, policy) are not limited.
+const requesterScope = `NOT EXISTS (SELECT 1 FROM users u WHERE u.username = x.requested_by AND u.scoped
+	AND NOT EXISTS (SELECT 1 FROM user_group_scopes us WHERE us.user_id = u.id AND us.group_id = d.group_id))`
+
 // CreateDeployment stores a deployment with a job for every listed device
 // and every device of its groups on the deployment's platform. It returns
 // the number of jobs.
@@ -369,7 +377,8 @@ func (s *Store) CreateDeployment(ctx context.Context, d NewDeployment) (int64, i
 		d.DeviceIDs = []string{}
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO software_jobs (deployment_id, device_id)
-		SELECT $1, d.id FROM devices d WHERE d.platform = $2 AND (d.id::text = ANY($3) OR d.group_id = ANY($4))
+		SELECT x.id, d.id FROM software_deployments x JOIN devices d ON d.platform = $2 AND (d.id::text = ANY($3) OR d.group_ids && $4::bigint[])
+		WHERE x.id = $1 AND `+requesterScope+`
 		ON CONFLICT DO NOTHING`, id, d.Platform, d.DeviceIDs, d.GroupIDs)
 	if err != nil {
 		return 0, 0, err
@@ -546,8 +555,8 @@ func (s *Store) RequeuePackageJobs(ctx context.Context, packageID int64) (int, e
 // ongoing deployments.
 func (s *Store) ExpandDeployments(ctx context.Context) (int, error) {
 	tag, err := s.pool.Exec(ctx, `INSERT INTO software_jobs (deployment_id, device_id)
-		SELECT x.id, d.id FROM software_deployments x JOIN devices d ON d.group_id = ANY(x.group_ids) AND d.platform = x.platform
-		WHERE x.ongoing AND x.cancelled_at IS NULL AND (x.action IN ('uninstall', 'browsers') OR x.package_id IS NOT NULL)
+		SELECT x.id, d.id FROM software_deployments x JOIN devices d ON d.group_ids && x.group_ids AND d.platform = x.platform
+		WHERE x.ongoing AND x.cancelled_at IS NULL AND `+requesterScope+` AND (x.action IN ('uninstall', 'browsers') OR x.package_id IS NOT NULL)
 		ON CONFLICT DO NOTHING`)
 	return int(tag.RowsAffected()), err
 }

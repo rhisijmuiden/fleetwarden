@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/osdproto"
 )
 
@@ -177,7 +178,7 @@ func (u Unattend) XML() (string, error) {
 		el(&b, 14, "Value", u.AdminPassword)
 		el(&b, 14, "PlainText", "true")
 		b.WriteString("            </Password>\n")
-		el(&b, 12, "Description", "Local administrator (FleetWarden)")
+		el(&b, 12, "Description", agentproto.OSDAdminComment)
 		el(&b, 12, "DisplayName", u.AdminUser)
 		el(&b, 12, "Group", "Administrators")
 		el(&b, 12, "Name", u.AdminUser)

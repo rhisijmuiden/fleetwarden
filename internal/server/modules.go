@@ -97,6 +97,7 @@ var moduleRules = []moduleRule{
 	rule("/api/v1/devices/*/bios", modules.DeviceMgmt),
 	rule("/api/v1/osdeploy", modules.OSDeploy),
 	rule(osdproto.PathPrefix, modules.OSDeploy),
+	rule(agentproto.PathMigration, modules.OSDeploy),
 	rule("/api/v1/mcp", modules.MCP),
 	rule(mcpPath, modules.MCP),
 	rule("/oauth", modules.MCP),

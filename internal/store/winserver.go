@@ -122,7 +122,7 @@ func (s *Store) ListServers(ctx context.Context, q ServerQuery) ([]ServerRow, er
 		add("(d.hostname ILIKE ? OR d.domain ILIKE ? OR array_to_string(sr.roles, ' ') ILIKE ?)", like, like, like)
 	}
 	if q.GroupID != 0 {
-		add("d.group_id = ?", q.GroupID)
+		add("? = ANY(d.group_ids)", q.GroupID) // static or dynamic member
 	}
 	switch q.Filter {
 	case "reboot":

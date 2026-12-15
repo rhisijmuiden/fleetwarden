@@ -167,7 +167,25 @@ export function Spinner() {
   );
 }
 
-export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+  wide,
+  size,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  wide?: boolean;
+  /** xl: room for an editor with a side panel (rule builder with preview). */
+  size?: "md" | "lg" | "xl";
+}) {
+  const width = { md: "w-[min(460px,calc(100vw-32px))]", lg: "w-[min(640px,calc(100vw-32px))]", xl: "w-[min(920px,calc(100vw-32px))]" }[size ?? (wide ? "lg" : "md")];
   const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -177,11 +195,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
-      className={`m-auto ${wide ? "w-[min(640px,calc(100vw-32px))]" : "w-[min(460px,calc(100vw-32px))]"} rounded-lg border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm`}
-    >
+    <dialog ref={ref} onClose={onClose} className={`m-auto ${width} rounded-lg border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm`}>
       {open && (
         <>
           <div className="flex items-center gap-3 border-b border-line px-5 py-4">

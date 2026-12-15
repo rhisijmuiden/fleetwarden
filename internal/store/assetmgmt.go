@@ -92,7 +92,7 @@ func (s *Store) ListAssets(ctx context.Context, q AssetQuery) ([]AssetRow, error
 			OR d.logged_in_user ILIKE ?)`, p, p, p, p, p, p, p, p, p, p, p)
 	}
 	if q.GroupID != 0 {
-		add("d.group_id = ?", q.GroupID)
+		add("? = ANY(d.group_ids)", q.GroupID) // static or dynamic member
 	}
 	if q.IDs != nil {
 		add("d.id::text = ANY(?)", q.IDs)

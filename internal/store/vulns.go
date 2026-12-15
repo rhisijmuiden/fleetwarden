@@ -651,7 +651,7 @@ func (s *Store) ListVulns(ctx context.Context, q VulnQuery) ([]VulnSummary, erro
 		add("dv.kind = ?", q.Kind)
 	}
 	if q.GroupID > 0 {
-		add("d.group_id = ?", q.GroupID)
+		add("? = ANY(d.group_ids)", q.GroupID) // static or dynamic member
 	}
 	if q.DeviceID != "" {
 		add("dv.device_id::text = ?", q.DeviceID)
@@ -934,7 +934,7 @@ func (s *Store) VulnDeviceSummaries(ctx context.Context, sc Scope, search string
 			count(*) FILTER (WHERE m.sev = 'none')::int, count(*) FILTER (WHERE m.kev)::int, count(*) FILTER (WHERE m.fixable)::int,
 			COALESCE(max(m.score), 0)::float8
 		FROM devices d JOIN device_groups g ON g.id = d.group_id LEFT JOIN m ON m.device_id = d.id
-		WHERE ($1 OR d.group_id = ANY($2)) AND ($3 = '' OR d.hostname ILIKE $4) AND ($5 = 0 OR d.group_id = $5)
+		WHERE ($1 OR d.group_id = ANY($2)) AND ($3 = '' OR d.hostname ILIKE $4) AND ($5 = 0 OR $5 = ANY(d.group_ids))
 		GROUP BY d.id, g.name
 		ORDER BY count(*) FILTER (WHERE m.kev) DESC, count(*) FILTER (WHERE m.sev = 'critical') DESC,
 			count(*) FILTER (WHERE m.sev = 'high') DESC, count(m.cve_id) DESC, lower(d.hostname)

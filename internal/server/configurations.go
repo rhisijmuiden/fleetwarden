@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -77,25 +78,27 @@ func (s *Server) pushConfigPolicies(ctx context.Context, ids []string) {
 	}
 	cache := map[string]agentproto.ConfigPolicy{}
 	for _, t := range targets {
-		key := t.Platform + "/" + t.Kind + "/" + strconv.FormatInt(t.GroupID, 10)
+		groups := slices.Sorted(slices.Values(deviceGroups(t.GroupID, t.GroupIDs)))
+		key := t.Platform + "/" + t.Kind + "/" + fmt.Sprint(groups)
 		p, ok := cache[key]
 		if !ok {
-			p = configPolicyFor(configs, t.GroupID, t.Platform, t.Kind)
+			p = configPolicyFor(configs, groups, t.Platform, t.Kind)
 			// Browser profiles come last: they win over browser
 			// configurations that set the same policy.
-			p.Items = append(p.Items, browserProfileItems(browserProfiles, t.GroupID, t.Platform)...)
+			p.Items = append(p.Items, browserProfileItems(browserProfiles, groups, t.Platform)...)
 			cache[key] = p
 		}
 		s.hub.sendChanged(t.DeviceID, configPolicyKey, agentproto.TypeConfigPolicy, p)
 	}
 }
 
-// configPolicyFor builds the policy of the devices of a group on a platform
-// and of one kind (workstation, server, hypervisor).
-func configPolicyFor(configs []store.Configuration, groupID int64, platform, kind string) agentproto.ConfigPolicy {
+// configPolicyFor builds the policy of the devices on a platform and of one
+// kind (workstation, server, hypervisor) that are members of the given groups
+// (static group plus dynamic groups).
+func configPolicyFor(configs []store.Configuration, groupIDs []int64, platform, kind string) agentproto.ConfigPolicy {
 	p := agentproto.ConfigPolicy{Items: []agentproto.ConfigItem{}, ReapplyMinutes: agentproto.DefaultReapplyMinutes}
 	for _, c := range configs {
-		if c.Platform != platform || !slices.Contains(c.GroupIDs, groupID) || (c.DeviceKind != "" && c.DeviceKind != kind) {
+		if c.Platform != platform || !groupsOverlap(c.GroupIDs, groupIDs) || (c.DeviceKind != "" && c.DeviceKind != kind) {
 			continue
 		}
 		it, err := configItem(c)

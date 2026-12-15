@@ -6,6 +6,7 @@ import { get, post, type Device, type EnrollmentToken, type GatewayOption, type 
 import { Alert, Button, CopyField, Field, Input, Modal, Select, useErrorText } from "../../components/ui";
 import { useGroups } from "../../components/GroupScope";
 import { KindIcon } from "./util";
+import { GroupSelect } from "./bulk";
 
 type Props = {
   open: boolean;
@@ -52,7 +53,10 @@ export function AddClient({ open, onClose, token, defaultGroup }: Props) {
   }, [open, token]);
 
   useEffect(() => {
-    if (groups && !group) setGroup(String(defaultGroup ?? groups[0]?.id ?? ""));
+    // Devices enroll into a static group only.
+    const statics = (groups ?? []).filter((g) => !g.dynamic);
+    const preferred = statics.find((g) => g.id === defaultGroup) ?? statics[0];
+    if (groups && !group) setGroup(String(preferred?.id ?? ""));
   }, [groups]);
 
   // Install commands for devices outside the network point at a gateway.
@@ -127,15 +131,7 @@ export function AddClient({ open, onClose, token, defaultGroup }: Props) {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("devices.group")} hint={t("addClient.groupHint")}>
-              {(id) => (
-                <Select id={id} value={group} onChange={(e) => setGroup(e.target.value)}>
-                  {(groups ?? []).map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
+              {(id) => <GroupSelect id={id} groups={groups ?? []} value={group} onChange={setGroup} allowDynamic={false} />}
             </Field>
             <Field label={t("tokens.expires")}>
               {(id) => (
@@ -235,11 +231,7 @@ function InstallSteps({ info, platform, tokenId, since }: { info: InstallInfo; p
         ) : (
           <div className="flex flex-wrap gap-2">
             {downloads.map((d) => (
-              <a
-                key={d.url}
-                href={d.url}
-                className="inline-flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-medium hover:bg-surface-muted"
-              >
+              <a key={d.url} href={d.url} className="inline-flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-4 text-sm font-medium hover:bg-surface-muted">
                 <Download className="size-4" />
                 {d.kind === "msi" ? t("addClient.msi") : t("addClient.deb", { arch: d.arch })}
                 <span className="text-xs text-muted">{d.version}</span>

@@ -38,6 +38,7 @@ import {
   useErrorText,
 } from "../../components/ui";
 import { MoveDialog } from "./Devices";
+import { DynamicChip } from "./bulk";
 import { DevicePatchesTab } from "../patches/DevicePatches";
 import { DeviceDriversTab } from "../drivers/DeviceDrivers";
 import { DeployDialog, type DeployTarget } from "../software/DeployDialog";
@@ -54,6 +55,7 @@ import { DeviceServerTab } from "../servers/DeviceServer";
 import { DeviceVulnsTab } from "../vulnerabilities/DeviceVulns";
 import { DeviceIntuneTab } from "../intune/DeviceIntune";
 import { TicketBanner } from "../selfservice/Tickets";
+import { ReinstallButton } from "../osdeploy/Migrations";
 import { patchModules, useModules, type ModuleKey } from "../../modules";
 import { ChatButton, ChatPanel } from "./Chat";
 import {
@@ -166,7 +168,14 @@ export function DeviceDetail() {
               <PlatformBadge platform={device.platform} />
               <span>{t(`devices.kinds.${device.kind}`)}</span>
               <span>·</span>
-              <span>{device.groupName}</span>
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span>{device.groupName}</span>
+                {(device.dynamicGroups ?? []).map((g) => (
+                  <Link key={g.id} to={`/devices?group=${g.id}`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <DynamicChip name={g.name} />
+                  </Link>
+                ))}
+              </span>
               {!device.online && (
                 <span>
                   ·{" "}
@@ -183,7 +192,7 @@ export function DeviceDetail() {
             </div>
           </div>
         </div>
-        {(manage || can("remote.control") || can("power.control") || can("selfservice.handle")) && (
+        {(manage || can("remote.control") || can("power.control") || can("selfservice.handle") || can("osdeploy.deploy")) && (
           <div className="flex flex-wrap gap-2">
             {can("remote.control") && on("remote") && device.platform !== "linux" && (
               <RemoteButton device={device} />
@@ -206,6 +215,7 @@ export function DeviceDetail() {
                 }}
               />
             )}
+            <ReinstallButton device={device} />
             {manage && (
               <>
                 <Button

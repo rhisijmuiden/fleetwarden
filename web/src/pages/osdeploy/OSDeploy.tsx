@@ -10,10 +10,11 @@ import { ProfilesTab } from "./Profiles";
 import { MediaTab } from "./Media";
 import { SourcesTab } from "./Sources";
 import { DriversTab } from "./Drivers";
+import { MigrationsTab } from "./Migrations";
 import type { OSDStatus } from "./types";
 
-type Tab = "deployments" | "registrations" | "profiles" | "media" | "sources" | "drivers";
-const tabs: Tab[] = ["deployments", "registrations", "profiles", "media", "sources", "drivers"];
+type Tab = "deployments" | "migrations" | "registrations" | "profiles" | "media" | "sources" | "drivers";
+const tabs: Tab[] = ["deployments", "migrations", "registrations", "profiles", "media", "sources", "drivers"];
 
 export function OSDeploy() {
   const { t } = useTranslation();
@@ -48,7 +49,10 @@ export function OSDeploy() {
           >
             {t(`osd.tabs.${k}`)}
             {k === "deployments" && status && status.waiting > 0 && (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-warning px-1.5 text-[11px] font-semibold text-white tabular-nums" aria-label={t("osd.waitingCount", { count: status.waiting })}>
+              <span
+                className="grid h-5 min-w-5 place-items-center rounded-full bg-warning px-1.5 text-[11px] font-semibold text-white tabular-nums"
+                aria-label={t("osd.waitingCount", { count: status.waiting })}
+              >
                 {status.waiting}
               </span>
             )}
@@ -57,6 +61,7 @@ export function OSDeploy() {
       </div>
       <div role="tabpanel">
         {tab === "deployments" && <DeploymentsTab onChange={loadStatus} />}
+        {tab === "migrations" && <MigrationsTab />}
         {tab === "registrations" && <RegistrationsTab />}
         {tab === "profiles" && <ProfilesTab />}
         {tab === "media" && <MediaTab serverUrl={status?.serverUrl ?? ""} />}

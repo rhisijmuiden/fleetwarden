@@ -7,6 +7,20 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Dynamische apparaatgroepen: naast zijn ene vaste groep is een apparaat lid
+  van elke dynamische groep waarvan het aan de regels voldoet (subnet, IP,
+  platform, soort, OS-naam, -versie en -build, hostnaam, domein, OU,
+  fabrikant, model, gebruiker, agentversie; versievergelijking, CIDR-lijsten
+  en regex). Lidmaatschappen volgen inventarisatie en adreswijzigingen, met
+  een voorbeeld vóór het opslaan. Alles wat zich op groepen richt accepteert
+  dynamische groepen; een dynamische groep kan een patchbeleid met een
+  regelprioriteit hebben. Zie docs/groups.nl.md.
+- Lijst met endpoints: filters op soort, OS-naam, -build en -versie, subnet,
+  lid van domein, fabrikant en model met aantallen per waarde, sorteren op
+  elke kolom, CSV-export (veilig voor spreadsheets) en bulkacties op tot
+  5.000 apparaten (inventaris vernieuwen, zoeken naar updates, configuraties
+  toepassen, verplaatsen, en een beleid, profiel of softwareset toewijzen aan
+  de groepen van de apparaten).
 - Endpointbeheer voor pc's buiten een domein: de bouwsteen *Lokale beheerders*
   heet nu *Lokale groepen* (Administrators, Gebruikers van Extern bureaublad
   en de andere ingebouwde groepen op SID, of een eigen groep die de agent
