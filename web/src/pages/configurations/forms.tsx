@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, ShieldUser, Trash2, Users, UsersRound } from "lucide-react";
 import type {
   AdminSettings,
   BrowserKey,
@@ -14,6 +14,8 @@ import type {
   FirewallProtocol,
   FirewallRule,
   FirewallSettings,
+  GroupMembers,
+  LocalGroupKey,
   Platform,
   PowerSettings,
   PrinterConfig,
@@ -27,7 +29,7 @@ import type {
   StartupMode,
   WallpaperStyle,
 } from "../../api";
-import { Alert, Button, Field, Input, Select, Switch } from "../../components/ui";
+import { Alert, Badge, Button, Field, Input, Select, Switch } from "../../components/ui";
 
 const newDrive = (letters: string[]): DriveMapping => ({ letter: "HIJKLMNOPQRSTUVWXYZDEFG".split("").find((l) => !letters.includes(l)) ?? "H", path: "", label: "" });
 const newPrinter = (): PrinterConfig => ({ kind: "shared", path: "", scope: "device" });
@@ -75,7 +77,7 @@ const textarea =
   "w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted/70 outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
 // ListInput edits a list of strings, one per line.
-function ListInput({ id, value, onChange, placeholder, rows = 3 }: { id: string; value?: string[]; onChange: (v: string[]) => void; placeholder?: string; rows?: number }) {
+export function ListInput({ id, value, onChange, placeholder, rows = 3 }: { id: string; value?: string[]; onChange: (v: string[]) => void; placeholder?: string; rows?: number }) {
   const [text, setText] = useState((value ?? []).join("\n"));
   useEffect(() => {
     // Keep the text (with an empty last line while typing) unless the list changed elsewhere.
@@ -365,9 +367,9 @@ export function ScriptForm({ value, onChange, platform, shells }: { value: Scrip
   );
 }
 
-export function RemoveButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+export function RemoveButton({ onClick, disabled, label }: { onClick: () => void; disabled?: boolean; label?: string }) {
   const { t } = useTranslation();
-  return <Button variant="ghost" aria-label={t("common.delete")} icon={<Trash2 className="size-4" />} disabled={disabled} onClick={onClick} />;
+  return <Button variant="ghost" aria-label={label ?? t("common.delete")} title={label} icon={<Trash2 className="size-4" />} disabled={disabled} onClick={onClick} />;
 }
 
 export function DrivesForm({ value, onChange }: { value: DriveSettings; onChange: (v: DriveSettings) => void }) {
@@ -597,13 +599,136 @@ export function PowerForm({ value, onChange }: { value: PowerSettings; onChange:
   );
 }
 
-export function AdminsForm({ value, onChange }: { value: AdminSettings; onChange: (v: AdminSettings) => void }) {
+// The built-in local groups a configuration can add members to, in the
+// order of the picker. Administrators has its own block at the top.
+export const localGroupKeys: Exclude<LocalGroupKey, "administrators">[] = [
+  "users",
+  "remoteDesktopUsers",
+  "remoteManagementUsers",
+  "backupOperators",
+  "networkConfigurationOperators",
+  "eventLogReaders",
+  "performanceLogUsers",
+  "performanceMonitorUsers",
+  "distributedComUsers",
+  "hyperVAdministrators",
+];
+export const maxLocalGroups = 20;
+const memberPlaceholder = "CONTOSO\\IT Support\nAzureAD\\anna@contoso.com\nbeheer";
+
+// GroupBlock is one local group with its members.
+function GroupBlock({ title, hint, icon, count, actions, children }: { title: ReactNode; hint: string; icon: ReactNode; count: number; actions?: ReactNode; children: ReactNode }) {
   const { t } = useTranslation();
   return (
+    <section className="rounded-lg border border-line bg-surface p-4">
+      <header className="mb-3 flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">{icon}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {title}
+            <Badge tone={count ? "primary" : "neutral"}>{t("configs.admins.memberCount", { count })}</Badge>
+          </div>
+          <p className="mt-0.5 text-xs text-muted">{hint}</p>
+        </div>
+        {actions}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+// groupLabel is the display name of a group in a configuration.
+export const groupLabel = (g: GroupMembers, t: (k: string) => string) => (g.group === "custom" ? g.name || t("configs.admins.customGroup") : t(`configs.admins.groups.${g.group}.name`));
+
+// LocalGroupsForm edits the members of the local Administrators group and
+// of other local groups.
+export function LocalGroupsForm({ value, onChange }: { value: AdminSettings; onChange: (v: AdminSettings) => void }) {
+  const { t } = useTranslation();
+  const groups = value.groups ?? [];
+  const used = new Set(groups.map((g) => g.group));
+  const free = localGroupKeys.filter((k) => !used.has(k));
+  const [pick, setPick] = useState<string>("");
+  const choice = pick && (pick === "custom" || free.includes(pick as (typeof free)[number])) ? pick : (free[0] ?? "custom");
+  const setGroups = (next: GroupMembers[]) => {
+    if (next.length) onChange({ ...value, groups: next });
+    else {
+      const { groups: _drop, ...rest } = value;
+      void _drop;
+      onChange(rest);
+    }
+  };
+  const setGroup = (i: number, patch: Partial<GroupMembers>) => setGroups(groups.map((g, j) => (j === i ? { ...g, ...patch } : g)));
+  const add = () => {
+    setGroups([...groups, choice === "custom" ? { group: "custom", name: "", members: [] } : { group: choice as LocalGroupKey, members: [] }]);
+    setPick("");
+  };
+  return (
     <div className="space-y-4">
-      <Field label={t("configs.admins.members")} hint={t("configs.admins.membersHint")}>
-        {(id) => <ListInput id={id} value={value.members} onChange={(members) => onChange({ members })} placeholder={"CONTOSO\\IT Support\nAzureAD\\anna@contoso.com\nbeheer"} rows={5} />}
-      </Field>
+      <GroupBlock
+        title={<h3 className="text-sm font-semibold">{t("configs.admins.groups.administrators.name")}</h3>}
+        hint={t("configs.admins.groups.administrators.hint")}
+        icon={<ShieldUser className="size-5" />}
+        count={value.members.length}
+      >
+        <Field label={t("configs.admins.members")} hint={t("configs.admins.membersHint")}>
+          {(id) => <ListInput id={id} value={value.members} onChange={(members) => onChange({ ...value, members })} placeholder={memberPlaceholder} rows={4} />}
+        </Field>
+      </GroupBlock>
+
+      {groups.map((g, i) => {
+        const custom = g.group === "custom";
+        const label = groupLabel(g, t);
+        return (
+          <GroupBlock
+            key={i}
+            icon={custom ? <UsersRound className="size-5" /> : <Users className="size-5" />}
+            count={g.members.length}
+            hint={custom ? t("configs.admins.customHint") : t(`configs.admins.groups.${g.group}.hint`)}
+            title={
+              custom ? (
+                <Input
+                  aria-label={t("configs.admins.customName")}
+                  placeholder={t("configs.admins.customNamePlaceholder")}
+                  value={g.name ?? ""}
+                  maxLength={64}
+                  onChange={(e) => setGroup(i, { name: e.target.value })}
+                  className="h-8 max-w-xs"
+                />
+              ) : (
+                <h3 className="text-sm font-semibold">{label}</h3>
+              )
+            }
+            actions={<RemoveButton label={t("configs.admins.removeGroup", { name: label })} onClick={() => setGroups(groups.filter((_, j) => j !== i))} />}
+          >
+            <Field label={t("configs.admins.members")}>
+              {(id) => <ListInput id={id} value={g.members} onChange={(members) => setGroup(i, { members })} placeholder={memberPlaceholder} rows={3} />}
+            </Field>
+          </GroupBlock>
+        );
+      })}
+
+      <div className="flex flex-col gap-2 rounded-lg border border-dashed border-line p-3 sm:flex-row sm:items-center">
+        <Select aria-label={t("configs.admins.addGroupPick")} value={choice} onChange={(e) => setPick(e.target.value)} className="sm:max-w-xs" disabled={groups.length >= maxLocalGroups}>
+          {free.map((k) => (
+            <option key={k} value={k}>
+              {t(`configs.admins.groups.${k}.name`)}
+            </option>
+          ))}
+          <option value="custom">{t("configs.admins.customGroup")}</option>
+        </Select>
+        <Button variant="secondary" icon={<Plus className="size-4" />} disabled={groups.length >= maxLocalGroups} onClick={add}>
+          {t("configs.admins.addGroup")}
+        </Button>
+        <p className="text-xs text-muted sm:ml-auto">
+          {groups.length >= maxLocalGroups
+            ? t("configs.admins.maxGroups", { count: maxLocalGroups })
+            : choice === "custom"
+              ? t("configs.admins.customHint")
+              : t(`configs.admins.groups.${choice}.hint`)}
+        </p>
+      </div>
+
+      <Alert tone="info">{t("configs.admins.sidHint")}</Alert>
       <Alert tone="warning">{t("configs.admins.hint")}</Alert>
     </div>
   );

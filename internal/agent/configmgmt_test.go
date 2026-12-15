@@ -466,7 +466,9 @@ func TestConfigSystemSettings(t *testing.T) {
 	pol := agentproto.ConfigPolicy{Items: []agentproto.ConfigItem{
 		{ID: 1, Revision: 1, Type: agentproto.ConfigDesktop, Desktop: &agentproto.DesktopSettings{Wallpaper: `\\srv\img\bg.jpg`, WallpaperStyle: "fit", LockMinutes: 15}},
 		{ID: 2, Revision: 1, Type: agentproto.ConfigPower, Power: &agentproto.PowerSettings{MonitorAC: &ten, SleepAC: &zero}},
-		{ID: 3, Revision: 1, Type: agentproto.ConfigAdmins, Admins: &agentproto.AdminSettings{Members: []string{`CONTOSO\IT Support`}}},
+		{ID: 3, Revision: 1, Type: agentproto.ConfigAdmins, Admins: &agentproto.AdminSettings{Members: []string{`CONTOSO\IT Support`},
+			Groups: []agentproto.GroupMembers{{Group: "remoteDesktopUsers", Members: []string{"anna"}}, {Group: "administrators", Members: []string{"beheer"}},
+				{Group: agentproto.LocalGroupCustom, Name: "App Users", Members: []string{`PC\anna`}}}}},
 		{ID: 4, Revision: 1, Type: agentproto.ConfigFirewall, Firewall: &agentproto.FirewallSettings{Rules: []agentproto.FirewallRule{
 			{Name: "Web", Direction: "in", Action: "allow", Protocol: "tcp", LocalPorts: "80,443"}}}},
 	}}
@@ -496,6 +498,11 @@ func TestConfigSystemSettings(t *testing.T) {
 	if _, ok := be.get("system:admins", `admin:contoso\it support`); !ok {
 		t.Errorf("admins: %v", be.stores["system:admins"])
 	}
+	for _, k := range []string{"admin:beheer", "member:remoteDesktopUsers|anna", `member:custom:app users|pc\anna`} {
+		if _, ok := be.get("system:admins", k); !ok {
+			t.Errorf("%s missing: %v", k, be.stores["system:admins"])
+		}
+	}
 	if v, _ := be.get("system:firewall", "rule:web"); !strings.Contains(v, `"localPorts":"80,443"`) {
 		t.Errorf("firewall: %s", v)
 	}
@@ -515,6 +522,20 @@ func TestParsePowerSettingName(t *testing.T) {
 	for _, bad := range []string{"sleep", "sleep-xx", "disk-ac"} {
 		if _, _, ok := ParsePowerSettingName(bad); ok {
 			t.Errorf("%s parsed", bad)
+		}
+	}
+}
+
+func TestGroupMemberName(t *testing.T) {
+	for _, v := range []GroupMemberValue{{Group: "remoteDesktopUsers", Member: "anna"}, {Group: agentproto.LocalGroupCustom, Name: "app users", Member: `pc\anna`}} {
+		got, ok := ParseGroupMemberName(v.SettingName())
+		if !ok || got != v {
+			t.Errorf("%+v -> %q -> %+v %v", v, v.SettingName(), got, ok)
+		}
+	}
+	for _, n := range []string{"admin:x", "member:wheel|x", "member:custom:|x", "member:users|", "member:users"} {
+		if _, ok := ParseGroupMemberName(n); ok {
+			t.Errorf("%q parsed", n)
 		}
 	}
 }

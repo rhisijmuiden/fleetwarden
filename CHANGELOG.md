@@ -7,6 +7,14 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Endpoint management for PCs outside a domain: the *Local administrators*
+  block is now *Local groups* (Administrators, Remote Desktop Users and the
+  other built-in groups by SID, or a custom group that the agent makes), a
+  *Remote Desktop* block (on or off by policy, who may sign in, firewall
+  limited to chosen addresses and network profiles, NLA, redirection and
+  idle limits) and a *Microsoft Defender* block (protection, scheduled scans,
+  exclusions, and settings locked against local administrators). New
+  starting point *Standalone PC*. See docs/endpoint-management.md.
 - Windows Update cache: devices without internet (cache only or always
   offline) now install cumulative Windows and .NET updates found with the
   offline catalog. Windows Update can't stage these bundles from the cache,
