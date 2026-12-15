@@ -90,6 +90,7 @@ type Server struct {
 	fetcher    releaseFetcher
 	winget     *catalog.Winget
 	m365       m365State
+	intune     intuneState
 
 	backupOpts backup.Options
 	backupMu   sync.Mutex // held while a backup runs or a restore is prepared
@@ -246,6 +247,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.mcpRoutes(mux)
 	s.moduleRoutes(mux)
 	s.osdeployRoutes(mux)
+	s.intuneRoutes(mux)
 
 	// Signed in. allowPending lets a user with a forced password change reach these,
 	// allowTOTPEnrol a local user who must still set up required two-factor authentication.

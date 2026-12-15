@@ -106,6 +106,9 @@ func (s *Server) RunWorkers(ctx context.Context) {
 			if s.mods.On(modules.Remote) {
 				s.chatTick(ctx)
 			}
+			if s.mods.On(modules.Intune) {
+				s.intuneTick(ctx)
+			}
 			s.pruneTransfers()
 		case <-houseTick.C:
 			if s.mods.On(modules.OSDeploy) {

@@ -68,6 +68,8 @@ import { SelfService } from "./pages/selfservice/SelfService";
 import { OSDeploy } from "./pages/osdeploy/OSDeploy";
 import { navigation } from "./nav";
 import { Modules } from "./pages/admin/Modules";
+import { IntuneDevices } from "./pages/intune/IntuneDevices";
+import { IntuneSettingsPage } from "./pages/intune/IntuneSettings";
 import { patchModules, useModules, type ModuleKey } from "./modules";
 import { useTheme } from "./useTheme";
 import type { Permission } from "./api";
@@ -92,6 +94,9 @@ const adminPages: {
     element: <Integrations />,
   },
   { path: "/admin/mcp", perm: "settings.manage", element: <Mcp />, module: "mcp" },
+  // Static path, so it wins over /admin/integrations/:id below.
+  { path: "/admin/integrations/intune", perm: "intune.view", element: <IntuneSettingsPage />, module: "intune" },
+  { path: "/intune", perm: "intune.view", element: <IntuneDevices />, module: "intune" },
   {
     path: "/admin/integrations/new",
     perm: "settings.manage",

@@ -25,7 +25,11 @@ export type ModuleKey =
   | "selfservice"
   | "mcp"
   | "macos"
-  | "windows-server";
+  | "windows-server"
+  | "intune";
+
+/** Integrations with outside systems: off by default and not part of the profiles on the Modules page. */
+export const integrationModules: ModuleKey[] = ["intune"];
 
 /** Patch management serves both update modules. */
 export const patchModules: ModuleKey[] = ["windows-update", "linux-updates"];

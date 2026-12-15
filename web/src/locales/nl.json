@@ -51,7 +51,8 @@
     "endpointManagement": "Endpointbeheer",
     "servers": "Servers",
     "browsers": "Browsers",
-    "sites": "Locaties"
+    "sites": "Locaties",
+    "intune": "Intune"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -568,6 +569,12 @@
     "too_many_policies": "Een profiel bevat maximaal 1.000 policies.",
     "browser_cannot_change": "De browser van een profiel kan niet veranderen.",
     "invalid_value": "Deze waarde kan niet gebruikt worden.",
+    "invalid_tenant_id": "De tenant-ID moet een GUID zijn, zoals 00000000-0000-0000-0000-000000000000.",
+    "invalid_client_id": "De applicatie-ID (client) moet een GUID zijn, zoals 00000000-0000-0000-0000-000000000000.",
+    "credential_required": "Voeg een certificaat of client secret toe voordat je de koppeling aanzet.",
+    "invalid_certificate": "Het certificaat of de private key is niet leesbaar. Plak beide in PEM-formaat.",
+    "not_configured": "Stel eerst de koppeling in.",
+    "not_in_intune": "Dit apparaat staat niet in Intune.",
     "group_is_dynamic": "Apparaten kun je niet naar een dynamische groep verplaatsen; wie erin zit volgt uit de regels.",
     "invalid_rules": "De regels kloppen niet.",
     "invalid_subnet": "Het subnet klopt niet. Gebruik een reeks zoals 10.10.1.0/24.",
@@ -712,7 +719,9 @@
     "selfservice_manage": "Selfservicecatalogus en -instellingen beheren",
     "selfservice_handle": "Installatieaanvragen goedkeuren en hulpvragen behandelen",
     "osdeploy_manage": "OS-installatie beheren: Windows-images, opstartmedia, profielen en drivers",
-    "osdeploy_deploy": "Machines installeren: goedkeuren, registreren en opstartmedia downloaden"
+    "osdeploy_deploy": "Machines installeren: goedkeuren, registreren en opstartmedia downloaden",
+    "intune_view": "De Intune-koppeling en Intune-apparaten bekijken",
+    "intune_manage": "De Intune-koppeling instellen en een synchronisatie starten"
   },
   "auth": {
     "title": "Authenticatie",
@@ -965,7 +974,8 @@
       "power_schedule_update": "Energieschema gewijzigd",
       "power_schedule_delete": "Energieschema verwijderd",
       "power_schedule_run": "Energieschema handmatig uitgevoerd",
-      "power_settings": "Energie-instellingen gewijzigd"
+      "power_settings": "Energie-instellingen gewijzigd",
+      "intune_settings": "Intune-instellingen gewijzigd"
     }
   },
   "backup": {
@@ -1233,7 +1243,8 @@
       "manage": "Beheer",
       "security": "Beveiliging",
       "bios": "BIOS",
-      "server": "Server"
+      "server": "Server",
+      "intune": "Intune"
     },
     "system": "Systeem",
     "osVersion": "Versie",
@@ -1332,6 +1343,7 @@
       "kind": "Type",
       "model": "Model",
       "agentVersion": "Agent",
+      "intune": "Intune",
       "patchMissing": "Ontbrekende updates",
       "lastSeen": "Laatst gezien",
       "enrolled": "Ingeschreven",
@@ -5246,7 +5258,8 @@
       "selfservice": "Self-service en tickets",
       "mcp": "AI-assistenten (MCP)",
       "macos": "macOS",
-      "windows-server": "Windows Server"
+      "windows-server": "Windows Server",
+      "intune": "Microsoft Intune"
     },
     "descriptions": {
       "windows-update": "Windows-updates scannen, goedkeuren en installeren in je eigen onderhoudsvensters.",
@@ -5266,7 +5279,8 @@
       "selfservice": "Softwarecatalogus en hulpvragen vanuit de tray-app, servicedesktickets.",
       "mcp": "Laat Claude en andere AI-assistenten apparaten opzoeken en beheren.",
       "macos": "Agent en beheer voor Macs.",
-      "windows-server": "Serverrollen, -onderdelen en serverbeleid."
+      "windows-server": "Serverrollen, -onderdelen en serverbeleid.",
+      "intune": "Haal Windows-apparaten, compliance en Autopilot-registraties uit Intune en koppel ze aan je apparaten."
     },
     "effects": {
       "windows-update": "Windows-apparaten krijgen Windows Update weer in eigen hand; FleetWarden scant en installeert niet meer. Linux-updates lopen door als die module aan staat.",
@@ -5286,7 +5300,8 @@
       "selfservice": "De tray-app biedt geen catalogus of hulpvragen meer; ticketsynchronisatie stopt.",
       "mcp": "AI-assistenten verliezen direct hun toegang; tokens blijven bewaard.",
       "macos": "Macs worden niet meer beheerd.",
-      "windows-server": "Serverbeheer stopt."
+      "windows-server": "Serverbeheer stopt.",
+      "intune": "De synchronisatie stopt en de Intune-pagina, -kolom en -tab verdwijnen. De koppelingsinstellingen blijven bewaard."
     }
   },
   "bios": {
@@ -7816,6 +7831,199 @@
       "branches": "Voeg elke vestiging toe met haar subnets. De voorvertoning laat zien welke apparaten daar terechtkomen.",
       "satellites": "Kies bij Satellietservers voor elke satellietserver de locatie."
     }
+  },
+  "intune": {
+    "opensNewTab": "(opent in een nieuw tabblad)",
+    "column": "Intune",
+    "enrolled": "Ingeschreven",
+    "notEnrolled": "Niet ingeschreven",
+    "autopilot": "Geregistreerd in Autopilot",
+    "autopilotWithTag": "Geregistreerd in Autopilot, group tag {{tag}}",
+    "compliance": {
+      "compliant": "Compliant",
+      "noncompliant": "Niet compliant",
+      "inGracePeriod": "Respijtperiode",
+      "unknown": "Onbekend",
+      "conflict": "Conflict",
+      "error": "Fout",
+      "configManager": "Configuration Manager"
+    },
+    "state": {
+      "off": "Uit",
+      "incomplete": "Instelling onvolledig",
+      "error": "Synchronisatie mislukt",
+      "waiting": "Wacht op eerste synchronisatie",
+      "ok": "Verbonden",
+      "warning": "Gesynchroniseerd met waarschuwingen"
+    },
+    "lastSyncAt": "Laatst gesynchroniseerd {{when}}",
+    "neverSynced": "Nog niet gesynchroniseerd",
+    "every": "elke {{interval}}",
+    "linkedOf_one": "van {{count}} Intune-apparaat gekoppeld aan FleetWarden",
+    "linkedOf_other": "van {{count}} Intune-apparaten gekoppeld aan FleetWarden",
+    "linkedShort_one": "van {{count}} Intune-apparaat gekoppeld",
+    "linkedShort_other": "van {{count}} Intune-apparaten gekoppeld",
+    "coverage": "Intune-apparaten gekoppeld aan FleetWarden",
+    "viewDevices": "Intune-apparaten bekijken",
+    "test": "Verbinding testen",
+    "syncNow": "Nu synchroniseren",
+    "syncStarted": "Synchronisatie gestart. De aantallen worden bijgewerkt zodra hij klaar is.",
+    "syncRunning": "Er loopt al een synchronisatie.",
+    "lastSyncFailed": "De laatste synchronisatie is mislukt",
+    "tileSummary": "{{matched}} van {{count}} apparaten gekoppeld. Laatst gesynchroniseerd {{when}}.",
+    "tileHint": "Haal Windows-apparaten, compliance en Autopilot-registraties uit Microsoft Intune en zie ze naast je FleetWarden-apparaten.",
+    "tileOpen": "Instellen",
+    "tileEnableModule": "Aanzetten onder Modules",
+    "settings": {
+      "title": "Microsoft Intune",
+      "subtitle": "Lees Windows-apparaten en Autopilot-registraties uit Intune via Microsoft Graph. FleetWarden leest alleen; er verandert niets in Intune.",
+      "guide": "Stappenplan",
+      "readOnly": "Je kunt deze instellingen bekijken. Alleen beheerders kunnen ze wijzigen.",
+      "connection": "Koppeling",
+      "connectionHint": "De app-registratie in Microsoft Entra ID waarmee FleetWarden inlogt.",
+      "enable": "Synchroniseren met Intune",
+      "enableHint": "Uit: FleetWarden bewaart de instellingen maar maakt geen verbinding met Microsoft Graph.",
+      "tenantId": "Tenant-ID",
+      "tenantIdHint": "Entra-beheercentrum > Overzicht > Tenant-ID",
+      "clientId": "Applicatie-ID (client)",
+      "clientIdHint": "Van de overzichtspagina van je app-registratie.",
+      "guidInvalid": "Gebruik het GUID-formaat: 00000000-0000-0000-0000-000000000000.",
+      "authMethod": "Inloggen met",
+      "certificate": "Certificaat",
+      "certificateHint": "FleetWarden maakt een sleutelpaar. De private key verlaat de server nooit.",
+      "recommended": "Aanbevolen",
+      "secret": "Client secret",
+      "secretHint": "Een gedeeld geheim dat verloopt en dat je met de hand moet vernieuwen.",
+      "stored": "Ingesteld",
+      "clientSecret": "Waarde van het client secret",
+      "clientSecretHint": "De waarde van het geheim (niet de geheim-ID) uit Certificaten en geheimen.",
+      "interval": "Synchroniseren elke",
+      "intervalHint": "Tussen 5 minuten en 24 uur.",
+      "unsaved": "Je hebt wijzigingen die nog niet zijn opgeslagen.",
+      "replaceTitle": "Certificaat vervangen?",
+      "replaceText": "FleetWarden maakt een nieuw certificaat en gebruikt het huidige niet meer. De synchronisatie mislukt tot je de nieuwe .cer uploadt naar de app-registratie in Entra.",
+      "replaceConfirm": "Nieuw certificaat genereren",
+      "certGenerated": "Certificaat gegenereerd",
+      "certGeneratedText": "Download het .cer-bestand en upload het in Entra onder App-registraties > je app > Certificaten en geheimen > Certificaten. Sla daarna op en test de verbinding.",
+      "thumbprint": "Vingerafdruk (thumbprint)",
+      "thumbprintHint": "Entra toont dezelfde vingerafdruk zodra het certificaat is geüpload.",
+      "validUntil": "Geldig tot",
+      "expired": "Verlopen",
+      "expiresIn_one": "Verloopt over {{count}} dag",
+      "expiresIn_other": "Verloopt over {{count}} dagen",
+      "noCertificate": "Nog geen certificaat. Genereer er hier een en upload het .cer-bestand naar je app-registratie in Entra.",
+      "downloadCer": ".cer downloaden",
+      "generate": "Certificaat genereren",
+      "regenerate": "Nieuw certificaat genereren",
+      "ownCertificate": "Eigen certificaat gebruiken",
+      "ownCertificateHint": "Plak een certificaat en de onversleutelde private key in PEM-formaat. Beide worden versleuteld opgeslagen.",
+      "certificatePem": "Certificaat (PEM)",
+      "privateKeyPem": "Private key (PEM)"
+    },
+    "permissions": {
+      "title": "Microsoft Graph-rechten",
+      "subtitle": "Applicatierechten met beheerderstoestemming. Elk recht ontsluit een functie.",
+      "tokenOk": "FleetWarden is ingelogd bij Microsoft Graph.",
+      "tokenFailed": "FleetWarden kon niet inloggen bij Microsoft Graph",
+      "notTestedHint": "Sla de instellingen op en test de verbinding om te zien welke rechten zijn toegekend.",
+      "later": "Latere functie",
+      "granted": "Toegekend",
+      "missing": "Niet toegekend",
+      "unknown": "Niet gecontroleerd",
+      "untested": "Niet getest"
+    },
+    "features": {
+      "import": "Apparaten en compliance importeren",
+      "autopilot-read": "Autopilot-registraties lezen",
+      "autopilot-register": "Apparaten registreren in Autopilot",
+      "actions": "Acties op afstand, zoals synchroniseren en herstarten"
+    },
+    "steps": {
+      "title": "Instellen in Microsoft Entra",
+      "register": "Registreer een app",
+      "registerText": "Entra-beheercentrum > App-registraties > Nieuwe registratie. Eén tenant, geen omleidings-URI.",
+      "permissions": "Voeg Graph-rechten toe",
+      "permissionsText": "API-machtigingen > Microsoft Graph > Toepassingsmachtigingen. Voeg de leesrechten van deze pagina toe en geef beheerderstoestemming.",
+      "credential": "Voeg het certificaat toe",
+      "credentialText": "Genereer hier een certificaat en upload de .cer onder Certificaten en geheimen. Of maak een client secret.",
+      "ids": "Vul de ID's in",
+      "idsText": "Kopieer de tenant-ID en applicatie-ID (client) van het app-overzicht en sla op.",
+      "test": "Test en synchroniseer",
+      "testText": "Test de verbinding, zet de synchronisatie aan en start de eerste synchronisatie.",
+      "readGuide": "Lees het volledige stappenplan"
+    },
+    "devices": {
+      "title": "Intune-apparaten",
+      "subtitle": "Windows-apparaten en Autopilot-registraties uit Microsoft Intune, op serienummer gekoppeld aan FleetWarden-apparaten.",
+      "settings": "Intune-instellingen",
+      "filter": "Toon",
+      "searchPlaceholder": "Zoek op naam, serienummer of gebruiker",
+      "search": "Intune-apparaten zoeken",
+      "noMatch": "Geen Intune-apparaten gevonden.",
+      "empty": "Intune heeft geen Windows-apparaten of Autopilot-registraties.",
+      "notSyncedYet": "De eerste synchronisatie heeft nog niet gedraaid.",
+      "shown_one": "{{count}} apparaat getoond",
+      "shown_other": "{{count}} apparaten getoond",
+      "noName": "Geen naam",
+      "open": "Openen",
+      "openDeviceFor": "{{name}} openen in FleetWarden",
+      "noAgent": "Niet gekoppeld",
+      "notConfigured": "Koppel eerst Microsoft Intune",
+      "notConfiguredText": "Voeg de app-registratie uit Microsoft Entra toe en zet de synchronisatie aan. Je Intune-apparaten verschijnen dan hier, gekoppeld aan hun FleetWarden-apparaten.",
+      "openSettings": "Intune-instellingen openen",
+      "noAgentHint": "Geen FleetWarden-apparaat heeft dit serienummer.",
+      "pageInfo": "{{from}}–{{to}} van {{total}}",
+      "paging": "Pagina's"
+    },
+    "filters": {
+      "all": "Alle",
+      "matched": "Gekoppeld",
+      "intune-only": "Alleen in Intune",
+      "autopilot-only": "Alleen Autopilot"
+    },
+    "sources": {
+      "intune": "Intune",
+      "autopilot": "Autopilot"
+    },
+    "cols": {
+      "name": "Naam",
+      "serial": "Serienummer",
+      "model": "Model",
+      "os": "OS-versie",
+      "compliance": "Compliance",
+      "user": "Gebruiker",
+      "lastSync": "Laatste sync",
+      "groupTag": "Group tag",
+      "fleet": "FleetWarden"
+    },
+    "device": {
+      "notInIntune": "Dit apparaat staat niet in Intune",
+      "notInIntuneText": "Geen Intune-apparaat of Autopilot-registratie heeft serienummer {{serial}}. Apparaten worden bij elke synchronisatie op serienummer gekoppeld.",
+      "showUnlinked": "Intune-apparaten zonder agent tonen",
+      "managed": "Intune",
+      "autopilotOnly": "Alleen een Autopilot-registratie, nog niet ingeschreven.",
+      "openInIntune": "Openen in Intune",
+      "enrolled": "Ingeschreven",
+      "agent": "Beheeragent",
+      "intuneId": "Intune-apparaat-ID",
+      "entraId": "Entra-apparaat-ID",
+      "noManagedDevice": "Dit apparaat is nog niet ingeschreven in Intune.",
+      "autopilot": "Autopilot",
+      "noGroupTag": "Geen group tag",
+      "enrollmentState": "Inschrijvingsstatus",
+      "autopilotId": "Autopilot-ID",
+      "noAutopilot": "Dit apparaat is niet geregistreerd in Autopilot."
+    },
+    "enrollment": {
+      "enrolled": "Ingeschreven",
+      "notContacted": "Geen contact",
+      "failed": "Mislukt",
+      "pendingReset": "Wacht op reset",
+      "blocked": "Geblokkeerd",
+      "unknown": "Onbekend"
+    },
+    "lastSyncWarning": "De laatste synchronisatie meldde een probleem",
+    "testNotConfigured": "Vul de tenant-ID, de client-ID en een certificaat of client secret in en sla op voordat je de verbinding test."
   },
   "bulk": {
     "toolbar": "Acties voor de geselecteerde apparaten",

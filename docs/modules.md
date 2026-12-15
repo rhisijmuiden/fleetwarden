@@ -37,6 +37,9 @@ Specific effects:
 | Asset management | Asset register, licences and warranty alerts disappear. |
 | Self-service and tickets | The tray app no longer offers the catalog or help requests; ticket sync stops. |
 | AI assistants (MCP) | Assistants lose access at once; tokens are kept. |
+| Microsoft Intune | Off by default. Intune sync stops; Intune columns and the device tab disappear. Settings and imported data are kept. |
+
+Every module is on after installation except *Microsoft Intune*, which you switch on yourself.
 
 Patch management stays in the menu while *Windows Update* or *Linux updates*
 is on.

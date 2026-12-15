@@ -4,7 +4,9 @@
 // A module that is off disappears from the web interface, its API answers
 // 404 module_disabled, the server stops its background work and agents get
 // no jobs for it. Its data is kept, so switching it on again brings
-// everything back. Every module is on unless an administrator turned it off.
+// everything back. Every module is on unless an administrator turned it off,
+// except DefaultOff modules (optional integrations), which are off until an
+// administrator turns them on.
 //
 // Adding a module: add its key below and a Def to All. A module whose code is
 // not merged yet stays Planned: it is known (so code can ask On) but not
@@ -37,6 +39,7 @@ const (
 	MCP                = "mcp"
 	MacOS              = "macos"
 	WindowsServer      = "windows-server"
+	Intune             = "intune"
 )
 
 // Def describes one module.
@@ -45,6 +48,8 @@ type Def struct {
 	// Planned modules are known but not built yet: hidden on the Modules
 	// page and always reported as on, so code merged early keeps working.
 	Planned bool `json:"-"`
+	// DefaultOff modules are off unless the stored settings switch them on.
+	DefaultOff bool `json:"-"`
 }
 
 // All lists every module in the order of the Modules page. Names and
@@ -68,11 +73,28 @@ var All = []Def{
 	{Key: MCP},
 	{Key: MacOS, Planned: true},
 	{Key: WindowsServer},
+	{Key: Intune, DefaultOff: true},
 }
 
 // Known reports whether key names a module.
 func Known(key string) bool {
-	return slices.ContainsFunc(All, func(d Def) bool { return d.Key == key })
+	_, ok := find(key)
+	return ok
+}
+
+func find(key string) (Def, bool) {
+	for _, d := range All {
+		if d.Key == key {
+			return d, true
+		}
+	}
+	return Def{}, false
+}
+
+// IsDefaultOff reports whether a module is off unless switched on.
+func IsDefaultOff(key string) bool {
+	d, _ := find(key)
+	return d.DefaultOff
 }
 
 // Available lists the modules that are built (not planned).
@@ -86,44 +108,60 @@ func Available() []Def {
 	return out
 }
 
-// State holds which modules are switched off. The zero value has every
-// module on. It is safe for concurrent use.
+// State holds the stored overrides: which modules are switched off, and
+// which default-off modules are switched on. The zero value has every module
+// in its default state. It is safe for concurrent use.
 type State struct {
 	mu  sync.RWMutex
-	off map[string]bool
+	set map[string]bool // key -> enabled, only keys that differ from the default
 }
 
 // Set replaces the state with the stored overrides (key -> enabled).
-// Unknown keys are ignored.
+// Unknown keys and values equal to the default are ignored.
 func (s *State) Set(overrides map[string]bool) {
-	off := map[string]bool{}
+	set := map[string]bool{}
 	for k, on := range overrides {
-		if !on && Known(k) {
-			off[k] = true
+		d, ok := find(k)
+		if ok && on == d.DefaultOff {
+			set[k] = on
 		}
 	}
 	s.mu.Lock()
-	s.off = off
+	s.set = set
 	s.mu.Unlock()
 }
 
 // On reports whether the module is switched on. Planned modules are always
 // on; unknown keys are off.
 func (s *State) On(key string) bool {
-	if s == nil {
-		return Known(key)
+	d, ok := find(key)
+	if !ok {
+		return false
 	}
-	for _, d := range All {
-		if d.Key == key {
-			if d.Planned {
-				return true
-			}
-			s.mu.RLock()
-			defer s.mu.RUnlock()
-			return !s.off[key]
+	if d.Planned {
+		return true
+	}
+	if s == nil {
+		return !d.DefaultOff
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if on, ok := s.set[key]; ok {
+		return on
+	}
+	return !d.DefaultOff
+}
+
+// Overrides returns what must be stored to keep the given state: off for
+// normal modules, on for default-off modules. Unknown keys are dropped.
+func Overrides(on func(key string) bool) map[string]bool {
+	out := map[string]bool{}
+	for _, d := range Available() {
+		if v := on(d.Key); v == d.DefaultOff {
+			out[d.Key] = v
 		}
 	}
-	return false
+	return out
 }
 
 // AnyOn reports whether at least one of the modules is on.
