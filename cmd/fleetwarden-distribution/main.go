@@ -101,7 +101,7 @@ func dropToServiceUser() (bool, error) {
 func enroll(args []string) error {
 	fs := flag.NewFlagSet("enroll", flag.ExitOnError)
 	server := fs.String("server", "", "address of the management server, as agents use it")
-	token := fs.String("token", "", "one-time token from Admin > Distribution servers")
+	token := fs.String("token", "", "one-time token from Admin > Satellite servers")
 	_ = fs.Parse(args)
 	if *server == "" || *token == "" {
 		return errors.New("usage: fleetwarden-distribution enroll --server URL --token TOKEN")
@@ -138,7 +138,7 @@ func status() error {
 		return err
 	}
 	if !ok {
-		fmt.Println("Not enrolled. Create the server under Admin > Distribution servers and run the install command shown there.")
+		fmt.Println("Not enrolled. Create the server under Admin > Satellite servers and run the install command shown there.")
 		return nil
 	}
 	fmt.Printf("Enrolled as %q (%s) with %s since %s.\n", id.Name, id.ID, id.Server, id.EnrolledAt.Format("2006-01-02 15:04"))

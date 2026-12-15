@@ -151,6 +151,12 @@ func (s *Server) handleAgentRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cacheable := (r.Method == http.MethodGet || r.Method == http.MethodHead) && distproto.Served(p)
+	if cacheable && r.Header.Get(agentproto.HeaderAuth) == "" && r.URL.Query().Get("auth") == "" {
+		// Downloads are always signed: refuse unsigned ones here instead of
+		// sending them on to the management server.
+		http.Error(w, "signature required", http.StatusUnauthorized)
+		return
+	}
 	if cacheable && (s.inManifest(p) || !s.relay.wanted.Load()) {
 		s.handleAgent(w, r)
 		return
