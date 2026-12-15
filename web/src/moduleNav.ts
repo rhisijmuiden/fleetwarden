@@ -181,6 +181,7 @@ export const areas: Area[] = [
     tint: "osdeploy",
     pages: [
       { to: "/os-deployment", label: "osd.tabs.deployments" },
+      { to: "/os-deployment?tab=migrations", label: "osd.tabs.migrations" },
       { to: "/os-deployment?tab=registrations", label: "osd.tabs.registrations" },
       { to: "/os-deployment?tab=profiles", label: "osd.tabs.profiles" },
       { to: "/os-deployment?tab=media", label: "osd.tabs.media" },
@@ -192,6 +193,7 @@ export const areas: Area[] = [
       { id: "profiles", to: "/os-deployment?tab=profiles", label: "", perm: "osdeploy.manage" },
       { id: "media", to: "/os-deployment?tab=media", label: "", perm: "osdeploy.manage" },
       { id: "deploy", to: "/os-deployment", label: "", perm: "osdeploy.deploy" },
+      { id: "migrate", to: "/os-deployment?tab=migrations", label: "", perm: "osdeploy.deploy" },
     ],
   },
   {

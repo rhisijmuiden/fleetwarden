@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Ban, Check, Cpu, HardDrive, KeyRound, MemoryStick, MonitorSmartphone, Network, Trash2, UserPlus, X } from "lucide-react";
+import { Ban, Check, Cpu, FolderSync, HardDrive, KeyRound, MemoryStick, MonitorSmartphone, Network, Trash2, UserPlus, X } from "lucide-react";
 import { del, get, post } from "../../api";
 import { useAuth } from "../../auth";
 import { useGroups } from "../../components/GroupScope";
-import { Alert, Button, Card, CopyField, Field, Input, Modal, Select, Spinner, formatDate } from "../../components/ui";
-import { CodeBadge, Empty, machineName, StateBadge, StepProgress, TableShell, Th, formatBytes, td, timeAgo, useOsdError } from "./util";
-import { activeStates, waitingStates, type OSDDeployment, type OSDProfile } from "./types";
+import { Alert, Button, Card, Field, Input, Modal, Select, Spinner, formatDate } from "../../components/ui";
+import { CodeBadge, Empty, machineName, PasswordDialog, validHostname, StateBadge, StepProgress, TableShell, Th, formatBytes, td, timeAgo, useOsdError } from "./util";
+import { MigrationStateBadge } from "./Migrations";
+import { activeStates, captureOpenStates, waitingStates, type OSDDeployment, type OSDProfile } from "./types";
 
-const hostRe = /^[A-Za-z0-9]([A-Za-z0-9-]{0,13}[A-Za-z0-9])?$/;
-export const validHostname = (v: string) => hostRe.test(v) && /[^0-9]/.test(v);
+export { validHostname };
 
 export function DeploymentsTab({ onChange }: { onChange: () => void }) {
   const { t, i18n } = useTranslation();
@@ -86,14 +86,7 @@ export function DeploymentsTab({ onChange }: { onChange: () => void }) {
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             {waiting.map((d) => (
-              <WaitingCard
-                key={d.id}
-                d={d}
-                canDeploy={deploy}
-                onApprove={() => setApprove(d)}
-                onRegister={() => setRegister(d)}
-                onReject={() => act(d, "reject")}
-              />
+              <WaitingCard key={d.id} d={d} canDeploy={deploy} onApprove={() => setApprove(d)} onRegister={() => setRegister(d)} onReject={() => act(d, "reject")} />
             ))}
           </div>
         </section>
@@ -169,6 +162,7 @@ export function DeploymentsTab({ onChange }: { onChange: () => void }) {
                   <td className={td}>
                     <div>{d.profileName || "–"}</div>
                     <div className="text-xs text-muted">{d.groupName || "–"}</div>
+                    {d.migrationId && <MigrationLink d={d} />}
                   </td>
                   <td className={td}>
                     {d.state === "approved" ? (
@@ -192,7 +186,14 @@ export function DeploymentsTab({ onChange }: { onChange: () => void }) {
                         </Button>
                       )}
                       {deploy && !d.registrationId && (d.mac || d.serial || d.uuid) && (
-                        <Button size="sm" variant="ghost" icon={<UserPlus className="size-4" />} onClick={() => setRegister(d)} title={t("osd.deployments.register")} aria-label={t("osd.deployments.register")} />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon={<UserPlus className="size-4" />}
+                          onClick={() => setRegister(d)}
+                          title={t("osd.deployments.register")}
+                          aria-label={t("osd.deployments.register")}
+                        />
                       )}
                       {deploy && active && (
                         <Button size="sm" variant="ghost" icon={<Ban className="size-4" />} onClick={() => act(d, "cancel")}>
@@ -235,7 +236,14 @@ export function DeploymentsTab({ onChange }: { onChange: () => void }) {
           }}
         />
       )}
-      {password && <PasswordDialog d={password} onClose={() => setPassword(null)} />}
+      {password && (
+        <PasswordDialog
+          title={t("osd.password.title", { name: password.hostname })}
+          hint={t("osd.password.hint")}
+          load={() => get<{ user: string; password: string }>(`/osdeploy/deployments/${password.id}/password`).then((v) => ({ account: `${password.hostname}\\${v.user}`, password: v.password }))}
+          onClose={() => setPassword(null)}
+        />
+      )}
     </div>
   );
 }
@@ -244,6 +252,7 @@ function WaitingCard({ d, canDeploy, onApprove, onRegister, onReject }: { d: OSD
   const { t, i18n } = useTranslation();
   const hw = d.hardware;
   const disks = hw.disks ?? [];
+  const backup = !!d.migrationId && !!d.migrationState && captureOpenStates.includes(d.migrationState);
   return (
     <article className="flex flex-col rounded-lg border border-warning/40 bg-surface shadow-card">
       <div className="flex items-start gap-4 px-5 pt-4">
@@ -254,9 +263,24 @@ function WaitingCard({ d, canDeploy, onApprove, onRegister, onReject }: { d: OSD
             <span className="text-xs text-muted">{timeAgo(d.createdAt, i18n.language)}</span>
           </div>
           <p className="mt-1 truncate font-medium">{machineName(d.manufacturer, d.model) || t("osd.deployments.unknownModel")}</p>
-          <p className="text-xs text-muted">{d.state === "wizard" ? t("osd.deployments.wizardHint") : t("osd.deployments.pendingHint")}</p>
+          <p className="text-xs text-muted">{backup ? t("osd.deployments.backupHint") : d.state === "wizard" ? t("osd.deployments.wizardHint") : t("osd.deployments.pendingHint")}</p>
         </div>
       </div>
+      {backup && d.migrationState && (
+        <div className={`mx-5 mt-4 flex items-start gap-3 rounded-md border px-3 py-2.5 ${d.migrationState === "capture_failed" ? "border-danger/30 bg-danger/5" : "border-primary/30 bg-primary/5"}`}>
+          <FolderSync className={`mt-0.5 size-4 shrink-0 ${d.migrationState === "capture_failed" ? "text-danger" : "text-primary"}`} aria-hidden />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="flex flex-wrap items-center gap-2 font-medium">
+              {d.migrationState === "capture_failed" ? t("osd.deployments.backupFailed") : t("osd.deployments.backupWaiting")}
+              <MigrationStateBadge state={d.migrationState} />
+            </p>
+            <p className="mt-0.5 text-xs text-muted">{d.migrationState === "capture_failed" ? t("osd.deployments.backupFailedText") : t("osd.deployments.backupWaitingText")}</p>
+            <Link to={`/os-deployment?tab=migrations&migration=${d.migrationId}`} className="mt-1 inline-block text-xs font-medium text-primary hover:underline">
+              {t("osd.deployments.backupView")}
+            </Link>
+          </div>
+        </div>
+      )}
       <dl className="mx-5 mt-4 grid grid-cols-2 gap-x-4 gap-y-2 rounded-md bg-surface-muted/60 px-3 py-2.5 text-xs">
         <Fact icon={<Cpu className="size-3.5" />} label={t("osd.deployments.serial")} value={d.serial || "–"} mono />
         <Fact icon={<Network className="size-3.5" />} label={t("osd.deployments.mac")} value={d.mac || "–"} mono />
@@ -279,7 +303,7 @@ function WaitingCard({ d, canDeploy, onApprove, onRegister, onReject }: { d: OSD
       </dl>
       {canDeploy && (
         <div className="mt-auto flex flex-wrap items-center gap-2 px-5 pt-4 pb-4">
-          <Button size="sm" icon={<Check className="size-4" />} onClick={onApprove}>
+          <Button size="sm" icon={<Check className="size-4" />} onClick={onApprove} disabled={backup} title={backup ? t("osd.deployments.backupApprove") : undefined}>
             {t("osd.deployments.approve")}
           </Button>
           <Button size="sm" variant="secondary" icon={<UserPlus className="size-4" />} onClick={onRegister} disabled={!d.mac && !d.serial && !d.uuid}>
@@ -291,6 +315,22 @@ function WaitingCard({ d, canDeploy, onApprove, onRegister, onReject }: { d: OSD
         </div>
       )}
     </article>
+  );
+}
+
+/** The profile migration that belongs to a deployment. */
+function MigrationLink({ d }: { d: OSDDeployment }) {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to={`/os-deployment?tab=migrations&migration=${d.migrationId}`}
+      className="mt-1.5 inline-flex items-center gap-1.5 rounded-sm text-xs text-muted hover:text-fg"
+      title={t("osd.deployments.migration")}
+    >
+      <FolderSync className="size-3.5 text-primary" aria-hidden />
+      <span className="sr-only">{t("osd.deployments.migration")}: </span>
+      {d.migrationState ? <MigrationStateBadge state={d.migrationState} /> : t("osd.deployments.migration")}
+    </Link>
   );
 }
 
@@ -371,7 +411,16 @@ function ApproveDialog({ d, profiles, onClose, onDone }: { d: OSDDeployment; pro
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("osd.fields.hostname")} hint={hostname && !hostOk ? <span className="text-danger">{t("osd.fields.hostnameInvalid")}</span> : t("osd.fields.hostnameHint")}>
             {(id) => (
-              <Input id={id} value={hostname} maxLength={15} required autoFocus onChange={(e) => setHostname(e.target.value.toUpperCase())} className="font-mono uppercase" aria-invalid={!!hostname && !hostOk} />
+              <Input
+                id={id}
+                value={hostname}
+                maxLength={15}
+                required
+                autoFocus
+                onChange={(e) => setHostname(e.target.value.toUpperCase())}
+                className="font-mono uppercase"
+                aria-invalid={!!hostname && !hostOk}
+              />
             )}
           </Field>
           <Field label={t("osd.fields.profile")}>
@@ -492,47 +541,6 @@ function RegisterDialog({ d, profiles, onClose, onDone }: { d: OSDDeployment; pr
           )}
         </Field>
       </form>
-    </Modal>
-  );
-}
-
-function PasswordDialog({ d, onClose }: { d: OSDDeployment; onClose: () => void }) {
-  const { t } = useTranslation();
-  const errorText = useOsdError();
-  const [value, setValue] = useState<{ user: string; password: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    get<{ user: string; password: string }>(`/osdeploy/deployments/${d.id}/password`)
-      .then(setValue)
-      .catch((e) => setError(errorText(e)));
-  }, [d.id]);
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={t("osd.password.title", { name: d.hostname })}
-      footer={
-        <Button variant="secondary" onClick={onClose}>
-          {t("common.close")}
-        </Button>
-      }
-    >
-      {error && <Alert tone="danger">{error}</Alert>}
-      {!value && !error && <Spinner />}
-      {value && (
-        <div className="space-y-4">
-          <p className="text-sm text-muted">{t("osd.password.hint")}</p>
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">{t("osd.password.user")}</p>
-            <CopyField value={`${d.hostname}\\${value.user}`} label={t("osd.password.user")} />
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium">{t("osd.password.password")}</p>
-            <CopyField value={value.password} label={t("osd.password.password")} />
-          </div>
-          <p className="text-xs text-muted">{t("osd.password.audit")}</p>
-        </div>
-      )}
     </Modal>
   );
 }

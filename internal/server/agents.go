@@ -506,6 +506,9 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	if s.mods.On(modules.WindowsServer) {
 		go s.winServerOnConnect(ctx, dev)
 	}
+	if s.mods.On(modules.OSDeploy) {
+		go s.osdMigrationOnConnect(ctx, dev.ID)
+	}
 	for {
 		e, err := readEnvelope(ctx, ws)
 		if err != nil {
@@ -631,6 +634,10 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		return s.handleServerActionStatusMsg(ctx, c, e)
 	case agentproto.TypeServerServiceEvent:
 		return s.handleServerServiceEventMsg(ctx, c, e)
+	case agentproto.TypeMigrationStatus:
+		return s.handleMigrationStatusMsg(ctx, c, e)
+	case agentproto.TypeMigrationProfileList:
+		return s.handleMigrationProfileListMsg(c, e)
 	case agentproto.TypeManageResult:
 		return s.handleManageResultMsg(c, e)
 	case agentproto.TypeSelfServiceRequest:

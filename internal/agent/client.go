@@ -115,6 +115,7 @@ type Agent struct {
 	bios        securityState
 	biosOutbox  []agentproto.BIOSActionStatus
 	winServer   winServerState
+	migration   migrationState
 	power       powerState
 	// selfService carries the tray's self-service requests to the server.
 	selfService selfServiceState
@@ -392,9 +393,9 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		}
 	}
 	send := func(typ string, v any) { trySend(typ, v) }
-	// reply answers a request by its id.
-	reply := func(id string, v any) {
-		e, err := sess.Seal(agentproto.TypeManageResult, id, v)
+	// replyAs answers a request by its id with a message of the given type.
+	replyAs := func(typ, id string, v any) {
+		e, err := sess.Seal(typ, id, v)
 		if err != nil {
 			return
 		}
@@ -403,6 +404,7 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		case <-ctx.Done():
 		}
 	}
+	reply := func(id string, v any) { replyAs(agentproto.TypeManageResult, id, v) }
 	errc := make(chan error, 2)
 	go func() { // writer
 		for {
@@ -440,6 +442,8 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		a.flushBIOSOutbox()
 		srvGen := a.winServer.out.attach(trySend)
 		defer a.winServer.out.detach(srvGen)
+		migGen := a.attachMigration(trySend)
+		defer a.migration.out.detach(migGen)
 		ssGen := a.attachSelfService(trySend, w.SelfService)
 		defer a.detachSelfService(ssGen)
 		a.mu.Lock()
@@ -583,6 +587,20 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 				if a.moduleOn(modules.Manage) {
 					a.handleManage(e, reply)
 				}
+			case agentproto.TypeMigrationProfiles:
+				if a.moduleOn(modules.OSDeploy) {
+					a.handleMigrationProfiles(e, replyAs)
+				}
+			case agentproto.TypeMigrationCapture:
+				if a.moduleOn(modules.OSDeploy) {
+					a.handleMigrationCapture(e)
+				}
+			case agentproto.TypeMigrationRestore:
+				if a.moduleOn(modules.OSDeploy) {
+					a.handleMigrationRestore(e)
+				}
+			case agentproto.TypeMigrationCancel:
+				a.handleMigrationCancel(e)
 			case agentproto.TypeSelfServiceReply:
 				a.handleSelfServiceReply(e)
 			case agentproto.TypeChat:

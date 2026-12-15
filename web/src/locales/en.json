@@ -5457,6 +5457,7 @@
     "waitingCount_other": "{{count}} machines waiting",
     "tabs": {
       "deployments": "Deployments",
+      "migrations": "Profile migration",
       "registrations": "Registered machines",
       "profiles": "Profiles",
       "media": "Boot media",
@@ -5547,6 +5548,194 @@
         "delete": "{{name}} removed from the list.",
         "approve": "{{name}} approved. The installation starts now.",
         "register": "{{name}} registered. Next time it installs without asking."
+      },
+      "migration": "Profile migration",
+      "backupHint": "This machine installs as soon as the profile copy is done.",
+      "backupWaiting": "Waiting for the profile backup",
+      "backupWaitingText": "The installation starts by itself when the copy is done. Cancel the profile migration to install without it.",
+      "backupFailed": "The profile backup failed",
+      "backupFailedText": "Copy the profile again, or cancel the profile migration to install without it.",
+      "backupView": "View profile migration",
+      "backupApprove": "Wait for the profile backup, or cancel the profile migration first"
+    },
+    "migrations": {
+      "title": "Profile migrations",
+      "hint": "The user's files, AppData and settings, copied to the server before a reinstall and put back on the new Windows. The list refreshes every 5 seconds.",
+      "new": "Reinstall with profile migration",
+      "reinstall": "Reinstall with profile migration",
+      "reinstallHint": "Copy the user's profile to the server and install Windows again",
+      "filters": {
+        "open": "Open",
+        "all": "All"
+      },
+      "empty": "No profile migrations yet",
+      "emptyOpen": "No open profile migrations",
+      "emptyHint": "Start one before you reinstall a PC: the user gets their files, desktop and app settings back on the new Windows.",
+      "user": "User",
+      "route": "Old PC → server → new PC",
+      "state": "State",
+      "dates": "Created / copy",
+      "mainUser": "Main user (the agent picks)",
+      "admin": "Administrator",
+      "accountTypes": {
+        "local": "Local account",
+        "domain": "Domain account",
+        "entra": "Entra ID account"
+      },
+      "states": {
+        "capture_queued": "Copy queued",
+        "capturing": "Copying",
+        "captured": "Copy ready",
+        "capture_failed": "Copy failed",
+        "restore_queued": "Restore queued",
+        "restore_waiting": "Restore waiting",
+        "restoring": "Restoring",
+        "restored": "Restored",
+        "restore_failed": "Restore failed",
+        "canceled": "Canceled",
+        "expired": "Expired"
+      },
+      "reasons": {
+        "user_logged_on": "The user is signed in on the new PC. The restore starts as soon as they sign out.",
+        "account_unknown": "The new PC does not know this account yet. Join it to the domain or Entra ID; the restore then starts by itself.",
+        "account_missing": "The local account does not exist on the new PC and may not be made again. Create the account, or start the restore again with “Recreate local account” on.",
+        "setup_in_progress": "Windows setup is not finished yet. The restore starts after the first start-up."
+      },
+      "notes": {
+        "captureQueued": "Starts as soon as the agent on {{host}} is connected.",
+        "capturing": "Uses a shadow copy, so the user can keep working.",
+        "captured": "Now boot {{host}} from a FleetWarden medium. The installation starts by itself.",
+        "capturedInstalling": "Windows is being installed. The restore starts when the new Windows enrolls.",
+        "restoreQueued": "Starts as soon as the agent on {{host}} is connected.",
+        "restoreWaiting": "Waiting until the restore can start.",
+        "restoring": "Keep the user signed out until the restore is done.",
+        "restored": "Done. The user can sign in and finds their files back.",
+        "failed": "Something went wrong. Try again, or look in the agent log.",
+        "canceled": "Canceled. The copy on the server was removed.",
+        "expired": "The copy was removed before it was restored."
+      },
+      "progress": {
+        "scanning": "Counting files · {{bytes}} sent",
+        "capturing": "{{bytes}} sent · {{done}} of {{total}} files",
+        "restoring": "{{done}} of {{total}} · {{files}} files",
+        "restoringFiles": "{{files}} files restored",
+        "total": "{{bytes}} · {{files}} files"
+      },
+      "track": {
+        "source": "Old Windows",
+        "capture": "Copy to the server",
+        "server": "Server",
+        "restore": "Restore on the new Windows",
+        "target": "New Windows",
+        "afterInstall": "Known after the installation"
+      },
+      "skippedTitle": "Left out",
+      "skipped": {
+        "cloud_one": "{{n}} cloud-only file",
+        "cloud_other": "{{n}} cloud-only files",
+        "oneDrive_one": "{{n}} OneDrive file",
+        "oneDrive_other": "{{n}} OneDrive files",
+        "outlook_one": "{{n}} Outlook cache",
+        "outlook_other": "{{n}} Outlook caches",
+        "excluded_one": "{{n}} excluded",
+        "excluded_other": "{{n}} excluded",
+        "tooLarge_one": "{{n}} too large",
+        "tooLarge_other": "{{n}} too large",
+        "locked_one": "{{n}} locked",
+        "locked_other": "{{n}} locked"
+      },
+      "skippedHint": {
+        "cloud": "Files that only exist in the cloud (OneDrive and the like). They come back when the user signs in.",
+        "oneDrive": "Files in OneDrive folders. OneDrive puts them back when the user signs in.",
+        "outlook": "Outlook cache files (.ost). Outlook downloads the mailbox again.",
+        "excluded": "Caches, temporary files and the extra excludes.",
+        "tooLarge": "Files larger than the size limit.",
+        "locked": "Files that could not be read."
+      },
+      "createdBy": "{{when}} by {{user}}",
+      "expires": "Copy kept until {{date}}",
+      "purged": "Copy removed",
+      "viewDeployment": "View installation",
+      "password": "Temporary password",
+      "passwordTitle": "Temporary password of {{name}}",
+      "passwordHint": "The local account was made again on the new Windows with this one-time password. The user must choose a new one at the first sign-in.",
+      "captureAgain": "Copy again",
+      "restoreTo": "Restore to device…",
+      "cancel": "Cancel migration",
+      "confirm": {
+        "cancel": "Cancel the profile migration of {{name}}? The copy on the server is removed. A waiting installation can then be approved without it.",
+        "delete": "Delete the profile migration of {{name}}? The copy on the server is removed."
+      },
+      "done": {
+        "create": "The profile of {{name}} is being copied. Then boot {{host}} from a FleetWarden medium.",
+        "capture": "Copying the profile of {{name}} again.",
+        "restore": "The profile of {{name}} is being restored to {{host}}.",
+        "cancel": "Profile migration of {{name}} canceled.",
+        "delete": "Profile migration of {{name}} deleted."
+      },
+      "searchDevice": "Search by computer name, user or serial number",
+      "noOnlineDevices": "No online Windows device found. The agent must be connected to read the user profiles.",
+      "noDevices": "No Windows device found.",
+      "profiles": {
+        "loading": "Asking {{host}} which user profiles it has…",
+        "none": "This PC has no user profiles to copy.",
+        "main": "Main user",
+        "signedIn": "Signed in",
+        "lastUsed": "used {{when}}",
+        "unknownAccount": "Unknown account",
+        "retry": "Try again",
+        "errorTitle": "The user profiles could not be read",
+        "agent_offlineTitle": "{{host}} is offline",
+        "agent_offlineText": "The agent must be connected to list the user profiles. Turn the PC on and try again.",
+        "agent_timeoutTitle": "{{host}} did not answer in time",
+        "agent_timeoutText": "The agent is connected but did not answer. The PC may be busy; try again in a moment."
+      },
+      "create": {
+        "title": "Reinstall with profile migration",
+        "steps": "Steps",
+        "step": {
+          "device": "Device",
+          "setup": "User and installation"
+        },
+        "intro": "Choose the Windows PC you want to install again. It must be online so FleetWarden can read its user profiles.",
+        "device": "Device",
+        "next": "Next",
+        "back": "Back",
+        "user": "User profile to take along",
+        "sidSame": "Domain and Entra ID account: files, AppData and the registry settings all come back.",
+        "sidLocal": "Local account: files and AppData come back. Registry settings do not, because a recreated account gets a new identity (SID).",
+        "trustNote": "Everything in the profile comes along, including anything harmful in it. Reinstalling because of malware? Leave the migration out.",
+        "install": "Installation",
+        "hostnameHint": "Name of the PC after the installation. By default its current name.",
+        "options": "What to copy",
+        "nextTitle": "What happens next",
+        "nextText": "The profile is copied now. Then boot the PC from a FleetWarden medium; the install waits until the copy is done.",
+        "sizeNote": "Estimated size: {{size}}. The copy can take a while on a slow network.",
+        "submit": "Copy profile and register"
+      },
+      "options": {
+        "skipOneDrive": "Leave OneDrive folders out",
+        "skipOneDriveHint": "OneDrive puts these files back when the user signs in, so copying them only costs time.",
+        "skipOutlookCache": "Leave the Outlook cache out (.ost)",
+        "skipOutlookCacheHint": "Outlook downloads the mailbox again; .ost files are often many gigabytes.",
+        "recreateLocalAccount": "Recreate a local account",
+        "recreateLocalAccountHint": "Only for local accounts: makes the account again with a one-time password, which you can look up here afterwards.",
+        "restoreAdmin": "Restore administrator rights",
+        "restoreAdminHint": "Puts the recreated account back in Administrators when it was a member before.",
+        "limit": "Size limit",
+        "limitHint": "The copy stops above this size.",
+        "limitInvalid": "Enter 1 to 500 GB.",
+        "excludes": "Leave these folders out too",
+        "excludesHint": "One per line, relative to the profile folder. * and ? are wildcards.",
+        "excludesInvalid": "Not valid: {{list}}. Use a relative path with /, without \\ or :.",
+        "excludesTooMany": "At most {{max}} lines."
+      },
+      "restore": {
+        "title": "Restore the profile of {{name}}",
+        "hint": "Choose the device to put the profile on, for example a replacement laptop. The restore starts when its agent is connected and the user is signed out.",
+        "hintTarget": "By default the profile goes back to {{host}}. Choose another device to restore it there instead, for example a replacement laptop.",
+        "device": "Restore to",
+        "submit": "Restore to {{host}}"
       }
     },
     "approve": {
@@ -5928,7 +6117,18 @@
       "invalid_csv": "The file is not a CSV with a header row that includes hostname.",
       "error": "This row could not be saved.",
       "hostname_registered": "This computer name belongs to another registered machine.",
-      "forbidden": "You need access to all groups for this."
+      "forbidden": "You need access to all groups for this.",
+      "agent_offline": "The agent on this device is offline.",
+      "agent_timeout": "The agent did not answer in time. Try again.",
+      "invalid_device": "Choose a Windows device.",
+      "invalid_options": "One of the options is not valid.",
+      "migration_open": "This device already has a profile migration that is not finished.",
+      "registration_conflict": "Another registered machine has this serial number, MAC address or computer name.",
+      "not_captured": "There is no copy of this profile on the server.",
+      "busy": "Wait until the copy or restore is done, or cancel it first.",
+      "migration_pending": "This machine waits for its profile backup. Cancel the profile migration to install without it.",
+      "not_failed": "Only a failed or canceled copy can be started again.",
+      "agent_error": "The agent could not read the user profiles."
     }
   },
   "areas": {
@@ -6245,6 +6445,11 @@
           "title": "Install machines",
           "text": "Boot a machine from the medium and follow the installation here.",
           "action": "Deployments"
+        },
+        "migrate": {
+          "title": "Reinstall with the user's files",
+          "text": "Copy a user's profile to the server, reinstall the PC and get the profile back.",
+          "action": "Profile migration"
         }
       }
     },

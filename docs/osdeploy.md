@@ -87,6 +87,28 @@ Every machine that boots a medium appears in *Deployments* with its code, hardwa
 
 A machine that boots the stick again right after its install (the stick was left in) does not reinstall on its own: it waits for approval.
 
+## Profile migration
+
+Reinstall a Windows PC and give the user their profile back: files, desktop, AppData and, for domain and Entra ID accounts, their settings.
+
+1. Open *OS deployment > Profile migration* and choose *Reinstall with profile migration*, or use the button of that name on the page of a Windows device. The PC must be online.
+2. Pick the user profile. FleetWarden asks the agent which profiles the PC has and selects the main user (the most recently used real account). You see whether the user is signed in, is an administrator, the account type, when the profile was last used and an estimate of its size.
+3. Choose the OS deployment profile, the computer name (by default the current name) and optionally a device group.
+4. Set what is copied:
+   - *Leave OneDrive folders out* (on by default): OneDrive puts these files back when the user signs in.
+   - *Leave the Outlook cache out* (`.ost`, on by default): Outlook downloads the mailbox again.
+   - *Recreate a local account*: for local accounts only. The account is made again with a one-time password the user must change at the first sign-in. *Restore administrator rights* puts it back in Administrators when it was a member.
+   - *Size limit* (default 100 GB) and *Leave these folders out too*: one path per line relative to the profile folder, such as `Downloads` or `AppData/Local/Spotify`; `*` and `?` are wildcards.
+5. *Copy profile and register* copies the profile now (with a shadow copy, so the user can keep working) and registers the machine for its next install.
+6. Boot the PC from a FleetWarden medium. The install waits until the copy is done (*Waiting for the profile backup* under *Deployments*) and then starts by itself. Cancel the profile migration to install without it.
+7. When the new Windows enrolls, its agent puts the profile back. It waits while the user is signed in, while Windows setup is not finished, or until the PC knows the account (joined to the domain or Entra ID); the reason is shown in the list.
+
+**Registry settings come back only for domain and Entra ID accounts**, because they keep the same identity (SID). A recreated local account gets a new SID, so only its files and AppData return.
+
+The list shows each migration from old PC via the server to the new PC, with progress, what was left out (cloud-only files, OneDrive, Outlook cache, excluded, too large, locked) and how long the copy is kept. Actions: *Copy again* after a failed or canceled copy, *Restore to device…* (for example to a replacement laptop), cancel and delete. With the *security.keys* permission you can view the *Temporary password* of a recreated local account; every view is in the audit log.
+
+The copy is stored encrypted on the server and removed 7 days after the restore, 30 days after the copy when nothing restored it, or when you cancel or delete the migration.
+
 ## Security
 
 - Media use HTTPS only. The client trusts the built-in public roots and the medium's own CA certificates, never the (empty) WinPE store.

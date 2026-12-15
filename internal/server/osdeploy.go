@@ -53,6 +53,7 @@ type osdState struct {
 	// The shipped client's hash, by modification time (guarded by uploadMu).
 	clientSHA string
 	clientMod time.Time
+	mig       osdMigState // profile migrations
 }
 
 func (s *Server) osdTools() osdeploy.Tools {
@@ -126,6 +127,7 @@ func (s *Server) osdeployRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/osdeploy/deployments/{id}/register", deploy(s.handleRegisterFromOSDDeployment))
 	mux.Handle("GET /api/v1/osdeploy/deployments/{id}/password", s.authed(auth.PermSecurityKeys, 0, s.handleOSDPassword))
 	mux.Handle("DELETE /api/v1/osdeploy/deployments/{id}", deploy(s.handleDeleteOSDDeployment))
+	s.osdMigrationRoutes(mux, view, deploy)
 }
 
 // ---- status ----
@@ -1509,6 +1511,16 @@ func (s *Server) handleApproveOSDDeployment(w http.ResponseWriter, r *http.Reque
 		apiError(w, http.StatusConflict, "not_waiting")
 		return
 	}
+	var mig *store.OSDMigration
+	if d.RegistrationID != nil {
+		if m, err := s.st.OpenOSDMigrationForRegistration(r.Context(), *d.RegistrationID); err == nil {
+			if m.State != store.MigCaptured {
+				apiError(w, http.StatusConflict, "migration_pending")
+				return
+			}
+			mig = &m
+		}
+	}
 	var req osdApproveReq
 	if !decode(w, r, &req) {
 		return
@@ -1553,6 +1565,9 @@ func (s *Server) handleApproveOSDDeployment(w http.ResponseWriter, r *http.Reque
 		}
 		s.internalError(w, r, err)
 		return
+	}
+	if mig != nil {
+		_ = s.st.LinkOSDMigrationDeployment(r.Context(), mig.ID, d.ID)
 	}
 	s.audit(r, "osdeploy.approve", hostname, true, map[string]any{"deployment": d.ID, "profile": p.Name, "group": *group, "serial": d.Serial})
 	d, _ = s.st.OSDDeploymentByID(r.Context(), d.ID)
@@ -1685,6 +1700,7 @@ func (s *Server) osdHousekeeping(ctx context.Context) {
 			os.Remove(s.osdDir("uploads", e.Name()))
 		}
 	}
+	s.osdMigrationHousekeeping(ctx)
 }
 
 // validPEMCerts reports whether v holds one or more PEM certificates and nothing else.

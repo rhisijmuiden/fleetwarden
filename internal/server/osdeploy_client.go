@@ -121,19 +121,9 @@ func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, rerr)
 		return
 	case rerr == nil && !recent && m.TrustRegs:
-		p, err := s.st.OSDProfileByID(ctx, reg.ProfileID)
-		if err != nil {
+		if err := s.osdApplyRegistration(ctx, &d, reg); err != nil {
 			s.internalError(w, r, err)
 			return
-		}
-		d.RegistrationID, d.Hostname, d.ProfileID, d.ProfileName = &reg.ID, reg.Hostname, &p.ID, p.Name
-		d.GroupID = p.GroupID
-		if reg.GroupID != nil {
-			d.GroupID = reg.GroupID
-		}
-		d.State, d.ApprovedBy = osdproto.StateApproved, "registration"
-		if d.GroupID == nil {
-			d.State, d.Message = osdproto.StatePending, "the registration and its profile have no group"
 		}
 		resp.Known, resp.Hostname = true, reg.Hostname
 	case rerr == nil || recent:
@@ -158,6 +148,8 @@ func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 	default:
 		d.State = osdproto.StatePending
 	}
+	// A profile migration that is not captured yet holds the install back.
+	mig := s.osdMigrationGate(ctx, &d)
 	if d.State == osdproto.StateWizard {
 		profiles, err := s.st.ListOSDProfiles(ctx)
 		if err != nil {
@@ -183,6 +175,9 @@ func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	if mig != nil {
+		_ = s.st.LinkOSDMigrationDeployment(ctx, mig.ID, d.ID)
+	}
 	s.auditAs(r, nil, "osdeploy", "osdeploy.hello", d.Hostname, true, map[string]any{"deployment": d.ID, "media": m.Name,
 		"mac": d.MAC, "serial": d.Serial, "model": d.Model, "state": d.State})
 	resp.Session, resp.DeploymentID, resp.State, resp.Message = session, d.ID, d.State, d.Message
@@ -202,6 +197,26 @@ func (s *Server) handleOSDHello(w http.ResponseWriter, r *http.Request) {
 		resp.ClientSHA256 = sum
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// osdApplyRegistration fills in a deployment from its registration and
+// approves it, as for a registered machine on a medium that trusts
+// registrations.
+func (s *Server) osdApplyRegistration(ctx context.Context, d *store.OSDDeployment, reg store.OSDRegistration) error {
+	p, err := s.st.OSDProfileByID(ctx, reg.ProfileID)
+	if err != nil {
+		return err
+	}
+	d.RegistrationID, d.Hostname, d.ProfileID, d.ProfileName = &reg.ID, reg.Hostname, &p.ID, p.Name
+	d.GroupID = p.GroupID
+	if reg.GroupID != nil {
+		d.GroupID = reg.GroupID
+	}
+	d.State, d.ApprovedBy, d.Message = osdproto.StateApproved, "registration", ""
+	if d.GroupID == nil {
+		d.State, d.Message = osdproto.StatePending, "the registration and its profile have no group"
+	}
+	return nil
 }
 
 // osdRecentInstall reports whether the machine finished Windows setup or
@@ -690,6 +705,7 @@ func (s *Server) osdEnrolled(ctx context.Context, tok store.EnrollmentToken, dev
 		return
 	}
 	s.log.Info("os deployment completed", "hostname", d.Hostname, "device", deviceID)
+	s.osdMigrationEnrolled(ctx, d, deviceID)
 	s.osdPostInstall(ctx, deviceID)
 }
 
