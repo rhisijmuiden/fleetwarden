@@ -458,7 +458,7 @@ func distServersFor(dev store.PowerDevice, cands []distCandidate) []agentproto.D
 				}
 			}
 		}
-		if best < 0 && slices.Contains(c.groups, dev.GroupID) {
+		if best < 0 && groupsOverlap(c.groups, deviceGroups(dev.GroupID, dev.GroupIDs)) {
 			best = 0
 		}
 		if best >= 0 {

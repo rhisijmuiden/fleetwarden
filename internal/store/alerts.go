@@ -120,10 +120,12 @@ func (s *Store) DeleteAlertRule(ctx context.Context, id int64) error {
 
 // AlertDevice is what the alert rules look at.
 type AlertDevice struct {
-	ID         string
-	Hostname   string
-	GroupID    int64
-	GroupName  string
+	ID        string
+	Hostname  string
+	GroupID   int64
+	GroupName string
+	// GroupIDs is the static group plus the dynamic groups of the device.
+	GroupIDs   []int64
 	Kind       string
 	LastSeenAt time.Time
 	Volumes    []ReportVolume
@@ -133,7 +135,7 @@ type AlertDevice struct {
 
 // AlertDevices returns every device with its latest volumes.
 func (s *Store) AlertDevices(ctx context.Context) ([]AlertDevice, error) {
-	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.group_id, g.name, d.kind, d.last_seen_at,
+	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.group_id, g.name, d.group_ids, d.kind, d.last_seen_at,
 		COALESCE(d.volumes, d.hardware->'volumes', '[]'::jsonb), a.warranty_end
 		FROM devices d JOIN device_groups g ON g.id = d.group_id LEFT JOIN device_assets a ON a.device_id = d.id`)
 	if err != nil {
@@ -144,7 +146,7 @@ func (s *Store) AlertDevices(ctx context.Context) ([]AlertDevice, error) {
 	for rows.Next() {
 		var d AlertDevice
 		var vol []byte
-		if err := rows.Scan(&d.ID, &d.Hostname, &d.GroupID, &d.GroupName, &d.Kind, &d.LastSeenAt, &vol, &d.WarrantyEnd); err != nil {
+		if err := rows.Scan(&d.ID, &d.Hostname, &d.GroupID, &d.GroupName, &d.GroupIDs, &d.Kind, &d.LastSeenAt, &vol, &d.WarrantyEnd); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal(vol, &d.Volumes)

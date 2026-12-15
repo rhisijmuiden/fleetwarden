@@ -66,7 +66,7 @@ func freePercent(v store.ReportVolume) int {
 
 // ruleApplies reports whether a rule looks at a device.
 func ruleApplies(r store.AlertRule, d store.AlertDevice) bool {
-	return (len(r.GroupIDs) == 0 || slices.Contains(r.GroupIDs, d.GroupID)) &&
+	return (len(r.GroupIDs) == 0 || groupsOverlap(r.GroupIDs, deviceGroups(d.GroupID, d.GroupIDs))) &&
 		(len(r.DeviceKinds) == 0 || slices.Contains(r.DeviceKinds, d.Kind))
 }
 

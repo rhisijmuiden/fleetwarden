@@ -685,8 +685,8 @@ func (s *Server) handleDeviceDrivers(w http.ResponseWriter, r *http.Request) {
 	}
 	out := deviceDriversView{Drivers: rows}
 	out.ScanAt, out.ScanError, _ = s.st.DriverScanInfo(r.Context(), d.ID)
-	if g, err := s.st.GroupByID(r.Context(), d.GroupID); err == nil && g.PatchPolicy != nil {
-		if p, err := s.st.PatchPolicyByID(r.Context(), *g.PatchPolicy); err == nil {
+	if pid, err := s.st.DevicePatchPolicyID(r.Context(), d.ID); err == nil && pid != nil {
+		if p, err := s.st.PatchPolicyByID(r.Context(), *pid); err == nil {
 			v := s.policyView(p)
 			out.Policy = &v
 		}
@@ -716,8 +716,8 @@ func (s *Server) handleDriverInstallNow(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var pol *store.PatchPolicy
-	if g, err := s.st.GroupByID(r.Context(), d.GroupID); err == nil && g.PatchPolicy != nil {
-		if p, err := s.st.PatchPolicyByID(r.Context(), *g.PatchPolicy); err == nil {
+	if pid, err := s.st.DevicePatchPolicyID(r.Context(), d.ID); err == nil && pid != nil {
+		if p, err := s.st.PatchPolicyByID(r.Context(), *pid); err == nil {
 			pol = &p
 		}
 	}
