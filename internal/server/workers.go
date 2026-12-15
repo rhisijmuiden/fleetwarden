@@ -99,6 +99,7 @@ func (s *Server) RunWorkers(ctx context.Context) {
 				s.vulnTick(ctx)
 			}
 			s.distributionTick(ctx)
+			s.membershipSweepTick()
 			if s.mods.On(modules.SelfService) {
 				s.ticketSyncTick(ctx)
 			}

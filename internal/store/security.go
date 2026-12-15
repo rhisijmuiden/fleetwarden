@@ -169,7 +169,7 @@ func (s *Store) ListSecurity(ctx context.Context, q SecurityQuery) ([]SecurityRo
 			"%"+likeEscape(q.Search)+"%")
 	}
 	if q.GroupID != 0 {
-		add("d.group_id = ?", q.GroupID)
+		add("? = ANY(d.group_ids)", q.GroupID) // static or dynamic member
 	}
 	switch q.Filter {
 	case "unencrypted":

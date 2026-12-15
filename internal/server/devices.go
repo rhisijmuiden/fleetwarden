@@ -10,6 +10,8 @@ import (
 
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 	"github.com/rhisijmuiden/fleetwarden/internal/auth"
+	"github.com/rhisijmuiden/fleetwarden/internal/grouprules"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"github.com/rhisijmuiden/fleetwarden/internal/secrets"
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
 	"github.com/rhisijmuiden/fleetwarden/internal/updates"
@@ -22,6 +24,11 @@ func (s *Server) deviceRoutes(mux *http.ServeMux) {
 
 	mux.Handle("GET /api/v1/devices", view(s.handleListDevices))
 	mux.Handle("GET /api/v1/devices/stats", view(s.handleDeviceStats))
+	mux.Handle("GET /api/v1/devices/facets", view(s.handleDeviceFacets))
+	mux.Handle("GET /api/v1/devices/export.csv", view(s.handleExportDevices))
+	mux.Handle("POST /api/v1/devices/export.csv", view(s.handleExportDevices))
+	mux.Handle("POST /api/v1/devices/bulk", manage(s.handleBulkDevices))
+	mux.Handle("POST /api/v1/devices/assign-policy", view(s.handleAssignPolicy))
 	mux.Handle("GET /api/v1/devices/{id}", view(s.handleGetDevice))
 	mux.Handle("GET /api/v1/devices/{id}/software", view(s.handleDeviceSoftware))
 	mux.Handle("PATCH /api/v1/devices/{id}", manage(s.handleUpdateDevice))
@@ -31,6 +38,7 @@ func (s *Server) deviceRoutes(mux *http.ServeMux) {
 
 	mux.Handle("GET /api/v1/groups", view(s.handleListGroups))
 	mux.Handle("POST /api/v1/groups", groups(s.handleCreateGroup))
+	mux.Handle("POST /api/v1/groups/rules/preview", view(s.handlePreviewRules))
 	mux.Handle("PUT /api/v1/groups/{id}", groups(s.handleUpdateGroup))
 	mux.Handle("DELETE /api/v1/groups/{id}", groups(s.handleDeleteGroup))
 
@@ -70,17 +78,9 @@ type deviceList struct {
 }
 
 func (s *Server) handleListDevices(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	dq := store.DeviceQuery{Scope: s.scope(r), Search: strings.TrimSpace(q.Get("search")), Platform: q.Get("platform"),
-		Software: strings.TrimSpace(q.Get("software"))}
-	dq.GroupID, _ = strconv.ParseInt(q.Get("group"), 10, 64)
-	dq.Limit, _ = strconv.Atoi(q.Get("limit"))
-	dq.Offset, _ = strconv.Atoi(q.Get("offset"))
-	switch q.Get("status") {
-	case "online":
-		dq.IDs = s.hub.onlineIDs()
-	case "offline":
-		dq.ExcludeIDs = s.hub.onlineIDs()
+	dq, ok := s.deviceQueryFrom(w, r)
+	if !ok {
+		return
 	}
 	items, total, err := s.st.ListDevices(r.Context(), dq)
 	if err != nil {
@@ -155,6 +155,7 @@ func (s *Server) handleUpdateDevice(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.audit(r, "device.move", d.Hostname, true, map[string]any{"from": d.GroupName, "toGroupId": *req.GroupID})
+		s.afterMove(r.Context(), []string{d.ID})
 	}
 	if req.Notes != nil {
 		if err := s.st.SetDeviceNotes(r.Context(), d.ID, cleanNotes(*req.Notes)); err != nil {
@@ -176,13 +177,28 @@ func cleanNotes(v string) string {
 	return v
 }
 
-// moveAllowed checks that the target group exists and is in the user's scope.
+// moveAllowed checks that the target group exists, is in the user's scope
+// and is a static group (devices cannot be placed in a dynamic group).
 func (s *Server) moveAllowed(w http.ResponseWriter, r *http.Request, groupID int64) bool {
-	if _, err := s.st.GroupByID(r.Context(), groupID); err != nil || !s.scope(r).Allows(groupID) {
+	g, err := s.st.GroupByID(r.Context(), groupID)
+	if err != nil || !s.scope(r).Allows(groupID) {
 		apiError(w, http.StatusBadRequest, "invalid_group")
 		return false
 	}
+	if g.Dynamic {
+		apiError(w, http.StatusBadRequest, "group_is_dynamic")
+		return false
+	}
 	return true
+}
+
+// afterMove recomputes the dynamic groups of moved devices and sends them
+// the configurations of their new group.
+func (s *Server) afterMove(ctx context.Context, ids []string) {
+	s.queueMembership(ids...)
+	if s.mods.On(modules.Configurations) {
+		s.pushConfigPolicies(ctx, ids)
+	}
 }
 
 type moveReq struct {
@@ -203,7 +219,7 @@ func (s *Server) handleMoveDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Only devices the user can see are moved.
-	visible, _, err := s.st.ListDevices(r.Context(), store.DeviceQuery{Scope: s.scope(r), IDs: req.IDs, Limit: 5000})
+	visible, _, err := s.st.ListDevices(r.Context(), store.DeviceQuery{Scope: s.scope(r), IDs: req.IDs, Limit: maxBulkIDs, MaxRows: maxBulkIDs})
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -218,6 +234,7 @@ func (s *Server) handleMoveDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "device.move", strconv.FormatInt(n, 10)+" devices", true, map[string]any{"toGroupId": req.GroupID})
+	s.afterMove(r.Context(), ids)
 	writeJSON(w, http.StatusOK, map[string]int64{"moved": n})
 }
 
@@ -283,6 +300,11 @@ type groupReq struct {
 	// Scan interval overrides in minutes; null uses the default from Settings.
 	InventoryMinutes *int `json:"inventoryMinutes"`
 	PatchScanMinutes *int `json:"patchScanMinutes"`
+	// Rules make the group dynamic. On update, leaving rules out keeps
+	// those of a dynamic group; "dynamic": false makes it static again.
+	Rules        *grouprules.Rules `json:"rules"`
+	RulePriority *int              `json:"rulePriority"`
+	Dynamic      *bool             `json:"dynamic"`
 }
 
 func (req groupReq) toGroup() (store.DeviceGroup, string) {
@@ -332,6 +354,9 @@ func (s *Server) handleCreateGroup(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, bad)
 		return
 	}
+	if !applyGroupRules(w, req, &g) {
+		return
+	}
 	g, err := s.st.CreateGroup(r.Context(), g)
 	if errors.Is(err, store.ErrConflict) {
 		apiError(w, http.StatusConflict, "group_exists")
@@ -341,7 +366,12 @@ func (s *Server) handleCreateGroup(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	s.audit(r, "group.create", g.Name, true, nil)
+	var details map[string]any
+	if g.Dynamic {
+		details = map[string]any{"rules": g.Rules, "rulePriority": g.RulePriority}
+		s.queueAllMemberships()
+	}
+	s.audit(r, "group.create", g.Name, true, details)
 	writeJSON(w, http.StatusCreated, g)
 }
 
@@ -365,8 +395,26 @@ func (s *Server) handleUpdateGroup(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, bad)
 		return
 	}
+	old, err := s.st.GroupByID(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		apiError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if req.Rules == nil && old.Dynamic && (req.Dynamic == nil || *req.Dynamic) {
+		req.Rules = old.Rules
+	}
+	if req.RulePriority == nil {
+		req.RulePriority = &old.RulePriority
+	}
+	if !applyGroupRules(w, req, &g) {
+		return
+	}
 	g.ID = id
-	err := s.st.UpdateGroup(r.Context(), g)
+	err = s.st.UpdateGroup(r.Context(), g)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		apiError(w, http.StatusNotFound, "not_found")
@@ -374,12 +422,18 @@ func (s *Server) handleUpdateGroup(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, store.ErrConflict):
 		apiError(w, http.StatusConflict, "group_exists")
 		return
+	case errors.Is(err, store.ErrGroupNotEmpty):
+		apiError(w, http.StatusConflict, "group_not_empty")
+		return
 	case err != nil:
 		s.internalError(w, r, err)
 		return
 	}
+	if old.Dynamic || g.Dynamic {
+		s.queueAllMemberships()
+	}
 	s.audit(r, "group.update", g.Name, true, map[string]any{"ring": g.UpdateRing, "channel": g.AgentChannel, "patchPolicy": g.PatchPolicy, "remoteConsent": g.RemoteConsent, "remoteUnattended": g.RemoteUnattended,
-		"inventoryMinutes": g.InventoryMinutes, "patchScanMinutes": g.PatchScanMinutes})
+		"inventoryMinutes": g.InventoryMinutes, "patchScanMinutes": g.PatchScanMinutes, "rules": g.Rules, "rulePriority": g.RulePriority})
 	g, _ = s.st.GroupByID(r.Context(), id)
 	writeJSON(w, http.StatusOK, g)
 }
@@ -399,9 +453,16 @@ func (s *Server) handleDeleteGroup(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	if g.DeviceCount > 0 {
+	if g.DeviceCount > 0 && !g.Dynamic {
 		apiError(w, http.StatusConflict, "group_not_empty")
 		return
+	}
+	var members []string
+	if g.Dynamic {
+		if members, err = s.st.GroupMemberIDs(r.Context(), id); err != nil {
+			s.internalError(w, r, err)
+			return
+		}
 	}
 	if err := s.st.DeleteGroup(r.Context(), id); err != nil {
 		if errors.Is(err, store.ErrConflict) {
@@ -411,7 +472,14 @@ func (s *Server) handleDeleteGroup(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	s.audit(r, "group.delete", g.Name, true, nil)
+	if g.Dynamic {
+		// The members lost the group's configurations (and maybe its patch policy).
+		if s.mods.On(modules.Configurations) {
+			s.pushConfigPolicies(r.Context(), members)
+		}
+		s.queueAllMemberships()
+	}
+	s.audit(r, "group.delete", g.Name, true, map[string]any{"dynamic": g.Dynamic, "members": len(members)})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -419,9 +487,15 @@ func (s *Server) handleDeleteGroup(w http.ResponseWriter, r *http.Request) {
 
 const tokenPrefix = "fwe_"
 
+// ErrGroupIsDynamic: devices cannot enroll into a dynamic group.
+var ErrGroupIsDynamic = errors.New("devices cannot enroll into a dynamic group")
+
 // CreateEnrollmentToken creates a token for t.GroupID and returns it with its
 // plain value. expiresInDays and maxUses of 0 mean no limit.
 func CreateEnrollmentToken(ctx context.Context, st *store.Store, box *secrets.Box, t store.EnrollmentToken, expiresInDays, maxUses int) (store.EnrollmentToken, string, error) {
+	if g, err := st.GroupByID(ctx, t.GroupID); err == nil && g.Dynamic {
+		return t, "", ErrGroupIsDynamic
+	}
 	plain := tokenPrefix + newToken()
 	enc, err := box.Seal(plain)
 	if err != nil {
@@ -460,8 +534,13 @@ func (s *Server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	if _, err := s.st.GroupByID(r.Context(), req.GroupID); err != nil || !s.scope(r).Allows(req.GroupID) {
+	tg, err := s.st.GroupByID(r.Context(), req.GroupID)
+	if err != nil || !s.scope(r).Allows(req.GroupID) {
 		apiError(w, http.StatusBadRequest, "invalid_group")
+		return
+	}
+	if tg.Dynamic {
+		apiError(w, http.StatusBadRequest, "group_is_dynamic")
 		return
 	}
 	if req.ExpiresInDays < 0 || req.ExpiresInDays > 3650 || req.MaxUses < 0 {

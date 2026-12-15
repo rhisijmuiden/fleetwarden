@@ -21,7 +21,8 @@ type RoleMapping struct {
 // ListRoleMappings returns all mappings.
 func (s *Store) ListRoleMappings(ctx context.Context) ([]RoleMapping, error) {
 	rows, err := s.pool.Query(ctx, `SELECT id, claim, value, role, created_at, scoped,
-		COALESCE((SELECT array_agg(group_id ORDER BY group_id) FROM role_mapping_scopes s WHERE s.mapping_id = role_mappings.id), '{}')
+		COALESCE((SELECT array_agg(s.group_id ORDER BY s.group_id) FROM role_mapping_scopes s JOIN device_groups g ON g.id = s.group_id
+			WHERE s.mapping_id = role_mappings.id AND g.rules IS NULL), '{}')
 		FROM role_mappings ORDER BY claim, value`)
 	if err != nil {
 		return nil, err

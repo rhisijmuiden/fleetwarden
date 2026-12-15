@@ -784,8 +784,12 @@ func (s *Server) validateOSDProfile(ctx context.Context, r *http.Request, p *sto
 		return "invalid_edition"
 	}
 	if p.GroupID != nil {
-		if _, err := s.st.GroupByID(ctx, *p.GroupID); err != nil || !s.scope(r).Allows(*p.GroupID) {
+		g, err := s.st.GroupByID(ctx, *p.GroupID)
+		if err != nil || !s.scope(r).Allows(*p.GroupID) {
 			return "invalid_group"
+		}
+		if g.Dynamic { // deployed devices enroll into it: a static group
+			return "group_is_dynamic"
 		}
 	}
 	if p.HostnameTemplate != "" && osdeploy.ExpandHostname(p.HostnameTemplate, osdproto.Hardware{Serial: "ABC123", MACs: []string{"00:11:22:33:44:55"}, Model: "X"}) == "" {
@@ -1284,8 +1288,12 @@ func (s *Server) osdRegistration(ctx context.Context, r *http.Request, req osdRe
 	}
 	group := p.GroupID
 	if reg.GroupID != nil {
-		if _, err := s.st.GroupByID(ctx, *reg.GroupID); err != nil {
+		g, err := s.st.GroupByID(ctx, *reg.GroupID)
+		if err != nil {
 			return reg, "invalid_group"
+		}
+		if g.Dynamic {
+			return reg, "group_is_dynamic"
 		}
 		group = reg.GroupID
 	}
@@ -1543,8 +1551,11 @@ func (s *Server) handleApproveOSDDeployment(w http.ResponseWriter, r *http.Reque
 		apiError(w, http.StatusBadRequest, "group_required")
 		return
 	}
-	if _, err := s.st.GroupByID(r.Context(), *group); err != nil || !s.scope(r).Allows(*group) {
+	if g, err := s.st.GroupByID(r.Context(), *group); err != nil || !s.scope(r).Allows(*group) {
 		apiError(w, http.StatusBadRequest, "invalid_group")
+		return
+	} else if g.Dynamic {
+		apiError(w, http.StatusBadRequest, "group_is_dynamic")
 		return
 	}
 	d.Disk = -1

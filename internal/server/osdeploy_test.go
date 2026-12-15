@@ -296,6 +296,21 @@ func TestOSDeployServerRolesAfterInventory(t *testing.T) {
 		GroupID: &group, JoinType: "workgroup", AdminPasswordMode: "random", ServerFeatures: []string{"AD Domain; rm"}}, nil); code != 400 {
 		t.Fatalf("bad feature: %d", code)
 	}
+	// Deployed machines enroll into a static group, never a dynamic one.
+	var dyn store.DeviceGroup
+	if code := admin.do("POST", "/api/v1/groups", map[string]any{"name": "All servers", "rules": map[string]any{"match": "all",
+		"conditions": []map[string]string{{"field": "kind", "op": "eq", "value": "server"}}}}, &dyn); code != 201 {
+		t.Fatalf("dynamic group: %d", code)
+	}
+	var apiE apiErr
+	if code := admin.do("POST", "/api/v1/osdeploy/profiles", osdProfileReq{Name: "Dyn", SourceID: src.ID, ImageIndex: 2,
+		GroupID: &dyn.ID, JoinType: "workgroup", AdminPasswordMode: "random"}, &apiE); code != 400 || apiE.Error != "group_is_dynamic" {
+		t.Errorf("profile into dynamic group: %d %+v", code, apiE)
+	}
+	if code := admin.do("POST", "/api/v1/osdeploy/registrations", osdRegReq{MAC: "de:ad:be:ef:00:03", Hostname: "srv-dc02", ProfileID: prof.ID, GroupID: &dyn.ID}, &apiE); code != 400 ||
+		apiE.Error != "group_is_dynamic" {
+		t.Errorf("registration into dynamic group: %d %+v", code, apiE)
+	}
 	if code := admin.do("POST", "/api/v1/osdeploy/registrations", osdRegReq{MAC: "de:ad:be:ef:00:02", Hostname: "srv-dc01", ProfileID: prof.ID}, nil); code != 200 {
 		t.Fatalf("registration: %d", code)
 	}

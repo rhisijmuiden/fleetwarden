@@ -242,7 +242,7 @@ func (s *Server) patchTick(ctx context.Context) {
 		}
 		intervals := defaults.effective(d.InventoryMinutes, d.PatchScanMinutes)
 		s.pushAgentConfig(d.ID, intervals)
-		s.pushPatchConfig(d.ID, d.Platform, d.GroupID, pol, env)
+		s.pushPatchConfig(d.ID, d.Platform, deviceGroups(d.GroupID, d.GroupIDs), pol, env)
 		if d.OpenRun != nil {
 			if d.OpenRunUpdatedAt != nil && now.Sub(*d.OpenRunUpdatedAt) > patchRunStale {
 				_ = s.st.FailPatchRun(ctx, *d.OpenRun, "no answer from the agent")
@@ -311,7 +311,7 @@ func (s *Server) patchEnv(ctx context.Context) patchEnv {
 }
 
 // pushPatchConfig sends the policy settings when they changed for the session.
-func (s *Server) pushPatchConfig(id, platform string, groupID int64, pol *store.PatchPolicy, env patchEnv) {
+func (s *Server) pushPatchConfig(id, platform string, groupIDs []int64, pol *store.PatchPolicy, env patchEnv) {
 	cfg := agentproto.PatchConfig{ProductName: env.product, AccentColor: env.color}
 	on := s.patchModuleOn(platform)
 	if !on {
@@ -321,7 +321,7 @@ func (s *Server) pushPatchConfig(id, platform string, groupID int64, pol *store.
 		cfg.Managed, cfg.TakeOverWindowsUpdate, cfg.ManageDrivers = true, pol.TakeOver, pol.Drivers || pol.Firmware
 		cfg.NotifyActivity = pol.UserScreen.NotifyActivity
 		if platform == "windows" {
-			env.wu.apply(&cfg, groupID, env.cab)
+			env.wu.apply(&cfg, groupIDs, env.cab)
 		}
 	}
 	if on && env.pause.active(s.now()) {
@@ -340,24 +340,25 @@ func (s *Server) pushAllPatchConfigs(ctx context.Context) {
 	policies, _ := s.loadPolicies(ctx)
 	env := s.patchEnv(ctx)
 	for _, d := range devs {
-		s.pushPatchConfig(d.ID, d.Platform, d.GroupID, devicePolicy(d, policies), env)
+		s.pushPatchConfig(d.ID, d.Platform, deviceGroups(d.GroupID, d.GroupIDs), devicePolicy(d, policies), env)
 	}
 }
 
 // patchOnConnect sends the patch settings right away and asks for a scan
 // when the last one is old.
 func (s *Server) patchOnConnect(ctx context.Context, dev store.Device) {
-	g, err := s.st.GroupByID(ctx, dev.GroupID)
+	pid, err := s.st.DevicePatchPolicyID(ctx, dev.ID)
 	if err != nil {
 		return
 	}
 	var pol *store.PatchPolicy
-	if g.PatchPolicy != nil && s.patchModuleOn(dev.Platform) {
-		if p, err := s.st.PatchPolicyByID(ctx, *g.PatchPolicy); err == nil && p.Enabled {
+	if pid != nil && s.patchModuleOn(dev.Platform) {
+		if p, err := s.st.PatchPolicyByID(ctx, *pid); err == nil && p.Enabled {
 			pol = &p
 		}
 	}
-	s.pushPatchConfig(dev.ID, dev.Platform, dev.GroupID, pol, s.patchEnv(ctx))
+	// dev comes from the agent's connect (DeviceByID): GroupIDs is loaded.
+	s.pushPatchConfig(dev.ID, dev.Platform, deviceGroups(dev.GroupID, dev.GroupIDs), pol, s.patchEnv(ctx))
 }
 
 // startPatchRun sends a patch job with Windows or apt updates and
@@ -784,10 +785,10 @@ func (s *Server) handleDevicePatches(w http.ResponseWriter, r *http.Request) {
 	}
 	out := devicePatchesView{ServerZone: serverZoneName(), ScanAt: d.PatchScanAt, ScanError: d.PatchScanError, Source: d.PatchSource, Cluster: d.PatchCluster,
 		RebootPending: d.PatchRebootPending, Updates: rows}
-	g, err := s.st.GroupByID(r.Context(), d.GroupID)
+	pid, err := s.st.DevicePatchPolicyID(r.Context(), d.ID)
 	pol := defaultPatchPolicy()
-	if err == nil && g.PatchPolicy != nil {
-		if p, err := s.st.PatchPolicyByID(r.Context(), *g.PatchPolicy); err == nil {
+	if err == nil && pid != nil {
+		if p, err := s.st.PatchPolicyByID(r.Context(), *pid); err == nil {
 			v := s.policyView(p)
 			out.Policy, pol = &v, p
 		}
@@ -839,8 +840,8 @@ func (s *Server) handlePatchInstallNow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var pol *store.PatchPolicy
-	if g, err := s.st.GroupByID(r.Context(), d.GroupID); err == nil && g.PatchPolicy != nil {
-		if p, err := s.st.PatchPolicyByID(r.Context(), *g.PatchPolicy); err == nil {
+	if pid, err := s.st.DevicePatchPolicyID(r.Context(), d.ID); err == nil && pid != nil {
+		if p, err := s.st.PatchPolicyByID(r.Context(), *pid); err == nil {
 			pol = &p
 		}
 	}

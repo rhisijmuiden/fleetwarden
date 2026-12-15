@@ -64,13 +64,13 @@ type WUNeedCandidate struct {
 // WUNeedCandidates lists the missing Windows updates per patch policy that
 // have reported download files, for working out which to cache.
 func (s *Store) WUNeedCandidates(ctx context.Context) ([]WUNeedCandidate, error) {
-	rows, err := s.pool.Query(ctx, `SELECT g.patch_policy_id, p.update_id, max(p.category), max(p.severity), max(p.released_at),
+	rows, err := s.pool.Query(ctx, `SELECT COALESCE(d.patch_policy_override, g.patch_policy_id), p.update_id, max(p.category), max(p.severity), max(p.released_at),
 		min(p.first_seen_at), COALESCE(max(x.decision), '')
 		FROM device_patches p JOIN devices d ON d.id = p.device_id JOIN device_groups g ON g.id = d.group_id
 		LEFT JOIN patch_decisions x ON x.update_id = p.update_id
-		WHERE d.platform = 'windows' AND g.patch_policy_id IS NOT NULL
+		WHERE d.platform = 'windows' AND COALESCE(d.patch_policy_override, g.patch_policy_id) IS NOT NULL
 			AND EXISTS (SELECT 1 FROM wu_update_files u WHERE u.update_id = p.update_id)
-		GROUP BY g.patch_policy_id, p.update_id`)
+		GROUP BY 1, p.update_id`)
 	if err != nil {
 		return nil, err
 	}

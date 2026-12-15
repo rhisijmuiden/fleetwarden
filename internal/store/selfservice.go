@@ -177,7 +177,7 @@ func (s *Store) DeviceCatalog(ctx context.Context, deviceID string) ([]CatalogEn
 		COALESCE(r.id, 0), COALESCE(r.state, ''), COALESCE(r.note, ''), COALESCE(j.state, ''), COALESCE(j.message, ''),
 		COALESCE(r.created_at, 'epoch'::timestamptz)
 		FROM devices d
-		JOIN selfservice_items i ON i.enabled AND (cardinality(i.group_ids) = 0 OR d.group_id = ANY(i.group_ids))
+		JOIN selfservice_items i ON i.enabled AND (cardinality(i.group_ids) = 0 OR d.group_ids && i.group_ids)
 		JOIN software_packages p ON p.id = i.package_id AND p.platform = d.platform
 		LEFT JOIN LATERAL (SELECT * FROM selfservice_requests r WHERE r.device_id = d.id AND r.item_id = i.id ORDER BY r.id DESC LIMIT 1) r ON true
 		LEFT JOIN software_jobs j ON j.deployment_id = r.deployment_id AND j.device_id = d.id
