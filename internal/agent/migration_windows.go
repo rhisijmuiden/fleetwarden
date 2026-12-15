@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -230,18 +231,88 @@ func finalPathByHandle(h windows.Handle) (string, error) {
 	}
 }
 
-// migrationCreate opens a restored file for writing, empty. It opens with
-// backup semantics (SeRestorePrivilege applies) and does not follow a link
-// that took the place of the file.
-func migrationCreate(p string) (*os.File, error) {
+// The restore opens every file and folder it touches without following a
+// link in the last part of the path, and then checks with
+// GetFinalPathNameByHandle that the handle is at the path it must be (want,
+// under the profile folder's final path). A link or junction that a process
+// of the user put in place of a folder after the restore checked it would
+// otherwise send a write, delete or attribute change of the restore (SYSTEM,
+// SeRestorePrivilege) anywhere on the disk. The handle stays the object it
+// was checked to be.
+
+// migrationRealPath is the final path of the restore's profile folder.
+func migrationRealPath(p string) (string, error) { return finalPathOf(p) }
+
+// openChecked opens p (the entry itself, never a link's target) and checks
+// that it is at want.
+func openChecked(p, want string, access, share, disposition uint32) (windows.Handle, error) {
 	ptr, err := windows.UTF16PtrFromString(p)
 	if err != nil {
-		return nil, err
+		return windows.InvalidHandle, err
 	}
-	h, err := windows.CreateFile(ptr, windows.GENERIC_WRITE, windows.FILE_SHARE_READ, nil, windows.OPEN_ALWAYS,
+	h, err := windows.CreateFile(ptr, access, share, nil, disposition,
 		windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_FLAG_SEQUENTIAL_SCAN, 0)
 	if err != nil {
-		return nil, &fs.PathError{Op: "open", Path: p, Err: err}
+		return windows.InvalidHandle, &fs.PathError{Op: "open", Path: p, Err: err}
+	}
+	if !handleAt(h, want) {
+		if disposition == windows.CREATE_NEW {
+			// Made by this call somewhere else: take it away again.
+			_ = deleteByHandle(h)
+		}
+		windows.CloseHandle(h)
+		return windows.InvalidHandle, &fs.PathError{Op: "open", Path: p, Err: errUnsafeDest}
+	}
+	return h, nil
+}
+
+// handleAt reports whether the open file or folder is at want. Names compare
+// case-insensitively; a name that only differs in a way Windows folds and Go
+// does not counts as elsewhere (the file is skipped, never misplaced).
+func handleAt(h windows.Handle, want string) bool {
+	got, err := finalPathByHandle(h)
+	return err == nil && strings.EqualFold(got, want)
+}
+
+func deleteByHandle(h windows.Handle) error {
+	del := byte(1) // FILE_DISPOSITION_INFO.DeleteFile
+	return windows.SetFileInformationByHandle(h, windows.FileDispositionInfo, &del, 1)
+}
+
+// fileBasicInfo is FILE_BASIC_INFO; zero fields are left as they are.
+type fileBasicInfo struct {
+	CreationTime, LastAccessTime, LastWriteTime, ChangeTime int64
+	FileAttributes                                          uint32
+	_                                                       uint32
+}
+
+func setBasicInfo(h windows.Handle, mtime time.Time, attrs uint32) error {
+	var bi fileBasicInfo
+	if !mtime.IsZero() {
+		ft := windows.NsecToFiletime(mtime.UnixNano())
+		bi.LastWriteTime = int64(ft.HighDateTime)<<32 | int64(ft.LowDateTime)
+		bi.LastAccessTime = bi.LastWriteTime
+	}
+	bi.FileAttributes = attrs
+	if bi.LastWriteTime == 0 && attrs == 0 {
+		return nil
+	}
+	return windows.SetFileInformationByHandle(h, windows.FileBasicInfo, (*byte)(unsafe.Pointer(&bi)), uint32(unsafe.Sizeof(bi)))
+}
+
+// migrationCreate opens a restored file for writing, empty. It opens with
+// backup semantics (SeRestorePrivilege applies), does not follow a link that
+// took the place of the file and refuses a file that is not at want.
+func migrationCreate(p, want string) (*os.File, error) {
+	// DELETE only for a new file: openChecked takes it away again when it
+	// is in the wrong place.
+	const access = windows.GENERIC_WRITE | windows.FILE_READ_ATTRIBUTES
+	h, err := openChecked(p, want, access|windows.DELETE, windows.FILE_SHARE_READ, windows.CREATE_NEW)
+	if errors.Is(err, windows.ERROR_FILE_EXISTS) {
+		h, err = openChecked(p, want, access, windows.FILE_SHARE_READ, windows.OPEN_EXISTING)
+	}
+	if err != nil {
+		return nil, err
 	}
 	f := os.NewFile(uintptr(h), p)
 	if err := f.Truncate(0); err != nil {
@@ -249,6 +320,45 @@ func migrationCreate(p string) (*os.File, error) {
 		return nil, err
 	}
 	return f, nil
+}
+
+// migrationRemove deletes the entry at p (a link itself, not its target)
+// when it is at want.
+func migrationRemove(p, want string) error {
+	h, err := openChecked(p, want, windows.DELETE|windows.FILE_READ_ATTRIBUTES|windows.FILE_WRITE_ATTRIBUTES,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, windows.OPEN_EXISTING)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(h)
+	_ = setBasicInfo(h, time.Time{}, attrNormal) // a read-only file cannot be deleted
+	return deleteByHandle(h)
+}
+
+// migrationSetInfo sets the time (when not zero) and the attributes (when
+// not zero) of the entry at p when it is at want.
+func migrationSetInfo(p, want string, mtime time.Time, attrs uint32) error {
+	if mtime.IsZero() && attrs == 0 {
+		return nil
+	}
+	h, err := openChecked(p, want, windows.FILE_READ_ATTRIBUTES|windows.FILE_WRITE_ATTRIBUTES,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, windows.OPEN_EXISTING)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(h)
+	return setBasicInfo(h, mtime, attrs)
+}
+
+// migrationCheckDir checks that a folder the restore made is at want.
+func migrationCheckDir(p, want string) error {
+	h, err := openChecked(p, want, windows.FILE_READ_ATTRIBUTES,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, windows.OPEN_EXISTING)
+	if err != nil {
+		return err
+	}
+	windows.CloseHandle(h)
+	return nil
 }
 
 func migrationSetAttrs(p string, attrs uint32) error {
@@ -499,7 +609,7 @@ func (winMigration) PrepareRestore(ctx context.Context, r agentproto.MigrationRe
 				return restoreTarget{}, "", fmt.Errorf("cannot make the local account %q again: invalid name", r.UserName)
 			}
 			full := windowsComputerName() + `\` + user
-			s, _, _, err := windows.LookupSID("", full)
+			s, _, typ, err := windows.LookupSID("", full)
 			if err != nil {
 				if r.Password == "" {
 					return restoreTarget{}, "", errors.New("no password to make the local account again")
@@ -507,18 +617,29 @@ func (winMigration) PrepareRestore(ctx context.Context, r agentproto.MigrationRe
 				if err := createLocalUser(ctx, user, r.Password); err != nil {
 					return restoreTarget{}, "", fmt.Errorf("making the local account %s: %w", user, err)
 				}
-				if s, _, _, err = windows.LookupSID("", full); err != nil {
+				if s, _, typ, err = windows.LookupSID("", full); err != nil {
 					return restoreTarget{}, "", fmt.Errorf("the new account %s does not resolve: %w", user, err)
 				}
 			}
 			sid = s.String()
-			same = strings.EqualFold(sid, r.UserSID)
-			if err := addToLocalGroup(usersSID, s); err != nil {
-				return restoreTarget{}, "", fmt.Errorf("adding %s to Users: %w", user, err)
+			// The name comes from the source device: never a group or a
+			// built-in account (Administrator, Guest, DefaultAccount, ...).
+			if typ != windows.SidTypeUser || sidRID(sid) < 1000 {
+				return restoreTarget{}, "", fmt.Errorf("cannot restore to the local account %s: not an ordinary user account", user)
 			}
-			if r.WasAdmin && r.Options.RestoreAdmin {
-				if err := addToLocalGroup(adminsSID, s); err != nil {
-					return restoreTarget{}, "", fmt.Errorf("adding %s to Administrators: %w", user, err)
+			same = strings.EqualFold(sid, r.UserSID)
+			// Group memberships only for an account the migration made (now
+			// or in an earlier try): an account of that name that was
+			// already there keeps its groups, so a restore never makes an
+			// existing account an administrator.
+			if localUserComment(user) == migrationAccountComment {
+				if err := addToLocalGroup(usersSID, s); err != nil {
+					return restoreTarget{}, "", fmt.Errorf("adding %s to Users: %w", user, err)
+				}
+				if r.WasAdmin && r.Options.RestoreAdmin {
+					if err := addToLocalGroup(adminsSID, s); err != nil {
+						return restoreTarget{}, "", fmt.Errorf("adding %s to Administrators: %w", user, err)
+					}
 				}
 			}
 		case r.AccountType == agentproto.AccountLocal:
@@ -613,11 +734,14 @@ func createLocalUser(ctx context.Context, user, password string) error {
 	if err != nil {
 		return err
 	}
-	comment, _ := windows.UTF16PtrFromString("Made again by FleetWarden profile migration")
+	comment, _ := windows.UTF16PtrFromString(migrationAccountComment)
 	info := userInfo1{Name: namePtr, Password: pwPtr, Priv: userPrivUser, Comment: comment, Flags: ufScript | ufNormalAccount}
 	var parmErr uint32
 	rc, _, _ := procNetUserAdd.Call(0, 1, uintptr(unsafe.Pointer(&info)), uintptr(unsafe.Pointer(&parmErr)))
-	if rc != 0 && rc != nerrUserExists {
+	if rc == nerrUserExists {
+		return nil // made meanwhile by someone else: leave it as it is
+	}
+	if rc != 0 {
 		return fmt.Errorf("NetUserAdd: %w", syscall.Errno(rc))
 	}
 	// PasswordExpired is not in the small USER_INFO levels; ADSI sets it.
@@ -631,6 +755,38 @@ $u.SetInfo()`
 		return fmt.Errorf("setting 'must change password': %w", err)
 	}
 	return nil
+}
+
+// migrationAccountComment is the description of a local account that a
+// restore made again; only such an account gets group memberships.
+const migrationAccountComment = "Made again by FleetWarden profile migration"
+
+// localUserComment is the description of a local account ("" when unknown).
+func localUserComment(user string) string {
+	name, err := windows.UTF16PtrFromString(user)
+	if err != nil {
+		return ""
+	}
+	var buf *byte
+	if windows.NetUserGetInfo(nil, name, 10, &buf) != nil || buf == nil {
+		return ""
+	}
+	defer windows.NetApiBufferFree(buf)
+	info := (*windows.UserInfo10)(unsafe.Pointer(buf))
+	if info.Comment == nil {
+		return ""
+	}
+	return windows.UTF16PtrToString(info.Comment)
+}
+
+// sidRID is the last part of a SID (0 when it has none).
+func sidRID(sid string) uint64 {
+	i := strings.LastIndex(sid, "-")
+	if i < 0 {
+		return 0
+	}
+	n, _ := strconv.ParseUint(sid[i+1:], 10, 32)
+	return n
 }
 
 // addToLocalGroup adds an account to a local group named by its SID.

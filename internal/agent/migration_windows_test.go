@@ -300,3 +300,86 @@ Remove-LocalUser -Name ` + psq(user) + ` -ErrorAction SilentlyContinue`
 		t.Errorf("owner %v, want %s (%v)", owner, target.SID, err)
 	}
 }
+
+// A junction that takes the place of a folder the restore already checked
+// must not send its writes, deletes or attribute changes elsewhere.
+func TestMigrationWindowsRestoreRefusesJunction(t *testing.T) {
+	dst, outside := t.TempDir(), t.TempDir()
+	realDst, err := migrationRealPath(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(dst, "Documents"), outside).CombinedOutput(); err != nil {
+		t.Skipf("mklink /J: %v %s", err, out)
+	}
+	keep := filepath.Join(outside, "keep.txt")
+	if err := os.WriteFile(keep, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want := func(rel string) string { return realDst + `\` + filepath.FromSlash(rel) }
+	err = withMigrationPrivileges(migrationRestorePrivileges, func() error {
+		if f, err := migrationCreate(filepath.Join(dst, "Documents", "new.txt"), want("Documents/new.txt")); err == nil {
+			f.Close()
+			t.Error("created a file through a junction")
+		}
+		if f, err := migrationCreate(filepath.Join(dst, "Documents", "keep.txt"), want("Documents/keep.txt")); err == nil {
+			f.Close()
+			t.Error("opened a file through a junction")
+		}
+		if err := migrationRemove(filepath.Join(dst, "Documents", "keep.txt"), want("Documents/keep.txt")); err == nil {
+			t.Error("removed a file through a junction")
+		}
+		if err := migrationSetInfo(filepath.Join(dst, "Documents", "keep.txt"), want("Documents/keep.txt"), time.Time{}, attrHidden); err == nil {
+			t.Error("changed attributes through a junction")
+		}
+		// In place, the same calls work.
+		f, err := migrationCreate(filepath.Join(dst, "a.txt"), want("a.txt"))
+		if err != nil {
+			return err
+		}
+		_, _ = f.Write([]byte("a"))
+		f.Close()
+		if err := migrationSetInfo(filepath.Join(dst, "a.txt"), want("a.txt"), time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC), attrReadOnly); err != nil {
+			return err
+		}
+		return migrationRemove(filepath.Join(dst, "a.txt"), want("a.txt"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(outside, "new.txt")); err == nil {
+		t.Error("a file made through the junction was left there")
+	}
+	if b, _ := os.ReadFile(keep); string(b) != "keep" {
+		t.Errorf("the file outside changed: %q", b)
+	}
+	if fi, err := os.Stat(keep); err != nil || migrationAttrs(fi)&attrHidden != 0 {
+		t.Errorf("the file outside: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dst, "a.txt")); err == nil {
+		t.Error("a.txt was not removed")
+	}
+}
+
+// The account name comes from the source device: a built-in account of this
+// machine (here Guest) is never made again, put in groups or restored to.
+func TestMigrationWindowsRefusesBuiltinAccount(t *testing.T) {
+	if setupInProgress() {
+		t.Skip("Windows setup is in progress on this machine")
+	}
+	m := machineSID()
+	guest := accountPart(sidName(m + "-501"))
+	if m == "" || guest == "" {
+		t.Skip("no Guest account here")
+	}
+	r := agentproto.MigrationRestore{ID: 1, UserSID: "S-1-5-21-1111111111-2222222222-3333333333-1001", UserName: `OLDPC\` + guest,
+		AccountType: agentproto.AccountLocal, WasAdmin: true, Password: "Fw!unused-aA1",
+		Options: agentproto.MigrationOptions{RecreateLocalAccount: true, RestoreAdmin: true}}
+	if _, reason, err := (winMigration{}).PrepareRestore(context.Background(), r); err == nil {
+		t.Fatalf("restore to %s allowed (reason %q)", guest, reason)
+	}
+	out, _ := runPowerShell(context.Background(), `(Get-LocalGroupMember -SID S-1-5-32-544 | Where-Object { $_.SID.Value -eq '`+m+`-501' }).Count`)
+	if s := strings.TrimSpace(string(out)); s != "0" && s != "" {
+		t.Errorf("Guest added to Administrators: %q", out)
+	}
+}

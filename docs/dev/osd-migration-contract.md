@@ -36,9 +36,14 @@ A capture can also be restored to another device by hand ("Restore to device"), 
   same SID (domain and Entra accounts; a recreated local account gets a new SID, so only files and AppData return).
 - No profile yet: create it with `CreateProfile` (userenv), then fill it. A profile that exists (the user signed in
   first) is filled while the user is signed out; existing files are overwritten.
-- Paths are checked (relative, no `..`, no reparse points followed); owner set to the user afterwards.
+- Paths are checked (relative, no `..`, no reparse points followed); owner set to the user afterwards. Every file
+  and folder the restore creates, deletes or changes is opened without following a link and must be at its path
+  under the profile folder's final path (`GetFinalPathNameByHandle`), so a junction swapped in while the restore runs
+  cannot redirect it.
 - Local account missing and `recreateLocalAccount`: create it with the one-time password, "must change at next
-  sign-in", member of Users (and Administrators when `wasAdmin` and `restoreAdmin`).
+  sign-in", member of Users (and Administrators when `wasAdmin` and `restoreAdmin`). Group memberships only for an
+  account the migration made (its description); a local account of that name that already exists keeps its groups.
+  Groups and built-in accounts (RID below 1000) are refused.
 
 ## Web API (all under the `osdeploy` module)
 

@@ -728,3 +728,85 @@ func TestMigrationParallelZstd(t *testing.T) {
 		t.Errorf("write %v, close %v", werr, cerr)
 	}
 }
+
+// A process of the user may swap a folder the restore already checked for a
+// link to elsewhere while the restore runs. Every open, delete and time
+// change checks where it really is.
+func TestMigrationRestoreRefusesSwappedFolder(t *testing.T) {
+	dst, outside := t.TempDir(), t.TempDir()
+	realDst, err := migrationRealPath(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dst, "Documents")); err != nil {
+		t.Skip("cannot make a symbolic link here:", err)
+	}
+	keep := filepath.Join(outside, "keep.txt")
+	if err := os.WriteFile(keep, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+	_ = os.Chtimes(keep, old, old)
+	want := func(rel string) string { return filepath.Join(realDst, filepath.FromSlash(rel)) }
+
+	if f, err := migrationCreate(filepath.Join(dst, "Documents", "new.txt"), want("Documents/new.txt")); err == nil {
+		f.Close()
+		if fdPathWorks() {
+			t.Error("created a file through a swapped folder")
+		}
+	} else if _, err := os.Stat(filepath.Join(outside, "new.txt")); err == nil {
+		t.Error("a file made through a swapped folder was left there")
+	}
+	if fdPathWorks() {
+		if f, err := migrationCreate(filepath.Join(dst, "Documents", "keep.txt"), want("Documents/keep.txt")); err == nil {
+			f.Close()
+			t.Error("opened a file through a swapped folder")
+		}
+		if b, _ := os.ReadFile(keep); string(b) != "keep" {
+			t.Errorf("emptied a file through a swapped folder: %q", b)
+		}
+	}
+	if err := migrationRemove(filepath.Join(dst, "Documents", "keep.txt"), want("Documents/keep.txt")); err == nil {
+		t.Error("removed a file through a swapped folder")
+	}
+	if _, err := os.Stat(keep); err != nil {
+		t.Error("the file outside is gone:", err)
+	}
+	if err := migrationSetInfo(filepath.Join(dst, "Documents", "keep.txt"), want("Documents/keep.txt"), time.Now(), 0); err == nil {
+		t.Error("changed the time through a swapped folder")
+	}
+	if fi, _ := os.Stat(keep); !fi.ModTime().Equal(old) {
+		t.Error("the time of the file outside changed")
+	}
+	if err := os.Mkdir(filepath.Join(dst, "Documents", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrationCheckDir(filepath.Join(dst, "Documents", "sub"), want("Documents/sub")); err == nil {
+		t.Error("accepted a folder made through a swapped folder")
+	}
+
+	// In place, the same calls work.
+	if err := os.Mkdir(filepath.Join(dst, "Music"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrationCheckDir(filepath.Join(dst, "Music"), want("Music")); err != nil {
+		t.Error(err)
+	}
+	f, err := migrationCreate(filepath.Join(dst, "Music", "a.txt"), want("Music/a.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.Write([]byte("a"))
+	f.Close()
+	if err := migrationSetInfo(filepath.Join(dst, "Music", "a.txt"), want("Music/a.txt"), old, 0); err != nil {
+		t.Error(err)
+	}
+	if err := migrationRemove(filepath.Join(dst, "Music", "a.txt"), want("Music/a.txt")); err != nil {
+		t.Error(err)
+	}
+}
+
+func fdPathWorks() bool {
+	_, err := os.Stat("/proc/self/fd")
+	return err == nil
+}

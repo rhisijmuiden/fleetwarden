@@ -1196,6 +1196,7 @@ func isHiveFile(rel string) bool {
 
 type dirTimes struct {
 	path  string
+	want  string // where path must lead
 	mtime time.Time
 	attrs uint32
 }
@@ -1213,6 +1214,19 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 	if !fi.IsDir() || migrationIsLink(fi) || migrationAttrs(fi)&attrReparsePoint != 0 {
 		return fmt.Errorf("the profile folder %s is not a plain folder", dst)
 	}
+	// Every file and folder the restore opens must turn out to be at
+	// realDst+rel: a process of the user may swap a folder that was checked for
+	// a junction while the restore runs, and the restore runs as SYSTEM.
+	realDst, err := migrationRealPath(dst)
+	if err != nil {
+		return fmt.Errorf("the profile folder: %w", err)
+	}
+	want := func(rel string) string {
+		if rel == "" {
+			return realDst
+		}
+		return realDst + string(os.PathSeparator) + filepath.FromSlash(rel)
+	}
 	ok := map[string]bool{} // folders checked or made
 	// ensureDir makes the folders of rel one by one and refuses links.
 	ensureDir := func(rel string) (string, error) {
@@ -1220,8 +1234,10 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 		if rel == "" {
 			return cur, nil
 		}
+		curRel := ""
 		for seg := range strings.SplitSeq(rel, "/") {
 			cur = cur + string(os.PathSeparator) + seg
+			curRel = path.Join(curRel, seg)
 			if ok[cur] {
 				continue
 			}
@@ -1229,6 +1245,9 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 			switch {
 			case errors.Is(err, fs.ErrNotExist):
 				if err := os.Mkdir(cur, 0o755); err != nil {
+					return "", err
+				}
+				if err := migrationCheckDir(cur, want(curRel)); err != nil {
 					return "", err
 				}
 			case err != nil:
@@ -1275,14 +1294,13 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 				prog.skip(agentproto.SkipLocked, 1)
 				continue
 			}
-			dirs = append(dirs, dirTimes{p, hdr.ModTime, attrs})
+			dirs = append(dirs, dirTimes{p, want(rel), hdr.ModTime, attrs})
 		case tar.TypeReg:
 			if hdr.PAXRecords[paxDrop] != "" {
 				// The capture could not read the file before to the end.
 				if prevRel == rel && prevPath != "" {
 					if fi, err := os.Lstat(prevPath); err == nil && fi.Mode().IsRegular() {
-						_ = migrationSetAttrs(prevPath, attrNormal)
-						_ = os.Remove(prevPath)
+						_ = migrationRemove(prevPath, want(rel))
 					}
 					prog.drop(prevSize)
 				}
@@ -1301,7 +1319,7 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 				continue
 			}
 			p := dir + string(os.PathSeparator) + name
-			wrote, err := writeRestoredFile(p, tr, hdr, attrs, *bufp)
+			wrote, err := writeRestoredFile(p, want(rel), tr, hdr, attrs, *bufp)
 			if err != nil {
 				prog.skip(agentproto.SkipLocked, 1)
 				continue
@@ -1315,22 +1333,20 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 	// Folder times last, deepest first: writing files changes them.
 	for i := len(dirs) - 1; i >= 0; i-- {
 		d := dirs[i]
-		_ = os.Chtimes(d.path, d.mtime, d.mtime)
-		if d.attrs&attrRestorable != 0 {
-			_ = migrationSetAttrs(d.path, d.attrs&attrRestorable)
-		}
+		_ = migrationSetInfo(d.path, d.want, d.mtime, d.attrs&attrRestorable)
 	}
 	return nil
 }
 
-// writeRestoredFile writes one file. It reports false when the file was
-// already there with the same size and time and was left as it is.
-func writeRestoredFile(p string, r io.Reader, hdr *tar.Header, attrs uint32, buf []byte) (bool, error) {
+// writeRestoredFile writes one file at p, which must lead to want. It
+// reports false when the file was already there with the same size and time
+// and was left as it is.
+func writeRestoredFile(p, want string, r io.Reader, hdr *tar.Header, attrs uint32, buf []byte) (bool, error) {
 	if fi, err := os.Lstat(p); err == nil {
 		switch {
 		case migrationIsLink(fi):
 			// Replace the link itself, never write through it.
-			if err := os.Remove(p); err != nil {
+			if err := migrationRemove(p, want); err != nil {
 				return false, err
 			}
 		case fi.IsDir():
@@ -1338,15 +1354,15 @@ func writeRestoredFile(p string, r io.Reader, hdr *tar.Header, attrs uint32, buf
 		case fi.Mode().IsRegular() && fi.Size() == hdr.Size && fi.ModTime().Equal(hdr.ModTime):
 			// Written by a restore that started again (or never changed).
 			if attrs&attrRestorable != 0 {
-				_ = migrationSetAttrs(p, attrs&attrRestorable)
+				_ = migrationSetInfo(p, want, time.Time{}, attrs&attrRestorable)
 			}
 			return false, nil
 		default:
 			// Hidden, system or read-only files refuse to be overwritten.
-			_ = migrationSetAttrs(p, attrNormal)
+			_ = migrationSetInfo(p, want, time.Time{}, attrNormal)
 		}
 	}
-	f, err := migrationCreate(p)
+	f, err := migrationCreate(p, want)
 	if err != nil {
 		return false, err
 	}
@@ -1357,9 +1373,6 @@ func writeRestoredFile(p string, r io.Reader, hdr *tar.Header, attrs uint32, buf
 	if err != nil {
 		return true, err
 	}
-	_ = os.Chtimes(p, hdr.ModTime, hdr.ModTime)
-	if attrs&attrRestorable != 0 {
-		_ = migrationSetAttrs(p, attrs&attrRestorable)
-	}
+	_ = migrationSetInfo(p, want, hdr.ModTime, attrs&attrRestorable)
 	return true, nil
 }
