@@ -87,6 +87,28 @@ Elke machine die van een medium opstart, verschijnt onder *Installaties* met haa
 
 Een machine die direct na haar installatie opnieuw van de stick opstart (de stick zat er nog in), installeert niet vanzelf opnieuw: ze wacht op goedkeuring.
 
+## Profielmigratie
+
+Installeer een Windows-pc opnieuw en geef de gebruiker zijn profiel terug: bestanden, bureaublad, AppData en, bij domein- en Entra ID-accounts, zijn instellingen.
+
+1. Open *OS-installatie > Profielmigratie* en kies *Herinstalleren met profielmigratie*, of gebruik de knop met die naam op de pagina van een Windows-apparaat. De pc moet online zijn.
+2. Kies het gebruikersprofiel. FleetWarden vraagt de agent welke profielen de pc heeft en selecteert de hoofdgebruiker (het laatst gebruikte echte account). Je ziet of de gebruiker is aangemeld, beheerder is, het type account, wanneer het profiel het laatst is gebruikt en een schatting van de grootte.
+3. Kies het installatieprofiel, de computernaam (standaard de huidige naam) en eventueel een apparaatgroep.
+4. Stel in wat wordt gekopieerd:
+   - *OneDrive-mappen overslaan* (standaard aan): OneDrive zet deze bestanden terug als de gebruiker zich aanmeldt.
+   - *Outlook-cache overslaan* (`.ost`, standaard aan): Outlook downloadt het postvak opnieuw.
+   - *Lokaal account opnieuw maken*: alleen voor lokale accounts. Het account wordt opnieuw gemaakt met een eenmalig wachtwoord dat de gebruiker bij de eerste aanmelding moet wijzigen. *Beheerdersrechten terugzetten* zet het terug in Administrators als het daar lid van was.
+   - *Maximale grootte* (standaard 100 GB) en *Deze mappen ook overslaan*: één pad per regel vanaf de profielmap, zoals `Downloads` of `AppData/Local/Spotify`; `*` en `?` zijn jokertekens.
+5. *Profiel kopiëren en registreren* kopieert het profiel meteen (met een schaduwkopie, dus de gebruiker kan doorwerken) en registreert de machine voor haar volgende installatie.
+6. Start de pc op vanaf een FleetWarden-medium. De installatie wacht tot de kopie klaar is (*Wacht op de profielback-up* onder *Installaties*) en begint dan vanzelf. Annuleer de profielmigratie om zonder te installeren.
+7. Als de nieuwe Windows zich aanmeldt, zet de agent het profiel terug. Hij wacht zolang de gebruiker is aangemeld, de Windows-installatie nog niet klaar is, of de pc het account nog niet kent (nog niet aan het domein of Entra ID gekoppeld); de reden staat in de lijst.
+
+**Registerinstellingen komen alleen terug bij domein- en Entra ID-accounts**, omdat die dezelfde identiteit (SID) houden. Een opnieuw gemaakt lokaal account krijgt een nieuwe SID; dan komen alleen de bestanden en AppData terug.
+
+De lijst toont elke migratie van oude pc via de server naar de nieuwe pc, met de voortgang, wat is overgeslagen (alleen in de cloud, OneDrive, Outlook-cache, uitgesloten, te groot, vergrendeld) en hoe lang de kopie bewaard blijft. Acties: *Opnieuw kopiëren* na een mislukte of geannuleerde kopie, *Terugzetten op apparaat…* (bijvoorbeeld op een vervangende laptop), annuleren en verwijderen. Met het recht *security.keys* zie je het *Tijdelijk wachtwoord* van een opnieuw gemaakt lokaal account; elke keer inzien staat in het auditlog.
+
+De kopie staat versleuteld op de server en wordt verwijderd 7 dagen na het terugzetten, 30 dagen na het kopiëren als niets hem terugzette, of als je de migratie annuleert of verwijdert.
+
 ## Beveiliging
 
 - Media werken alleen via HTTPS. De client vertrouwt de ingebouwde publieke rootcertificaten en de eigen CA-certificaten van het medium, nooit de (lege) certificaatopslag van WinPE.

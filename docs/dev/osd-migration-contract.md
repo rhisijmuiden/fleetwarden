@@ -75,3 +75,19 @@ when a migration belongs to it.
 
 Audit actions: `osdeploy.migration.create`, `.capture`, `.restore`, `.cancel`, `.delete`, `.password`,
 `.captured`, `.restored`, `.failed`.
+
+## Server behaviour on the data path (addition, server)
+
+- `POST .../data?offset=N`: 204 when stored. `offset=0` while the server already holds data starts the stream over
+  (the server drops what it had). The last chunk sent again (offset+length = what the server holds) answers 204
+  without storing it twice. Any other offset answers 409 with header `X-FW-Offset: <bytes the server holds>`.
+  413 past the size limit, 507 when the server disk is (nearly) full (retry), 409 when the migration is not
+  `capture_queued`/`capturing` (any more), 404 for a migration of another device, 401 for a bad signature.
+- `GET .../data?offset=N`: 200 with the chunk, 400 for an offset that is not a multiple of TransferChunk or past
+  the end, 409 when the migration is not in a restore state, 410 when the data was removed.
+- On connect the server sends `migration.capture` again while the state is `capture_queued` or `capturing`, and
+  `migration.restore` while it is `restore_queued`, `restore_waiting` or `restoring`.
+- While `restore_waiting`, `message` holds the agent's reason code (`user_logged_on`, `account_unknown`,
+  `account_missing`, `setup_in_progress`).
+- Create without `groupId`: the registration gets the source device's group. The registration is found by serial
+  number (MAC address only when the device has no usable serial; the inventory has no SMBIOS UUID).

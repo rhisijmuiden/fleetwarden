@@ -564,6 +564,9 @@ type OSDDeployment struct {
 	CreatedAt        time.Time         `json:"createdAt"`
 	UpdatedAt        time.Time         `json:"updatedAt"`
 	FinishedAt       *time.Time        `json:"finishedAt"`
+	// The profile migration that belongs to the deployment, if any.
+	MigrationID    *int64 `json:"migrationId,omitempty"`
+	MigrationState string `json:"migrationState,omitempty"`
 }
 
 // Active reports whether the deployment can still change state on its own.
@@ -578,9 +581,10 @@ func (d OSDDeployment) Active() bool {
 const osdDepCols = `d.id, d.media_id, COALESCE(m.name, ''), d.registration_id, d.code, d.state, d.hardware, d.mac, d.serial, d.uuid,
 	d.manufacturer, d.model, d.hostname, d.profile_id, d.profile_name, d.group_id, COALESCE(g.name, ''), d.disk, d.step, d.percent,
 	d.message, d.error, d.token_id, d.device_id::text, d.admin_user, d.admin_password_enc, d.approved_by, d.ip, d.created_at,
-	d.updated_at, d.finished_at`
+	d.updated_at, d.finished_at, mg.id, COALESCE(mg.state, '')`
 
-const osdDepFrom = ` FROM osd_deployments d LEFT JOIN osd_media m ON m.id = d.media_id LEFT JOIN device_groups g ON g.id = d.group_id`
+const osdDepFrom = ` FROM osd_deployments d LEFT JOIN osd_media m ON m.id = d.media_id LEFT JOIN device_groups g ON g.id = d.group_id
+	LEFT JOIN LATERAL (SELECT id, state FROM osd_migrations WHERE deployment_id = d.id ORDER BY id DESC LIMIT 1) mg ON true`
 
 func scanOSDDep(row pgx.Row) (OSDDeployment, error) {
 	var d OSDDeployment
@@ -588,7 +592,7 @@ func scanOSDDep(row pgx.Row) (OSDDeployment, error) {
 	err := row.Scan(&d.ID, &d.MediaID, &d.MediaName, &d.RegistrationID, &d.Code, &d.State, &hw, &d.MAC, &d.Serial, &d.UUID,
 		&d.Manufacturer, &d.Model, &d.Hostname, &d.ProfileID, &d.ProfileName, &d.GroupID, &d.GroupName, &d.Disk, &d.Step, &d.Percent,
 		&d.Message, &d.Error, &d.TokenID, &d.DeviceID, &d.AdminUser, &d.AdminPasswordEnc, &d.ApprovedBy, &d.IP, &d.CreatedAt,
-		&d.UpdatedAt, &d.FinishedAt)
+		&d.UpdatedAt, &d.FinishedAt, &d.MigrationID, &d.MigrationState)
 	if err != nil {
 		return d, mapErr(err)
 	}
@@ -631,10 +635,10 @@ func (s *Store) OSDDeploymentBySession(ctx context.Context, session string) (OSD
 func (s *Store) CreateOSDDeployment(ctx context.Context, d OSDDeployment, session string) (OSDDeployment, error) {
 	hw, _ := json.Marshal(d.Hardware)
 	_, err := s.pool.Exec(ctx, `INSERT INTO osd_deployments (id, media_id, registration_id, session_hash, code, state, hardware, mac,
-		serial, uuid, manufacturer, model, hostname, profile_id, profile_name, group_id, disk, ip)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+		serial, uuid, manufacturer, model, hostname, profile_id, profile_name, group_id, disk, ip, message, approved_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
 		d.ID, d.MediaID, d.RegistrationID, HashToken(session), d.Code, d.State, hw, d.MAC, d.Serial, d.UUID, d.Manufacturer, d.Model,
-		d.Hostname, d.ProfileID, d.ProfileName, d.GroupID, d.Disk, d.IP)
+		d.Hostname, d.ProfileID, d.ProfileName, d.GroupID, d.Disk, d.IP, d.Message, d.ApprovedBy)
 	if err != nil {
 		return d, mapErr(err)
 	}

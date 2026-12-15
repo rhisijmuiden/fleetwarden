@@ -53,6 +53,7 @@ import { DeviceBIOSTab } from "../devicemgmt/DeviceBIOS";
 import { DeviceServerTab } from "../servers/DeviceServer";
 import { DeviceVulnsTab } from "../vulnerabilities/DeviceVulns";
 import { TicketBanner } from "../selfservice/Tickets";
+import { ReinstallButton } from "../osdeploy/Migrations";
 import { patchModules, useModules, type ModuleKey } from "../../modules";
 import { ChatButton, ChatPanel } from "./Chat";
 import {
@@ -179,7 +180,7 @@ export function DeviceDetail() {
             </div>
           </div>
         </div>
-        {(manage || can("remote.control") || can("power.control") || can("selfservice.handle")) && (
+        {(manage || can("remote.control") || can("power.control") || can("selfservice.handle") || can("osdeploy.deploy")) && (
           <div className="flex flex-wrap gap-2">
             {can("remote.control") && on("remote") && device.platform !== "linux" && (
               <RemoteButton device={device} />
@@ -202,6 +203,7 @@ export function DeviceDetail() {
                 }}
               />
             )}
+            <ReinstallButton device={device} />
             {manage && (
               <>
                 <Button

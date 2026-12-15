@@ -5396,6 +5396,7 @@
     "waitingCount_other": "{{count}} machines wachten",
     "tabs": {
       "deployments": "Installaties",
+      "migrations": "Profielmigratie",
       "registrations": "Geregistreerde machines",
       "profiles": "Profielen",
       "media": "Opstartmedia",
@@ -5486,6 +5487,193 @@
         "delete": "{{name}} uit de lijst verwijderd.",
         "approve": "{{name}} goedgekeurd. De installatie start nu.",
         "register": "{{name}} geregistreerd. De volgende keer installeert hij zonder te vragen."
+      },
+      "migration": "Profielmigratie",
+      "backupHint": "Deze machine installeert zodra de profielkopie klaar is.",
+      "backupWaiting": "Wacht op de profielback-up",
+      "backupWaitingText": "De installatie begint vanzelf als de kopie klaar is. Annuleer de profielmigratie om zonder te installeren.",
+      "backupFailed": "De profielback-up is mislukt",
+      "backupFailedText": "Kopieer het profiel opnieuw, of annuleer de profielmigratie om zonder te installeren.",
+      "backupView": "Profielmigratie bekijken",
+      "backupApprove": "Wacht op de profielback-up, of annuleer eerst de profielmigratie"
+    },
+    "migrations": {
+      "title": "Profielmigraties",
+      "hint": "De bestanden, AppData en instellingen van de gebruiker, vóór een herinstallatie naar de server gekopieerd en op de nieuwe Windows teruggezet. De lijst ververst elke 5 seconden.",
+      "new": "Herinstalleren met profielmigratie",
+      "reinstall": "Herinstalleren met profielmigratie",
+      "reinstallHint": "Kopieer het gebruikersprofiel naar de server en installeer Windows opnieuw",
+      "filters": {
+        "open": "Open",
+        "all": "Alle"
+      },
+      "empty": "Nog geen profielmigraties",
+      "emptyOpen": "Geen open profielmigraties",
+      "emptyHint": "Start er een voordat je een pc herinstalleert: de gebruiker krijgt zijn bestanden, bureaublad en app-instellingen terug op de nieuwe Windows.",
+      "user": "Gebruiker",
+      "route": "Oude pc → server → nieuwe pc",
+      "state": "Status",
+      "dates": "Gemaakt / kopie",
+      "mainUser": "Hoofdgebruiker (agent kiest)",
+      "admin": "Beheerder",
+      "accountTypes": {
+        "local": "Lokaal account",
+        "domain": "Domeinaccount",
+        "entra": "Entra ID-account"
+      },
+      "states": {
+        "capture_queued": "Kopie in wachtrij",
+        "capturing": "Kopiëren",
+        "captured": "Kopie klaar",
+        "capture_failed": "Kopie mislukt",
+        "restore_queued": "Terugzetten in wachtrij",
+        "restore_waiting": "Terugzetten wacht",
+        "restoring": "Terugzetten",
+        "restored": "Teruggezet",
+        "restore_failed": "Terugzetten mislukt",
+        "canceled": "Geannuleerd",
+        "expired": "Verlopen"
+      },
+      "reasons": {
+        "user_logged_on": "De gebruiker is aangemeld op de nieuwe pc. Het terugzetten begint zodra hij zich afmeldt.",
+        "account_unknown": "De nieuwe pc kent dit account nog niet. Koppel hem aan het domein of Entra ID; het terugzetten begint dan vanzelf.",
+        "account_missing": "Het lokale account bestaat niet op de nieuwe pc en mag niet opnieuw worden gemaakt. Maak het account aan, of zet opnieuw terug met “Lokaal account opnieuw maken” aan.",
+        "setup_in_progress": "De Windows-installatie is nog niet klaar. Het terugzetten begint na de eerste opstart."
+      },
+      "notes": {
+        "captureQueued": "Begint zodra de agent op {{host}} verbonden is.",
+        "capturing": "Gebruikt een schaduwkopie, dus de gebruiker kan doorwerken.",
+        "captured": "Start {{host}} nu op vanaf een FleetWarden-medium. De installatie begint vanzelf.",
+        "capturedInstalling": "Windows wordt geïnstalleerd. Het terugzetten begint als de nieuwe Windows zich aanmeldt.",
+        "restoreQueued": "Begint zodra de agent op {{host}} verbonden is.",
+        "restoreWaiting": "Wacht tot het terugzetten kan beginnen.",
+        "restoring": "Laat de gebruiker afgemeld tot het terugzetten klaar is.",
+        "restored": "Klaar. De gebruiker kan zich aanmelden en vindt zijn bestanden terug.",
+        "failed": "Er ging iets mis. Probeer het opnieuw, of kijk in het agentlog.",
+        "canceled": "Geannuleerd. De kopie op de server is verwijderd.",
+        "expired": "De kopie is verwijderd voordat hij werd teruggezet."
+      },
+      "progress": {
+        "scanning": "Bestanden tellen · {{bytes}} verstuurd",
+        "capturing": "{{bytes}} verstuurd · {{done}} van {{total}} bestanden",
+        "restoring": "{{done}} van {{total}} · {{files}} bestanden",
+        "restoringFiles": "{{files}} bestanden teruggezet",
+        "total": "{{bytes}} · {{files}} bestanden"
+      },
+      "track": {
+        "source": "Oude Windows",
+        "capture": "Kopie naar de server",
+        "server": "Server",
+        "restore": "Terugzetten op de nieuwe Windows",
+        "target": "Nieuwe Windows",
+        "afterInstall": "Bekend na de installatie"
+      },
+      "skippedTitle": "Overgeslagen",
+      "skipped": {
+        "cloud_one": "{{n}} bestand alleen in de cloud",
+        "cloud_other": "{{n}} bestanden alleen in de cloud",
+        "oneDrive_one": "{{n}} OneDrive-bestand",
+        "oneDrive_other": "{{n}} OneDrive-bestanden",
+        "outlook_one": "{{n}} Outlook-cache",
+        "outlook_other": "{{n}} Outlook-caches",
+        "excluded_one": "{{n}} uitgesloten",
+        "excluded_other": "{{n}} uitgesloten",
+        "tooLarge_one": "{{n}} te groot",
+        "tooLarge_other": "{{n}} te groot",
+        "locked_one": "{{n}} vergrendeld",
+        "locked_other": "{{n}} vergrendeld"
+      },
+      "skippedHint": {
+        "cloud": "Bestanden die alleen in de cloud staan (OneDrive en dergelijke). Ze komen terug als de gebruiker zich aanmeldt.",
+        "oneDrive": "Bestanden in OneDrive-mappen. OneDrive zet ze terug als de gebruiker zich aanmeldt.",
+        "outlook": "Outlook-cachebestanden (.ost). Outlook downloadt het postvak opnieuw.",
+        "excluded": "Caches, tijdelijke bestanden en de extra uitsluitingen.",
+        "tooLarge": "Bestanden groter dan de limiet.",
+        "locked": "Bestanden die niet gelezen konden worden."
+      },
+      "createdBy": "{{when}} door {{user}}",
+      "expires": "Kopie bewaard tot {{date}}",
+      "purged": "Kopie verwijderd",
+      "viewDeployment": "Installatie bekijken",
+      "password": "Tijdelijk wachtwoord",
+      "passwordTitle": "Tijdelijk wachtwoord van {{name}}",
+      "passwordHint": "Het lokale account is op de nieuwe Windows opnieuw gemaakt met dit eenmalige wachtwoord. De gebruiker moet bij de eerste aanmelding een nieuw wachtwoord kiezen.",
+      "captureAgain": "Opnieuw kopiëren",
+      "restoreTo": "Terugzetten op apparaat…",
+      "cancel": "Migratie annuleren",
+      "confirm": {
+        "cancel": "De profielmigratie van {{name}} annuleren? De kopie op de server wordt verwijderd. Een wachtende installatie kan dan zonder goedgekeurd worden.",
+        "delete": "De profielmigratie van {{name}} verwijderen? De kopie op de server wordt verwijderd."
+      },
+      "done": {
+        "create": "Het profiel van {{name}} wordt gekopieerd. Start daarna {{host}} op vanaf een FleetWarden-medium.",
+        "capture": "Het profiel van {{name}} wordt opnieuw gekopieerd.",
+        "restore": "Het profiel van {{name}} wordt teruggezet op {{host}}.",
+        "cancel": "Profielmigratie van {{name}} geannuleerd.",
+        "delete": "Profielmigratie van {{name}} verwijderd."
+      },
+      "searchDevice": "Zoek op computernaam, gebruiker of serienummer",
+      "noOnlineDevices": "Geen online Windows-apparaat gevonden. De agent moet verbonden zijn om de gebruikersprofielen te lezen.",
+      "noDevices": "Geen Windows-apparaat gevonden.",
+      "profiles": {
+        "loading": "{{host}} wordt gevraagd welke gebruikersprofielen er zijn…",
+        "none": "Deze pc heeft geen gebruikersprofielen om te kopiëren.",
+        "main": "Hoofdgebruiker",
+        "signedIn": "Aangemeld",
+        "lastUsed": "gebruikt {{when}}",
+        "unknownAccount": "Onbekend account",
+        "retry": "Opnieuw proberen",
+        "errorTitle": "De gebruikersprofielen konden niet worden gelezen",
+        "agent_offlineTitle": "{{host}} is offline",
+        "agent_offlineText": "De agent moet verbonden zijn om de gebruikersprofielen te tonen. Zet de pc aan en probeer het opnieuw.",
+        "agent_timeoutTitle": "{{host}} antwoordde niet op tijd",
+        "agent_timeoutText": "De agent is verbonden maar antwoordde niet. De pc is misschien druk; probeer het zo opnieuw."
+      },
+      "create": {
+        "title": "Herinstalleren met profielmigratie",
+        "steps": "Stappen",
+        "step": {
+          "device": "Apparaat",
+          "setup": "Gebruiker en installatie"
+        },
+        "intro": "Kies de Windows-pc die je opnieuw wilt installeren. Hij moet online zijn, zodat FleetWarden de gebruikersprofielen kan lezen.",
+        "device": "Apparaat",
+        "next": "Volgende",
+        "back": "Terug",
+        "user": "Gebruikersprofiel om mee te nemen",
+        "sidSame": "Domein- en Entra ID-account: bestanden, AppData en de registerinstellingen komen allemaal terug.",
+        "sidLocal": "Lokaal account: bestanden en AppData komen terug. Registerinstellingen niet, want een opnieuw gemaakt account krijgt een nieuwe identiteit (SID).",
+        "install": "Installatie",
+        "hostnameHint": "Naam van de pc na de installatie. Standaard de huidige naam.",
+        "options": "Wat wordt gekopieerd",
+        "nextTitle": "Wat er nu gebeurt",
+        "nextText": "Het profiel wordt nu gekopieerd. Start de pc daarna op vanaf een FleetWarden-medium; de installatie wacht tot de kopie klaar is.",
+        "sizeNote": "Geschatte grootte: {{size}}. Op een traag netwerk kan het kopiëren even duren.",
+        "submit": "Profiel kopiëren en registreren"
+      },
+      "options": {
+        "skipOneDrive": "OneDrive-mappen overslaan",
+        "skipOneDriveHint": "OneDrive zet deze bestanden terug als de gebruiker zich aanmeldt; kopiëren kost alleen tijd.",
+        "skipOutlookCache": "Outlook-cache overslaan (.ost)",
+        "skipOutlookCacheHint": "Outlook downloadt het postvak opnieuw; .ost-bestanden zijn vaak vele gigabytes.",
+        "recreateLocalAccount": "Lokaal account opnieuw maken",
+        "recreateLocalAccountHint": "Alleen voor lokale accounts: maakt het account opnieuw met een eenmalig wachtwoord, dat je hier daarna kunt opzoeken.",
+        "restoreAdmin": "Beheerdersrechten terugzetten",
+        "restoreAdminHint": "Zet het opnieuw gemaakte account terug in Administrators als het daar eerder lid van was.",
+        "limit": "Maximale grootte",
+        "limitHint": "Het kopiëren stopt boven deze grootte.",
+        "limitInvalid": "Vul 1 tot 500 GB in.",
+        "excludes": "Deze mappen ook overslaan",
+        "excludesHint": "Eén per regel, vanaf de profielmap. * en ? zijn jokertekens.",
+        "excludesInvalid": "Niet geldig: {{list}}. Gebruik een relatief pad met /, zonder \\ of :.",
+        "excludesTooMany": "Maximaal {{max}} regels."
+      },
+      "restore": {
+        "title": "Profiel van {{name}} terugzetten",
+        "hint": "Kies het apparaat waarop het profiel komt, bijvoorbeeld een vervangende laptop. Het terugzetten begint als de agent verbonden is en de gebruiker is afgemeld.",
+        "hintTarget": "Standaard gaat het profiel terug naar {{host}}. Kies een ander apparaat om het daar terug te zetten, bijvoorbeeld een vervangende laptop.",
+        "device": "Terugzetten op",
+        "submit": "Terugzetten op {{host}}"
       }
     },
     "approve": {
@@ -5867,7 +6055,18 @@
       "invalid_csv": "Het bestand is geen CSV met een kopregel waarin hostname staat.",
       "error": "Deze regel kon niet worden opgeslagen.",
       "hostname_registered": "Deze computernaam hoort bij een andere geregistreerde machine.",
-      "forbidden": "Hiervoor heb je toegang tot alle groepen nodig."
+      "forbidden": "Hiervoor heb je toegang tot alle groepen nodig.",
+      "agent_offline": "De agent op dit apparaat is offline.",
+      "agent_timeout": "De agent antwoordde niet op tijd. Probeer het opnieuw.",
+      "invalid_device": "Kies een Windows-apparaat.",
+      "invalid_options": "Een van de opties is niet geldig.",
+      "migration_open": "Dit apparaat heeft al een profielmigratie die nog niet klaar is.",
+      "registration_conflict": "Een andere geregistreerde machine heeft dit serienummer, MAC-adres of deze computernaam.",
+      "not_captured": "Er staat geen kopie van dit profiel op de server.",
+      "busy": "Wacht tot het kopiëren of terugzetten klaar is, of annuleer het eerst.",
+      "migration_pending": "Deze machine wacht op zijn profielback-up. Annuleer de profielmigratie om zonder te installeren.",
+      "not_failed": "Alleen een mislukte of geannuleerde kopie kun je opnieuw starten.",
+      "agent_error": "De agent kon de gebruikersprofielen niet lezen."
     }
   },
   "areas": {
@@ -6184,6 +6383,11 @@
           "title": "Machines installeren",
           "text": "Start een machine op vanaf het medium en volg de installatie hier.",
           "action": "Installaties"
+        },
+        "migrate": {
+          "title": "Herinstalleren met de bestanden van de gebruiker",
+          "text": "Kopieer een gebruikersprofiel naar de server, herinstalleer de pc en zet het profiel terug.",
+          "action": "Profielmigratie"
         }
       }
     },
