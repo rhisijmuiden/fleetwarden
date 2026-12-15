@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"io"
 	"log/slog"
 	"math/big"
@@ -18,6 +17,7 @@ import (
 	"net/netip"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -26,6 +26,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
+	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"github.com/rhisijmuiden/fleetwarden/internal/version"
 )
 
