@@ -7,6 +7,20 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Sites and satellite servers: a site is a location with its own subnets
+  (one can be the server location). Distribution servers are now satellite
+  servers: besides caching software, drivers, Windows Update and agent
+  files they are the contact point for the agents at their site and relay
+  all agent traffic, remote control included, over one outbound tunnel to
+  the management server, with a bandwidth cap on what they download from
+  it. Agents pick the closest server from their own addresses (roaming
+  laptops switch by themselves) and fall back to the management server
+  when a satellite is down. Devices show their site and the server that
+  manages them. See docs/distribution.md.
+- The agent channel is now end-to-end encrypted between agent and
+  management server (X25519 + AES-256-GCM), file transfers included, so a
+  satellite or reverse proxy that terminates TLS can't read it. Older
+  agents keep working unencrypted; the device page shows which is which.
 - Endpoint management for PCs outside a domain: the *Local administrators*
   block is now *Local groups* (Administrators, Remote Desktop Users and the
   other built-in groups by SID, or a custom group that the agent makes), a

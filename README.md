@@ -54,7 +54,7 @@ Proxmox VE nodes through a lightweight agent.
 - Agent updates by approving one of the five latest versions
 - Chat with the signed-on user and unattended takeover
 - Tickets from the tray app and service desk integrations
-- Distribution servers for branch offices
+- Sites with subnets and satellite servers for branch offices (relay, cache, roaming)
 - Direct WebRTC path for remote desktop sessions
 
 ### Screenshots
@@ -143,7 +143,7 @@ Every page also exists in Dutch (`.nl.md`).
 - Secure gateway in the DMZ for agents outside the network: [docs/gateway.md](docs/gateway.md)
 - Integrations with service desks (TOPdesk, Freshservice, Jira Service Management, ServiceNow, Zendesk, HaloITSM, Zammad, GLPI) and custom APIs: [docs/integrations.md](docs/integrations.md)
 - AI assistants such as Claude through the built-in MCP server: [docs/mcp.md](docs/mcp.md)
-- Distribution servers in branch offices (cache for installers, drivers and agent updates): [docs/distribution.md](docs/distribution.md)
+- Sites and satellite servers in branch offices (contact point and cache for installers, drivers and agent updates): [docs/distribution.md](docs/distribution.md)
 - Load test and sizing: [docs/load-test.md](docs/load-test.md)
 - What changed: [CHANGELOG.md](CHANGELOG.md)
 
