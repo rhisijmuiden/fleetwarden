@@ -411,3 +411,38 @@ func TestMigrationWindowsQuoting(t *testing.T) {
 		t.Error("ordinary names refused")
 	}
 }
+
+// FinishRestore must not go into a junction the user put in the profile.
+func TestMigrationWindowsOwnerSkipsJunction(t *testing.T) {
+	prof, outside := t.TempDir(), t.TempDir()
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(prof, "AppData"), outside).CombinedOutput(); err != nil {
+		t.Skipf("mklink /J: %v %s", err, out)
+	}
+	for _, p := range []string{filepath.Join(prof, "in.txt"), filepath.Join(outside, "out.txt")} {
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	owner := func(p string) string {
+		sd, err := windows.GetNamedSecurityInfo(p, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o, _, err := sd.Owner()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o.String()
+	}
+	before := owner(filepath.Join(outside, "out.txt"))
+	const sid = "S-1-5-19" // LocalService: any account that is not the test's
+	if err := (winMigration{}).FinishRestore(context.Background(), restoreTarget{Path: prof, SID: sid}); err != nil {
+		t.Fatal(err)
+	}
+	if got := owner(filepath.Join(prof, "in.txt")); got != sid {
+		t.Errorf("owner in the profile %s, want %s", got, sid)
+	}
+	if got := owner(filepath.Join(outside, "out.txt")); got != before {
+		t.Errorf("owner behind the junction changed to %s", got)
+	}
+}

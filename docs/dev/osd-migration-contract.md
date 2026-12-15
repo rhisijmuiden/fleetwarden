@@ -36,7 +36,7 @@ A capture can also be restored to another device by hand ("Restore to device"), 
   same SID (domain and Entra accounts; a recreated local account gets a new SID, so only files and AppData return).
 - No profile yet: create it with `CreateProfile` (userenv), then fill it. A profile that exists (the user signed in
   first) is filled while the user is signed out; existing files are overwritten.
-- Paths are checked (relative, no `..`, no reparse points followed); owner set to the user afterwards. Every file
+- Paths are checked (relative, no `..`, no reparse points followed); owner set to the user afterwards (an own walk that does not follow links; not `icacls /T`, which goes into junctions). Every file
   and folder the restore creates, deletes or changes is opened without following a link and must be at its path
   under the profile folder's final path (`GetFinalPathNameByHandle`), so a junction swapped in while the restore runs
   cannot redirect it.

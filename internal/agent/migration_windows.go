@@ -814,17 +814,61 @@ func addToLocalGroup(groupSID string, member *windows.SID) error {
 	return nil
 }
 
-// FinishRestore makes the user owner of everything in the profile.
+// FinishRestore makes the user owner of everything in the profile. It walks
+// the profile itself instead of icacls /T, which goes into junctions: a
+// junction the user put in the profile would otherwise give the user
+// ownership of whatever it points to. Links are not followed, and every
+// entry is changed through a handle checked to be in the profile.
 func (winMigration) FinishRestore(ctx context.Context, t restoreTarget) error {
 	if !agentproto.ValidSID(t.SID) {
 		return errors.New("invalid SID")
 	}
-	cctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
-	defer cancel()
-	exe := filepath.Join(os.Getenv("SystemRoot"), "System32", "icacls.exe")
-	out, err := hiddenCommand(cctx, exe, t.Path, "/setowner", "*"+t.SID, "/T", "/C", "/Q").CombinedOutput()
+	sid, err := windows.StringToSid(t.SID)
 	if err != nil {
-		return fmt.Errorf("icacls: %v: %s", err, truncate(strings.TrimSpace(string(out)), 300))
+		return err
+	}
+	root := strings.TrimRight(t.Path, `\/`)
+	realRoot, err := finalPathOf(root)
+	if err != nil {
+		return err
+	}
+	failed := 0
+	err = withMigrationPrivileges(migrationRestorePrivileges, func() error {
+		return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if cerr := ctx.Err(); cerr != nil {
+				return cerr
+			}
+			if err != nil {
+				failed++
+				return nil
+			}
+			if !strings.HasPrefix(p, root) {
+				failed++
+				return nil
+			}
+			if err := setOwnerChecked(p, realRoot+p[len(root):], sid); err != nil {
+				failed++
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return err
+	}
+	if failed > 0 {
+		return fmt.Errorf("could not set the owner of %d entries", failed)
 	}
 	return nil
+}
+
+// setOwnerChecked makes sid the owner of the entry at p (a link itself, not
+// its target) when it is at want.
+func setOwnerChecked(p, want string, sid *windows.SID) error {
+	h, err := openChecked(p, want, windows.WRITE_OWNER|windows.FILE_READ_ATTRIBUTES,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, windows.OPEN_EXISTING)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(h)
+	return windows.SetSecurityInfo(h, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION, sid, nil, nil, nil)
 }
