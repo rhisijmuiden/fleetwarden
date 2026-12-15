@@ -31,13 +31,14 @@ import { GroupForm } from "./Groups";
 import { AssignPolicyDialog, BulkBar, DynamicChip, GroupSelect, ResultToast, barButton, downloadCsv, useAssignKinds, type Notice } from "./bulk";
 import { MenuButton, Popover, type MenuItem } from "./popover";
 import { filtersToRules, isIpOrCidr, platformName, useFacets } from "./rules";
+import { IntuneCell } from "../intune/util";
 import { KindIcon, StatusDot, timeAgo } from "./util";
 
 const pageSize = 100;
 /** The bulk API takes at most this many ids. */
 const maxBulk = 5000;
 
-type ColKey = "device" | "status" | "os" | "osVersion" | "osBuild" | "ip" | "group" | "user" | "kind" | "model" | "agentVersion" | "patchMissing" | "lastSeen" | "enrolled";
+type ColKey = "device" | "status" | "os" | "osVersion" | "osBuild" | "ip" | "group" | "user" | "kind" | "model" | "agentVersion" | "patchMissing" | "intune" | "lastSeen" | "enrolled";
 type Column = { key: ColKey; sort?: DeviceSort; on: boolean; module?: ModuleKey[]; firstDesc?: boolean; className?: string };
 
 const columns: Column[] = [
@@ -53,6 +54,7 @@ const columns: Column[] = [
   { key: "model", sort: "model", on: false },
   { key: "agentVersion", sort: "agentVersion", on: false },
   { key: "patchMissing", sort: "patchMissing", on: true, module: patchModules, firstDesc: true, className: "text-right" },
+  { key: "intune", on: true, module: ["intune"] },
   { key: "lastSeen", sort: "lastSeen", on: true, firstDesc: true },
   { key: "enrolled", sort: "enrolled", on: false, firstDesc: true },
 ];
@@ -1032,6 +1034,8 @@ function Cell({ col, d, lang, onGroup }: { col: ColKey; d: Device; lang: string;
       ) : (
         <span className="text-xs text-success">{t("devices.upToDate")}</span>
       );
+    case "intune":
+      return <IntuneCell intune={d.intune} />;
     case "lastSeen":
       return <span className="whitespace-nowrap text-muted">{d.online ? t("devices.now") : timeAgo(d.lastSeenAt, lang)}</span>;
     case "enrolled":

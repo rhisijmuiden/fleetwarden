@@ -33,7 +33,9 @@ export type Permission =
   | "selfservice.manage"
   | "selfservice.handle"
   | "osdeploy.manage"
-  | "osdeploy.deploy";
+  | "osdeploy.deploy"
+  | "intune.view"
+  | "intune.manage";
 
 export type Role = "administrator" | "technician" | "readonly";
 
@@ -296,6 +298,8 @@ export type Device = {
   patchCluster: string;
   patchRebootPending: boolean;
   patchMissing: number;
+  /** Only while the Intune module is on and the device matches an Intune row. */
+  intune?: DeviceIntuneSummary;
   /** Static group plus every dynamic group the device matches. */
   groupIds: number[];
   dynamicGroups: GroupRef[];
@@ -3185,3 +3189,91 @@ export type DeviceBrowserState = {
 };
 
 export type BrowserProfileView = { profile: BrowserProfile; devices: DeviceBrowserState[] };
+
+// ---- Microsoft Intune (module "intune", docs/intune-contract.md) ----
+
+export type IntuneAuthMethod = "secret" | "certificate";
+
+export type IntuneSettings = {
+  enabled: boolean;
+  tenantId: string;
+  clientId: string;
+  authMethod: IntuneAuthMethod;
+  clientSecretSet: boolean;
+  certificateSet: boolean;
+  /** SHA-1 hex of the certificate, as Entra shows it. */
+  certificateThumbprint: string;
+  certificateNotAfter: string | null;
+  /** The public certificate (PEM), to download the .cer again. Empty without one. */
+  certificatePem: string;
+  /** 5..1440 */
+  syncIntervalMinutes: number;
+  lastSync: string | null;
+  lastSyncError: string;
+  deviceCount: number;
+  matchedCount: number;
+  intuneOnlyCount: number;
+  autopilotOnlyCount: number;
+};
+
+/** PUT body: write-only fields are sent only when filled in (empty keeps the stored value). */
+export type IntuneSettingsUpdate = Pick<IntuneSettings, "enabled" | "tenantId" | "clientId" | "authMethod" | "syncIntervalMinutes"> & {
+  clientSecret?: string;
+  certificatePem?: string;
+  privateKeyPem?: string;
+};
+
+export type IntuneGeneratedCertificate = { certificatePem: string; thumbprint: string; notAfter: string };
+
+export type IntuneFeature = "import" | "autopilot-read" | "autopilot-register" | "actions";
+
+export type IntunePermissionCheck = {
+  key: string;
+  /** null: cannot be checked without writing. */
+  granted: boolean | null;
+  feature: IntuneFeature | string;
+};
+
+export type IntuneTestResult = { ok: boolean; error: string; permissions: IntunePermissionCheck[] };
+
+export type IntuneFilter = "all" | "matched" | "intune-only" | "autopilot-only";
+
+export type IntuneDevice = {
+  id: number;
+  serial: string;
+  intuneId: string;
+  autopilotId: string;
+  azureAdDeviceId: string;
+  deviceName: string;
+  manufacturer: string;
+  model: string;
+  osVersion: string;
+  /** compliant | noncompliant | inGracePeriod | unknown | ... */
+  complianceState: string;
+  managementAgent: string;
+  userPrincipalName: string;
+  lastSyncDateTime: string | null;
+  enrolledDateTime: string | null;
+  groupTag: string;
+  enrollmentState: string;
+  fleetDeviceId: string;
+};
+
+export type DeviceIntuneSummary = {
+  enrolled: boolean;
+  complianceState: string;
+  lastSync: string | null;
+  autopilot: boolean;
+  groupTag: string;
+};
+
+export const intuneApi = {
+  settings: () => get<IntuneSettings>("/intune/settings"),
+  saveSettings: (body: IntuneSettingsUpdate) => put<IntuneSettings>("/intune/settings", body),
+  generateCertificate: () => post<IntuneGeneratedCertificate>("/intune/settings/generate-certificate"),
+  test: () => post<IntuneTestResult>("/intune/test"),
+  sync: () => post<void>("/intune/sync"),
+  devices: (filter: IntuneFilter, q: string, page: { limit: number; offset: number }, signal?: AbortSignal) =>
+    get<{ devices: IntuneDevice[]; total: number }>(`/intune/devices?${new URLSearchParams({ filter, q, limit: String(page.limit), offset: String(page.offset) })}`, signal),
+  device: (deviceId: string) => get<IntuneDevice>(`/devices/${encodeURIComponent(deviceId)}/intune`),
+};

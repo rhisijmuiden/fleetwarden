@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
+  Cloud,
   Headset,
   Plug,
   Plus,
@@ -14,7 +16,10 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
-import { del, get, post, put, type AlertRule } from "../../api";
+import { del, get, intuneApi, post, put, type AlertRule, type IntuneSettings } from "../../api";
+import { useAuth } from "../../auth";
+import { useModules } from "../../modules";
+import { intuneState, intuneStateTone } from "../intune/util";
 import {
   Alert,
   Badge,
@@ -263,6 +268,7 @@ export function Integrations() {
           </div>
         )}
       </Card>
+      <IntuneTile />
       <Card
         title={t("integrations.serviceDesks")}
         description={t("integrations.serviceDesksHint")}
@@ -336,6 +342,51 @@ export function Integrations() {
         </div>
       </Card>
     </div>
+  );
+}
+
+// The Microsoft Intune integration has its own page; this tile shows its state.
+function IntuneTile() {
+  const { t, i18n } = useTranslation();
+  const { can } = useAuth();
+  const { on } = useModules();
+  const moduleOn = on("intune");
+  const [s, setS] = useState<IntuneSettings | null>(null);
+  useEffect(() => {
+    if (moduleOn && can("intune.view")) intuneApi.settings().then(setS).catch(() => setS(null));
+  }, [moduleOn]);
+  const state = !moduleOn ? "moduleOff" : !s ? null : intuneState(s);
+  const tone = { moduleOff: "neutral", ...intuneStateTone } as const;
+  const linkCls =
+    "inline-flex h-9 shrink-0 items-center gap-2 rounded-md px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+  return (
+    <section aria-labelledby="intune-tile" className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-card sm:flex-row sm:items-center">
+      <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-gradient-brand text-white">
+        <Cloud className="size-6" strokeWidth={1.8} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="intune-tile" className="text-base font-semibold">
+            {t("intune.settings.title")}
+          </h2>
+          {state && <Badge tone={tone[state]}>{state === "moduleOff" ? t("modules.off") : t(`intune.state.${state}`)}</Badge>}
+        </div>
+        <p className="mt-0.5 max-w-2xl text-sm text-muted">
+          {s && (state === "ok" || state === "warning")
+            ? t("intune.tileSummary", { matched: s.matchedCount, count: s.deviceCount, when: formatDate(s.lastSync, i18n.language) })
+            : t("intune.tileHint")}
+        </p>
+      </div>
+      {moduleOn ? (
+        <Link to="/admin/integrations/intune" className={`${linkCls} border border-line bg-surface hover:bg-surface-muted`}>
+          {t("intune.tileOpen")} <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      ) : (
+        <Link to="/admin/modules" className={`${linkCls} border border-line bg-surface hover:bg-surface-muted`}>
+          {t("intune.tileEnableModule")}
+        </Link>
+      )}
+    </section>
   );
 }
 

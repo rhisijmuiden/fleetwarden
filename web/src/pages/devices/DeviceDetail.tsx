@@ -53,6 +53,7 @@ import { DeviceSecurityTab } from "../security/DeviceSecurity";
 import { DeviceBIOSTab } from "../devicemgmt/DeviceBIOS";
 import { DeviceServerTab } from "../servers/DeviceServer";
 import { DeviceVulnsTab } from "../vulnerabilities/DeviceVulns";
+import { DeviceIntuneTab } from "../intune/DeviceIntune";
 import { TicketBanner } from "../selfservice/Tickets";
 import { ReinstallButton } from "../osdeploy/Migrations";
 import { patchModules, useModules, type ModuleKey } from "../../modules";
@@ -76,6 +77,7 @@ type Tab =
   | "security"
   | "bios"
   | "server"
+  | "intune"
   | "notes";
 // The module behind a tab; tabs without one are always there.
 const tabModules: Partial<Record<Tab, ModuleKey | ModuleKey[]>> = {
@@ -87,6 +89,7 @@ const tabModules: Partial<Record<Tab, ModuleKey | ModuleKey[]>> = {
   security: "security",
   bios: "devicemgmt",
   server: "windows-server",
+  intune: "intune",
 };
 const deviceTabs: Tab[] = [
   "overview",
@@ -99,6 +102,7 @@ const deviceTabs: Tab[] = [
   "security",
   "bios",
   "server",
+  "intune",
   "notes",
 ];
 
@@ -262,7 +266,13 @@ export function DeviceDetail() {
         role="tablist"
       >
         {deviceTabs
-          .filter((k) => (k !== "manage" || can("remote.manage")) && (k !== "server" || isServer) && on(tabModules[k]))
+          .filter(
+            (k) =>
+              (k !== "manage" || can("remote.manage")) &&
+              (k !== "server" || isServer) &&
+              (k !== "intune" || (can("intune.view") && device.platform === "windows")) &&
+              on(tabModules[k]),
+          )
           .map((k) => (
             <button
               key={k}
@@ -460,6 +470,7 @@ export function DeviceDetail() {
       {tab === "security" && <DeviceSecurityTab device={device} />}
       {tab === "bios" && <DeviceBIOSTab device={device} />}
       {tab === "server" && isServer && on("windows-server") && <DeviceServerTab device={device} />}
+      {tab === "intune" && on("intune") && can("intune.view") && <DeviceIntuneTab device={device} />}
       {tab === "notes" && (
         <NotesTab device={device} editable={manage} onSaved={load} />
       )}

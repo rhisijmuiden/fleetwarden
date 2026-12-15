@@ -38,6 +38,9 @@ Specifieke gevolgen:
 | Assetbeheer | Assetregister, licenties en garantiewaarschuwingen verdwijnen. |
 | Self-service en tickets | De tray-app biedt geen catalogus of hulpvragen meer; ticketsynchronisatie stopt. |
 | AI-assistenten (MCP) | Assistenten verliezen direct hun toegang; tokens blijven bewaard. |
+| Microsoft Intune | Staat standaard uit. De Intune-synchronisatie stopt; Intune-kolommen en de apparaattab verdwijnen. Instellingen en geïmporteerde gegevens blijven bewaard. |
+
+Na installatie staan alle modules aan behalve *Microsoft Intune*; die zet je zelf aan.
 
 Patchbeheer blijft in het menu zolang *Windows Update* of *Linux-updates* aan
 staat.
