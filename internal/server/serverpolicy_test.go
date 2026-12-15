@@ -126,7 +126,7 @@ func TestServerPolicies(t *testing.T) {
 		t.Fatal(err)
 	}
 	count := func(kind string) (n int, hardened bool) {
-		for _, it := range configPolicyFor(configs, grp.ID, "windows", kind).Items {
+		for _, it := range configPolicyFor(configs, []int64{grp.ID}, "windows", kind).Items {
 			n++
 			if it.Type == agentproto.ConfigRegistry && it.Name == "Server baseline · Server hardening" {
 				hardened = true

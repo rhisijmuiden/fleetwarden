@@ -1276,8 +1276,8 @@ func (s *Server) handleVulnFix(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		var pol *store.PatchPolicy
-		if g, err := s.st.GroupByID(ctx, d.GroupID); err == nil && g.PatchPolicy != nil {
-			if p, err := s.st.PatchPolicyByID(ctx, *g.PatchPolicy); err == nil {
+		if pid, err := s.st.DevicePatchPolicyID(ctx, d.ID); err == nil && pid != nil {
+			if p, err := s.st.PatchPolicyByID(ctx, *pid); err == nil {
 				pol = &p
 			}
 		}

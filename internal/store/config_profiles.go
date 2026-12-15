@@ -29,7 +29,7 @@ type ConfigProfile struct {
 const profileCols = `p.id, p.name, p.description, p.enabled, p.group_ids,
 	COALESCE((SELECT array_agg(pi.configuration_id ORDER BY pi.configuration_id) FROM configuration_profile_items pi WHERE pi.profile_id = p.id), '{}'),
 	p.created_by, p.updated_by, p.created_at, p.updated_at,
-	(SELECT count(*) FROM devices d WHERE d.group_id = ANY(p.group_ids) AND ($1 OR d.group_id = ANY($2)))::int, p.policy_id`
+	(SELECT count(*) FROM devices d WHERE d.group_ids && p.group_ids AND ($1 OR d.group_id = ANY($2)))::int, p.policy_id`
 
 func scanProfile(row pgx.Row) (ConfigProfile, error) {
 	var p ConfigProfile

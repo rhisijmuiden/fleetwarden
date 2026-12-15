@@ -33,13 +33,13 @@ func browserItemID(profileID int64) int64 { return -profileID }
 
 // browserProfileItems turns the profiles that reach a group into browser
 // configurations, in the order they apply.
-func browserProfileItems(profiles []store.BrowserProfile, groupID int64, platform string) []agentproto.ConfigItem {
+func browserProfileItems(profiles []store.BrowserProfile, groupIDs []int64, platform string) []agentproto.ConfigItem {
 	if !slices.Contains(store.BrowserPlatforms, platform) {
 		return nil
 	}
 	var out []agentproto.ConfigItem
 	for _, p := range profiles {
-		if !p.Enabled || !slices.Contains(p.GroupIDs, groupID) {
+		if !p.Enabled || !groupsOverlap(p.GroupIDs, groupIDs) {
 			continue
 		}
 		man, rec := map[string]any{}, map[string]any{}
