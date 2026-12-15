@@ -34,7 +34,7 @@ const (
 	ConfigPrinters = "printers" // printers, with their drivers (Windows)
 	ConfigDesktop  = "desktop"  // wallpaper and screen lock (Windows)
 	ConfigPower    = "power"    // screen and sleep timeouts (Windows)
-	ConfigAdmins   = "admins"   // members of the local Administrators group (Windows)
+	ConfigAdmins   = "admins"   // members of the local Administrators group and other local groups (Windows)
 	ConfigFirewall = "firewall" // Windows Firewall rules
 	// Endpoint Management policies.
 	ConfigDeviceControl = "devicecontrol" // USB storage, phones and CD/DVD (Windows, Linux)
@@ -305,6 +305,42 @@ type AdminSettings struct {
 	// Members are accounts or groups: DOMAIN\name, a local name,
 	// AzureAD\user@example.com, or a SID.
 	Members []string `json:"members"`
+	// Groups adds members to other local groups (and to Administrators,
+	// the same as Members).
+	Groups []GroupMembers `json:"groups,omitempty"`
+}
+
+// GroupMembers adds accounts to one local group.
+type GroupMembers struct {
+	// Group is a key of LocalGroups, or LocalGroupCustom with Name.
+	Group string `json:"group"`
+	// Name is the name of a custom local group; the agent makes the group
+	// when it does not exist. Groups are never removed.
+	Name    string   `json:"name,omitempty"`
+	Members []string `json:"members"`
+}
+
+// LocalGroupCustom is the Group of a local group named by Name.
+const LocalGroupCustom = "custom"
+
+// LocalGroupAdministrators is the key of the local Administrators group.
+const LocalGroupAdministrators = "administrators"
+
+// LocalGroups are the built-in local groups a configuration can add members
+// to, by their well-known SIDs: their names depend on the language of
+// Windows.
+var LocalGroups = map[string]string{
+	LocalGroupAdministrators:        "S-1-5-32-544",
+	"users":                         "S-1-5-32-545",
+	"remoteDesktopUsers":            "S-1-5-32-555",
+	"remoteManagementUsers":         "S-1-5-32-580",
+	"backupOperators":               "S-1-5-32-551",
+	"networkConfigurationOperators": "S-1-5-32-556",
+	"eventLogReaders":               "S-1-5-32-573",
+	"performanceLogUsers":           "S-1-5-32-559",
+	"performanceMonitorUsers":       "S-1-5-32-558",
+	"distributedComUsers":           "S-1-5-32-562",
+	"hyperVAdministrators":          "S-1-5-32-578",
 }
 
 // Firewall rule fields.

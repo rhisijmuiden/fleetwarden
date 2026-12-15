@@ -21,6 +21,15 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   5.000 apparaten (inventaris vernieuwen, zoeken naar updates, configuraties
   toepassen, verplaatsen, en een beleid, profiel of softwareset toewijzen aan
   de groepen van de apparaten).
+- Endpointbeheer voor pc's buiten een domein: de bouwsteen *Lokale beheerders*
+  heet nu *Lokale groepen* (Administrators, Gebruikers van Extern bureaublad
+  en de andere ingebouwde groepen op SID, of een eigen groep die de agent
+  aanmaakt), een bouwsteen *Extern bureaublad* (aan of uit via policy, wie
+  mag inloggen, firewall alleen vanaf gekozen adressen en netwerkprofielen,
+  NLA, doorsturen en limiet voor inactieve sessies) en een bouwsteen
+  *Microsoft Defender* (bescherming, geplande scans, uitsluitingen, en
+  instellingen op slot voor lokale beheerders). Nieuw startpunt *Losse pc*.
+  Zie docs/endpoint-management.nl.md.
 - Windows Update-cache: apparaten zonder internet (alleen cache of altijd
   offline) installeren nu cumulatieve Windows- en .NET-updates die de offline
   catalogus vindt. Windows Update kan deze bundels niet uit de cache
