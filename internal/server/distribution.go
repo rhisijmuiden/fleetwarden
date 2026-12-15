@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -479,7 +478,7 @@ func distServersFor(dev store.PowerDevice, cands []distCandidate) []agentproto.D
 				}
 			}
 		}
-		if best < 0 && slices.Contains(c.groups, dev.GroupID) {
+		if best < 0 && groupsOverlap(c.groups, deviceGroups(dev.GroupID, dev.GroupIDs)) {
 			best = 0
 		}
 		if dev.SiteID != nil && c.srv.SiteID != nil && *dev.SiteID == *c.srv.SiteID {

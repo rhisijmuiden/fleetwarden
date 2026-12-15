@@ -120,6 +120,7 @@ type Server struct {
 	// agents to reconnect after a restart.
 	workersStarted time.Time
 	mods           *modules.State // which modules are switched on
+	groupEval      groupEvalState // dynamic group membership queue
 }
 
 // Session lifetimes.

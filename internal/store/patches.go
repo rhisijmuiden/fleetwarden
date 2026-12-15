@@ -172,6 +172,7 @@ type PatchDevice struct {
 	Hostname         string
 	Platform         string
 	GroupID          int64
+	GroupIDs         []int64 // static group plus dynamic groups
 	PolicyID         *int64
 	InventoryMinutes *int // group overrides; nil uses the default
 	PatchScanMinutes *int
@@ -186,7 +187,7 @@ type PatchDevice struct {
 
 // PatchDevices returns the scheduler view of the listed devices.
 func (s *Store) PatchDevices(ctx context.Context, ids []string) ([]PatchDevice, error) {
-	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.platform, d.group_id, g.patch_policy_id,
+	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.platform, d.group_id, d.group_ids, COALESCE(d.patch_policy_override, g.patch_policy_id),
 		g.inventory_minutes, g.patch_scan_minutes, d.patch_scan_at, d.patch_scan_requested_at, d.patch_cluster, d.patch_reboot_pending,
 		(SELECT max(r.started_at) FROM patch_runs r WHERE r.device_id = d.id AND r.trigger = 'window'),
 		o.id, o.updated_at
@@ -201,13 +202,23 @@ func (s *Store) PatchDevices(ctx context.Context, ids []string) ([]PatchDevice, 
 	out := []PatchDevice{}
 	for rows.Next() {
 		var d PatchDevice
-		if err := rows.Scan(&d.ID, &d.Hostname, &d.Platform, &d.GroupID, &d.PolicyID, &d.InventoryMinutes, &d.PatchScanMinutes, &d.ScanAt, &d.ScanRequestedAt, &d.Cluster,
+		if err := rows.Scan(&d.ID, &d.Hostname, &d.Platform, &d.GroupID, &d.GroupIDs, &d.PolicyID, &d.InventoryMinutes, &d.PatchScanMinutes, &d.ScanAt, &d.ScanRequestedAt, &d.Cluster,
 			&d.RebootPending, &d.LastWindowRunAt, &d.OpenRun, &d.OpenRunUpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+// DevicePatchPolicyID returns the effective patch policy of a device: the
+// override from its dynamic groups, else its static group's policy. nil means
+// none; an unknown device gives ErrNotFound.
+func (s *Store) DevicePatchPolicyID(ctx context.Context, deviceID string) (*int64, error) {
+	var id *int64
+	err := s.pool.QueryRow(ctx, `SELECT COALESCE(d.patch_policy_override, g.patch_policy_id)
+		FROM devices d JOIN device_groups g ON g.id = d.group_id WHERE d.id::text = $1`, deviceID).Scan(&id)
+	return id, mapErr(err)
 }
 
 // MarkPatchScanRequested records that a scan was asked for.
@@ -592,7 +603,7 @@ func (s *Store) PatchStats(ctx context.Context, sc Scope) (PatchStats, error) {
 		(SELECT count(*) FROM patch_runs r JOIN devices e ON e.id = r.device_id WHERE r.finished_at IS NULL AND ($1 OR e.group_id = ANY($2)))::int,
 		(SELECT count(*) FROM patch_runs r JOIN devices e ON e.id = r.device_id WHERE r.state = 'failed'
 			AND r.finished_at > now() - interval '7 days' AND ($1 OR e.group_id = ANY($2)))::int
-		FROM devices d JOIN device_groups g ON g.id = d.group_id LEFT JOIN patch_policies pp ON pp.id = g.patch_policy_id
+		FROM devices d JOIN device_groups g ON g.id = d.group_id LEFT JOIN patch_policies pp ON pp.id = COALESCE(d.patch_policy_override, g.patch_policy_id)
 		WHERE $1 OR d.group_id = ANY($2)`, sc.All, sc.groups()).Scan(&st.Devices, &st.Managed, &st.Scanned, &st.UpToDate, &st.Missing,
 		&st.Security, &st.RebootPending, &st.ScanErrors, &st.RunsOpen, &st.RunsFailed)
 	return st, err
@@ -660,7 +671,7 @@ func (s *Store) ListPatchDevices(ctx context.Context, q PatchDeviceQuery) ([]Pat
 		count(p.update_id) FILTER (WHERE p.category IN ('security', 'cumulative') AND p.severity IS DISTINCT FROM 'Critical')::int,
 		count(p.update_id) FILTER (WHERE p.category NOT IN ('critical', 'security', 'cumulative'))::int,
 		COALESCE(o.state, ''), COALESCE(l.state, ''), l.finished_at
-		FROM devices d JOIN device_groups g ON g.id = d.group_id LEFT JOIN patch_policies pp ON pp.id = g.patch_policy_id
+		FROM devices d JOIN device_groups g ON g.id = d.group_id LEFT JOIN patch_policies pp ON pp.id = COALESCE(d.patch_policy_override, g.patch_policy_id)
 		LEFT JOIN device_patches p ON p.device_id = d.id
 		LEFT JOIN LATERAL (SELECT r.state FROM patch_runs r WHERE r.device_id = d.id AND r.finished_at IS NULL
 			ORDER BY r.id DESC LIMIT 1) o ON true

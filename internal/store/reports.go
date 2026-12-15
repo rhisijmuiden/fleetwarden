@@ -53,7 +53,7 @@ func (s *Store) ReportDevices(ctx context.Context, sc Scope, groups []int64, gra
 				AND LEAST(x.first_seen_at, COALESCE(x.released_at, x.first_seen_at)) < $4)::int AS security_old
 			FROM device_patches x LEFT JOIN patch_decisions dec ON dec.update_id = x.update_id
 			WHERE x.device_id = d.id AND COALESCE(dec.decision, '') <> 'declined') p ON true
-		WHERE ($1 OR d.group_id = ANY($2)) AND (cardinality($3::bigint[]) = 0 OR d.group_id = ANY($3))
+		WHERE ($1 OR d.group_id = ANY($2)) AND (cardinality($3::bigint[]) = 0 OR d.group_ids && $3::bigint[])
 		ORDER BY lower(d.hostname), d.id`, sc.All, sc.groups(), groups, graceBefore)
 	if err != nil {
 		return nil, err

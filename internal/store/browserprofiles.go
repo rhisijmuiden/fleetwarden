@@ -56,7 +56,7 @@ const browserProfileCols = `p.id, p.name, p.description, p.browser, p.policies, 
 // browserProfileCounts counts the target devices within a scope ($1 all,
 // $2 groups).
 const browserProfileCounts = `,
-	(SELECT count(*) FROM devices d WHERE d.group_id = ANY(p.group_ids) AND d.platform IN ('windows', 'linux') AND ($1 OR d.group_id = ANY($2)))::int,
+	(SELECT count(*) FROM devices d WHERE d.group_ids && p.group_ids AND d.platform IN ('windows', 'linux') AND ($1 OR d.group_id = ANY($2)))::int,
 	(SELECT count(*) FROM device_browser_profiles dp JOIN devices d ON d.id = dp.device_id
 		WHERE dp.profile_id = p.id AND dp.state = 'applied' AND dp.revision = p.revision AND ($1 OR d.group_id = ANY($2)))::int,
 	(SELECT count(*) FROM device_browser_profiles dp JOIN devices d ON d.id = dp.device_id
@@ -187,7 +187,7 @@ func (s *Store) DeleteBrowserProfile(ctx context.Context, id int64) error {
 // apply to their device.
 func (s *Store) PruneDeviceBrowserProfiles(ctx context.Context) error {
 	_, err := s.pool.Exec(ctx, `DELETE FROM device_browser_profiles dp USING devices d WHERE d.id = dp.device_id AND NOT EXISTS (
-		SELECT 1 FROM browser_profiles p WHERE p.id = dp.profile_id AND p.enabled AND d.group_id = ANY(p.group_ids) AND d.platform IN ('windows', 'linux'))`)
+		SELECT 1 FROM browser_profiles p WHERE p.id = dp.profile_id AND p.enabled AND d.group_ids && p.group_ids AND d.platform IN ('windows', 'linux'))`)
 	return err
 }
 
@@ -265,7 +265,7 @@ func scanDeviceBrowser(rows pgx.Rows) ([]DeviceBrowserState, error) {
 // scope, with their state.
 func (s *Store) BrowserProfileDevices(ctx context.Context, id int64, sc Scope) ([]DeviceBrowserState, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+deviceBrowserCols+` FROM browser_profiles p
-		JOIN devices d ON d.group_id = ANY(p.group_ids) AND d.platform IN ('windows', 'linux')
+		JOIN devices d ON d.group_ids && p.group_ids AND d.platform IN ('windows', 'linux')
 		LEFT JOIN device_browser_profiles dp ON dp.device_id = d.id AND dp.profile_id = p.id
 		WHERE p.id = $1 AND ($2 OR d.group_id = ANY($3)) ORDER BY lower(d.hostname) LIMIT 5000`, id, sc.All, sc.groups())
 	if err != nil {
@@ -278,7 +278,7 @@ func (s *Store) BrowserProfileDevices(ctx context.Context, id int64, sc Scope) (
 // in the order they apply, with their state.
 func (s *Store) DeviceBrowserProfiles(ctx context.Context, deviceID string) ([]DeviceBrowserState, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+deviceBrowserCols+` FROM devices d
-		JOIN browser_profiles p ON d.group_id = ANY(p.group_ids) AND p.enabled AND d.platform IN ('windows', 'linux')
+		JOIN browser_profiles p ON d.group_ids && p.group_ids AND p.enabled AND d.platform IN ('windows', 'linux')
 		LEFT JOIN device_browser_profiles dp ON dp.device_id = d.id AND dp.profile_id = p.id
 		WHERE d.id::text = $1 ORDER BY p.priority, p.id`, deviceID)
 	if err != nil {

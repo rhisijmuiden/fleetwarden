@@ -1,12 +1,16 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, X } from "lucide-react";
 import { ApiError } from "../../api";
-import { Badge, useErrorText } from "../../components/ui";
+import { Alert, Badge, Button, CopyField, Modal, Spinner, useErrorText } from "../../components/ui";
 import { steps, type OSDDriver, type OSDState } from "./types";
 
 export { formatBytes } from "../admin/backup/util";
 export { timeAgo } from "../devices/util";
+
+const hostRe = /^[A-Za-z0-9]([A-Za-z0-9-]{0,13}[A-Za-z0-9])?$/;
+/** A Windows computer name: 1 to 15 letters, digits and hyphens, not only digits. */
+export const validHostname = (v: string) => hostRe.test(v) && /[^0-9]/.test(v);
 
 // Error codes of the OS deployment API: a module-specific text when there is
 // one (osd.errors.<code>), else the shared one (errors.<code>).
@@ -149,7 +153,12 @@ export function TagInput({ id, value, onChange, placeholder, suggestions }: { id
       {value.map((v) => (
         <span key={v} className="inline-flex items-center gap-1 rounded-sm bg-primary/10 py-0.5 pr-0.5 pl-1.5 font-mono text-xs text-primary">
           {v}
-          <button type="button" onClick={() => onChange(value.filter((x) => x !== v))} aria-label={t("osd.common.removeTag", { tag: v })} className="grid size-4 place-items-center rounded-sm hover:bg-primary/20">
+          <button
+            type="button"
+            onClick={() => onChange(value.filter((x) => x !== v))}
+            aria-label={t("osd.common.removeTag", { tag: v })}
+            className="grid size-4 place-items-center rounded-sm hover:bg-primary/20"
+          >
             <X className="size-3" />
           </button>
         </span>
@@ -224,4 +233,49 @@ export function machineName(manufacturer: string, model: string): string {
   const short = m.split(/[\s,]+/)[0] ?? "";
   if (m && model.toLowerCase().startsWith(short.toLowerCase())) return model;
   return [m, model].filter(Boolean).join(" ");
+}
+
+/**
+ * Shows a stored password (deployment admin, recreated local account). The
+ * server writes every read to the audit log; only for security.keys.
+ */
+export function PasswordDialog({ title, hint, load, onClose }: { title: string; hint: string; load: () => Promise<{ account: string; password: string }>; onClose: () => void }) {
+  const { t } = useTranslation();
+  const errorText = useOsdError();
+  const [value, setValue] = useState<{ account: string; password: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    load()
+      .then(setValue)
+      .catch((e) => setError(errorText(e)));
+  }, []);
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={title}
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          {t("common.close")}
+        </Button>
+      }
+    >
+      {error && <Alert tone="danger">{error}</Alert>}
+      {!value && !error && <Spinner />}
+      {value && (
+        <div className="space-y-4">
+          <p className="text-sm text-muted">{hint}</p>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">{t("osd.password.user")}</p>
+            <CopyField value={value.account} label={t("osd.password.user")} />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">{t("osd.password.password")}</p>
+            <CopyField value={value.password} label={t("osd.password.password")} />
+          </div>
+          <p className="text-xs text-muted">{t("osd.password.audit")}</p>
+        </div>
+      )}
+    </Modal>
+  );
 }

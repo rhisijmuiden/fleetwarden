@@ -124,6 +124,7 @@ eerste login kies je je eigen wachtwoord. Kwijt? Voer
 - Updates en kanalen: [docs/updates.nl.md](docs/updates.nl.md)
 - Backup en herstel: [docs/backup.nl.md](docs/backup.nl.md)
 - Agents, Add client en inschrijven: [docs/agents.nl.md](docs/agents.nl.md)
+- Apparaatgroepen (vast en dynamisch), filters in de lijst met endpoints en bulkacties: [docs/groups.nl.md](docs/groups.nl.md)
 - Patchbeheer: [docs/patching.nl.md](docs/patching.nl.md)
 - Drivers en firmware (eigen repository): [docs/drivers.nl.md](docs/drivers.nl.md)
 - Configuraties (beleid, koppelingen, Windows-instellingen, scripts): [docs/configurations.nl.md](docs/configurations.nl.md)

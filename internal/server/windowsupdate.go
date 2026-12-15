@@ -91,13 +91,13 @@ func (w wuSettings) withDefaults() wuSettings {
 	return w
 }
 
-func (w wuSettings) apply(cfg *agentproto.PatchConfig, groupID int64, cab *agentproto.ScanCab) {
+func (w wuSettings) apply(cfg *agentproto.PatchConfig, groupIDs []int64, cab *agentproto.ScanCab) {
 	cfg.MicrosoftUpdate = w.MicrosoftUpdate
 	cfg.HideCheckForUpdates = w.HideCheckForUpdates
 	cfg.PinProduct, cfg.PinVersion = w.PinProduct, w.PinVersion
 	cfg.OverrideConflicts = w.Conflicts == "override"
 	cfg.CacheUpdates = w.cacheOn()
-	if mode := w.offlineMode(groupID); mode != "" && cab != nil {
+	if mode := w.offlineMode(groupIDs); mode != "" && cab != nil {
 		cfg.OfflineScan, cfg.ScanCab = mode, cab
 	}
 }

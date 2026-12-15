@@ -448,29 +448,41 @@ func (a *Agent) sendFile(ctx context.Context, req agentproto.ManageRequest) agen
 }
 
 func (a *Agent) postChunk(ctx context.Context, transfer string, off int64, data []byte) error {
+	return a.postChunkAt(ctx, agentproto.PathTransfer+transfer, off, data, 4, 2*time.Second, 0)
+}
+
+// postChunkAt posts one chunk to a data path of the server. Network errors,
+// 5xx and 429 are tried again (attempts in all, waiting backoff longer each
+// time); any other answer is final. timeout, when not zero, limits each try.
+func (a *Agent) postChunkAt(ctx context.Context, p string, off int64, data []byte, attempts int, backoff, timeout time.Duration) error {
 	var last error
-	for attempt := range 4 {
+	for attempt := range attempts {
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
-			case <-time.After(time.Duration(attempt) * 2 * time.Second):
+			case <-time.After(time.Duration(attempt) * backoff):
 			}
 		}
-		res, err := a.signedRequest(ctx, http.MethodPost, agentproto.PathTransfer+transfer, "offset="+strconv.FormatInt(off, 10),
-			bytes.NewReader(data), int64(len(data)))
+		cctx, cancel := ctx, context.CancelFunc(func() {})
+		if timeout > 0 {
+			cctx, cancel = context.WithTimeout(ctx, timeout)
+		}
+		res, err := a.signedRequest(cctx, http.MethodPost, p, "offset="+strconv.FormatInt(off, 10), bytes.NewReader(data), int64(len(data)))
 		if err != nil {
+			cancel()
 			last = err
 			continue
 		}
 		body, _ := io.ReadAll(io.LimitReader(res.Body, 512))
 		res.Body.Close()
+		cancel()
 		switch {
 		case res.StatusCode == http.StatusNoContent || res.StatusCode == http.StatusOK:
 			return nil
 		case res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests:
 			last = fmt.Errorf("server answered %s", res.Status)
-		default: // cancelled, unknown transfer, wrong offset: no point retrying
+		default: // canceled, unknown transfer or migration, wrong offset: no point retrying
 			return fmt.Errorf("server answered %s: %s", res.Status, strings.TrimSpace(string(body)))
 		}
 	}

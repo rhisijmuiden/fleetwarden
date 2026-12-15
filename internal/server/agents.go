@@ -406,7 +406,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	}
 	groupID, groupName := tok.GroupID, tok.GroupName
 	if name := cleanText(req.Group, 100); name != "" {
-		if g, err := s.st.GroupByName(r.Context(), name); err == nil && g.ID != groupID {
+		if g, err := s.st.GroupByName(r.Context(), name); err == nil && g.ID != groupID && !g.Dynamic {
 			if s.tokenMayPlaceIn(r.Context(), tok, g.ID) {
 				groupID, groupName = g.ID, g.Name
 			} else {
@@ -439,6 +439,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	s.queueMembership(d.ID)
 	s.auditAs(r, nil, "agent", action, d.Hostname, true, map[string]any{
 		"deviceId": d.ID, "group": groupName, "platform": d.Platform, "token": tok.Prefix,
 	})
@@ -625,7 +626,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	s.updateDeviceSite(context.WithoutCancel(ctx), dev.ID, dev.LocalIPs, ip)
 	go s.sendDistribution(ctx, dev.ID)
 	agentVersion := cleanText(a.AgentVersion, 50)
-	_ = s.st.TouchDevice(context.WithoutCancel(ctx), dev.ID, ip, agentVersion, dev.LoggedInUser, dev.LocalIPs, nil)
+	_ = s.touchDevice(context.WithoutCancel(ctx), dev.ID, ip, agentVersion, dev.LoggedInUser, dev.LocalIPs, nil)
 	_ = s.st.SetDeviceVia(context.WithoutCancel(ctx), dev.ID, via)
 	if dev.UpdateVersion != "" && dev.UpdateVersion == agentVersion && dev.UpdateState != "completed" {
 		_ = s.st.CompleteDeviceUpdate(context.WithoutCancel(ctx), dev.ID, agentVersion)
@@ -653,6 +654,9 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.mods.On(modules.WindowsServer) {
 		go s.winServerOnConnect(ctx, dev)
+	}
+	if s.mods.On(modules.OSDeploy) {
+		go s.osdMigrationOnConnect(ctx, dev.ID)
 	}
 	for {
 		e, err := readEnvelope(ctx, ws)
@@ -730,7 +734,7 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 			return err
 		}
 		local := cleanList(hb.LocalIPs, 32, 64)
-		if err := s.st.TouchDevice(ctx, c.deviceID, ip, cleanText(hb.AgentVersion, 50), cleanText(hb.LoggedInUser, 255),
+		if err := s.touchDevice(ctx, c.deviceID, ip, cleanText(hb.AgentVersion, 50), cleanText(hb.LoggedInUser, 255),
 			local, validTime(hb.BootTime)); err != nil {
 			return err
 		}
@@ -755,7 +759,7 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 			return err
 		}
 		local := cleanList(inv.LocalIPs, 32, 64)
-		if err := s.st.TouchDevice(ctx, c.deviceID, ip, cleanText(inv.AgentVersion, 50), cleanText(inv.LoggedInUser, 255),
+		if err := s.touchDevice(ctx, c.deviceID, ip, cleanText(inv.AgentVersion, 50), cleanText(inv.LoggedInUser, 255),
 			local, validTime(inv.BootTime)); err != nil {
 			return err
 		}
@@ -789,6 +793,10 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		return s.handleServerActionStatusMsg(ctx, c, e)
 	case agentproto.TypeServerServiceEvent:
 		return s.handleServerServiceEventMsg(ctx, c, e)
+	case agentproto.TypeMigrationStatus:
+		return s.handleMigrationStatusMsg(ctx, c, e)
+	case agentproto.TypeMigrationProfileList:
+		return s.handleMigrationProfileListMsg(c, e)
 	case agentproto.TypeManageResult:
 		return s.handleManageResultMsg(c, e)
 	case agentproto.TypeSelfServiceRequest:
@@ -861,6 +869,7 @@ func (s *Server) saveInventory(ctx context.Context, id string, inv agentproto.In
 		}
 		rows = append(rows, row)
 	}
+	defer s.queueMembership(id)
 	return s.st.SaveInventory(ctx, id, store.InventoryUpdate{
 		Hostname: cleanText(inv.Hostname, 255), OSName: cleanText(inv.OS.Name, 200), OSVersion: cleanText(inv.OS.Version, 100),
 		OSBuild: cleanText(inv.OS.Build, 100), Kind: validKind(inv.OS.Kind), Domain: cleanText(inv.OS.Domain, 255),

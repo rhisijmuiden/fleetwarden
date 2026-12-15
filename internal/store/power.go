@@ -177,6 +177,7 @@ type PowerDevice struct {
 	ID           string
 	Hostname     string
 	GroupID      int64
+	GroupIDs     []int64 // static group plus dynamic groups
 	Platform     string
 	Kind         string
 	RemoteIP     string
@@ -197,21 +198,23 @@ type PowerDeviceQuery struct {
 
 // PowerDevices returns the network view of devices.
 func (s *Store) PowerDevices(ctx context.Context, q PowerDeviceQuery) ([]PowerDevice, error) {
-	all, groups := false, []int64{}
+	// scope is the caller's static-group scope; targets are the groups of a
+	// schedule, which also reach the members of dynamic groups.
+	all, scope, targets := false, []int64{}, []int64{}
 	if q.Scope != nil {
-		all, groups = q.Scope.All, q.Scope.groups()
+		all, scope = q.Scope.All, q.Scope.groups()
 	} else if q.Groups != nil {
-		groups = q.Groups
+		targets = q.Groups
 	}
 	ids := q.IDs
 	if ids == nil {
 		ids = []string{}
 	}
-	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.group_id, d.platform, d.kind, d.remote_ip, d.local_ips,
+	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.group_id, d.group_ids, d.platform, d.kind, d.remote_ip, d.local_ips,
 		d.logged_in_user, d.last_seen_at, COALESCE(d.hardware->'network', 'null'), d.site_id
 		FROM devices d
-		WHERE ($1 OR d.group_id = ANY($2) OR d.id::text = ANY($3))
-		ORDER BY lower(d.hostname)`, all, groups, ids)
+		WHERE ($1 OR d.group_id = ANY($2) OR d.group_ids && $4::bigint[] OR d.id::text = ANY($3))
+		ORDER BY lower(d.hostname)`, all, scope, ids, targets)
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +222,7 @@ func (s *Store) PowerDevices(ctx context.Context, q PowerDeviceQuery) ([]PowerDe
 	out := []PowerDevice{}
 	for rows.Next() {
 		var d PowerDevice
-		if err := rows.Scan(&d.ID, &d.Hostname, &d.GroupID, &d.Platform, &d.Kind, &d.RemoteIP, &d.LocalIPs, &d.LoggedInUser,
+		if err := rows.Scan(&d.ID, &d.Hostname, &d.GroupID, &d.GroupIDs, &d.Platform, &d.Kind, &d.RemoteIP, &d.LocalIPs, &d.LoggedInUser,
 			&d.LastSeenAt, &d.Network, &d.SiteID); err != nil {
 			return nil, err
 		}
@@ -421,7 +424,7 @@ func (s *Store) PatchWindowDevices(ctx context.Context, policyID int64, since ti
 		EXISTS (SELECT 1 FROM patch_runs r WHERE r.device_id = d.id AND r.trigger = 'window' AND r.started_at >= $2 AND r.finished_at IS NOT NULL),
 		EXISTS (SELECT 1 FROM patch_runs r WHERE r.device_id = d.id AND r.finished_at IS NULL)
 		FROM devices d JOIN device_groups g ON g.id = d.group_id
-		WHERE g.patch_policy_id = $1 ORDER BY d.id`, policyID, since)
+		WHERE COALESCE(d.patch_policy_override, g.patch_policy_id) = $1 ORDER BY d.id`, policyID, since)
 	if err != nil {
 		return nil, err
 	}

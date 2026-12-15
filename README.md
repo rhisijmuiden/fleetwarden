@@ -125,6 +125,7 @@ Every page also exists in Dutch (`.nl.md`).
 - Updates and channels: [docs/updates.md](docs/updates.md)
 - Backup and restore: [docs/backup.md](docs/backup.md)
 - Agents, Add client and enrollment: [docs/agents.md](docs/agents.md)
+- Device groups (static and dynamic), endpoint list filters and bulk actions: [docs/groups.md](docs/groups.md)
 - Patch management: [docs/patching.md](docs/patching.md)
 - Drivers and firmware (own repository): [docs/drivers.md](docs/drivers.md)
 - Configurations (policies, mappings, Windows settings, scripts): [docs/configurations.md](docs/configurations.md)

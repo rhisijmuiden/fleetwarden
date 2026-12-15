@@ -844,6 +844,8 @@ func (s *Server) handleCreateDeployment(w http.ResponseWriter, r *http.Request) 
 		d.Name = name
 	}
 	// Every target must lie within the user's scope.
+	// The jobs only go to devices whose static group is in the scope of a
+	// scoped user, also through dynamic groups (store.requesterScope).
 	for _, g := range req.GroupIDs {
 		if !sc.Allows(g) {
 			apiError(w, http.StatusForbidden, "forbidden")

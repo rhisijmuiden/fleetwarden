@@ -70,9 +70,10 @@ func (w wuSettings) offlineScanOn() bool {
 	return w.OfflineScan == agentproto.OfflineScanFallback || w.OfflineScan == agentproto.OfflineScanAlways || len(w.OfflineGroups) > 0
 }
 
-// offlineMode is the offline scan mode for a device in this group.
-func (w wuSettings) offlineMode(groupID int64) string {
-	if slices.Contains(w.OfflineGroups, groupID) {
+// offlineMode is the offline scan mode for a device in these groups (static
+// group plus dynamic groups).
+func (w wuSettings) offlineMode(groupIDs []int64) string {
+	if groupsOverlap(w.OfflineGroups, groupIDs) {
 		return agentproto.OfflineScanAlways
 	}
 	if w.OfflineScan == agentproto.OfflineScanFallback || w.OfflineScan == agentproto.OfflineScanAlways {

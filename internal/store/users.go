@@ -34,7 +34,8 @@ type User struct {
 const userCols = `id, username, display_name, email, source, COALESCE(external_id, ''), COALESCE(password_hash, ''),
 	must_change_password, COALESCE(totp_secret, ''), totp_enabled, totp_last_step, role, language, disabled,
 	break_glass, created_at, last_login_at, scoped,
-	COALESCE((SELECT array_agg(group_id ORDER BY group_id) FROM user_group_scopes WHERE user_id = users.id), '{}')`
+	COALESCE((SELECT array_agg(s.group_id ORDER BY s.group_id) FROM user_group_scopes s JOIN device_groups g ON g.id = s.group_id
+		WHERE s.user_id = users.id AND g.rules IS NULL), '{}')`
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
