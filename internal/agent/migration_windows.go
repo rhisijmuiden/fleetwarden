@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -48,16 +49,206 @@ func migrationAttrs(fi fs.FileInfo) uint32 {
 	return 0
 }
 
-// migrationIsLink reports symbolic links, junctions and folders that are
-// reparse points. Files with other reparse tags (a OneDrive file that is on
-// disk, deduplicated files) read like normal files and are copied.
+// migrationIsLink reports symbolic links, junctions and other reparse
+// points that are not plain files to Go (ModeIrregular), for the restore's
+// checks of what is in the way. The capture's walk uses migrationKind.
 func migrationIsLink(fi fs.FileInfo) bool {
 	if fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
 		return true
 	}
-	// TODO(DevPiet): the OneDrive root folder is a reparse point too, so
-	// with SkipOneDrive off it is still left out.
 	return fi.IsDir() && migrationAttrs(fi)&attrReparsePoint != 0
+}
+
+const (
+	ioReparseTagCloud     = 0x9000001A // IO_REPARSE_TAG_CLOUD; _CLOUD_1.._CLOUD_F set bits 12-15
+	ioReparseTagCloudMask = 0xFFFF0FFF
+	ioReparseTagDedup     = 0x80000013
+)
+
+// migrationKind tells the walk what an entry is. Reparse points are left
+// out, except those of the cloud filter (OneDrive and other sync clients
+// keep ordinary folders and files with such a tag; what is only in the cloud
+// has the recall attributes and is counted as cloud by the walk) and of
+// data deduplication. Symbolic links and junctions are never followed.
+func migrationKind(p string, fi fs.FileInfo) migKind {
+	if fi.Mode()&fs.ModeSymlink != 0 {
+		return migKindSkip
+	}
+	attrs := migrationAttrs(fi)
+	if attrs&attrReparsePoint != 0 {
+		tag := reparseTag(p)
+		if tag&ioReparseTagCloudMask != ioReparseTagCloud && tag != ioReparseTagDedup {
+			return migKindSkip
+		}
+		if attrs&windows.FILE_ATTRIBUTE_DIRECTORY != 0 {
+			return migKindDir
+		}
+		return migKindFile
+	}
+	switch {
+	case fi.IsDir():
+		return migKindDir
+	case fi.Mode().IsRegular():
+		return migKindFile
+	}
+	return migKindSkip
+}
+
+// reparseTag reads the reparse tag of an entry (0 when it cannot).
+func reparseTag(p string) uint32 {
+	ptr, err := windows.UTF16PtrFromString(p)
+	if err != nil {
+		return 0
+	}
+	var d windows.Win32finddata
+	h, err := windows.FindFirstFile(ptr, &d)
+	if err != nil {
+		return 0
+	}
+	_ = windows.FindClose(h)
+	if d.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT == 0 {
+		return 0
+	}
+	return d.Reserved0
+}
+
+// ---- privileges and file access ----
+
+// The capture reads with SeBackupPrivilege and the restore writes with
+// SeRestorePrivilege, so files whose ACL leaves out SYSTEM are not lost. Both
+// open with FILE_FLAG_BACKUP_SEMANTICS (os.Open does for reads).
+var (
+	migrationCapturePrivileges = []string{"SeBackupPrivilege"}
+	migrationRestorePrivileges = []string{"SeRestorePrivilege", "SeBackupPrivilege"}
+)
+
+// withMigrationPrivileges runs f on an OS thread of its own whose
+// impersonation token has the privileges enabled. The rest of the agent
+// keeps its token as it is (enabled backup and restore privileges let every
+// file open bypass ACLs). f must open files on its own goroutine. Without
+// the privileges f still runs.
+func withMigrationPrivileges(names []string, f func() error) error {
+	runtime.LockOSThread()
+	if err := windows.ImpersonateSelf(windows.SecurityImpersonation); err != nil {
+		runtime.UnlockOSThread()
+		return f()
+	}
+	defer func() {
+		// When the thread cannot drop the impersonation, it stays locked
+		// and ends with the goroutine.
+		if windows.RevertToSelf() == nil {
+			runtime.UnlockOSThread()
+		}
+	}()
+	var tok windows.Token
+	if err := windows.OpenThreadToken(windows.CurrentThread(), windows.TOKEN_ADJUST_PRIVILEGES|windows.TOKEN_QUERY, false, &tok); err == nil {
+		for _, n := range names {
+			var luid windows.LUID
+			if windows.LookupPrivilegeValue(nil, windows.StringToUTF16Ptr(n), &luid) != nil {
+				continue
+			}
+			tp := windows.Tokenprivileges{PrivilegeCount: 1}
+			tp.Privileges[0] = windows.LUIDAndAttributes{Luid: luid, Attributes: windows.SE_PRIVILEGE_ENABLED}
+			_ = windows.AdjustTokenPrivileges(tok, false, &tp, 0, nil, nil)
+		}
+		tok.Close()
+	}
+	return f()
+}
+
+var errMovedSinceWalk = errors.New("the path leads elsewhere than at the walk (a link in its place)")
+
+// migrationOpener opens the files of a capture. Files open with backup
+// semantics and for sequential reading. In a live copy (no shadow copy) a
+// file opens deny-write, so it cannot change while it is read (a file that
+// is open for writing counts as locked), and the file opened must be the
+// one at the walked path: a link or junction that took the place of a file
+// or folder since the walk is refused. A shadow copy does not change.
+func migrationOpener(root string, live bool) func(string) (migFile, error) {
+	share := uint32(windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE | windows.FILE_SHARE_DELETE)
+	base := strings.TrimRight(root, `\/`)
+	var rootFinal string
+	var rootErr error
+	if live {
+		share = windows.FILE_SHARE_READ
+		rootFinal, rootErr = finalPathOf(base)
+	}
+	return func(p string) (migFile, error) {
+		if rootErr != nil {
+			return nil, rootErr
+		}
+		ptr, err := windows.UTF16PtrFromString(p)
+		if err != nil {
+			return nil, err
+		}
+		h, err := windows.CreateFile(ptr, windows.GENERIC_READ, share, nil, windows.OPEN_EXISTING,
+			windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_SEQUENTIAL_SCAN, 0)
+		if err != nil {
+			return nil, &fs.PathError{Op: "open", Path: p, Err: err}
+		}
+		if live {
+			got, err := finalPathByHandle(h)
+			if err != nil || !strings.HasPrefix(p, base) || !strings.EqualFold(got, rootFinal+p[len(base):]) {
+				windows.CloseHandle(h)
+				return nil, &fs.PathError{Op: "open", Path: p, Err: errMovedSinceWalk}
+			}
+		}
+		return os.NewFile(uintptr(h), p), nil
+	}
+}
+
+// finalPathOf is the path of a file or folder with all links resolved.
+func finalPathOf(p string) (string, error) {
+	ptr, err := windows.UTF16PtrFromString(p)
+	if err != nil {
+		return "", err
+	}
+	h, err := windows.CreateFile(ptr, windows.FILE_READ_ATTRIBUTES,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
+		windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	if err != nil {
+		return "", err
+	}
+	defer windows.CloseHandle(h)
+	return finalPathByHandle(h)
+}
+
+func finalPathByHandle(h windows.Handle) (string, error) {
+	buf := make([]uint16, 512)
+	for {
+		n, err := windows.GetFinalPathNameByHandle(h, &buf[0], uint32(len(buf)), 0)
+		if err != nil {
+			return "", err
+		}
+		if int(n) < len(buf) {
+			return windows.UTF16ToString(buf[:n]), nil
+		}
+		if n > 1<<16 {
+			return "", errors.New("path too long")
+		}
+		buf = make([]uint16, n+1)
+	}
+}
+
+// migrationCreate opens a restored file for writing, empty. It opens with
+// backup semantics (SeRestorePrivilege applies) and does not follow a link
+// that took the place of the file.
+func migrationCreate(p string) (*os.File, error) {
+	ptr, err := windows.UTF16PtrFromString(p)
+	if err != nil {
+		return nil, err
+	}
+	h, err := windows.CreateFile(ptr, windows.GENERIC_WRITE, windows.FILE_SHARE_READ, nil, windows.OPEN_ALWAYS,
+		windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_FLAG_SEQUENTIAL_SCAN, 0)
+	if err != nil {
+		return nil, &fs.PathError{Op: "open", Path: p, Err: err}
+	}
+	f := os.NewFile(uintptr(h), p)
+	if err := f.Truncate(0); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
 }
 
 func migrationSetAttrs(p string, attrs uint32) error {
@@ -119,8 +310,34 @@ func (winMigration) Profiles(ctx context.Context) ([]agentproto.MigrationProfile
 		}
 		out = append(out, prof)
 	}
-	markMainProfile(out)
+	markMainProfile(out, deployAdminSIDs(out))
 	return out, nil
+}
+
+// deployAdminSIDs finds the local accounts among the profiles that an OS
+// deployment made as its administrator: their comment is
+// agentproto.OSDAdminComment (unattend.xml sets it).
+func deployAdminSIDs(list []agentproto.MigrationProfile) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range list {
+		if p.AccountType != agentproto.AccountLocal || p.UserName == "" {
+			continue
+		}
+		name, err := windows.UTF16PtrFromString(accountPart(p.UserName))
+		if err != nil {
+			continue
+		}
+		var buf *byte
+		if windows.NetUserGetInfo(nil, name, 10, &buf) != nil || buf == nil {
+			continue
+		}
+		info := (*windows.UserInfo10)(unsafe.Pointer(buf))
+		if info.Comment != nil && windows.UTF16PtrToString(info.Comment) == agentproto.OSDAdminComment {
+			out[strings.ToUpper(p.SID)] = true
+		}
+		_ = windows.NetApiBufferFree(buf)
+	}
+	return out
 }
 
 // sidName is DOMAIN\user, or "" when the SID does not resolve.

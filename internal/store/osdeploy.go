@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/rhisijmuiden/fleetwarden/internal/osdproto"
 )
 
@@ -506,21 +507,38 @@ func (s *Store) MatchOSDRegistration(ctx context.Context, hw osdproto.Hardware) 
 
 // SaveOSDRegistration creates (ID 0) or updates a registration.
 func (s *Store) SaveOSDRegistration(ctx context.Context, r OSDRegistration) (OSDRegistration, error) {
+	id, err := saveOSDRegistration(ctx, s.pool, r)
+	if err != nil {
+		return r, err
+	}
+	return s.OSDRegistrationByID(ctx, id)
+}
+
+// osdQuerier is a pool or a transaction.
+type osdQuerier interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func saveOSDRegistration(ctx context.Context, q osdQuerier, r OSDRegistration) (int64, error) {
 	if r.DriverIDs == nil {
 		r.DriverIDs = []int64{}
 	}
 	args := []any{r.MAC, r.Serial, r.UUID, r.Hostname, r.ProfileID, r.GroupID, r.DriverIDs, r.Notes, r.Once}
 	if r.ID == 0 {
-		err := s.pool.QueryRow(ctx, `INSERT INTO osd_registrations (mac, serial, uuid, hostname, profile_id, group_id, driver_ids, notes, once, created_by)
+		err := q.QueryRow(ctx, `INSERT INTO osd_registrations (mac, serial, uuid, hostname, profile_id, group_id, driver_ids, notes, once, created_by)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`, append(args, r.CreatedBy)...).Scan(&r.ID)
-		if err != nil {
-			return r, mapErr(err)
-		}
-	} else if err := execOne(ctx, s, `UPDATE osd_registrations SET mac = $1, serial = $2, uuid = $3, hostname = $4, profile_id = $5,
-			group_id = $6, driver_ids = $7, notes = $8, once = $9, used_at = CASE WHEN $9 THEN used_at END WHERE id = $10`, append(args, r.ID)...); err != nil {
-		return r, err
+		return r.ID, mapErr(err)
 	}
-	return s.OSDRegistrationByID(ctx, r.ID)
+	tag, err := q.Exec(ctx, `UPDATE osd_registrations SET mac = $1, serial = $2, uuid = $3, hostname = $4, profile_id = $5,
+			group_id = $6, driver_ids = $7, notes = $8, once = $9, used_at = CASE WHEN $9 THEN used_at END WHERE id = $10`, append(args, r.ID)...)
+	if err != nil {
+		return 0, mapErr(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return 0, ErrNotFound
+	}
+	return r.ID, nil
 }
 
 // DeleteOSDRegistration removes a registration.

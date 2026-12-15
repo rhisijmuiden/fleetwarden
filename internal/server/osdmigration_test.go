@@ -418,3 +418,181 @@ func TestOSDMigrationHashCancelExpire(t *testing.T) {
 		t.Fatalf("module off: %d", code)
 	}
 }
+
+func TestOSDDeviceMAC(t *testing.T) {
+	hw := func(n ...agentproto.NetIface) json.RawMessage {
+		raw, _ := json.Marshal(agentproto.Hardware{Network: n})
+		return raw
+	}
+	cases := []struct {
+		name string
+		raw  json.RawMessage
+		want string
+	}{
+		{"wired before wifi", hw(agentproto.NetIface{Name: "Wi-Fi", MAC: "a4:c3:f0:11:22:33", IPs: []string{"10.0.0.5"}},
+			agentproto.NetIface{Name: "Ethernet", MAC: "98:fa:9b:11:22:33"}), "98:fa:9b:11:22:33"},
+		{"virtual ones left out", hw(agentproto.NetIface{Name: "vEthernet (Default Switch)", MAC: "00:15:5d:01:02:03", IPs: []string{"172.20.0.1"}},
+			agentproto.NetIface{Name: "Local Area Connection* 2", MAC: "a6:c3:f0:11:22:33"},
+			agentproto.NetIface{Name: "TAP-Windows Adapter V9", MAC: "00:ff:11:22:33:44"},
+			agentproto.NetIface{Name: "Tailscale", MAC: "7c:11:22:33:44:55"},
+			agentproto.NetIface{Name: "Wi-Fi", MAC: "a4:c3:f0:11:22:33"}), "a4:c3:f0:11:22:33"},
+		{"a name with 'tap' inside a word is fine", hw(agentproto.NetIface{Name: "Startap USB adapter", MAC: "00:0e:c6:aa:bb:cc"}), "00:0e:c6:aa:bb:cc"},
+		{"locally administered", hw(agentproto.NetIface{Name: "Ethernet", MAC: "02:42:ac:11:00:02"}), ""},
+		{"nothing", nil, ""},
+	}
+	for _, c := range cases {
+		if got := osdDeviceMAC(c.raw); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// The data path: aligned chunks read back without listing, a lost
+// hash.json, hash checkpoints, leftover folders and the lock map.
+func TestOSDMigrationDataPathRobust(t *testing.T) {
+	e := newEnv(t)
+	admin, _ := e.signedInAdmin()
+	prof := migProfile(t, e, admin)
+	_, info := e.createToken(admin, 1)
+	src := migEnroll(t, e, info.Token, "PC-ROB", "SN-ROB-1")
+	tgt := migEnroll(t, e, info.Token, "PC-ROB-2", "SN-ROB-2")
+	sc := migConn(t, e, src)
+	var m store.OSDMigration
+	if code := admin.do("POST", "/api/v1/osdeploy/migrations", osdMigrationReq{DeviceID: src.id, ProfileID: prof.ID}, &m); code != 201 {
+		t.Fatalf("create: %d", code)
+	}
+	old := osdHashCheckpointEvery
+	osdHashCheckpointEvery = agentproto.TransferChunk
+	t.Cleanup(func() { osdHashCheckpointEvery = old })
+
+	parts := [][]byte{randBytes(agentproto.TransferChunk), randBytes(agentproto.TransferChunk), randBytes(agentproto.TransferChunk), randBytes(777)}
+	plain := bytes.Join(parts, nil)
+	sum := sha256.Sum256(plain)
+	for i, p := range parts[:3] {
+		if code, body := migData(t, e, src, m.ID, int64(i)*agentproto.TransferChunk, p); code != 204 {
+			t.Fatalf("chunk %d: %d %s", i, code, body)
+		}
+	}
+	// hash.json is lost: the hash goes on from the last checkpoint, without
+	// the chunks before it.
+	m = migGet(t, e, m.ID)
+	if err := os.Remove(e.srv.osdHashPath(m.ID)); err != nil {
+		t.Fatal(err)
+	}
+	moved := e.srv.osdMigDir(m.ID) + "/" + osdChunkName(0)
+	if err := os.Rename(moved, moved+".away"); err != nil {
+		t.Fatal(err)
+	}
+	h, err := e.srv.osdStreamHash(context.Background(), m, m.Size)
+	want := sha256.Sum256(plain[:3*agentproto.TransferChunk])
+	if err != nil || !bytes.Equal(h.Sum(nil), want[:]) {
+		t.Fatalf("hash from the checkpoint: %v", err)
+	}
+	if err := os.Rename(moved+".away", moved); err != nil {
+		t.Fatal(err)
+	}
+	// Without checkpoints too, the stream is read once.
+	ents, _ := os.ReadDir(e.srv.osdMigDir(m.ID))
+	for _, en := range ents {
+		if strings.HasPrefix(en.Name(), "hash") {
+			os.Remove(e.srv.osdMigDir(m.ID) + "/" + en.Name())
+		}
+	}
+	if code, body := migData(t, e, src, m.ID, 3*agentproto.TransferChunk, parts[3]); code != 204 {
+		t.Fatalf("last chunk: %d %s", code, body)
+	}
+	migSend(t, e, sc, agentproto.TypeMigrationStatus, "", agentproto.MigrationStatus{ID: m.ID, Phase: agentproto.MigrationPhaseCapture,
+		State: agentproto.MigrationCompleted, Size: int64(len(plain)), SHA256: hex.EncodeToString(sum[:])})
+	if m = migGet(t, e, m.ID); m.State != store.MigCaptured {
+		t.Fatalf("captured: %+v", m)
+	}
+	if code := admin.do("POST", "/api/v1/osdeploy/migrations/"+itoa(m.ID)+"/restore", map[string]string{"deviceId": tgt.id}, nil); code != 200 {
+		t.Fatalf("restore: %d", code)
+	}
+	var got []byte
+	for off := int64(0); off < int64(len(plain)); off += agentproto.TransferChunk {
+		code, body := migData(t, e, tgt, m.ID, off, nil)
+		if code != 200 {
+			t.Fatalf("get %d: %d", off, code)
+		}
+		got = append(got, body...)
+	}
+	if !bytes.Equal(got, plain) {
+		t.Fatal("stream differs")
+	}
+	// A damaged chunk is an error, not wrong data.
+	raw, _ := os.ReadFile(moved)
+	raw[100] ^= 1
+	os.WriteFile(moved, raw, 0o600)
+	if code, _ := migData(t, e, tgt, m.ID, 0, nil); code != 500 {
+		t.Fatalf("damaged chunk: %d", code)
+	}
+
+	// Leftover folders: of a deleted migration and of purged data go; the
+	// data of a live migration stays.
+	orphan := e.srv.osdMigDir(987654)
+	os.MkdirAll(orphan, 0o700)
+	os.WriteFile(orphan+"/"+osdChunkName(0), []byte("x"), 0o600)
+	e.srv.osdMigrationHousekeeping(context.Background())
+	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
+		t.Errorf("orphan folder kept: %v", err)
+	}
+	if _, err := os.Stat(moved); err != nil {
+		t.Errorf("live data removed: %v", err)
+	}
+	e.srv.osd.mig.mu.Lock()
+	locks := len(e.srv.osd.mig.locks)
+	e.srv.osd.mig.mu.Unlock()
+	if locks != 0 {
+		t.Errorf("%d locks left", locks)
+	}
+}
+
+// Capturing again makes a used registration usable and links a new one
+// when the old one was deleted.
+func TestOSDMigrationCaptureAgainRegistration(t *testing.T) {
+	e := newEnv(t)
+	admin, _ := e.signedInAdmin()
+	prof := migProfile(t, e, admin)
+	_, info := e.createToken(admin, 1)
+	src := migEnroll(t, e, info.Token, "PC-REG", "SN-REG-1")
+	var m store.OSDMigration
+	if code := admin.do("POST", "/api/v1/osdeploy/migrations", osdMigrationReq{DeviceID: src.id, ProfileID: prof.ID}, &m); code != 201 {
+		t.Fatalf("create: %d", code)
+	}
+	ctx := context.Background()
+	reg, err := e.st.OSDRegistrationByID(ctx, *m.RegistrationID)
+	if err != nil || reg.UsedAt != nil || !reg.Once {
+		t.Fatalf("registration %+v %v", reg, err)
+	}
+	cancel := func() {
+		if code := admin.do("POST", "/api/v1/osdeploy/migrations/"+itoa(m.ID)+"/cancel", nil, &m); code != 200 {
+			t.Fatalf("cancel: %d", code)
+		}
+	}
+	cancel()
+	_ = e.st.UseOSDRegistration(ctx, reg.ID)
+	if code := admin.do("POST", "/api/v1/osdeploy/migrations/"+itoa(m.ID)+"/capture", nil, &m); code != 200 {
+		t.Fatalf("capture again: %d", code)
+	}
+	if reg, _ = e.st.OSDRegistrationByID(ctx, reg.ID); reg.UsedAt != nil {
+		t.Error("used registration not reset")
+	}
+
+	cancel()
+	if code := admin.do("DELETE", "/api/v1/osdeploy/registrations/"+itoa(reg.ID), nil, nil); code != 204 && code != 200 {
+		t.Fatalf("delete registration: %d", code)
+	}
+	group := int64(1)
+	var reg2 store.OSDRegistration
+	if code := admin.do("POST", "/api/v1/osdeploy/registrations", osdRegReq{Serial: "SN-REG-1", Hostname: "PC-REG", ProfileID: prof.ID,
+		GroupID: &group, Once: true}, &reg2); code != 200 && code != 201 {
+		t.Fatalf("new registration: %d", code)
+	}
+	if code := admin.do("POST", "/api/v1/osdeploy/migrations/"+itoa(m.ID)+"/capture", nil, &m); code != 200 {
+		t.Fatalf("capture again: %d", code)
+	}
+	if m.RegistrationID == nil || *m.RegistrationID != reg2.ID {
+		t.Errorf("registration %v, want %d", m.RegistrationID, reg2.ID)
+	}
+}

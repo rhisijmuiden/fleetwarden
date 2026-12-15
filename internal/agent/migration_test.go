@@ -115,12 +115,19 @@ func TestMigrationMarkMain(t *testing.T) {
 		{SID: "S-1-5-21-1-2-3-1003", UserName: `PC\anna`, LastUsed: at(10)},
 		{SID: "S-1-12-1-1-2-3-4", UserName: `AzureAD\bram`, LastUsed: at(12)},
 		{SID: "S-1-5-21-9-9-9-1104", UserName: `CORP\old`},
+		{SID: "S-1-5-21-1-2-3-1005", UserName: `PC\itbeheer`, AccountType: agentproto.AccountLocal, LastUsed: at(20)},
 	}
-	markMainProfile(list)
+	// itbeheer is the deployment's administrator (found by its comment).
+	markMainProfile(list, map[string]bool{"S-1-5-21-1-2-3-1005": true})
 	for _, p := range list {
 		if p.Main != (p.SID == "S-1-12-1-1-2-3-4") {
 			t.Errorf("%s main=%v", p.UserName, p.Main)
 		}
+	}
+	// Without that, the most recent real user is itbeheer.
+	markMainProfile(list, nil)
+	if !list[len(list)-1].Main {
+		t.Errorf("main %+v", list)
 	}
 }
 
@@ -186,6 +193,8 @@ type fakeMigrationServer struct {
 	mu    sync.Mutex
 	data  []byte
 	posts int
+	// noFail leaves out the one failed post (benchmarks).
+	noFail bool
 }
 
 func (f *fakeMigrationServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -212,13 +221,17 @@ func (f *fakeMigrationServer) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 			http.Error(w, "offset does not match", http.StatusConflict)
 			return
 		}
-		body, _ := io.ReadAll(io.LimitReader(r.Body, agentproto.TransferChunk+1))
-		if len(body) > agentproto.TransferChunk {
+		if r.ContentLength < 0 || r.ContentLength > agentproto.TransferChunk {
 			http.Error(w, "too large", http.StatusRequestEntityTooLarge)
 			return
 		}
+		body := make([]byte, r.ContentLength)
+		if _, err := io.ReadFull(r.Body, body); err != nil {
+			http.Error(w, "short body", http.StatusBadRequest)
+			return
+		}
 		f.posts++
-		if f.posts == 2 { // one failure: the agent tries again
+		if f.posts == 2 && !f.noFail { // one failure: the agent tries again
 			http.Error(w, "busy", http.StatusServiceUnavailable)
 			return
 		}
@@ -505,11 +518,7 @@ func TestMigrationLimitAndCancel(t *testing.T) {
 	a.init()
 	a.cfg = Config{Server: hs.URL, DeviceID: "dev-1", PrivateKey: key.Seed()}
 	prog := newMigProgress()
-	entries, err := scanProfile(context.Background(), profile, agentproto.MigrationOptions{}, prog)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _, err = a.captureStream(context.Background(), 9, profile, entries, 1<<20, prog)
+	_, _, err := a.captureStream(context.Background(), 9, profile, agentproto.MigrationOptions{}, migrationOpener(profile, false), 1<<20, prog)
 	if err == nil || !strings.Contains(err.Error(), "limit") {
 		t.Errorf("limit: %v", err)
 	}
@@ -551,5 +560,171 @@ func TestMigrationFinalStatusSurvivesReconnect(t *testing.T) {
 		UserSID: "S-1-5-21-1-2-3-1001", Size: 10, SHA256: strings.Repeat("a", 64)}))
 	if st := sink2.wait(t); st.ID != 3 || st.State != agentproto.MigrationCompleted {
 		t.Fatalf("after restart %+v", st)
+	}
+}
+
+// shrinkFile is a file that says it is larger than what it gives: a live
+// file that got shorter after it was opened.
+type shrinkFile struct {
+	*os.File
+	extra int64
+}
+
+func (f shrinkFile) Stat() (os.FileInfo, error) {
+	fi, err := f.File.Stat()
+	if err != nil {
+		return nil, err
+	}
+	return sizedInfo{fi, fi.Size() + f.extra}, nil
+}
+
+type sizedInfo struct {
+	os.FileInfo
+	size int64
+}
+
+func (s sizedInfo) Size() int64 { return s.size }
+
+func TestMigrationShrinkingFileIsTakenBack(t *testing.T) {
+	profile, target := t.TempDir(), t.TempDir()
+	writeTestFile(t, profile, "Documents/a.txt", "stays")
+	writeTestFile(t, profile, "Documents/shrinks.txt", "half of it")
+	writeTestFile(t, profile, "Documents/z.txt", "after it")
+	// A file with that name on the target is not touched by the drop.
+	writeTestFile(t, target, "Documents/keep.txt", "target's own")
+	open := func(p string) (migFile, error) {
+		f, err := os.Open(p)
+		if err != nil || !strings.HasSuffix(p, "shrinks.txt") {
+			return f, err
+		}
+		return shrinkFile{f, 1000}, nil
+	}
+	var buf bytes.Buffer
+	prog := newMigProgress()
+	var warned []string
+	warn := func(msg string, args ...any) { warned = append(warned, msg) }
+	if err := writeMigrationTar(context.Background(), profile, agentproto.MigrationOptions{}, open, &buf, prog, warn); err != nil {
+		t.Fatal(err)
+	}
+	if prog.filesDone != 2 || prog.skipped[agentproto.SkipLocked] != 1 || len(warned) != 1 {
+		t.Errorf("capture progress done=%d skipped=%v warned=%v", prog.filesDone, prog.skipped, warned)
+	}
+	// The archive stays valid: the padded entry and the drop entry.
+	tr := tar.NewReader(bytes.NewReader(buf.Bytes()))
+	var names []string
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasSuffix(hdr.Name, "shrinks.txt") {
+			names = append(names, hdr.Name+"="+strconv.FormatInt(hdr.Size, 10)+hdr.PAXRecords[paxDrop])
+		}
+	}
+	if strings.Join(names, ",") != "Documents/shrinks.txt=1010,Documents/shrinks.txt=01" {
+		t.Errorf("entries %v", names)
+	}
+
+	rprog := newMigProgress()
+	if err := extractMigrationTar(context.Background(), bytes.NewReader(buf.Bytes()), target, true, rprog); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(target, "Documents", "shrinks.txt")); err == nil {
+		t.Error("the padded file was restored")
+	}
+	for rel, want := range map[string]string{"Documents/a.txt": "stays", "Documents/z.txt": "after it", "Documents/keep.txt": "target's own"} {
+		if b, _ := os.ReadFile(filepath.Join(target, filepath.FromSlash(rel))); string(b) != want {
+			t.Errorf("%s = %q", rel, b)
+		}
+	}
+	if rprog.filesDone != 2 || rprog.skipped[agentproto.SkipLocked] != 1 {
+		t.Errorf("restore progress done=%d skipped=%v", rprog.filesDone, rprog.skipped)
+	}
+}
+
+func TestMigrationRestoreSkipsUnchangedFiles(t *testing.T) {
+	mtime := time.Date(2025, 3, 4, 5, 6, 7, 800, time.UTC)
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	for _, name := range []string{"same.txt", "other-time.txt", "other-size.txt"} {
+		_ = tw.WriteHeader(&tar.Header{Name: name, Typeflag: tar.TypeReg, Size: 3, Mode: 0o644, ModTime: mtime, Format: tar.FormatPAX})
+		_, _ = tw.Write([]byte("new"))
+	}
+	_ = tw.Close()
+	dst := t.TempDir()
+	// What an earlier, interrupted restore left (marked so a rewrite shows).
+	for name, body := range map[string]string{"same.txt": "old", "other-time.txt": "old", "other-size.txt": "older"} {
+		writeTestFile(t, dst, name, body)
+		at := mtime
+		if name == "other-time.txt" {
+			at = mtime.Add(time.Second)
+		}
+		_ = os.Chtimes(filepath.Join(dst, name), at, at)
+	}
+	prog := newMigProgress()
+	if err := extractMigrationTar(context.Background(), &buf, dst, true, prog); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"same.txt": "old", "other-time.txt": "new", "other-size.txt": "new"} {
+		if b, _ := os.ReadFile(filepath.Join(dst, name)); string(b) != want {
+			t.Errorf("%s = %q, want %q", name, b, want)
+		}
+	}
+	if prog.filesDone != 3 {
+		t.Errorf("files done %d", prog.filesDone)
+	}
+}
+
+// failWriter fails after n bytes.
+type failWriter struct{ n int }
+
+func (w *failWriter) Write(p []byte) (int, error) {
+	if w.n -= len(p); w.n < 0 {
+		return 0, errors.New("upload broke")
+	}
+	return len(p), nil
+}
+
+func TestMigrationParallelZstd(t *testing.T) {
+	// Odd write sizes across block borders; the frames come out in order.
+	src := make([]byte, 3*migBlockSize+12345)
+	for i := range src {
+		src[i] = byte(i / 7 % 251)
+	}
+	_, _ = rand.Read(src[migBlockSize : migBlockSize+migBlockSize/2])
+	var out bytes.Buffer
+	z, err := newParallelZstd(&out, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rest, step := src, 1; len(rest) > 0; step = step*3 + 1 {
+		n := min(step%(1<<21)+1, len(rest))
+		if _, err := z.Write(rest[:n]); err != nil {
+			t.Fatal(err)
+		}
+		rest = rest[n:]
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	zr, _ := zstd.NewReader(bytes.NewReader(out.Bytes()), zstd.WithDecoderConcurrency(1))
+	got, err := io.ReadAll(zr)
+	zr.Close()
+	if err != nil || !bytes.Equal(got, src) {
+		t.Fatalf("round trip: %v, %d bytes", err, len(got))
+	}
+
+	// An error of the writer comes back to the producer.
+	z, _ = newParallelZstd(&failWriter{n: 1000}, 2)
+	var werr error
+	for i := 0; i < 20 && werr == nil; i++ {
+		_, werr = z.Write(src[:migBlockSize])
+	}
+	cerr := z.Close()
+	if (werr == nil && cerr == nil) || (cerr != nil && cerr.Error() != "upload broke") {
+		t.Errorf("write %v, close %v", werr, cerr)
 	}
 }

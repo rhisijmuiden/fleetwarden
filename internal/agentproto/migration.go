@@ -25,6 +25,14 @@ import (
 // decimal number. Hive files (NTUSER.DAT, UsrClass.dat and their .LOG1 and
 // .LOG2 files) are in the stream like any file and only restored when the
 // user keeps the same SID.
+//
+// The zstd stream may be several frames one after the other (agents compress
+// blocks of the archive in parallel); a zstd reader reads them as one. An
+// empty file entry with the PAX record "FW.drop" takes back the file entry
+// just before it of the same name: the file ended early while the capture
+// read it, so its content was padded with zeros to keep the archive valid. A
+// restore removes that file again (an agent that does not know the record
+// restores it as an empty file).
 const (
 	// server -> agent
 	TypeMigrationCapture  = "migration.capture"  // MigrationCapture
@@ -36,6 +44,10 @@ const (
 	TypeMigrationProfileList = "migration.profile.list" // envelope ID = request id, MigrationProfileList
 
 	PathMigration = "/agent/v1/migrations/" // + id + "/data"
+
+	// OSDAdminComment is the description of the local administrator an OS
+	// deployment makes; the agent does not take its profile for the main one.
+	OSDAdminComment = "Local administrator (FleetWarden)"
 
 	// MaxMigrationSize is the hard limit on one stream (plain bytes).
 	MaxMigrationSize int64 = 500 << 30

@@ -91,3 +91,25 @@ Audit actions: `osdeploy.migration.create`, `.capture`, `.restore`, `.cancel`, `
   `account_missing`, `setup_in_progress`).
 - Create without `groupId`: the registration gets the source device's group. The registration is found by serial
   number (MAC address only when the device has no usable serial; the inventory has no SMBIOS UUID).
+- Chunk files (`<offset hex>.chunk`, AES-256-GCM) live in `DataDir/osdeploy/migrations/<id>/` with `hash.json` (the
+  running SHA-256 state at the end and before the last chunk) and a checkpoint `hash-<offset hex>.json` about every
+  GiB. Without a usable `hash.json` the server hashes the chunks again from the last checkpoint. A GET whose offset is
+  the start of a stored chunk of the right length reads only that file. Housekeeping also removes data folders of
+  migrations that are deleted or whose data was purged.
+- Create stores the registration and the migration in one transaction. "Capture again" makes a used-up one-time
+  registration usable again; when the registration was deleted it links the registration that now matches the
+  machine (serial, else MAC), if there is one without an open migration.
+
+## Stream details (agent)
+
+- The zstd stream may consist of several frames (the agent compresses 4 MiB blocks in parallel); readers treat it as
+  one stream. Size and SHA-256 are of the posted bytes, as before.
+- An empty file entry with PAX record `FW.drop` takes back the entry just before it with the same name: the file got
+  shorter (or failed) while it was read, so its content was padded with zeros. The restore removes that file again and
+  counts it as locked. Without a shadow copy, files are opened deny-write, so this only happens on read errors.
+- Capture reads with `SeBackupPrivilege`, restore writes with `SeRestorePrivilege`, both on a thread of their own
+  (impersonation token); the rest of the agent keeps its token. OneDrive folders and files (cloud-filter reparse
+  points) are walked; cloud-only files count as `cloud`; junctions and symbolic links are never followed. A restore
+  that starts again leaves files with the same size and time as they are.
+- The main profile excludes the local administrator of an OS deployment by its account description
+  (`agentproto.OSDAdminComment`, set by unattend.xml), and `fwadmin` by name.

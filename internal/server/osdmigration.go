@@ -13,9 +13,11 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -49,8 +51,19 @@ const (
 // osdMigState is the runtime state of profile migrations.
 type osdMigState struct {
 	mu    sync.Mutex
-	locks map[int64]*sync.Mutex // one writer per migration's data
+	locks map[int64]*osdMigLock     // one writer per migration's data; gone when nobody holds it
+	aeads map[int64]osdMigAEADEntry // opened data keys
 	asks  map[string]pendingProfiles
+}
+
+type osdMigLock struct {
+	mu    sync.Mutex
+	users int // holders and waiters
+}
+
+type osdMigAEADEntry struct {
+	keyEnc string
+	aead   cipher.AEAD
 }
 
 type pendingProfiles struct {
@@ -58,18 +71,30 @@ type pendingProfiles struct {
 	ch       chan agentproto.MigrationProfileList
 }
 
-func (s *Server) osdMigLock(id int64) *sync.Mutex {
-	s.osd.mig.mu.Lock()
-	defer s.osd.mig.mu.Unlock()
-	if s.osd.mig.locks == nil {
-		s.osd.mig.locks = map[int64]*sync.Mutex{}
+// lockOSDMig takes the lock of a migration's data. The returned function
+// releases it; the lock is forgotten when nobody else holds or waits for it.
+func (s *Server) lockOSDMig(id int64) (unlock func()) {
+	st := &s.osd.mig
+	st.mu.Lock()
+	if st.locks == nil {
+		st.locks = map[int64]*osdMigLock{}
 	}
-	l, ok := s.osd.mig.locks[id]
-	if !ok {
-		l = &sync.Mutex{}
-		s.osd.mig.locks[id] = l
+	l := st.locks[id]
+	if l == nil {
+		l = &osdMigLock{}
+		st.locks[id] = l
 	}
-	return l
+	l.users++
+	st.mu.Unlock()
+	l.mu.Lock()
+	return func() {
+		l.mu.Unlock()
+		st.mu.Lock()
+		if l.users--; l.users == 0 {
+			delete(st.locks, id)
+		}
+		st.mu.Unlock()
+	}
 }
 
 func (s *Server) osdMigrationRoutes(mux *http.ServeMux, view, deploy func(http.HandlerFunc) http.Handler) {
@@ -92,8 +117,35 @@ func (s *Server) osdMigDir(id int64) string { return s.osdDir("migrations", strc
 
 func osdChunkName(off int64) string { return fmt.Sprintf("%016x.chunk", off) }
 
-// osdMigAEAD opens the migration's data key.
+// osdChunkOverhead is what a chunk file holds beyond the plain bytes: the
+// GCM nonce and tag.
+const osdChunkOverhead = 12 + 16
+
+// osdChunkPool holds buffers for one chunk file (plain or sealed), so the
+// data path does not allocate 8 MiB per request.
+var osdChunkPool = sync.Pool{New: func() any {
+	b := make([]byte, 0, agentproto.TransferChunk+osdChunkOverhead)
+	return &b
+}}
+
+func getChunkBuf() *[]byte { return osdChunkPool.Get().(*[]byte) }
+
+func putChunkBuf(b *[]byte) {
+	if cap(*b) >= agentproto.TransferChunk+osdChunkOverhead {
+		*b = (*b)[:0]
+		osdChunkPool.Put(b)
+	}
+}
+
+// osdMigAEAD opens the migration's data key; opened keys are kept.
 func (s *Server) osdMigAEAD(m store.OSDMigration) (cipher.AEAD, error) {
+	st := &s.osd.mig
+	st.mu.Lock()
+	c, ok := st.aeads[m.ID]
+	st.mu.Unlock()
+	if ok && c.keyEnc == m.DataKeyEnc {
+		return c.aead, nil
+	}
 	plain, err := s.box.Open(m.DataKeyEnc)
 	if err != nil {
 		return nil, err
@@ -106,7 +158,17 @@ func (s *Server) osdMigAEAD(m store.OSDMigration) (cipher.AEAD, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cipher.NewGCM(block)
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+	st.mu.Lock()
+	if st.aeads == nil || len(st.aeads) >= 64 {
+		st.aeads = map[int64]osdMigAEADEntry{}
+	}
+	st.aeads[m.ID] = osdMigAEADEntry{keyEnc: m.DataKeyEnc, aead: aead}
+	st.mu.Unlock()
+	return aead, nil
 }
 
 // osdChunkAAD binds a chunk to its migration and place in the stream.
@@ -121,11 +183,14 @@ func (s *Server) writeOSDChunk(m store.OSDMigration, off int64, data []byte) err
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	nonce := make([]byte, aead.NonceSize())
+	bp := getChunkBuf()
+	defer putChunkBuf(bp)
+	nonce := (*bp)[:aead.NonceSize()]
 	if _, err := rand.Read(nonce); err != nil {
 		return err
 	}
 	out := aead.Seal(nonce, nonce, data, osdChunkAAD(m.ID, off))
+	*bp = out[:0]
 	tmp := filepath.Join(dir, osdChunkName(off)+".tmp")
 	if err := os.WriteFile(tmp, out, 0o600); err != nil {
 		return err
@@ -140,15 +205,31 @@ type osdChunk struct {
 
 // osdChunks lists the chunk files of a migration by offset.
 func (s *Server) osdChunks(id int64) ([]osdChunk, error) {
+	chunks, _, err := s.osdDataFiles(id)
+	return chunks, err
+}
+
+// osdDataFiles lists the chunk files and the hash checkpoints (by offset)
+// of a migration.
+func (s *Server) osdDataFiles(id int64) ([]osdChunk, []int64, error) {
 	ents, err := os.ReadDir(s.osdMigDir(id))
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, nil
+			return nil, nil, nil
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	out := []osdChunk{}
+	var cps []int64
 	for _, e := range ents {
+		if name, ok := strings.CutPrefix(e.Name(), "hash-"); ok {
+			if name, ok = strings.CutSuffix(name, ".json"); ok && len(name) == 16 {
+				if off, err := strconv.ParseInt(name, 16, 64); err == nil {
+					cps = append(cps, off)
+				}
+			}
+			continue
+		}
 		name, ok := strings.CutSuffix(e.Name(), ".chunk")
 		if !ok || len(name) != 16 {
 			continue
@@ -159,31 +240,50 @@ func (s *Server) osdChunks(id int64) ([]osdChunk, error) {
 		}
 		fi, err := e.Info()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		out = append(out, osdChunk{off: off, size: fi.Size() - 12 - 16}) // GCM nonce and tag
+		out = append(out, osdChunk{off: off, size: fi.Size() - osdChunkOverhead})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].off < out[j].off })
-	return out, nil
+	slices.Sort(cps)
+	return out, cps, nil
 }
 
-func (s *Server) readOSDChunk(m store.OSDMigration, aead cipher.AEAD, off int64) ([]byte, error) {
-	raw, err := os.ReadFile(filepath.Join(s.osdMigDir(m.ID), osdChunkName(off)))
+// readOSDChunk reads and decrypts the chunk file at off into bp (in place:
+// one buffer, no copy) and returns the plain bytes.
+func (s *Server) readOSDChunk(m store.OSDMigration, aead cipher.AEAD, off int64, bp *[]byte) ([]byte, error) {
+	f, err := os.Open(filepath.Join(s.osdMigDir(m.ID), osdChunkName(off)))
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
 	if err != nil {
 		return nil, err
 	}
 	n := aead.NonceSize()
-	if len(raw) < n {
-		return nil, errors.New("chunk too short")
+	if fi.Size() < int64(n+aead.Overhead()) || fi.Size() > agentproto.TransferChunk+osdChunkOverhead {
+		return nil, errors.New("chunk file has a wrong size")
 	}
-	return aead.Open(nil, raw[:n], raw[n:], osdChunkAAD(m.ID, off))
+	raw := (*bp)[:fi.Size()]
+	if _, err := io.ReadFull(f, raw); err != nil {
+		return nil, err
+	}
+	return aead.Open(raw[n:n], raw[:n], raw[n:], osdChunkAAD(m.ID, off))
 }
 
-// readOSDPlain returns n plain bytes of the stream from off. The chunks the
-// agent posted need not line up with the chunks it reads.
-func (s *Server) readOSDPlain(m store.OSDMigration, off, n int64) ([]byte, error) {
+// readOSDPlain returns n plain bytes of the stream from off into bp. The
+// chunks the agent posted need not line up with the chunks it reads; when
+// they do (an agent posts TransferChunk pieces), one chunk file is read
+// without listing the folder.
+func (s *Server) readOSDPlain(m store.OSDMigration, off, n int64, bp *[]byte) ([]byte, error) {
 	aead, err := s.osdMigAEAD(m)
 	if err != nil {
+		return nil, err
+	}
+	if plain, err := s.readOSDChunk(m, aead, off, bp); err == nil && int64(len(plain)) == n {
+		return plain, nil
+	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
 	chunks, err := s.osdChunks(m.ID)
@@ -192,11 +292,13 @@ func (s *Server) readOSDPlain(m store.OSDMigration, off, n int64) ([]byte, error
 	}
 	out := make([]byte, 0, n)
 	end := off + n
+	tmp := getChunkBuf()
+	defer putChunkBuf(tmp)
 	for _, c := range chunks {
 		if c.off+c.size <= off || c.off >= end {
 			continue
 		}
-		plain, err := s.readOSDChunk(m, aead, c.off)
+		plain, err := s.readOSDChunk(m, aead, c.off, tmp)
 		if err != nil {
 			return nil, err
 		}
@@ -212,56 +314,139 @@ func (s *Server) readOSDPlain(m store.OSDMigration, off, n int64) ([]byte, error
 	return out, nil
 }
 
-// osdHashState is the running SHA-256 of the plain stream up to Offset,
-// kept on disk so a server restart does not lose it.
+// osdHashState is the running SHA-256 of the plain stream up to Offset, and
+// the one before the last chunk, kept on disk so a server restart does not
+// lose it. Prev covers a restart between saving the hash and recording the
+// chunk in the database: the agent then sends that chunk again.
 type osdHashState struct {
-	Offset int64  `json:"offset"`
-	State  []byte `json:"state"`
+	Offset     int64  `json:"offset"`
+	State      []byte `json:"state"`
+	PrevOffset int64  `json:"prevOffset"`
+	PrevState  []byte `json:"prevState,omitempty"`
 }
 
 func (s *Server) osdHashPath(id int64) string { return filepath.Join(s.osdMigDir(id), "hash.json") }
 
-// osdStreamHash returns the hash of the first upto bytes, from the saved
-// state when it covers exactly that, otherwise by reading the chunks.
-func (s *Server) osdStreamHash(m store.OSDMigration, upto int64) (hash.Hash, error) {
+// osdHashCheckpointEvery is how often a copy of the hash state is kept (as
+// hash-<offset>.json), so a lost or damaged hash.json costs at most about
+// this much reading again.
+var osdHashCheckpointEvery int64 = 1 << 30
+
+func (s *Server) osdHashCheckpointPath(id, off int64) string {
+	return filepath.Join(s.osdMigDir(id), fmt.Sprintf("hash-%016x.json", off))
+}
+
+func readOSDHashState(path string) (osdHashState, bool) {
+	var st osdHashState
+	raw, err := os.ReadFile(path)
+	return st, err == nil && json.Unmarshal(raw, &st) == nil
+}
+
+func unmarshalSHA256(state []byte) (hash.Hash, bool) {
 	h := sha256.New()
-	if raw, err := os.ReadFile(s.osdHashPath(m.ID)); err == nil {
-		var st osdHashState
-		if json.Unmarshal(raw, &st) == nil && st.Offset == upto {
-			if err := h.(encoding.BinaryUnmarshaler).UnmarshalBinary(st.State); err == nil {
+	return h, len(state) > 0 && h.(encoding.BinaryUnmarshaler).UnmarshalBinary(state) == nil
+}
+
+// osdStreamHash returns the hash of the first upto bytes: from the saved
+// state when it covers exactly that, otherwise from the nearest checkpoint
+// (or the start) by reading the chunks after it once.
+func (s *Server) osdStreamHash(ctx context.Context, m store.OSDMigration, upto int64) (hash.Hash, error) {
+	if upto == 0 {
+		return sha256.New(), nil
+	}
+	if st, ok := readOSDHashState(s.osdHashPath(m.ID)); ok {
+		if st.Offset == upto {
+			if h, ok := unmarshalSHA256(st.State); ok {
+				return h, nil
+			}
+		}
+		if st.PrevOffset == upto {
+			if h, ok := unmarshalSHA256(st.PrevState); ok {
 				return h, nil
 			}
 		}
 	}
-	h = sha256.New()
-	const step = agentproto.TransferChunk
-	for off := int64(0); off < upto; off += step {
-		data, err := s.readOSDPlain(m, off, min(step, upto-off))
+	chunks, cps, err := s.osdDataFiles(m.ID)
+	if err != nil {
+		return nil, err
+	}
+	from, h := int64(0), sha256.New()
+	for i := len(cps) - 1; i >= 0; i-- {
+		if cps[i] > upto {
+			continue
+		}
+		if st, ok := readOSDHashState(s.osdHashCheckpointPath(m.ID, cps[i])); ok && st.Offset == cps[i] {
+			if ch, ok := unmarshalSHA256(st.State); ok {
+				from, h = cps[i], ch
+				break
+			}
+		}
+	}
+	s.log.Info("profile migration: hashing the stored stream again", "migration", m.ID, "from", from, "to", upto)
+	aead, err := s.osdMigAEAD(m)
+	if err != nil {
+		return nil, err
+	}
+	bp := getChunkBuf()
+	defer putChunkBuf(bp)
+	pos := from
+	for _, c := range chunks {
+		if pos >= upto {
+			break
+		}
+		if c.off+c.size <= pos {
+			continue
+		}
+		if c.off > pos {
+			return nil, errors.New("gap in the stream")
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		plain, err := s.readOSDChunk(m, aead, c.off, bp)
 		if err != nil {
 			return nil, err
 		}
-		h.Write(data)
+		to := min(int64(len(plain)), upto-c.off)
+		h.Write(plain[pos-c.off : to])
+		pos = c.off + to
+	}
+	if pos != upto {
+		return nil, errors.New("the stream is incomplete")
 	}
 	return h, nil
 }
 
-func (s *Server) saveOSDHash(id, off int64, h hash.Hash) error {
+// saveOSDHash keeps the hash state at off (prev is the state at prevOff,
+// before the chunk that ends at off) and, each time the stream passes a
+// multiple of osdHashCheckpointEvery, a checkpoint.
+func (s *Server) saveOSDHash(id, prevOff int64, prevState []byte, off int64, h hash.Hash) error {
 	st, err := h.(encoding.BinaryMarshaler).MarshalBinary()
 	if err != nil {
 		return err
 	}
-	raw, _ := json.Marshal(osdHashState{Offset: off, State: st})
+	raw, _ := json.Marshal(osdHashState{Offset: off, State: st, PrevOffset: prevOff, PrevState: prevState})
 	tmp := s.osdHashPath(id) + ".tmp"
 	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.osdHashPath(id))
+	if err := os.Rename(tmp, s.osdHashPath(id)); err != nil {
+		return err
+	}
+	if off/osdHashCheckpointEvery > prevOff/osdHashCheckpointEvery {
+		raw, _ := json.Marshal(osdHashState{Offset: off, State: st})
+		_ = os.WriteFile(s.osdHashCheckpointPath(id, off), raw, 0o600)
+	}
+	return nil
 }
 
 func (s *Server) purgeOSDMigrationData(id int64) {
 	if err := os.RemoveAll(s.osdMigDir(id)); err != nil {
 		s.log.Warn("profile migration: remove data", "migration", id, "err", err)
 	}
+	s.osd.mig.mu.Lock()
+	delete(s.osd.mig.aeads, id)
+	s.osd.mig.mu.Unlock()
 }
 
 // osdMigLimit is the most plain bytes a capture may send.
@@ -344,7 +529,9 @@ func (s *Server) handleAgentMigrationPost(w http.ResponseWriter, r *http.Request
 		http.Error(w, "disk full", http.StatusInsufficientStorage)
 		return
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, agentproto.TransferChunk))
+	bp := getChunkBuf()
+	defer putChunkBuf(bp)
+	data, err := readOSDBody(http.MaxBytesReader(w, r.Body, agentproto.TransferChunk), r.ContentLength, bp)
 	if err != nil || len(data) == 0 {
 		http.Error(w, "bad chunk", http.StatusBadRequest)
 		return
@@ -355,9 +542,7 @@ func (s *Server) handleAgentMigrationPost(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	lock := s.osdMigLock(m.ID)
-	lock.Lock()
-	defer lock.Unlock()
+	defer s.lockOSDMig(m.ID)()
 	ctx := r.Context()
 	if m, err = s.st.OSDMigrationByID(ctx, m.ID); err != nil {
 		http.Error(w, "no such migration", http.StatusNotFound)
@@ -390,19 +575,20 @@ func (s *Server) handleAgentMigrationPost(w http.ResponseWriter, r *http.Request
 		http.Error(w, "offset does not match", http.StatusConflict)
 		return
 	}
-	h, err := s.osdStreamHash(m, off)
+	h, err := s.osdStreamHash(ctx, m, off)
 	if err != nil {
 		s.log.Warn("profile migration: hash", "migration", m.ID, "err", err)
 		http.Error(w, "stored data unreadable", http.StatusInternalServerError)
 		return
 	}
+	prevState, _ := h.(encoding.BinaryMarshaler).MarshalBinary()
 	if err := s.writeOSDChunk(m, off, data); err != nil {
 		s.log.Warn("profile migration: write chunk", "migration", m.ID, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)
 		return
 	}
 	h.Write(data)
-	if err := s.saveOSDHash(m.ID, end, h); err != nil {
+	if err := s.saveOSDHash(m.ID, off, prevState, end, h); err != nil {
 		s.log.Warn("profile migration: save hash", "migration", m.ID, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)
 		return
@@ -412,6 +598,22 @@ func (s *Server) handleAgentMigrationPost(w http.ResponseWriter, r *http.Request
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// readOSDBody reads a posted chunk into bp: in one read of the announced
+// length when there is one.
+func readOSDBody(r io.Reader, length int64, bp *[]byte) ([]byte, error) {
+	if length < 0 {
+		return io.ReadAll(r)
+	}
+	if length > int64(cap(*bp)) {
+		return nil, errors.New("chunk too large")
+	}
+	data := (*bp)[:length]
+	if _, err := io.ReadFull(r, data); err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 // handleAgentMigrationGet serves one chunk of a capture to the target agent.
@@ -439,7 +641,9 @@ func (s *Server) handleAgentMigrationGet(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "bad offset", http.StatusBadRequest)
 		return
 	}
-	data, err := s.readOSDPlain(m, off, min(agentproto.TransferChunk, m.Size-off))
+	bp := getChunkBuf()
+	defer putChunkBuf(bp)
+	data, err := s.readOSDPlain(m, off, min(agentproto.TransferChunk, m.Size-off), bp)
 	if err != nil {
 		s.log.Warn("profile migration: read chunk", "migration", m.ID, "err", err)
 		http.Error(w, "stored data unreadable", http.StatusInternalServerError)
@@ -594,19 +798,18 @@ func (s *Server) handleMigrationStatusMsg(ctx context.Context, c *agentConn, e *
 
 // finishOSDCapture checks the stream against the agent's size and hash.
 func (s *Server) finishOSDCapture(ctx context.Context, id int64, st agentproto.MigrationStatus) {
-	lock := s.osdMigLock(id)
-	lock.Lock()
+	unlock := s.lockOSDMig(id)
 	m, err := s.st.OSDMigrationByID(ctx, id)
 	if err != nil {
-		lock.Unlock()
+		unlock()
 		return
 	}
 	var got string
-	h, herr := s.osdStreamHash(m, m.Size)
+	h, herr := s.osdStreamHash(ctx, m, m.Size)
 	if herr == nil {
 		got = hex.EncodeToString(h.Sum(nil))
 	}
-	lock.Unlock()
+	unlock()
 	ok := herr == nil && m.Size > 0 && strings.EqualFold(got, st.SHA256) && (st.Size == 0 || st.Size == m.Size)
 	if !ok {
 		msg := "the copy on the server does not match the device's (size or checksum)"
@@ -799,6 +1002,7 @@ func (s *Server) osdMigrationHousekeeping(ctx context.Context) {
 		return
 	}
 	for _, m := range list {
+		unlock := s.lockOSDMig(m.ID)
 		switch {
 		case m.State == store.MigCapturing && m.UpdatedAt.Before(now.Add(-osdMigStall)):
 			s.sendOSDCancel(m)
@@ -813,6 +1017,37 @@ func (s *Server) osdMigrationHousekeeping(ctx context.Context) {
 			s.purgeOSDMigrationData(m.ID)
 			_ = s.st.MarkOSDMigrationPurged(ctx, m.ID, store.MigExpired, "the backup was kept 30 days and removed", now)
 		}
+		unlock()
+	}
+	s.osdMigrationOrphans(ctx)
+}
+
+// osdMigrationOrphans removes data folders of migrations that are gone or
+// whose data was removed (a removal that failed, a row deleted by hand, a
+// restored database).
+func (s *Server) osdMigrationOrphans(ctx context.Context) {
+	ents, err := os.ReadDir(s.osdDir("migrations"))
+	if err != nil {
+		return
+	}
+	live, err := s.st.OSDMigrationIDsWithData(ctx)
+	if err != nil {
+		s.log.Warn("profile migration: housekeeping", "err", err)
+		return
+	}
+	for _, e := range ents {
+		id, err := strconv.ParseInt(e.Name(), 10, 64)
+		if err != nil || !e.IsDir() || id <= 0 || strconv.FormatInt(id, 10) != e.Name() || live[id] {
+			continue
+		}
+		// Look again under the lock: a capture may have started since.
+		unlock := s.lockOSDMig(id)
+		m, err := s.st.OSDMigrationByID(ctx, id)
+		if errors.Is(err, store.ErrNotFound) || (err == nil && m.PurgedAt != nil) {
+			s.log.Info("profile migration: removing leftover data", "migration", id)
+			s.purgeOSDMigrationData(id)
+		}
+		unlock()
 	}
 }
 
@@ -960,26 +1195,93 @@ func cleanMigrationOptions(o *agentproto.MigrationOptions) (agentproto.Migration
 	return out, true
 }
 
-// osdDeviceMAC picks the MAC of a physical adapter from a device's
-// inventory, for a device without a usable serial number.
+// osdDeviceMAC picks the MAC address of the machine's own network adapter
+// from a device's inventory, for a device without a usable serial number.
+// The inventory has no "physical" flag: virtual, VPN and tunnel adapters are
+// recognised by their MAC address (locally administered, or a hypervisor's
+// vendor prefix) and by words in their name; of the rest a wired adapter
+// with an address is preferred (it is the one that boots from the network).
 func osdDeviceMAC(raw json.RawMessage) string {
 	var hw agentproto.Hardware
 	if len(raw) == 0 || json.Unmarshal(raw, &hw) != nil {
 		return ""
 	}
+	best, bestScore := "", -1
 	for _, n := range hw.Network {
-		name := strings.ToLower(n.Name)
-		// TODO(DevPiet): adapter names are a weak signal; the inventory has no "physical" flag.
-		if strings.Contains(name, "virtual") || strings.Contains(name, "vethernet") ||
-			strings.Contains(name, "bluetooth") || strings.Contains(name, "vpn") || strings.Contains(name, "loopback") ||
-			strings.Contains(name, "miniport") || strings.Contains(name, "tap") {
+		mac := osdproto.NormalizeMAC(n.MAC)
+		if mac == "" || virtualMAC(mac) || virtualAdapter(n.Name) {
 			continue
 		}
-		if mac := osdproto.NormalizeMAC(n.MAC); mac != "" {
-			return mac
+		score := 0
+		if wiredAdapter(n.Name) {
+			score += 2
+		}
+		if len(n.IPs) > 0 {
+			score++
+		}
+		if score > bestScore {
+			best, bestScore = mac, score
 		}
 	}
-	return ""
+	return best
+}
+
+// virtualMACPrefixes are vendor prefixes of virtual adapters: Hyper-V,
+// VMware, VirtualBox, Parallels, Xen, QEMU/KVM and TAP-Windows.
+var virtualMACPrefixes = []string{"00:15:5d", "00:50:56", "00:0c:29", "00:05:69", "00:1c:14", "08:00:27", "00:1c:42", "00:16:3e",
+	"52:54:00", "00:ff:"}
+
+// virtualMAC reports a locally administered or multicast address or a
+// hypervisor's prefix. mac is normalized (lower case, colons).
+func virtualMAC(mac string) bool {
+	first, err := strconv.ParseUint(mac[:2], 16, 8)
+	if err != nil || first&0x03 != 0 {
+		return true
+	}
+	for _, p := range virtualMACPrefixes {
+		if strings.HasPrefix(mac, p) {
+			return true
+		}
+	}
+	return false
+}
+
+var virtualAdapterWords = map[string]bool{
+	"virtual": true, "vethernet": true, "bluetooth": true, "vpn": true, "loopback": true, "miniport": true, "tap": true, "tun": true,
+	"wintun": true, "wireguard": true, "hyper": true, "vmware": true, "virtualbox": true, "vbox": true, "docker": true, "wsl": true,
+	"zerotier": true, "tailscale": true, "npcap": true, "teredo": true, "isatap": true, "anyconnect": true, "fortinet": true,
+	"forticlient": true, "globalprotect": true, "pangp": true, "nordlynx": true, "openvpn": true, "vmnet": true, "veth": true,
+}
+
+// adapterWords splits an adapter name into lower-case words.
+func adapterWords(name string) []string {
+	return strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+	})
+}
+
+func virtualAdapter(name string) bool {
+	// "Local Area Connection* 3" is a Wi-Fi Direct or other virtual adapter.
+	if strings.Contains(name, "*") {
+		return true
+	}
+	for _, w := range adapterWords(name) {
+		if virtualAdapterWords[w] {
+			return true
+		}
+	}
+	return false
+}
+
+func wiredAdapter(name string) bool {
+	for _, w := range adapterWords(name) {
+		switch w {
+		case "ethernet", "lan", "eth0", "eth1", "gbe":
+			return true
+		}
+	}
+	n := strings.ToLower(name)
+	return strings.HasPrefix(n, "local area connection") || strings.HasPrefix(n, "enp") || strings.HasPrefix(n, "eno")
 }
 
 func (s *Server) handleCreateOSDMigration(w http.ResponseWriter, r *http.Request) {
@@ -1063,20 +1365,6 @@ func (s *Server) handleCreateOSDMigration(w http.ResponseWriter, r *http.Request
 	}
 	u, _ := currentUser(r)
 	reg.ID, reg.CreatedBy = regID, u.Username
-	// TODO(DevPiet): registration and migration are not saved in one transaction.
-	saved, err := s.st.SaveOSDRegistration(ctx, reg)
-	if err != nil {
-		if errors.Is(err, store.ErrConflict) {
-			apiError(w, http.StatusConflict, "registration_conflict")
-			return
-		}
-		s.storeError(w, r, err)
-		return
-	}
-	if err := s.st.ResetOSDRegistrationUse(ctx, saved.ID); err != nil {
-		s.internalError(w, r, err)
-		return
-	}
 	key := make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {
 		s.internalError(w, r, err)
@@ -1088,14 +1376,23 @@ func (s *Server) handleCreateOSDMigration(w http.ResponseWriter, r *http.Request
 		return
 	}
 	devID := dev.ID
-	m, err := s.st.CreateOSDMigration(ctx, store.OSDMigration{SourceDeviceID: &devID, RegistrationID: &saved.ID, Hostname: hostname,
+	// The registration and the migration are stored together or not at all.
+	saved, m, err := s.st.CreateOSDMigrationWithRegistration(ctx, reg, store.OSDMigration{SourceDeviceID: &devID, Hostname: hostname,
 		Serial: dev.Serial, UserSID: req.UserSID, Options: opts, DataKeyEnc: keyEnc, CreatedBy: u.Username})
 	if err != nil {
 		if errors.Is(err, store.ErrConflict) {
-			apiError(w, http.StatusConflict, "migration_open")
+			// Another registration has the identifiers, or the registration
+			// got an open migration meanwhile.
+			code := "registration_conflict"
+			if regID != 0 {
+				if _, err := s.st.OpenOSDMigrationForRegistration(ctx, regID); err == nil {
+					code = "migration_open"
+				}
+			}
+			apiError(w, http.StatusConflict, code)
 			return
 		}
-		s.internalError(w, r, err)
+		s.storeError(w, r, err)
 		return
 	}
 	s.sendOSDCapture(m)
@@ -1114,11 +1411,10 @@ func (s *Server) handleCaptureOSDMigration(w http.ResponseWriter, r *http.Reques
 		apiError(w, http.StatusBadRequest, "invalid_device")
 		return
 	}
-	lock := s.osdMigLock(m.ID)
-	lock.Lock()
+	unlock := s.lockOSDMig(m.ID)
 	s.purgeOSDMigrationData(m.ID)
 	err := s.st.RestartOSDMigrationCapture(r.Context(), m.ID, []string{store.MigCaptureFailed, store.MigCanceled})
-	lock.Unlock()
+	unlock()
 	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrNotFound):
@@ -1130,11 +1426,54 @@ func (s *Server) handleCaptureOSDMigration(w http.ResponseWriter, r *http.Reques
 		}
 		return
 	}
-	// TODO(DevPiet): a registration that was used or deleted meanwhile is not made again here.
 	m, _ = s.st.OSDMigrationByID(r.Context(), m.ID)
+	m = s.osdMigrationRegistration(r, m)
 	s.sendOSDCapture(m)
 	s.audit(r, "osdeploy.migration.capture", m.Hostname, true, map[string]any{"migration": m.ID})
 	writeJSON(w, http.StatusOK, m)
+}
+
+// osdMigrationRegistration makes the registration of a migration that is
+// captured again usable for the reinstall again: a used-up one-time
+// registration is reset; a deleted one is replaced by the registration that
+// now matches the machine (by serial number, else MAC address), when there
+// is one in the user's scope without another open migration. Without one
+// the capture still runs; the deployment then needs approval by hand.
+func (s *Server) osdMigrationRegistration(r *http.Request, m store.OSDMigration) store.OSDMigration {
+	ctx := r.Context()
+	if m.RegistrationID != nil {
+		if reg, err := s.st.OSDRegistrationByID(ctx, *m.RegistrationID); err == nil {
+			if reg.Once && reg.UsedAt != nil {
+				_ = s.st.ResetOSDRegistrationUse(ctx, reg.ID)
+			}
+			return m
+		}
+	}
+	serial, mac := cleanText(osdproto.NormalizeSerial(m.Serial), 100), ""
+	if serial == "" && m.SourceDeviceID != nil {
+		if dev, err := s.st.DeviceByID(ctx, *m.SourceDeviceID); err == nil {
+			mac = osdDeviceMAC(dev.Hardware)
+		}
+	}
+	if serial == "" && mac == "" {
+		return m
+	}
+	reg, err := s.st.FindOSDRegistration(ctx, serial, mac)
+	if err != nil || !s.osdRegInScope(r, reg) {
+		return m
+	}
+	if _, err := s.st.OpenOSDMigrationForRegistration(ctx, reg.ID); err == nil {
+		return m
+	}
+	if err := s.st.SetOSDMigrationRegistration(ctx, m.ID, reg.ID); err != nil {
+		return m
+	}
+	_ = s.st.ResetOSDRegistrationUse(ctx, reg.ID)
+	s.log.Info("profile migration: linked to registration", "migration", m.ID, "registration", reg.ID)
+	if m2, err := s.st.OSDMigrationByID(ctx, m.ID); err == nil {
+		return m2
+	}
+	return m
 }
 
 // handleRestoreOSDMigration restores a capture to a device by hand.
@@ -1188,14 +1527,13 @@ func (s *Server) handleCancelOSDMigration(w http.ResponseWriter, r *http.Request
 	from := []string{store.MigCaptureQueued, store.MigCapturing, store.MigCaptured, store.MigCaptureFailed, store.MigRestoreQueued,
 		store.MigRestoreWaiting, store.MigRestoring, store.MigRestoreFailed}
 	u, _ := currentUser(r)
-	lock := s.osdMigLock(m.ID)
-	lock.Lock()
+	unlock := s.lockOSDMig(m.ID)
 	err := s.st.SetOSDMigrationState(r.Context(), m.ID, store.MigCanceled, "by "+u.Username, from)
 	if err == nil {
 		s.purgeOSDMigrationData(m.ID)
 		_ = s.st.MarkOSDMigrationPurged(r.Context(), m.ID, "", "", s.now())
 	}
-	lock.Unlock()
+	unlock()
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			apiError(w, http.StatusConflict, "not_active")
@@ -1221,19 +1559,15 @@ func (s *Server) handleDeleteOSDMigration(w http.ResponseWriter, r *http.Request
 		return
 	}
 	s.sendOSDCancel(m)
-	lock := s.osdMigLock(m.ID)
-	lock.Lock()
+	unlock := s.lockOSDMig(m.ID)
 	s.purgeOSDMigrationData(m.ID)
 	err := s.st.DeleteOSDMigration(r.Context(), m.ID)
-	lock.Unlock()
+	unlock()
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		s.internalError(w, r, err)
 		return
 	}
 	s.osdMigrationReleased(r.Context(), m)
-	s.osd.mig.mu.Lock()
-	delete(s.osd.mig.locks, m.ID)
-	s.osd.mig.mu.Unlock()
 	s.audit(r, "osdeploy.migration.delete", m.Hostname, true, map[string]any{"migration": m.ID})
 	w.WriteHeader(http.StatusNoContent)
 }

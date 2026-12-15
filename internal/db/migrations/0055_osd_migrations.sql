@@ -57,3 +57,7 @@ CREATE INDEX osd_migrations_target ON osd_migrations (target_device_id) WHERE ta
 -- One open migration per registration: the deployment waits for it.
 CREATE UNIQUE INDEX osd_migrations_open_registration ON osd_migrations (registration_id)
     WHERE registration_id IS NOT NULL AND state IN ('capture_queued', 'capturing', 'captured', 'capture_failed');
+-- The deployment list joins the newest migration of each deployment, and
+-- deleting a deployment or registration sets these to NULL.
+CREATE INDEX osd_migrations_deployment ON osd_migrations (deployment_id, id DESC) WHERE deployment_id IS NOT NULL;
+CREATE INDEX osd_migrations_registration ON osd_migrations (registration_id) WHERE registration_id IS NOT NULL;

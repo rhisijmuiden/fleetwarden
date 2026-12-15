@@ -2,7 +2,6 @@ package agent
 
 import (
 	"archive/tar"
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -319,13 +319,15 @@ func (a *Agent) handleMigrationProfiles(e *agentproto.Envelope, reply func(typ, 
 }
 
 // markMainProfile sets Main on the most recently used profile of a real user:
-// not the built-in Administrator (RID 500), not the deployment's admin
-// account (fwadmin) and not the setup account defaultuser*.
-func markMainProfile(list []agentproto.MigrationProfile) {
+// not the built-in Administrator (RID 500), not the local administrator an
+// OS deployment made (deployAdmins, by upper-case SID: the account carries
+// agentproto.OSDAdminComment; "fwadmin", the default name, also when the
+// comment is gone) and not the setup account defaultuser*.
+func markMainProfile(list []agentproto.MigrationProfile, deployAdmins map[string]bool) {
 	best := -1
 	for i := range list {
 		list[i].Main = false
-		if !realUserProfile(list[i]) {
+		if !realUserProfile(list[i], deployAdmins) {
 			continue
 		}
 		if best < 0 || newer(list[i].LastUsed, list[best].LastUsed) {
@@ -347,14 +349,12 @@ func newer(a, b *time.Time) bool {
 	return a.After(*b)
 }
 
-func realUserProfile(p agentproto.MigrationProfile) bool {
-	if strings.HasSuffix(p.SID, "-500") {
+func realUserProfile(p agentproto.MigrationProfile, deployAdmins map[string]bool) bool {
+	if strings.HasSuffix(p.SID, "-500") || deployAdmins[strings.ToUpper(p.SID)] {
 		return false
 	}
 	for _, n := range []string{accountPart(p.UserName), lastPathPart(p.Path)} {
 		n = strings.ToLower(n)
-		// TODO(DevPiet): the deployment's local account name is not known to
-		// the agent; "fwadmin" is the default of the OS deployment profiles.
 		if n == "fwadmin" || strings.HasPrefix(n, "defaultuser") {
 			return false
 		}
@@ -425,6 +425,15 @@ func (p *migProgress) file(size int64) {
 	p.mu.Unlock()
 }
 
+// drop takes back a file that was counted as done and counts it as locked.
+func (p *migProgress) drop(size int64) {
+	p.mu.Lock()
+	p.filesDone--
+	p.bytesDone -= size
+	p.skipped[agentproto.SkipLocked]++
+	p.mu.Unlock()
+}
+
 // fill copies the progress into a status.
 func (p *migProgress) fill(st *agentproto.MigrationStatus) {
 	p.mu.Lock()
@@ -488,55 +497,48 @@ func (a *Agent) runCapture(ctx context.Context, c agentproto.MigrationCapture) a
 	}
 	defer cleanup()
 
-	prog := newMigProgress()
-	entries, err := scanProfile(ctx, root, c.Options, prog)
-	if err != nil {
-		return fail("reading the profile: %v", err)
-	}
-	prog.mu.Lock()
-	for _, en := range entries {
-		if !en.dir {
-			prog.files++
-		}
-	}
-	prog.mu.Unlock()
-	running.Message = "copying"
-	if live {
-		running.Message = "copying (no shadow copy: files in use are skipped)"
-	}
-
-	// Status every few seconds while the stream runs.
-	tick := time.NewTicker(migrationStatusEvery)
-	stopTick := make(chan struct{})
-	tickDone := make(chan struct{})
-	go func() {
-		defer close(tickDone)
-		defer tick.Stop()
-		for {
-			st := running
-			prog.fill(&st)
-			st.Size = prog.sent.Load()
-			a.migrationStatus(st)
-			select {
-			case <-stopTick:
-				return
-			case <-ctx.Done():
-				return
-			case <-tick.C:
-			}
-		}
-	}()
 	limitGB := c.Options.LimitGB
 	if limitGB <= 0 {
 		limitGB = agentproto.DefaultMigrationLimitGB
 	}
 	limit := min(int64(limitGB)<<30, agentproto.MaxMigrationSize)
-	size, sum, err := a.captureStream(ctx, c.ID, root, entries, limit, prog)
-	close(stopTick)
-	<-tickDone
+	prog := newMigProgress()
+	var size int64
+	var sum string
+	var scanErr error
+	// The walk and every file open run on one thread that holds
+	// SeBackupPrivilege: files whose ACL leaves out SYSTEM are read too.
+	err = withMigrationPrivileges(migrationCapturePrivileges, func() error {
+		// A first walk only counts, so the progress has its total without
+		// keeping the whole file list in memory; the second walk streams.
+		files, err := countProfile(ctx, root, c.Options)
+		if err != nil {
+			scanErr = err
+			return err
+		}
+		prog.mu.Lock()
+		prog.files = files
+		prog.mu.Unlock()
+		running.Message = "copying"
+		if live {
+			running.Message = "copying (no shadow copy: files in use are skipped)"
+		}
+		stop := a.migrationTicker(ctx, func() agentproto.MigrationStatus {
+			st := running
+			prog.fill(&st)
+			st.Size = prog.sent.Load()
+			return st
+		})
+		defer stop()
+		size, sum, err = a.captureStream(ctx, c.ID, root, c.Options, migrationOpener(root, live), limit, prog)
+		return err
+	})
 	if err != nil {
 		if ctx.Err() != nil {
 			return fail("canceled")
+		}
+		if scanErr != nil {
+			return fail("reading the profile: %v", err)
 		}
 		return fail("%v", err)
 	}
@@ -549,32 +551,59 @@ func (a *Agent) runCapture(ctx context.Context, c agentproto.MigrationCapture) a
 	return st
 }
 
-// captureStream writes the tar/zstd stream of the entries and posts it to
-// the server. It returns the size and SHA-256 of the posted bytes.
-func (a *Agent) captureStream(ctx context.Context, id int64, root string, entries []migEntry, limit int64, prog *migProgress) (int64, string, error) {
-	pr, pw := io.Pipe()
-	writeDone := make(chan error, 1)
+// migrationTicker sends the status that status() gives now and every few
+// seconds, until the returned function is called.
+func (a *Agent) migrationTicker(ctx context.Context, status func() agentproto.MigrationStatus) (stop func()) {
+	tick := time.NewTicker(migrationStatusEvery)
+	stopCh := make(chan struct{})
+	done := make(chan struct{})
 	go func() {
-		zw, err := zstd.NewWriter(pw, zstd.WithEncoderLevel(zstd.SpeedDefault), zstd.WithEncoderConcurrency(2))
-		if err == nil {
-			err = writeMigrationTar(ctx, root, entries, zw, prog, a.Log.Warn)
-			if cerr := zw.Close(); err == nil {
-				err = cerr
+		defer close(done)
+		defer tick.Stop()
+		for {
+			a.migrationStatus(status())
+			select {
+			case <-stopCh:
+				return
+			case <-ctx.Done():
+				return
+			case <-tick.C:
 			}
 		}
-		pw.CloseWithError(err)
-		writeDone <- err
 	}()
-	size, sum, err := a.uploadMigration(ctx, id, pr, limit, prog)
-	pr.CloseWithError(errors.New("upload stopped")) // ends the writer when the upload failed
-	werr := <-writeDone
-	if err == nil && werr != nil {
-		err = werr
+	return func() {
+		close(stopCh)
+		<-done
 	}
-	return size, sum, err
 }
 
-// migEntry is a file or folder found by the scan.
+// captureStream writes the tar/zstd stream of the profile and posts it to
+// the server. It returns the size and SHA-256 of the posted bytes. The walk,
+// the file reads and the tar writer run on the calling goroutine; the
+// compression and the upload run beside it (migration_pipe.go).
+func (a *Agent) captureStream(ctx context.Context, id int64, root string, opts agentproto.MigrationOptions,
+	open func(string) (migFile, error), limit int64, prog *migProgress) (int64, string, error) {
+	up := a.newMigUploader(ctx, migrationDataPath(id), limit, prog)
+	zw, err := newParallelZstd(up, migWorkers())
+	if err != nil {
+		_, _, _ = up.Close(false)
+		return 0, "", err
+	}
+	err = writeMigrationTar(ctx, root, opts, open, zw, prog, a.Log.Warn)
+	if cerr := zw.Close(); err == nil {
+		err = cerr
+	}
+	size, sum, uerr := up.Close(err == nil)
+	if err == nil {
+		err = uerr
+	}
+	if err != nil {
+		return size, "", err
+	}
+	return size, sum, nil
+}
+
+// migEntry is a file or folder found by the walk.
 type migEntry struct {
 	rel   string // forward slashes, relative to the profile folder
 	dir   bool
@@ -582,6 +611,15 @@ type migEntry struct {
 	attrs uint32
 	mtime time.Time
 }
+
+// migKind is what the walk does with a directory entry.
+type migKind int
+
+const (
+	migKindSkip migKind = iota // link, junction, device: left out without counting
+	migKindDir
+	migKindFile
+)
 
 // Default excludes: caches and temporary files, relative to the profile
 // folder (lower case, path.Match per segment).
@@ -595,6 +633,15 @@ var migrationDefaultExcludes = []string{
 	"appdata/local/packages/*/ac/inetcache",
 }
 
+// migrationDefaultSegs are the default excludes split once.
+var migrationDefaultSegs = func() [][]string {
+	out := make([][]string, len(migrationDefaultExcludes))
+	for i, p := range migrationDefaultExcludes {
+		out[i] = strings.Split(p, "/")
+	}
+	return out
+}()
+
 // browserCacheDirs are cache folders of browsers and Electron apps anywhere
 // under AppData/Local.
 var browserCacheDirs = map[string]bool{
@@ -604,13 +651,32 @@ var browserCacheDirs = map[string]bool{
 // classifyMigration says why a path is left out ("" keeps it). rel uses
 // forward slashes; the comparison ignores case like Windows does.
 func classifyMigration(rel string, isDir bool, opts agentproto.MigrationOptions) string {
+	return newMigClassifier(opts).classify(rel, isDir)
+}
+
+// migClassifier is classifyMigration with the patterns split once, for the
+// walk that asks it for every file.
+type migClassifier struct {
+	opts     agentproto.MigrationOptions
+	excludes [][]string
+}
+
+func newMigClassifier(opts agentproto.MigrationOptions) migClassifier {
+	c := migClassifier{opts: opts, excludes: make([][]string, 0, len(opts.Excludes))}
+	for _, p := range opts.Excludes {
+		c.excludes = append(c.excludes, strings.Split(strings.ToLower(p), "/"))
+	}
+	return c
+}
+
+func (c migClassifier) classify(rel string, isDir bool) string {
 	lower := strings.ToLower(rel)
 	segs := strings.Split(lower, "/")
-	if opts.SkipOneDrive && len(segs) == 1 && strings.HasPrefix(segs[0], "onedrive") {
+	if c.opts.SkipOneDrive && len(segs) == 1 && strings.HasPrefix(segs[0], "onedrive") {
 		return agentproto.SkipOneDrive
 	}
 	if !isDir {
-		if opts.SkipOutlookCache && strings.HasSuffix(lower, ".ost") {
+		if c.opts.SkipOutlookCache && strings.HasSuffix(lower, ".ost") {
 			return agentproto.SkipOutlook
 		}
 		// Transaction logs of the registry hives; the hives and their
@@ -622,13 +688,13 @@ func classifyMigration(rel string, isDir bool, opts agentproto.MigrationOptions)
 	if isDir && len(segs) >= 3 && segs[0] == "appdata" && segs[1] == "local" && browserCacheDirs[segs[len(segs)-1]] {
 		return agentproto.SkipExcluded
 	}
-	for _, p := range migrationDefaultExcludes {
-		if matchSegments(p, segs) {
+	for _, p := range migrationDefaultSegs {
+		if matchSegs(p, segs) {
 			return agentproto.SkipExcluded
 		}
 	}
-	for _, p := range opts.Excludes {
-		if matchSegments(strings.ToLower(p), segs) {
+	for _, p := range c.excludes {
+		if matchSegs(p, segs) {
 			return agentproto.SkipExcluded
 		}
 	}
@@ -639,7 +705,10 @@ func classifyMigration(rel string, isDir bool, opts agentproto.MigrationOptions)
 // The walk leaves out an excluded folder with all it holds, so a pattern
 // only has to match the folder itself.
 func matchSegments(pattern string, segs []string) bool {
-	ps := strings.Split(pattern, "/")
+	return matchSegs(strings.Split(pattern, "/"), segs)
+}
+
+func matchSegs(ps, segs []string) bool {
 	if len(ps) != len(segs) {
 		return false
 	}
@@ -660,10 +729,14 @@ func joinNative(root, rel string) string {
 	return strings.TrimRight(root, `\/`) + string(os.PathSeparator) + filepath.FromSlash(rel)
 }
 
-// scanProfile lists what the capture copies, folders before their contents.
-// It never follows links or junctions and counts what it leaves out.
-func scanProfile(ctx context.Context, root string, opts agentproto.MigrationOptions, prog *migProgress) ([]migEntry, error) {
-	var out []migEntry
+// walkProfile visits what the capture copies, folders before their
+// contents, one folder in memory per level. It never follows links or
+// junctions (OneDrive folders and files are reparse points of the cloud
+// filter and are walked; files only in the cloud are left out). skip, when
+// not nil, counts what is left out.
+func walkProfile(ctx context.Context, root string, opts agentproto.MigrationOptions, skip func(key string, n int),
+	visit func(migEntry) error) error {
+	cls := newMigClassifier(opts)
 	var walk func(rel string) error
 	walk = func(rel string) error {
 		if err := ctx.Err(); err != nil {
@@ -674,7 +747,9 @@ func scanProfile(ctx context.Context, root string, opts agentproto.MigrationOpti
 			if rel == "" {
 				return err
 			}
-			prog.skip(agentproto.SkipLocked, 1)
+			if skip != nil {
+				skip(agentproto.SkipLocked, 1)
+			}
 			return nil
 		}
 		for _, de := range list {
@@ -684,50 +759,80 @@ func scanProfile(ctx context.Context, root string, opts agentproto.MigrationOpti
 			}
 			fi, err := de.Info()
 			if err != nil {
-				prog.skip(agentproto.SkipLocked, 1)
+				if skip != nil {
+					skip(agentproto.SkipLocked, 1)
+				}
 				continue
 			}
-			if migrationIsLink(fi) {
+			kind := migrationKind(joinNative(root, childRel), fi)
+			if kind == migKindSkip {
 				continue // junctions like "Application Data" and symbolic links
 			}
-			isDir := fi.IsDir()
-			if key := classifyMigration(childRel, isDir, opts); key != "" {
-				n := 1
-				if isDir {
-					n = countFiles(joinNative(root, childRel))
-				}
-				prog.skip(key, n)
-				continue
-			}
+			isDir := kind == migKindDir
 			attrs := migrationAttrs(fi)
-			if attrs&attrCloud != 0 {
-				n := 1
-				if isDir {
-					n = countFiles(joinNative(root, childRel))
+			key := cls.classify(childRel, isDir)
+			if key == "" && attrs&attrCloud != 0 {
+				key = agentproto.SkipCloud
+			}
+			if key != "" {
+				if skip != nil {
+					n := 1
+					// A folder that is only in the cloud is not listed: that
+					// would make OneDrive fetch it.
+					if isDir && attrs&attrCloud == 0 {
+						n = countFiles(joinNative(root, childRel))
+					}
+					skip(key, n)
 				}
-				prog.skip(agentproto.SkipCloud, n)
 				continue
 			}
-			switch {
-			case isDir:
-				out = append(out, migEntry{rel: childRel, dir: true, attrs: attrs, mtime: fi.ModTime()})
+			if isDir {
+				if err := visit(migEntry{rel: childRel, dir: true, attrs: attrs, mtime: fi.ModTime()}); err != nil {
+					return err
+				}
 				if err := walk(childRel); err != nil {
 					return err
 				}
-			case fi.Mode().IsRegular():
-				out = append(out, migEntry{rel: childRel, size: fi.Size(), attrs: attrs, mtime: fi.ModTime()})
+				continue
+			}
+			if err := visit(migEntry{rel: childRel, size: fi.Size(), attrs: attrs, mtime: fi.ModTime()}); err != nil {
+				return err
 			}
 		}
 		return nil
 	}
-	if err := walk(""); err != nil {
+	return walk("")
+}
+
+// countProfile counts the files the capture copies.
+func countProfile(ctx context.Context, root string, opts agentproto.MigrationOptions) (int, error) {
+	n := 0
+	err := walkProfile(ctx, root, opts, nil, func(en migEntry) error {
+		if !en.dir {
+			n++
+		}
+		return nil
+	})
+	return n, err
+}
+
+// scanProfile lists what the capture copies, folders before their contents,
+// and counts what it leaves out (tests; the capture streams the walk).
+func scanProfile(ctx context.Context, root string, opts agentproto.MigrationOptions, prog *migProgress) ([]migEntry, error) {
+	var out []migEntry
+	err := walkProfile(ctx, root, opts, prog.skip, func(en migEntry) error {
+		out = append(out, en)
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
 // countFiles counts the files under a folder that is left out, for the skip
-// counters. It does not follow links and stops at a million.
+// counters. It does not follow links, does not list folders that are only
+// in the cloud and stops at a million.
 func countFiles(dir string) int {
 	n := 0
 	var walk func(d string)
@@ -741,12 +846,16 @@ func countFiles(dir string) int {
 				return
 			}
 			fi, err := de.Info()
-			if err != nil || migrationIsLink(fi) {
+			if err != nil {
 				continue
 			}
-			if fi.IsDir() {
-				walk(d + string(os.PathSeparator) + de.Name())
-			} else {
+			p := d + string(os.PathSeparator) + de.Name()
+			switch migrationKind(p, fi) {
+			case migKindDir:
+				if migrationAttrs(fi)&attrCloud == 0 {
+					walk(p)
+				}
+			case migKindFile:
 				n++
 			}
 		}
@@ -755,12 +864,45 @@ func countFiles(dir string) int {
 	return max(n, 1)
 }
 
-// writeMigrationTar writes the entries as a tar archive with PAX records.
-// A file that cannot be opened is left out and counted as locked.
-func writeMigrationTar(ctx context.Context, root string, entries []migEntry, w io.Writer, prog *migProgress,
-	warn func(msg string, args ...any)) error {
+// migFile is a file the capture reads.
+type migFile interface {
+	io.Reader
+	io.Closer
+	Stat() (fs.FileInfo, error)
+}
+
+// paxDrop marks an entry that takes back the file just before it: the file
+// ended early while it was read (a live copy, a read error). Its content was
+// padded to keep the stream valid; a restore removes it again. The entry
+// itself is an empty file of the same name, which an older agent restores
+// as an empty file instead of the padded one.
+const paxDrop = "FW.drop"
+
+// readErr remembers the error of a reader, to tell a read error from a
+// write error after a copy.
+type readErr struct {
+	r   io.Reader
+	err error
+}
+
+func (r *readErr) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
+	if err != nil && err != io.EOF {
+		r.err = err
+	}
+	return n, err
+}
+
+// writeMigrationTar walks the profile and writes it as a tar archive with
+// PAX records. A file that cannot be opened is left out and counted as
+// locked.
+func writeMigrationTar(ctx context.Context, root string, opts agentproto.MigrationOptions, open func(string) (migFile, error),
+	w io.Writer, prog *migProgress, warn func(msg string, args ...any)) error {
 	tw := tar.NewWriter(w)
-	for _, en := range entries {
+	bufp := migBufPool.Get().(*[]byte)
+	defer migBufPool.Put(bufp)
+	buf := *bufp
+	err := walkProfile(ctx, root, opts, prog.skip, func(en migEntry) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -768,41 +910,49 @@ func writeMigrationTar(ctx context.Context, root string, entries []migEntry, w i
 			PAXRecords: map[string]string{paxAttr: strconv.FormatUint(uint64(en.attrs), 10)}}
 		if en.dir {
 			hdr.Typeflag, hdr.Name, hdr.Mode = tar.TypeDir, en.rel+"/", 0o755
-			if err := tw.WriteHeader(hdr); err != nil {
-				return err
-			}
-			continue
+			return tw.WriteHeader(hdr)
 		}
-		f, err := os.Open(joinNative(root, en.rel))
+		f, err := open(joinNative(root, en.rel))
 		if err != nil {
 			prog.skip(agentproto.SkipLocked, 1)
-			continue
+			return nil
 		}
+		defer f.Close()
 		size := en.size
 		if fi, err := f.Stat(); err == nil {
-			size = fi.Size() // a live file may have changed since the scan
+			size = fi.Size() // a live file may have changed since the walk
 		}
 		hdr.Typeflag, hdr.Mode, hdr.Size = tar.TypeReg, 0o644, size
 		if err := tw.WriteHeader(hdr); err != nil {
-			f.Close()
 			return err
 		}
-		n, err := io.CopyN(tw, f, size)
-		f.Close()
-		if err != nil && n < size {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			// TODO(DevPiet): a live file that shrank or failed halfway is
-			// padded with zeros so the stream stays valid; with a shadow copy
-			// this does not happen.
-			warn("migration: file changed while copying", "file", en.rel, "err", err)
-			if _, err := io.CopyN(tw, zeroReader{}, size-n); err != nil {
-				return err
-			}
-			prog.skip(agentproto.SkipLocked, 1)
+		src := &readErr{r: io.LimitReader(f, size)}
+		n, err := copyBuffered(tw, src, buf)
+		if n == size {
+			prog.file(size)
+			return nil
 		}
-		prog.file(size)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil && src.err == nil {
+			return err // the stream, not the file
+		}
+		// The file ended early or could not be read to the end. The header
+		// promised size bytes: pad, and take the file back with a drop entry.
+		if err == nil {
+			err = io.ErrUnexpectedEOF
+		}
+		warn("migration: file changed while copying, left out", "file", en.rel, "err", err)
+		if _, err := io.CopyN(tw, zeroReader{}, size-n); err != nil {
+			return err
+		}
+		prog.skip(agentproto.SkipLocked, 1)
+		return tw.WriteHeader(&tar.Header{Name: en.rel, ModTime: en.mtime, Format: tar.FormatPAX, Typeflag: tar.TypeReg, Mode: 0o644,
+			PAXRecords: map[string]string{paxAttr: strconv.FormatUint(uint64(en.attrs), 10), paxDrop: "1"}})
+	})
+	if err != nil {
+		return err
 	}
 	return tw.Close()
 }
@@ -812,35 +962,6 @@ type zeroReader struct{}
 func (zeroReader) Read(p []byte) (int, error) {
 	clear(p)
 	return len(p), nil
-}
-
-// uploadMigration posts the stream in chunks and returns its size and hash.
-func (a *Agent) uploadMigration(ctx context.Context, id int64, r io.Reader, limit int64, prog *migProgress) (int64, string, error) {
-	h := sha256.New()
-	buf := make([]byte, agentproto.TransferChunk)
-	p := migrationDataPath(id)
-	var off int64
-	for {
-		n, rerr := io.ReadFull(r, buf)
-		if n > 0 {
-			if off+int64(n) > limit {
-				return off, "", fmt.Errorf("the profile is larger than the limit of %d GB (compressed)", limit>>30)
-			}
-			h.Write(buf[:n])
-			if err := a.postChunkTo(ctx, p, off, buf[:n]); err != nil {
-				return off, "", fmt.Errorf("upload to the server: %w", err)
-			}
-			off += int64(n)
-			prog.sent.Store(off)
-		}
-		if rerr == io.EOF || rerr == io.ErrUnexpectedEOF {
-			break
-		}
-		if rerr != nil {
-			return off, "", rerr
-		}
-	}
-	return off, hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func migrationDataPath(id int64) string {
@@ -910,29 +1031,14 @@ func (a *Agent) runRestore(ctx context.Context, r agentproto.MigrationRestore) a
 	running := base
 	running.State, running.Message = agentproto.MigrationRunning, "restoring to "+target.Path
 	prog := newMigProgress()
-	tick := time.NewTicker(migrationStatusEvery)
-	stopTick := make(chan struct{})
-	tickDone := make(chan struct{})
-	go func() {
-		defer close(tickDone)
-		defer tick.Stop()
-		for {
-			st := running
-			prog.fill(&st)
-			st.Size = r.Size
-			a.migrationStatus(st)
-			select {
-			case <-stopTick:
-				return
-			case <-ctx.Done():
-				return
-			case <-tick.C:
-			}
-		}
-	}()
+	stop := a.migrationTicker(ctx, func() agentproto.MigrationStatus {
+		st := running
+		prog.fill(&st)
+		st.Size = r.Size
+		return st
+	})
 	err := a.restoreStream(ctx, r, target, prog)
-	close(stopTick)
-	<-tickDone
+	stop()
 	if err != nil {
 		if ctx.Err() != nil {
 			return fail("canceled")
@@ -954,16 +1060,22 @@ func (a *Agent) runRestore(ctx context.Context, r agentproto.MigrationRestore) a
 
 // restoreStream downloads the stream, checks its hash and writes the files.
 // The hash is checked at the end: the files are written as the stream comes.
+// The next chunk downloads while the current one is written.
 func (a *Agent) restoreStream(ctx context.Context, r agentproto.MigrationRestore, t restoreTarget, prog *migProgress) error {
-	dl := &migrationReader{a: a, ctx: ctx, path: migrationDataPath(r.ID), size: r.Size}
+	dl := a.newMigrationReader(ctx, migrationDataPath(r.ID), r.Size)
+	defer dl.Close()
 	h := sha256.New()
 	tee := io.TeeReader(dl, h)
-	zr, err := zstd.NewReader(tee, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxWindow(64<<20))
+	zr, err := zstd.NewReader(tee, zstd.WithDecoderConcurrency(max(1, min(runtime.NumCPU(), 4))), zstd.WithDecoderMaxWindow(64<<20))
 	if err != nil {
 		return err
 	}
 	defer zr.Close()
-	if err := extractMigrationTar(ctx, zr, t.Path, t.SameSID, prog); err != nil {
+	// File creates run on one thread that holds SeRestorePrivilege.
+	err = withMigrationPrivileges(migrationRestorePrivileges, func() error {
+		return extractMigrationTar(ctx, zr, t.Path, t.SameSID, prog)
+	})
+	if err != nil {
 		return err
 	}
 	// Read what follows the archive (padding, end of the zstd frame) so the
@@ -981,39 +1093,6 @@ func (a *Agent) restoreStream(ctx context.Context, r agentproto.MigrationRestore
 		return errors.New("the stream's SHA-256 does not match the capture (files may be partly restored)")
 	}
 	return nil
-}
-
-// migrationReader reads the stream from the server one chunk at a time.
-type migrationReader struct {
-	a         *Agent
-	ctx       context.Context
-	path      string
-	size, off int64
-	buf       []byte
-	pos       int
-}
-
-func (r *migrationReader) Read(p []byte) (int, error) {
-	if r.pos >= len(r.buf) {
-		if r.off >= r.size {
-			return 0, io.EOF
-		}
-		data, err := r.a.getChunkFrom(r.ctx, r.path, r.off)
-		if err != nil {
-			return 0, err
-		}
-		if len(data) == 0 {
-			return 0, io.ErrUnexpectedEOF
-		}
-		if r.off+int64(len(data)) > r.size {
-			return 0, errors.New("the server sent more data than the capture has")
-		}
-		r.buf, r.pos = data, 0
-		r.off += int64(len(data))
-	}
-	n := copy(p, r.buf[r.pos:])
-	r.pos += n
-	return n, nil
 }
 
 // getChunkFrom downloads one chunk with retries.
@@ -1034,15 +1113,20 @@ func (a *Agent) getChunkFrom(ctx context.Context, p string, off int64) ([]byte, 
 			last = err
 			continue
 		}
-		data, rerr := io.ReadAll(io.LimitReader(res.Body, agentproto.TransferChunk+1))
+		var data []byte
+		var rerr error
+		if res.StatusCode == http.StatusOK {
+			data, rerr = readChunkBody(res.Body, res.ContentLength)
+		} else {
+			data, _ = io.ReadAll(io.LimitReader(res.Body, 512))
+		}
 		res.Body.Close()
 		cancel()
 		switch {
 		case res.StatusCode == http.StatusOK && rerr == nil:
-			if len(data) > agentproto.TransferChunk {
-				return nil, errors.New("the server sent a chunk that is too large")
-			}
 			return data, nil
+		case res.StatusCode == http.StatusOK && errors.Is(rerr, errChunkTooLarge):
+			return nil, rerr
 		case res.StatusCode == http.StatusOK:
 			last = rerr
 		case res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests:
@@ -1052,6 +1136,28 @@ func (a *Agent) getChunkFrom(ctx context.Context, p string, off int64) ([]byte, 
 		}
 	}
 	return nil, fmt.Errorf("download from the server: %w", last)
+}
+
+var errChunkTooLarge = errors.New("the server sent a chunk that is too large")
+
+// readChunkBody reads a chunk of at most TransferChunk bytes into one buffer
+// of the announced length (no growing and copying).
+func readChunkBody(r io.Reader, length int64) ([]byte, error) {
+	if length > agentproto.TransferChunk {
+		return nil, errChunkTooLarge
+	}
+	if length >= 0 {
+		buf := make([]byte, length)
+		if _, err := io.ReadFull(r, buf); err != nil {
+			return nil, err
+		}
+		return buf, nil
+	}
+	data, err := io.ReadAll(io.LimitReader(r, agentproto.TransferChunk+1))
+	if err == nil && len(data) > agentproto.TransferChunk {
+		return nil, errChunkTooLarge
+	}
+	return data, err
 }
 
 var errUnsafeDest = errors.New("a link or junction is in the way")
@@ -1096,7 +1202,9 @@ type dirTimes struct {
 
 // extractMigrationTar writes the archive into dst. An unsafe name fails the
 // whole restore (the stream is not what a capture writes); a file that
-// cannot be written, or a link in the way, is counted as locked.
+// cannot be written, or a link in the way, is counted as locked. A file that
+// is already there with the same size and time (a restore that started
+// again) is not written again.
 func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID bool, prog *migProgress) error {
 	fi, err := os.Lstat(dst)
 	if err != nil {
@@ -1132,7 +1240,12 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 		}
 		return cur, nil
 	}
+	bufp := migBufPool.Get().(*[]byte)
+	defer migBufPool.Put(bufp)
 	var dirs []dirTimes
+	// The file this restore wrote last, which a drop entry may take back.
+	var lastRel, lastPath string
+	var lastSize int64
 	tr := tar.NewReader(r)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -1153,6 +1266,8 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 		if v, err := strconv.ParseUint(hdr.PAXRecords[paxAttr], 10, 32); err == nil {
 			attrs = uint32(v)
 		}
+		prevRel, prevPath, prevSize := lastRel, lastPath, lastSize
+		lastRel, lastPath = "", ""
 		switch hdr.Typeflag {
 		case tar.TypeDir:
 			p, err := ensureDir(rel)
@@ -1162,6 +1277,17 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 			}
 			dirs = append(dirs, dirTimes{p, hdr.ModTime, attrs})
 		case tar.TypeReg:
+			if hdr.PAXRecords[paxDrop] != "" {
+				// The capture could not read the file before to the end.
+				if prevRel == rel && prevPath != "" {
+					if fi, err := os.Lstat(prevPath); err == nil && fi.Mode().IsRegular() {
+						_ = migrationSetAttrs(prevPath, attrNormal)
+						_ = os.Remove(prevPath)
+					}
+					prog.drop(prevSize)
+				}
+				continue
+			}
 			if !sameSID && isHiveFile(rel) {
 				continue
 			}
@@ -1174,9 +1300,14 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 				prog.skip(agentproto.SkipLocked, 1)
 				continue
 			}
-			if err := writeRestoredFile(dir+string(os.PathSeparator)+name, tr, hdr, attrs); err != nil {
+			p := dir + string(os.PathSeparator) + name
+			wrote, err := writeRestoredFile(p, tr, hdr, attrs, *bufp)
+			if err != nil {
 				prog.skip(agentproto.SkipLocked, 1)
 				continue
+			}
+			if wrote {
+				lastRel, lastPath, lastSize = rel, p, hdr.Size
 			}
 			prog.file(hdr.Size)
 		}
@@ -1192,68 +1323,43 @@ func extractMigrationTar(ctx context.Context, r io.Reader, dst string, sameSID b
 	return nil
 }
 
-func writeRestoredFile(p string, r io.Reader, hdr *tar.Header, attrs uint32) error {
+// writeRestoredFile writes one file. It reports false when the file was
+// already there with the same size and time and was left as it is.
+func writeRestoredFile(p string, r io.Reader, hdr *tar.Header, attrs uint32, buf []byte) (bool, error) {
 	if fi, err := os.Lstat(p); err == nil {
 		switch {
 		case migrationIsLink(fi):
 			// Replace the link itself, never write through it.
 			if err := os.Remove(p); err != nil {
-				return err
+				return false, err
 			}
 		case fi.IsDir():
-			return errUnsafeDest
+			return false, errUnsafeDest
+		case fi.Mode().IsRegular() && fi.Size() == hdr.Size && fi.ModTime().Equal(hdr.ModTime):
+			// Written by a restore that started again (or never changed).
+			if attrs&attrRestorable != 0 {
+				_ = migrationSetAttrs(p, attrs&attrRestorable)
+			}
+			return false, nil
 		default:
 			// Hidden, system or read-only files refuse to be overwritten.
 			_ = migrationSetAttrs(p, attrNormal)
 		}
 	}
-	f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	f, err := migrationCreate(p)
 	if err != nil {
-		return err
+		return false, err
 	}
-	_, err = io.Copy(f, r)
+	_, err = copyBuffered(f, r, buf)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		return err
+		return true, err
 	}
 	_ = os.Chtimes(p, hdr.ModTime, hdr.ModTime)
 	if attrs&attrRestorable != 0 {
 		_ = migrationSetAttrs(p, attrs&attrRestorable)
 	}
-	return nil
-}
-
-// postChunkTo posts one chunk with retries; see postChunk.
-func (a *Agent) postChunkTo(ctx context.Context, p string, off int64, data []byte) error {
-	var last error
-	for attempt := range 5 {
-		if attempt > 0 {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(time.Duration(attempt) * 3 * time.Second):
-			}
-		}
-		cctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-		res, err := a.signedRequest(cctx, http.MethodPost, p, "offset="+strconv.FormatInt(off, 10), bytes.NewReader(data), int64(len(data)))
-		if err != nil {
-			cancel()
-			last = err
-			continue
-		}
-		body, _ := io.ReadAll(io.LimitReader(res.Body, 512))
-		res.Body.Close()
-		cancel()
-		switch {
-		case res.StatusCode == http.StatusNoContent || res.StatusCode == http.StatusOK:
-			return nil
-		case res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests:
-			last = fmt.Errorf("server answered %s", res.Status)
-		default: // canceled, unknown migration, wrong offset: no point retrying
-			return fmt.Errorf("server answered %s: %s", res.Status, strings.TrimSpace(string(body)))
-		}
-	}
-	return last
+	return true, nil
 }

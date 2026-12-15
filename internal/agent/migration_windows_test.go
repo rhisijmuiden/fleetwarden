@@ -9,6 +9,8 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
+	"io"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -16,6 +18,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 
@@ -107,7 +110,7 @@ func TestMigrationWindowsShadowCopyRoundTrip(t *testing.T) {
 	a := &Agent{StateDir: t.TempDir()}
 	a.init()
 	a.cfg = Config{Server: hs.URL, DeviceID: "dev-1", PrivateKey: key.Seed()}
-	size, sum, err := a.captureStream(context.Background(), 11, root, entries, 1<<30, prog)
+	size, sum, err := a.captureStream(context.Background(), 11, root, agentproto.DefaultMigrationOptions(), migrationOpener(root, false), 1<<30, prog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,6 +132,90 @@ func TestMigrationWindowsShadowCopyRoundTrip(t *testing.T) {
 	// Restoring over it again works although the file is read-only.
 	if err := a.restoreStream(context.Background(), r, restoreTarget{Path: dst, SameSID: true}, newMigProgress()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The capture reads a file whose ACL grants nobody anything, with
+// SeBackupPrivilege on its own thread; the rest of the process does not get
+// the privilege.
+func TestMigrationWindowsBackupPrivilege(t *testing.T) {
+	dir := t.TempDir()
+	writeTestFile(t, dir, "locked.txt", "only with backup semantics")
+	p := filepath.Join(dir, "locked.txt")
+	// An ACL without entries (revision 2, size 8, no ACEs): nobody gets access.
+	emptyACL := [8]byte{2, 0, 8, 0, 0, 0, 0, 0}
+	empty := (*windows.ACL)(unsafe.Pointer(&emptyACL[0]))
+	if err := windows.SetNamedSecurityInfo(p, windows.SE_FILE_OBJECT,
+		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, empty, nil); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		// Inherit from the folder again, so the clean-up can remove it.
+		_ = windows.SetNamedSecurityInfo(p, windows.SE_FILE_OBJECT,
+			windows.DACL_SECURITY_INFORMATION|windows.UNPROTECTED_DACL_SECURITY_INFORMATION, nil, nil, nil, nil)
+	})
+	if _, err := os.ReadFile(p); err == nil {
+		t.Skip("the empty DACL does not stop this account")
+	}
+	var got []byte
+	err := withMigrationPrivileges(migrationCapturePrivileges, func() error {
+		f, err := migrationOpener(dir, false)(p)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		got, err = io.ReadAll(f)
+		return err
+	})
+	if err != nil || string(got) != "only with backup semantics" {
+		t.Fatalf("read with backup privilege: %q %v", got, err)
+	}
+	if _, err := os.ReadFile(p); err == nil {
+		t.Error("the privilege leaked to the rest of the process")
+	}
+}
+
+// In a live copy a file that is open for writing is not read, and a
+// junction that replaced a folder since the walk is refused.
+func TestMigrationWindowsLiveOpener(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, root, "Documents/a.txt", "mine")
+	writeTestFile(t, other, "a.txt", "someone else's")
+	open := migrationOpener(root, true)
+	f, err := open(filepath.Join(root, "Documents", "a.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+
+	w, err := os.OpenFile(filepath.Join(root, "Documents", "a.txt"), os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, err := open(filepath.Join(root, "Documents", "a.txt")); err == nil {
+		f.Close()
+		t.Error("opened a file that is open for writing")
+	}
+	w.Close()
+
+	if err := os.RemoveAll(filepath.Join(root, "Documents")); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(root, "Documents"), other).CombinedOutput(); err != nil {
+		t.Fatalf("mklink: %v %s", err, out)
+	}
+	if f, err := open(filepath.Join(root, "Documents", "a.txt")); err == nil || !errors.Is(err, errMovedSinceWalk) {
+		if f != nil {
+			f.Close()
+		}
+		t.Errorf("through a junction: %v", err)
 	}
 }
 

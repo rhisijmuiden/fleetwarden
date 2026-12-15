@@ -144,14 +144,71 @@ func (s *Store) DeviceOSDMigrations(ctx context.Context, deviceID string) ([]OSD
 // CreateOSDMigration stores a new migration in state capture_queued. A
 // registration with an open migration answers ErrConflict.
 func (s *Store) CreateOSDMigration(ctx context.Context, m OSDMigration) (OSDMigration, error) {
+	id, err := createOSDMigration(ctx, s.pool, m)
+	if err != nil {
+		return m, err
+	}
+	return s.OSDMigrationByID(ctx, id)
+}
+
+func createOSDMigration(ctx context.Context, q osdQuerier, m OSDMigration) (int64, error) {
 	opts, _ := json.Marshal(m.Options)
-	err := s.pool.QueryRow(ctx, `INSERT INTO osd_migrations (source_device_id, registration_id, hostname, serial, user_sid, options,
+	err := q.QueryRow(ctx, `INSERT INTO osd_migrations (source_device_id, registration_id, hostname, serial, user_sid, options,
 		state, data_key_enc, created_by) VALUES ($1::uuid, $2, $3, $4, $5, $6, 'capture_queued', $7, $8) RETURNING id`,
 		m.SourceDeviceID, m.RegistrationID, m.Hostname, m.Serial, m.UserSID, opts, m.DataKeyEnc, m.CreatedBy).Scan(&m.ID)
+	return m.ID, mapErr(err)
+}
+
+// CreateOSDMigrationWithRegistration saves the registration (made usable
+// again when it was used up) and creates the migration for it, in one
+// transaction: either both are stored or neither. Conflicts answer
+// ErrConflict (an identifier another registration has, or an open migration
+// of the registration).
+func (s *Store) CreateOSDMigrationWithRegistration(ctx context.Context, reg OSDRegistration, m OSDMigration) (OSDRegistration, OSDMigration, error) {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		id, err := saveOSDRegistration(ctx, tx, reg)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "UPDATE osd_registrations SET used_at = NULL WHERE id = $1", id); err != nil {
+			return mapErr(err)
+		}
+		reg.ID, m.RegistrationID = id, &id
+		m.ID, err = createOSDMigration(ctx, tx, m)
+		return err
+	})
 	if err != nil {
-		return m, mapErr(err)
+		return reg, m, err
 	}
-	return s.OSDMigrationByID(ctx, m.ID)
+	if reg, err = s.OSDRegistrationByID(ctx, reg.ID); err != nil {
+		return reg, m, err
+	}
+	m, err = s.OSDMigrationByID(ctx, m.ID)
+	return reg, m, err
+}
+
+// SetOSDMigrationRegistration links a migration to a registration.
+func (s *Store) SetOSDMigrationRegistration(ctx context.Context, id, regID int64) error {
+	return execOne(ctx, s, `UPDATE osd_migrations SET registration_id = $2, updated_at = now() WHERE id = $1`, id, regID)
+}
+
+// OSDMigrationIDsWithData returns the migrations whose data has not been
+// removed, for the clean-up of leftover data folders.
+func (s *Store) OSDMigrationIDsWithData(ctx context.Context) (map[int64]bool, error) {
+	rows, err := s.pool.Query(ctx, "SELECT id FROM osd_migrations WHERE purged_at IS NULL")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
 }
 
 // SetOSDMigrationState moves a migration from one of the states in from.
