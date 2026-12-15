@@ -130,8 +130,10 @@ func TestIntune(t *testing.T) {
 	if code := admin.do("GET", "/api/v1/devices/"+devID+"/intune", nil, &one); code != 200 || one.IntuneID != "m1" {
 		t.Errorf("device intune: %d %+v", code, one)
 	}
-	if code := admin.do("GET", "/api/v1/devices/"+other+"/intune", nil, &ae); code != 404 || ae.Error != "not_in_intune" {
-		t.Errorf("not in intune: %d %+v", code, ae)
+	// Part 2: a device not in Intune answers 200 with inIntune false.
+	var notIn map[string]any
+	if code := admin.do("GET", "/api/v1/devices/"+other+"/intune", nil, &notIn); code != 200 || notIn["inIntune"] != false || notIn["intuneId"] != nil {
+		t.Errorf("not in intune: %d %+v", code, notIn)
 	}
 
 	// The device list carries the Intune state of matched devices.
@@ -261,8 +263,9 @@ func intuneMatchingAndPaging(t *testing.T, e *env, admin *client, groupID int64,
 		t.Errorf("newest wins: %v", got)
 	}
 	var ae apiErr
-	if code := admin.do("GET", "/api/v1/devices/"+other+"/intune", nil, &ae); code != 404 || ae.Error != "not_in_intune" {
-		t.Errorf("loser: %d %+v", code, ae)
+	var loser map[string]any
+	if code := admin.do("GET", "/api/v1/devices/"+other+"/intune", nil, &loser); code != 200 || loser["inIntune"] != false {
+		t.Errorf("loser: %d %+v", code, loser)
 	}
 	if summary(other) != nil || summary(third) == nil || summary(third).Autopilot != true || summary(third).Enrolled {
 		t.Errorf("summaries: other %+v third %+v", summary(other), summary(third))

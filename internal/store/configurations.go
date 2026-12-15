@@ -233,6 +233,7 @@ type ConfigItemReport struct {
 	Revision        int
 	State           string
 	Message         string
+	Code            string // stable code next to Message, "" for none
 	Repaired        int
 	AppliedAt       *time.Time
 	Runs            []ConfigRun
@@ -277,9 +278,10 @@ func (s *Store) SaveConfigReport(ctx context.Context, deviceID string, items []C
 			repairedAt = &at
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO device_configurations (device_id, configuration_id, revision, state, message, repaired_total, repaired_at,
-			applied_at, reported_at, run_at, run_exit_code, run_output, run_error)
-			SELECT $1, c.id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13 FROM configurations c WHERE c.id = $2
+			applied_at, reported_at, run_at, run_exit_code, run_output, run_error, code)
+			SELECT $1, c.id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14 FROM configurations c WHERE c.id = $2
 			ON CONFLICT (device_id, configuration_id) DO UPDATE SET revision = EXCLUDED.revision, state = EXCLUDED.state, message = EXCLUDED.message,
+				code = EXCLUDED.code,
 				repaired_total = CASE WHEN device_configurations.revision = EXCLUDED.revision THEN device_configurations.repaired_total ELSE 0 END + EXCLUDED.repaired_total,
 				repaired_at = COALESCE(EXCLUDED.repaired_at, CASE WHEN device_configurations.revision = EXCLUDED.revision THEN device_configurations.repaired_at END),
 				applied_at = COALESCE(EXCLUDED.applied_at, device_configurations.applied_at), reported_at = EXCLUDED.reported_at,
@@ -287,7 +289,7 @@ func (s *Store) SaveConfigReport(ctx context.Context, deviceID string, items []C
 				run_exit_code = CASE WHEN EXCLUDED.run_at IS NULL THEN device_configurations.run_exit_code ELSE EXCLUDED.run_exit_code END,
 				run_output = CASE WHEN EXCLUDED.run_at IS NULL THEN device_configurations.run_output ELSE EXCLUDED.run_output END,
 				run_error = CASE WHEN EXCLUDED.run_at IS NULL THEN device_configurations.run_error ELSE EXCLUDED.run_error END`,
-			deviceID, it.ConfigurationID, it.Revision, it.State, it.Message, it.Repaired, repairedAt, it.AppliedAt, at, runAt, runExit, runOut, runErr)
+			deviceID, it.ConfigurationID, it.Revision, it.State, it.Message, it.Repaired, repairedAt, it.AppliedAt, at, runAt, runExit, runOut, runErr, it.Code)
 		if err != nil {
 			return err
 		}
@@ -318,6 +320,7 @@ type DeviceConfigState struct {
 	Revision          int        `json:"revision"`
 	State             string     `json:"state"` // pending when the device has not reported yet
 	Message           string     `json:"message"`
+	Code              string     `json:"code"` // stable code next to message, e.g. "paused_intune:bitlocker"
 	RepairedTotal     int        `json:"repairedTotal"`
 	RepairedAt        *time.Time `json:"repairedAt"`
 	AppliedAt         *time.Time `json:"appliedAt"`
@@ -330,7 +333,7 @@ type DeviceConfigState struct {
 
 const deviceConfigCols = `d.id::text, d.hostname, d.group_id, d.domain_joined, c.id, c.name, c.type, c.revision,
 	COALESCE(dc.revision, 0), COALESCE(dc.state, 'pending'), COALESCE(dc.message, ''), COALESCE(dc.repaired_total, 0), dc.repaired_at,
-	dc.applied_at, dc.reported_at, dc.run_at, dc.run_exit_code, COALESCE(dc.run_output, ''), COALESCE(dc.run_error, '')`
+	dc.applied_at, dc.reported_at, dc.run_at, dc.run_exit_code, COALESCE(dc.run_output, ''), COALESCE(dc.run_error, ''), COALESCE(dc.code, '')`
 
 func scanDeviceConfigs(rows pgx.Rows) ([]DeviceConfigState, error) {
 	defer rows.Close()
@@ -339,7 +342,7 @@ func scanDeviceConfigs(rows pgx.Rows) ([]DeviceConfigState, error) {
 		var x DeviceConfigState
 		if err := rows.Scan(&x.DeviceID, &x.Hostname, &x.GroupID, &x.DomainJoined, &x.ConfigurationID, &x.ConfigurationName, &x.Type, &x.CurrentRevision,
 			&x.Revision, &x.State, &x.Message, &x.RepairedTotal, &x.RepairedAt, &x.AppliedAt, &x.ReportedAt, &x.RunAt, &x.RunExitCode,
-			&x.RunOutput, &x.RunError); err != nil {
+			&x.RunOutput, &x.RunError, &x.Code); err != nil {
 			return nil, err
 		}
 		out = append(out, x)

@@ -71,7 +71,7 @@ func TestIntuneScale(t *testing.T) {
 			from, next = 1000, ""
 		}
 		fmt.Fprint(w, page(&managed, from, from+n/2, func(i int) string {
-			return fmt.Sprintf(`{"id":"m%d","serialNumber":"SER-%d","deviceName":"PC-%04d","complianceState":"compliant","lastSyncDateTime":"2026-12-01T10:00:00Z"}`, i, i, i)
+			return fmt.Sprintf(`{"id":"m%d","serialNumber":"SER-%d","deviceName":"PC-%04d","complianceState":"compliant","lastSyncDateTime":"2026-12-01T10:00:00Z","azureADDeviceId":"00000000-0000-0000-0000-%012d"}`, i, i, i, i)
 		}, next))
 	})
 	mux.HandleFunc("GET /graph/deviceManagement/windowsAutopilotDeviceIdentities", func(w http.ResponseWriter, r *http.Request) {
@@ -96,10 +96,17 @@ func TestIntuneScale(t *testing.T) {
 	if code := admin.do("PUT", "/api/v1/intune/settings", req, nil); code != 200 {
 		t.Fatal(code)
 	}
-	// n FleetWarden devices, 3/4 of them with an Intune serial.
+	// n FleetWarden devices. Devices 0..n-201 have an Intune serial; the
+	// last 200 have a serial Intune does not know and match rows SER-0..199
+	// on their Entra device ID only (part 2). Every device reports an Entra
+	// device ID, so both sides of the match are exercised.
 	execSQL(t, `INSERT INTO devices (id, group_id, public_key, hostname, platform, arch, serial, last_seen_at)
-		SELECT gen_random_uuid(), 1, decode(md5(i::text), 'hex'), 'host-' || i, 'windows', 'amd64', 'SER-' || (i + 500), now() - i * interval '1 second'
+		SELECT gen_random_uuid(), 1, decode(md5(i::text), 'hex'), 'host-' || i, 'windows', 'amd64',
+			CASE WHEN i < $1 - 200 THEN 'SER-' || (i + 500) ELSE 'LOCAL-' || i END, now() - i * interval '1 second'
 		FROM generate_series(0, $1 - 1) i`, n)
+	execSQL(t, `INSERT INTO device_autopilot (device_id, hardware_hash, entra_device_id, hash_collected_at)
+		SELECT d.id, 'AAAA', '00000000-0000-0000-0000-' || lpad(CASE WHEN k < $1 - 200 THEN k + 500 ELSE k - ($1 - 200) END::text, 12, '0'), now()
+		FROM devices d, LATERAL (SELECT substr(d.hostname, 6)::int AS k) x`, n)
 	execSQL(t, "ANALYZE")
 
 	// A pool that counts statements, used for the store of a second server

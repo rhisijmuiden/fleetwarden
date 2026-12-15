@@ -437,7 +437,8 @@ func (s *Server) osdPlan(ctx context.Context, r *http.Request, d store.OSDDeploy
 	u := osdeploy.Unattend{ComputerName: d.Hostname, TimeZone: p.TimeZone, UILanguage: p.UILanguage, UserLocale: p.UserLocale,
 		InputLocale: p.InputLocale, Organization: p.Organization, Workgroup: p.Workgroup, JoinDomain: p.JoinType == "domain",
 		Domain: p.Domain, DomainOU: p.DomainOU, DomainUser: p.DomainUser, AdminUser: p.AdminUser, AdminPassword: adminPW,
-		Server: osdeploy.IsServer(edition.Edition, edition.Name), InstallCommand: osdeploy.InstallCommand}
+		Server: osdeploy.IsServer(edition.Edition, edition.Name), InstallCommand: osdeploy.InstallCommand,
+		AutopilotHandover: p.AutopilotHandover}
 	if p.DomainPasswordEnc != "" {
 		if u.DomainPassword, err = s.box.Open(p.DomainPasswordEnc); err != nil {
 			return nil, err

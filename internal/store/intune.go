@@ -15,46 +15,92 @@ import (
 // The FleetWarden device of an Intune row is not stored but joined when read:
 // the device whose intune_serial_key(serial) equals the row's serial_key
 // (index devices_intune_serial), the most recently seen one when several
-// share a serial, then the lowest id. A device that enrols or changes its
-// serial is therefore matched at once, and a deleted one drops out at once.
+// share a serial, then the lowest id. When no device has the serial, the
+// device whose Entra device ID (device_autopilot, reported by the agent)
+// equals the row's azure_ad_device_id, by the same order (part 2). A device
+// that enrols or changes its serial is therefore matched at once, and a
+// deleted one drops out at once.
+
+// The rule is written twice, once per direction, and the two must agree
+// (TestIntuneMatchBothWays checks that on random data):
+//
+//   - from the row (list, counts, scope): intuneMatchOf, two index lookups
+//     per row, the Entra one only when the serial finds no device (COALESCE
+//     stops at the first non-NULL argument);
+//   - from the device (device list, device page): intuneOfDevice, which
+//     looks up only the rows the device can win, by its serial key and by
+//     its Entra device ID, as a UNION ALL of two index lookups. An OR of the
+//     two in one join can use neither index and made the planner work out
+//     the match of every row first (EXPLAIN: seq scan on intune_devices plus
+//     2,600 subplan runs for a page of 100 devices).
+
+// intuneBeats orders the devices that compete for one row: the most
+// recently seen first, then the lowest id. o beats d when it holds.
+const intuneBeats = `(o.last_seen_at > d.last_seen_at OR (o.last_seen_at = d.last_seen_at AND o.id < d.id))`
+
+// intuneMatchOf is column col of the matched FleetWarden device of
+// intune_devices i, NULL without a match. col must be NOT NULL in devices,
+// or COALESCE would fall through to the Entra match.
+func intuneMatchOf(col string) string {
+	return `COALESCE(
+		(SELECT d.` + col + ` FROM devices d
+			WHERE intune_serial_key(d.serial) = i.serial_key AND intune_serial_key(d.serial) <> ''
+			ORDER BY d.last_seen_at DESC, d.id LIMIT 1),
+		(SELECT d.` + col + ` FROM device_autopilot a JOIN devices d ON d.id = a.device_id
+			WHERE i.azure_ad_device_id <> '' AND a.entra_device_id <> '' AND a.entra_device_id = lower(i.azure_ad_device_id)
+			ORDER BY d.last_seen_at DESC, d.id LIMIT 1))`
+}
 
 // intuneMatch joins the matched FleetWarden device of intune_devices i as
 // m.id (NULL without a match).
-const intuneMatch = `LEFT JOIN LATERAL (SELECT d.id FROM devices d
-		WHERE intune_serial_key(d.serial) = i.serial_key AND intune_serial_key(d.serial) <> ''
-		ORDER BY d.last_seen_at DESC, d.id LIMIT 1) m ON true`
+var intuneMatch = `LEFT JOIN LATERAL (SELECT ` + intuneMatchOf("id") + ` AS id) m ON true`
 
-// intuneHasDevice holds for intune_devices i with a matched device: cheaper
-// than intuneMatch where only that matters.
-const intuneHasDevice = `EXISTS (SELECT 1 FROM devices d
-		WHERE intune_serial_key(d.serial) = i.serial_key AND intune_serial_key(d.serial) <> '')`
+// intuneHasDevice holds for intune_devices i with a matched device: two
+// existence probes, cheaper than intuneMatchOf where only that matters.
+// device_autopilot rows always have their device (foreign key, cascade).
+const intuneHasDevice = `(EXISTS (SELECT 1 FROM devices d
+			WHERE intune_serial_key(d.serial) = i.serial_key AND intune_serial_key(d.serial) <> '')
+		OR (i.azure_ad_device_id <> '' AND EXISTS (SELECT 1 FROM device_autopilot a
+			WHERE a.entra_device_id <> '' AND a.entra_device_id = lower(i.azure_ad_device_id))))`
 
-// intuneInScope holds for intune_devices i whose matched device (the same
-// rule as intuneMatch) lies in the device groups of the given parameter
-// (bigint[]). Rows without a match never hold: only users with full scope see
-// devices that exist only in Intune or Autopilot.
+// intuneInScope holds for intune_devices i whose matched device lies in the
+// device groups of the given parameter (bigint[]). Rows without a match
+// never hold: only users with full scope see devices that exist only in
+// Intune or Autopilot.
 func intuneInScope(param string) string {
-	return `(SELECT d.group_id FROM devices d
-		WHERE intune_serial_key(d.serial) = i.serial_key AND intune_serial_key(d.serial) <> ''
-		ORDER BY d.last_seen_at DESC, d.id LIMIT 1) = ANY(` + param + `::bigint[])`
+	return intuneMatchOf("group_id") + ` = ANY(` + param + `::bigint[])`
 }
 
-// intuneWinner holds for device d when no other device with the same serial
-// key wins the match (the same rule as intuneMatch, seen from the device).
-const intuneWinner = `intune_serial_key(d.serial) <> '' AND NOT EXISTS (SELECT 1 FROM devices o
-		WHERE intune_serial_key(o.serial) = intune_serial_key(d.serial) AND intune_serial_key(o.serial) <> ''
-		AND (o.last_seen_at > d.last_seen_at OR (o.last_seen_at = d.last_seen_at AND o.id < d.id)))`
+// intuneOfDevice joins to device d the row it matches as i (none: the device
+// drops out), with i.by_serial telling how. A device can win a row by its
+// serial and another by its Entra device ID; the serial one is shown, then
+// the lowest row id.
+const intuneOfDevice = `LEFT JOIN device_autopilot da ON da.device_id = d.id AND da.entra_device_id <> ''
+	JOIN LATERAL (
+		(SELECT x.*, true AS by_serial FROM intune_devices x
+			WHERE intune_serial_key(d.serial) <> '' AND x.serial_key = intune_serial_key(d.serial)
+			AND NOT EXISTS (SELECT 1 FROM devices o
+				WHERE intune_serial_key(o.serial) = intune_serial_key(d.serial) AND intune_serial_key(o.serial) <> ''
+				AND ` + intuneBeats + `))
+		UNION ALL
+		(SELECT x.*, false FROM intune_devices x
+			WHERE x.azure_ad_device_id <> '' AND lower(x.azure_ad_device_id) = da.entra_device_id
+			AND NOT EXISTS (SELECT 1 FROM devices o
+				WHERE intune_serial_key(o.serial) = x.serial_key AND intune_serial_key(o.serial) <> '')
+			AND NOT EXISTS (SELECT 1 FROM device_autopilot oa JOIN devices o ON o.id = oa.device_id
+				WHERE oa.entra_device_id <> '' AND oa.entra_device_id = da.entra_device_id AND ` + intuneBeats + `))
+		ORDER BY by_serial DESC, id LIMIT 1) i ON true`
 
 const intuneCols = `i.id, i.serial_key, i.serial, i.intune_id, i.autopilot_id, i.azure_ad_device_id, i.device_name, i.manufacturer,
 	i.model, i.os_version, i.compliance_state, i.management_agent, i.user_principal_name, i.last_sync_at, i.enrolled_at,
-	i.group_tag, i.enrollment_state`
+	i.group_tag, i.enrollment_state, i.assigned_user`
 
 func scanIntuneDevice(row pgx.Row, extra ...any) (intune.Device, error) {
 	var d intune.Device
 	var fleet *string
 	dest := append([]any{&d.ID, &d.Key, &d.Serial, &d.IntuneID, &d.AutopilotID, &d.AzureADDeviceID, &d.DeviceName, &d.Manufacturer,
 		&d.Model, &d.OSVersion, &d.ComplianceState, &d.ManagementAgent, &d.UserPrincipalName, &d.LastSyncDateTime,
-		&d.EnrolledDateTime, &d.GroupTag, &d.EnrollmentState, &fleet}, extra...)
+		&d.EnrolledDateTime, &d.GroupTag, &d.EnrollmentState, &d.AssignedUser, &fleet}, extra...)
 	err := row.Scan(dest...)
 	if fleet != nil {
 		d.FleetDeviceID = *fleet
@@ -71,36 +117,39 @@ func (s *Store) ReplaceIntuneDevices(ctx context.Context, rows []intune.Device) 
 	var (
 		keys, serials, intuneIDs, pilotIDs, aadIDs, names = make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n)
 		makers, models, osVers, compliance, agents, upns  = make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n)
-		tags, states                                      = make([]string, n), make([]string, n)
+		tags, states, assigned                            = make([]string, n), make([]string, n), make([]string, n)
 		lastSync, enrolled                                = make([]*time.Time, n), make([]*time.Time, n)
 	)
 	for i, d := range rows {
 		keys[i], serials[i], intuneIDs[i], pilotIDs[i], aadIDs[i], names[i] = d.Key, d.Serial, d.IntuneID, d.AutopilotID, d.AzureADDeviceID, d.DeviceName
 		makers[i], models[i], osVers[i], compliance[i], agents[i], upns[i] = d.Manufacturer, d.Model, d.OSVersion, d.ComplianceState, d.ManagementAgent, d.UserPrincipalName
 		tags[i], states[i], lastSync[i], enrolled[i] = d.GroupTag, d.EnrollmentState, d.LastSyncDateTime, d.EnrolledDateTime
+		assigned[i] = d.AssignedUser
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `INSERT INTO intune_devices AS t (serial_key, serial, intune_id, autopilot_id, azure_ad_device_id,
 				device_name, manufacturer, model, os_version, compliance_state, management_agent, user_principal_name, group_tag,
-				enrollment_state, last_sync_at, enrolled_at)
+				enrollment_state, last_sync_at, enrolled_at, assigned_user)
 			SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[],
-				$9::text[], $10::text[], $11::text[], $12::text[], $13::text[], $14::text[], $15::timestamptz[], $16::timestamptz[])
+				$9::text[], $10::text[], $11::text[], $12::text[], $13::text[], $14::text[], $15::timestamptz[], $16::timestamptz[],
+				$17::text[])
 			ON CONFLICT (serial_key) DO UPDATE SET serial = EXCLUDED.serial, intune_id = EXCLUDED.intune_id,
 				autopilot_id = EXCLUDED.autopilot_id, azure_ad_device_id = EXCLUDED.azure_ad_device_id,
 				device_name = EXCLUDED.device_name, manufacturer = EXCLUDED.manufacturer, model = EXCLUDED.model,
 				os_version = EXCLUDED.os_version, compliance_state = EXCLUDED.compliance_state,
 				management_agent = EXCLUDED.management_agent, user_principal_name = EXCLUDED.user_principal_name,
 				group_tag = EXCLUDED.group_tag, enrollment_state = EXCLUDED.enrollment_state,
-				last_sync_at = EXCLUDED.last_sync_at, enrolled_at = EXCLUDED.enrolled_at, updated_at = now()
+				last_sync_at = EXCLUDED.last_sync_at, enrolled_at = EXCLUDED.enrolled_at,
+				assigned_user = EXCLUDED.assigned_user, updated_at = now()
 			WHERE (t.serial, t.intune_id, t.autopilot_id, t.azure_ad_device_id, t.device_name, t.manufacturer, t.model,
 				t.os_version, t.compliance_state, t.management_agent, t.user_principal_name, t.group_tag, t.enrollment_state,
-				t.last_sync_at, t.enrolled_at)
+				t.last_sync_at, t.enrolled_at, t.assigned_user)
 				IS DISTINCT FROM (EXCLUDED.serial, EXCLUDED.intune_id, EXCLUDED.autopilot_id, EXCLUDED.azure_ad_device_id,
 				EXCLUDED.device_name, EXCLUDED.manufacturer, EXCLUDED.model, EXCLUDED.os_version, EXCLUDED.compliance_state,
 				EXCLUDED.management_agent, EXCLUDED.user_principal_name, EXCLUDED.group_tag, EXCLUDED.enrollment_state,
-				EXCLUDED.last_sync_at, EXCLUDED.enrolled_at)`,
+				EXCLUDED.last_sync_at, EXCLUDED.enrolled_at, EXCLUDED.assigned_user)`,
 			keys, serials, intuneIDs, pilotIDs, aadIDs, names, makers, models, osVers, compliance, agents, upns, tags, states,
-			lastSync, enrolled); err != nil {
+			lastSync, enrolled, assigned); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, "DELETE FROM intune_devices WHERE NOT (serial_key = ANY($1::text[]))", keys)
@@ -189,9 +238,11 @@ func (s *Store) ListIntuneDevices(ctx context.Context, q IntuneQuery) ([]intune.
 
 // IntuneDeviceByFleetID returns the row matched to a FleetWarden device.
 func (s *Store) IntuneDeviceByFleetID(ctx context.Context, deviceID string) (intune.Device, error) {
-	return scanIntuneDevice(s.pool.QueryRow(ctx, "SELECT "+intuneCols+", d.id::text FROM devices d"+
-		" JOIN intune_devices i ON i.serial_key = intune_serial_key(d.serial)"+
-		" WHERE d.id::text = $1 AND "+intuneWinner, deviceID))
+	if _, ok := parseUUID(deviceID); !ok {
+		return intune.Device{}, ErrNotFound
+	}
+	return scanIntuneDevice(s.pool.QueryRow(ctx, "SELECT "+intuneCols+", d.id::text FROM devices d "+intuneOfDevice+
+		" WHERE d.id = $1::uuid", deviceID))
 }
 
 // IntuneCounts are the row counts shown with the Intune settings.
@@ -226,18 +277,22 @@ type IntuneSummary struct {
 	LastSync        *time.Time `json:"lastSync"`
 	Autopilot       bool       `json:"autopilot"`
 	GroupTag        string     `json:"groupTag"`
+	// MDMEnrolled: the agent reports an MDM enrollment (part 3).
+	MDMEnrolled bool `json:"mdmEnrolled"`
 }
 
-// IntuneSummaries returns the Intune state of the matched devices among ids,
-// in one statement (two index lookups per device).
+// IntuneSummaries returns the Intune state of the matched devices among ids
+// (and, part 3, of devices that report an MDM enrollment without a match),
+// in two statements.
 func (s *Store) IntuneSummaries(ctx context.Context, ids []string) (map[string]IntuneSummary, error) {
 	out := map[string]IntuneSummary{}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := s.pool.Query(ctx, `SELECT d.id::text, i.intune_id <> '', i.compliance_state, i.last_sync_at, i.autopilot_id <> '', i.group_tag
-		FROM devices d JOIN intune_devices i ON i.serial_key = intune_serial_key(d.serial)
-		WHERE d.id = ANY($1::uuid[]) AND `+intuneWinner, ids)
+	rows, err := s.pool.Query(ctx, `SELECT d.id::text, i.intune_id <> '', i.compliance_state, i.last_sync_at,
+			i.autopilot_id <> '', i.group_tag, COALESCE((SELECT m.enrolled FROM device_mdm m WHERE m.device_id = d.id), false)
+		FROM devices d `+intuneOfDevice+`
+		WHERE d.id = ANY($1::uuid[])`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -245,10 +300,25 @@ func (s *Store) IntuneSummaries(ctx context.Context, ids []string) (map[string]I
 	for rows.Next() {
 		var id string
 		var v IntuneSummary
-		if err := rows.Scan(&id, &v.Enrolled, &v.ComplianceState, &v.LastSync, &v.Autopilot, &v.GroupTag); err != nil {
+		if err := rows.Scan(&id, &v.Enrolled, &v.ComplianceState, &v.LastSync, &v.Autopilot, &v.GroupTag, &v.MDMEnrolled); err != nil {
 			return nil, err
 		}
 		out[id] = v
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Part 3: a device that reports an MDM enrollment but matches no Intune
+	// row (not synced yet, or another tenant) gets the field too.
+	rows, err = s.pool.Query(ctx, "SELECT device_id::text FROM device_mdm WHERE enrolled AND device_id = ANY($1::uuid[])", ids)
+	if err != nil {
+		return nil, err
+	}
+	enrolled, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	for _, id := range enrolled {
+		if _, ok := out[id]; !ok {
+			out[id] = IntuneSummary{MDMEnrolled: true}
+		}
+	}
+	return out, err
 }

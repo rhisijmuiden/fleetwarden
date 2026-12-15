@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Building2, Copy, KeyRound, Layers, Pencil, Plus, Server, ShieldCheck, Trash2, Users2, Wand2 } from "lucide-react";
+import { Building2, Copy, KeyRound, Layers, Pencil, Plane, Plus, Server, ShieldCheck, Trash2, Users2, Wand2 } from "lucide-react";
 import { del, get, post, put } from "../../api";
 import { useAuth } from "../../auth";
 import { useGroups } from "../../components/GroupScope";
@@ -99,6 +99,7 @@ export function ProfilesTab() {
                 </dl>
                 <div className="flex flex-wrap gap-1.5 border-t border-line px-5 py-3">
                   {server && <Badge tone="primary">Windows Server</Badge>}
+                  {p.autopilotHandover && <Badge tone="primary">{t("osd.profiles.handoverBadge")}</Badge>}
                   {p.inWizard ? <Badge tone="success">{t("osd.profiles.inWizard")}</Badge> : <Badge>{t("osd.profiles.notInWizard")}</Badge>}
                   <Badge>{p.adminPasswordMode === "random" ? t("osd.profiles.randomPw") : t("osd.profiles.fixedPw")}</Badge>
                   {p.driverIds.length > 0 && <Badge>{t("osd.registrations.driverCount", { count: p.driverIds.length })}</Badge>}
@@ -218,6 +219,7 @@ function blank(src: OSDSource | undefined): Omit<OSDProfileReq, "domainPassword"
     driverIds: [],
     inWizard: true,
     serverFeatures: [],
+    autopilotHandover: false,
   };
 }
 
@@ -257,9 +259,11 @@ function ProfileEditor({ profile, copy, sources, drivers, onClose, onSaved }: { 
     admin: !!editing?.hasAdminPassword,
     key: !!editing?.hasProductKey,
   };
-  const needDomainPw = f.joinType === "domain" && !stored.domain && !secretValue(domainPw);
-  const needAdminPw = f.adminPasswordMode === "fixed" && !stored.admin && !secretValue(adminPw);
-  const valid = f.name.trim() && f.sourceId && edition && !needDomainPw && !needAdminPw && (f.joinType === "workgroup" || (f.domain.trim() && f.domainUser.trim()));
+  const handover = !!f.autopilotHandover;
+  const needDomainPw = !handover && f.joinType === "domain" && !stored.domain && !secretValue(domainPw);
+  const needAdminPwRaw = f.adminPasswordMode === "fixed" && !stored.admin && !secretValue(adminPw);
+  const needAdminPw = !handover && needAdminPwRaw;
+  const valid = f.name.trim() && f.sourceId && edition && !needDomainPw && !needAdminPw && (handover || f.joinType === "workgroup" || (f.domain.trim() && f.domainUser.trim()));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -267,8 +271,12 @@ function ProfileEditor({ profile, copy, sources, drivers, onClose, onSaved }: { 
     setError(null);
     const body: OSDProfileReq = {
       ...f,
+      // Autopilot joins the PC to Entra in OOBE: a domain join is refused (400 invalid_join_type).
+      joinType: handover ? "workgroup" : f.joinType,
       serverFeatures: server ? f.serverFeatures : [],
-      domainPassword: f.joinType === "domain" ? secretValue(domainPw) : null,
+      domainPassword: !handover && f.joinType === "domain" ? secretValue(domainPw) : null,
+      // No local account with the hand-over: keep the server's admin checks satisfied.
+      adminPasswordMode: handover && needAdminPwRaw ? "random" : f.adminPasswordMode,
       adminPassword: f.adminPasswordMode === "fixed" ? secretValue(adminPw) : null,
       productKey: secretValue(productKey),
     };
@@ -445,58 +453,78 @@ function ProfileEditor({ profile, copy, sources, drivers, onClose, onSaved }: { 
         </Section>
 
         <Section icon={<Users2 className="size-4" />} title={t("osd.profiles.sections.join")}>
-          <Segmented<OSDJoinType>
-            label={t("osd.profiles.join")}
-            value={f.joinType}
-            onChange={(v) => set({ joinType: v })}
-            options={[
-              { value: "workgroup", label: t("osd.profiles.workgroup") },
-              { value: "domain", label: t("osd.profiles.domain") },
-            ]}
-          />
-          {f.joinType === "workgroup" ? (
-            <Field label={t("osd.fields.workgroup")}>{(id) => <Input id={id} value={f.workgroup} onChange={(e) => set({ workgroup: e.target.value })} className="font-mono" />}</Field>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t("osd.fields.domain")}>{(id) => <Input id={id} value={f.domain} onChange={(e) => set({ domain: e.target.value })} placeholder="corp.example.com" className="font-mono" required />}</Field>
-              <Field label={t("osd.fields.domainOu")} hint={t("osd.profiles.ouHint")}>
-                {(id) => <Input id={id} value={f.domainOu} onChange={(e) => set({ domainOu: e.target.value })} placeholder="OU=Workstations,DC=corp,DC=example,DC=com" className="font-mono text-xs" />}
-              </Field>
-              <Field label={t("osd.fields.domainUser")} hint={t("osd.profiles.joinAccountHint")}>
-                {(id) => <Input id={id} value={f.domainUser} onChange={(e) => set({ domainUser: e.target.value })} placeholder="CORP\\svc-join" className="font-mono" autoComplete="off" required />}
-              </Field>
-              <Field label={t("osd.fields.domainPassword")} hint={needDomainPw ? <span className="text-danger">{t("osd.profiles.passwordRequired")}</span> : undefined}>
-                {(id) => <SecretInput id={id} state={domainPw} onChange={setDomainPw} stored={stored.domain} password />}
-              </Field>
+          <Switch checked={handover} onChange={(v) => set({ autopilotHandover: v })} label={t("osd.profiles.handover")} description={t("osd.profiles.handoverHint")} />
+          {handover ? (
+            <div className="flex gap-3 rounded-md border border-line bg-surface-muted/50 p-3.5 text-sm">
+              <Plane className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
+              <ul className="list-disc space-y-1 pl-4 text-xs text-muted marker:text-line">
+                {(["oobe", "account", "agent", "join"] as const).map((k) => (
+                  <li key={k}>{t(`osd.profiles.handoverWhat.${k}`)}</li>
+                ))}
+              </ul>
             </div>
+          ) : (
+            <>
+              <Segmented<OSDJoinType>
+                label={t("osd.profiles.join")}
+                value={f.joinType}
+                onChange={(v) => set({ joinType: v })}
+                options={[
+                  { value: "workgroup", label: t("osd.profiles.workgroup") },
+                  { value: "domain", label: t("osd.profiles.domain") },
+                ]}
+              />
+              {f.joinType === "workgroup" ? (
+                <Field label={t("osd.fields.workgroup")}>{(id) => <Input id={id} value={f.workgroup} onChange={(e) => set({ workgroup: e.target.value })} className="font-mono" />}</Field>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t("osd.fields.domain")}>{(id) => <Input id={id} value={f.domain} onChange={(e) => set({ domain: e.target.value })} placeholder="corp.example.com" className="font-mono" required />}</Field>
+                  <Field label={t("osd.fields.domainOu")} hint={t("osd.profiles.ouHint")}>
+                    {(id) => <Input id={id} value={f.domainOu} onChange={(e) => set({ domainOu: e.target.value })} placeholder="OU=Workstations,DC=corp,DC=example,DC=com" className="font-mono text-xs" />}
+                  </Field>
+                  <Field label={t("osd.fields.domainUser")} hint={t("osd.profiles.joinAccountHint")}>
+                    {(id) => <Input id={id} value={f.domainUser} onChange={(e) => set({ domainUser: e.target.value })} placeholder="CORP\\svc-join" className="font-mono" autoComplete="off" required />}
+                  </Field>
+                  <Field label={t("osd.fields.domainPassword")} hint={needDomainPw ? <span className="text-danger">{t("osd.profiles.passwordRequired")}</span> : undefined}>
+                    {(id) => <SecretInput id={id} state={domainPw} onChange={setDomainPw} stored={stored.domain} password />}
+                  </Field>
+                </div>
+              )}
+            </>
           )}
         </Section>
 
         <Section icon={<KeyRound className="size-4" />} title={t("osd.profiles.sections.admin")}>
-          <Field label={t("osd.fields.adminUser")} hint={t("osd.profiles.adminUserHint")}>
-            {(id) => <Input id={id} value={f.adminUser} onChange={(e) => set({ adminUser: e.target.value })} className="font-mono sm:max-w-xs" autoComplete="off" />}
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t("osd.profiles.passwordMode")}>
-            {(["random", "fixed"] as OSDPasswordMode[]).map((m) => (
-              <label
-                key={m}
-                className={`flex cursor-pointer gap-3 rounded-md border p-3 transition-colors focus-within:ring-2 focus-within:ring-primary ${f.adminPasswordMode === m ? "border-primary bg-primary/5" : "border-line hover:bg-surface-muted"}`}
-              >
-                <input type="radio" name="pwmode" className="mt-0.5 size-4 accent-primary" checked={f.adminPasswordMode === m} onChange={() => set({ adminPasswordMode: m })} />
-                <span>
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    {t(`osd.profiles.pw.${m}`)}
-                    {m === "random" && <Badge tone="success">{t("osd.profiles.recommended")}</Badge>}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-muted">{t(`osd.profiles.pw.${m}Hint`)}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-          {f.adminPasswordMode === "fixed" && (
-            <Field label={t("osd.fields.adminPassword")} hint={needAdminPw ? <span className="text-danger">{t("osd.profiles.passwordRequired")}</span> : undefined}>
-              {(id) => <SecretInput id={id} state={adminPw} onChange={setAdminPw} stored={stored.admin} password noClear />}
-            </Field>
+          {handover ? (
+            <p className="text-xs text-muted">{t("osd.profiles.handoverNoAdmin")}</p>
+          ) : (
+            <>
+              <Field label={t("osd.fields.adminUser")} hint={t("osd.profiles.adminUserHint")}>
+                {(id) => <Input id={id} value={f.adminUser} onChange={(e) => set({ adminUser: e.target.value })} className="font-mono sm:max-w-xs" autoComplete="off" />}
+              </Field>
+              <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t("osd.profiles.passwordMode")}>
+                {(["random", "fixed"] as OSDPasswordMode[]).map((m) => (
+                  <label
+                    key={m}
+                    className={`flex cursor-pointer gap-3 rounded-md border p-3 transition-colors focus-within:ring-2 focus-within:ring-primary ${f.adminPasswordMode === m ? "border-primary bg-primary/5" : "border-line hover:bg-surface-muted"}`}
+                  >
+                    <input type="radio" name="pwmode" className="mt-0.5 size-4 accent-primary" checked={f.adminPasswordMode === m} onChange={() => set({ adminPasswordMode: m })} />
+                    <span>
+                      <span className="flex items-center gap-2 text-sm font-medium">
+                        {t(`osd.profiles.pw.${m}`)}
+                        {m === "random" && <Badge tone="success">{t("osd.profiles.recommended")}</Badge>}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted">{t(`osd.profiles.pw.${m}Hint`)}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {f.adminPasswordMode === "fixed" && (
+                <Field label={t("osd.fields.adminPassword")} hint={needAdminPw ? <span className="text-danger">{t("osd.profiles.passwordRequired")}</span> : undefined}>
+                  {(id) => <SecretInput id={id} state={adminPw} onChange={setAdminPw} stored={stored.admin} password noClear />}
+                </Field>
+              )}
+            </>
           )}
         </Section>
 

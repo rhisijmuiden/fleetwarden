@@ -87,6 +87,12 @@ type Agent struct {
 	// Power restarts and shuts down the device; defaults to the platform
 	// backend.
 	Power PowerBackend
+	// Autopilot reads the Windows Autopilot hardware hash; defaults to the
+	// platform implementation (Windows only).
+	Autopilot func(ctx context.Context) agentproto.AutopilotInfo
+	// Intune enrolls the device in Intune and reads its MDM state;
+	// defaults to the platform implementation (Windows only).
+	Intune IntuneBackend
 	// LoggedOnUser names the logged-on users; tests replace it.
 	LoggedOnUser func() string
 	// Manage lists and controls processes, services and event logs;
@@ -123,6 +129,9 @@ type Agent struct {
 	winServer   winServerState
 	migration   migrationState
 	power       powerState
+	autopilot   autopilotState
+	// intuneJobRunning is the Intune enrollment job that runs, 0 for none.
+	intuneJobRunning atomic.Int64
 	// selfService carries the tray's self-service requests to the server.
 	selfService selfServiceState
 	// modules holds the modules the server has switched on; nil (older
@@ -577,7 +586,7 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 					a.handlePatchScan(a.runCtx())
 				}
 			case agentproto.TypePatchInstall:
-				if a.moduleOn(patchModule()) {
+				if a.moduleOn(patchModule()) && !a.intuneOwns(agentproto.AreaWindowsUpdate) {
 					a.handlePatchInstall(e)
 				}
 			case agentproto.TypeSoftwareJob:
@@ -658,6 +667,14 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 				a.handleSelfServiceReply(e)
 			case agentproto.TypeChat:
 				a.handleChat(e, send)
+			case agentproto.TypeAutopilotRequest:
+				if a.intuneOn() {
+					a.handleAutopilotHash()
+				}
+			case agentproto.TypeIntuneEnroll:
+				if a.intuneOn() {
+					a.handleIntuneEnroll(e)
+				}
 			default:
 				a.Log.Debug("ignoring message", "type", e.Type)
 			}
@@ -707,6 +724,8 @@ func (a *Agent) sendInventory(ctx context.Context, send func(string, any)) {
 	if inv.Hostname == "" {
 		inv.Hostname, _ = os.Hostname()
 	}
+	inv.Autopilot = a.autopilotReading(ctx, inv)
+	inv.MDM = a.mdmReport(ctx, inv)
 	send(agentproto.TypeInventory, inv)
 	a.Log.Info("inventory sent", "programs", len(inv.Software))
 	a.sendSecurity(ctx, send)
@@ -878,7 +897,15 @@ func (a *Agent) serverNow() time.Time {
 
 // setModules keeps the module list of the latest agent config.
 func (a *Agent) setModules(c agentproto.AgentConfig) {
-	a.modules.Store(&c)
+	old := a.modules.Swap(&c)
+	if old != nil && slices.Equal(old.IntuneOwned, c.IntuneOwned) && old.ModuleOn(modules.Intune) == c.ModuleOn(modules.Intune) {
+		return
+	}
+	if old == nil && len(c.IntuneOwned) == 0 {
+		return
+	}
+	// The areas Intune owns changed: pause or resume at once.
+	a.intuneOwnershipChanged()
 }
 
 // moduleOn reports whether the server has the module switched on. Jobs for

@@ -5,6 +5,7 @@
 package intune
 
 import (
+	"bytes"
 	"context"
 	"crypto"
 	"crypto/rand"
@@ -254,44 +255,80 @@ const maxAttempts = 5
 // get performs a GET on Graph, retrying on throttling (429) and
 // unavailability (503, 504) after the Retry-After the server asks for.
 func (c *Client) get(ctx context.Context, u string) ([]byte, error) {
+	return c.do(ctx, http.MethodGet, u, nil)
+}
+
+// do sends a request to Graph (body: JSON or nil) with the retries of get.
+// Any 2xx answer is a success.
+func (c *Client) do(ctx context.Context, method, u string, body []byte) ([]byte, error) {
+	return c.doChecked(ctx, method, u, body, nil)
+}
+
+// recheckFunc looks at Graph for the effect of an earlier attempt of a
+// request that is not idempotent; found reports that it took effect, with
+// the answer the request would have had.
+type recheckFunc func(ctx context.Context) (answer []byte, found bool, err error)
+
+// doChecked is do for a request that must not take effect twice (a POST that
+// creates). An attempt without an answer (network error, timeout) or with
+// 503/504 may still have reached Graph; before such a request is sent again
+// recheck looks whether it did. Throttling (429) and 401 mean Graph did not
+// act, so those are retried without looking.
+func (c *Client) doChecked(ctx context.Context, method, u string, body []byte, recheck recheckFunc) ([]byte, error) {
 	// The token only goes to the configured Graph host: a nextLink that
 	// points elsewhere is refused.
 	if !strings.HasPrefix(u, c.graph+"/") {
 		return nil, fmt.Errorf("unexpected Graph URL %q", u)
 	}
 	var lastErr error
+	unsure := false // the previous attempt may have taken effect
 	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if unsure && recheck != nil {
+			if data, found, err := recheck(ctx); err != nil {
+				return nil, err
+			} else if found {
+				return data, nil
+			}
+		}
+		unsure = false
 		tok, err := c.Token(ctx)
 		if err != nil {
 			return nil, err
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		var rd io.Reader
+		if body != nil {
+			rd = bytes.NewReader(body)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, u, rd)
 		if err != nil {
 			return nil, err
 		}
 		req.Header.Set("Authorization", "Bearer "+tok)
 		req.Header.Set("Accept", "application/json")
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		res, err := c.cfg.HTTP.Do(req)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			lastErr = err
+			lastErr, unsure = err, true
 			if err := c.sleep(ctx, time.Duration(attempt+1)*2*time.Second); err != nil {
 				return nil, err
 			}
 			continue
 		}
-		body, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
+		data, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
 		res.Body.Close()
 		if err != nil {
 			return nil, err
 		}
 		switch {
-		case res.StatusCode == http.StatusOK:
-			return body, nil
+		case res.StatusCode >= 200 && res.StatusCode < 300:
+			return data, nil
 		case res.StatusCode == http.StatusTooManyRequests || res.StatusCode == http.StatusServiceUnavailable || res.StatusCode == http.StatusGatewayTimeout:
-			lastErr = graphErr(res.StatusCode, body)
+			lastErr, unsure = graphErr(res.StatusCode, data), res.StatusCode != http.StatusTooManyRequests
 			if err := c.sleep(ctx, retryAfter(res.Header.Get("Retry-After"), attempt)); err != nil {
 				return nil, err
 			}
@@ -300,9 +337,9 @@ func (c *Client) get(ctx context.Context, u string) ([]byte, error) {
 			c.mu.Lock()
 			c.token = ""
 			c.mu.Unlock()
-			lastErr = graphErr(res.StatusCode, body)
+			lastErr = graphErr(res.StatusCode, data)
 		default:
-			return nil, graphErr(res.StatusCode, body)
+			return nil, graphErr(res.StatusCode, data)
 		}
 	}
 	return nil, lastErr
@@ -395,6 +432,8 @@ type AutopilotDevice struct {
 	EnrollmentState              string `json:"enrollmentState"`
 	AzureActiveDirectoryDeviceID string `json:"azureActiveDirectoryDeviceId"`
 	ManagedDeviceID              string `json:"managedDeviceId"`
+	// UserPrincipalName is the user assigned in Autopilot (part 2).
+	UserPrincipalName string `json:"userPrincipalName"`
 }
 
 const (
@@ -402,7 +441,7 @@ const (
 	autopilotPath      = "/deviceManagement/windowsAutopilotDeviceIdentities"
 	managedSelect      = "id,deviceName,serialNumber,manufacturer,model,osVersion,complianceState,managementAgent," +
 		"userPrincipalName,lastSyncDateTime,enrolledDateTime,azureADDeviceId"
-	autopilotSelect = "id,serialNumber,manufacturer,model,groupTag,enrollmentState,azureActiveDirectoryDeviceId,managedDeviceId"
+	autopilotSelect = "id,serialNumber,manufacturer,model,groupTag,enrollmentState,azureActiveDirectoryDeviceId,managedDeviceId,userPrincipalName"
 )
 
 // ManagedDevices lists the Windows devices managed by Intune.

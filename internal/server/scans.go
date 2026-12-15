@@ -59,7 +59,8 @@ func (s *Server) loadScanSettings(ctx context.Context) scanSettings {
 // pushAgentConfig sends the inventory interval when it changed for the
 // session. Patch scans are asked for by the server, so they need nothing here.
 func (s *Server) pushAgentConfig(id string, c scanSettings) {
-	s.hub.sendChanged(id, agentConfigKey, agentproto.TypeAgentConfig, agentproto.AgentConfig{InventoryMinutes: c.InventoryMinutes, Modules: s.mods.Enabled()})
+	s.hub.sendChanged(id, agentConfigKey, agentproto.TypeAgentConfig, agentproto.AgentConfig{InventoryMinutes: c.InventoryMinutes,
+		Modules: s.mods.Enabled(), IntuneOwned: s.intuneOwnedFor(id)})
 }
 
 const agentConfigKey = "agent.config"

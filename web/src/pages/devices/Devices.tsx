@@ -5,13 +5,17 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronsUpDown,
+  Cloud,
+  CloudUpload,
   Columns3,
   Download,
   FileCog,
   FolderInput,
   Layers,
+  FileDown,
   ListFilter,
   MonitorSmartphone,
+  Plane,
   Plus,
   RefreshCw,
   ScanSearch,
@@ -32,6 +36,8 @@ import { AssignPolicyDialog, BulkBar, DynamicChip, GroupSelect, ResultToast, bar
 import { MenuButton, Popover, type MenuItem } from "./popover";
 import { filtersToRules, isIpOrCidr, platformName, useFacets } from "./rules";
 import { IntuneCell } from "../intune/util";
+import { RegisterDialog } from "../intune/autopilot";
+import { EnrollDialog, useIntuneAccess } from "../intune/enroll";
 import { KindIcon, StatusDot, timeAgo } from "./util";
 import { useManagedByText, useSiteOptions } from "../../components/Sites";
 
@@ -135,6 +141,9 @@ export function Devices() {
   const assignKinds = useAssignKinds();
   const manage = can("devices.manage");
   const powerOn = can("power.control") && on("power");
+  // Intune bulk actions: enroll (part 3), Autopilot registration and CSV export (part 2).
+  const { autopilot, enroll } = useIntuneAccess();
+  const [intuneDialog, setIntuneDialog] = useState<"" | "enroll" | "register" | "export">("");
 
   const f = Object.fromEntries(filterKeys.map((k) => [k, params.get(k) ?? ""])) as Record<FilterKey, string>;
   const sort = (params.get("sort") as DeviceSort | null) ?? "hostname";
@@ -339,6 +348,20 @@ export function Devices() {
       commandItems.push({ key: a, label: t(`power.actions.${a}`), icon: <Icon className="size-4" />, danger: a === "shutdown", onSelect: () => setPower(a) });
     }
   }
+
+  const intuneItems: MenuItem[] = [];
+  if (enroll) intuneItems.push({ key: "enroll", label: t("intune.enroll.bulk"), hint: t("intune.enroll.bulkHint"), icon: <CloudUpload className="size-4" />, onSelect: () => setIntuneDialog("enroll") });
+  if (autopilot) {
+    if (intuneItems.length) intuneItems.push({ key: "sep-ap", separator: true, label: t("intune.sources.autopilot") });
+    intuneItems.push({ key: "register", label: t("intune.registration.bulkRegister"), icon: <Plane className="size-4" />, onSelect: () => setIntuneDialog("register") });
+    intuneItems.push({ key: "export", label: t("intune.registration.bulkExport"), icon: <FileDown className="size-4" />, onSelect: () => setIntuneDialog("export") });
+  }
+  const selectedRows = items.filter((d) => selected.has(d.id));
+  const intuneDone = (title: string) => {
+    setIntuneDialog("");
+    setNotice({ tone: "success", title });
+    setReload((r) => r + 1);
+  };
 
   const visibleCols = useMemo(() => columns.filter((c) => cols.visible.includes(c.key) && (!c.module || on(c.module))), [cols.visible, on]);
   const groupById = useMemo(() => new Map((groups ?? []).map((g) => [g.id, g])), [groups]);
@@ -682,6 +705,7 @@ export function Devices() {
           {commandItems.length > 0 && (
             <MenuButton label={t("bulk.commandsButton")} icon={<TerminalSquare className="size-4" />} items={commandItems} side="top" buttonClassName={barButton} iconOnlyBelow="md" />
           )}
+          {intuneItems.length > 0 && <MenuButton label={t("intune.bulkMenu")} icon={<Cloud className="size-4" />} items={intuneItems} side="top" buttonClassName={barButton} iconOnlyBelow="md" />}
           <button type="button" className={barButton} onClick={() => exportCsv(true)} disabled={exporting} aria-label={t("bulk.exportSelection")}>
             <Download className="size-4" />
             <span className="hidden md:inline">{t("bulk.exportShort")}</span>
@@ -690,6 +714,26 @@ export function Devices() {
       )}
 
       <ResultToast notice={notice} onClose={() => setNotice(null)} />
+
+      {enroll && (
+        <EnrollDialog
+          open={intuneDialog === "enroll"}
+          ids={ids}
+          known={selectedRows.map((d) => ({ id: d.id, hostname: d.hostname, platform: d.platform, online: d.online, enrolled: !!(d.intune?.enrolled || d.intune?.mdmEnrolled), inAutopilot: !!d.intune?.autopilot }))}
+          onClose={() => setIntuneDialog("")}
+          onDone={intuneDone}
+        />
+      )}
+      {autopilot && (
+        <RegisterDialog
+          open={intuneDialog === "register" || intuneDialog === "export"}
+          mode={intuneDialog === "export" ? "export" : "register"}
+          ids={ids}
+          known={selectedRows.map((d) => ({ id: d.id, hostname: d.hostname, platform: d.platform, groupId: d.groupId, groupName: d.groupName, inAutopilot: !!d.intune?.autopilot }))}
+          onClose={() => setIntuneDialog("")}
+          onDone={intuneDone}
+        />
+      )}
 
       <MoveDialog
         open={moving}

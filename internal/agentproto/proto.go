@@ -169,6 +169,10 @@ type AgentConfig struct {
 	// Modules lists the modules that are switched on (see package
 	// modules). Nil from older servers: every module is on.
 	Modules []string `json:"modules,omitempty"`
+	// IntuneOwned are the policy areas Microsoft Intune enforces on this
+	// device (Intune part 3); the agent pauses its own enforcement of them
+	// and keeps reporting. Only sent to MDM-enrolled devices.
+	IntuneOwned []string `json:"intuneOwned,omitempty"`
 }
 
 // ModuleOn reports whether a module is on. Without a list (older server)
@@ -324,6 +328,14 @@ type Inventory struct {
 	OS          OSInfo     `json:"os"`
 	Hardware    Hardware   `json:"hardware"`
 	Software    []Software `json:"software"`
+	// Autopilot is the Windows Autopilot hardware hash, only while the
+	// module intune is on, at most once a day (or on TypeAutopilotRequest).
+	// Inventories without a fresh reading leave it out; the server keeps
+	// the last one.
+	Autopilot *AutopilotInfo `json:"autopilot,omitempty"`
+	// MDM is the MDM enrollment of a Windows device, only while the module
+	// intune is on (Intune part 3).
+	MDM *MDMInfo `json:"mdm,omitempty"`
 	Heartbeat
 }
 

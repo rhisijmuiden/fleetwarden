@@ -39,6 +39,10 @@ type Unattend struct {
 	Server bool
 	// InstallCommand runs as SYSTEM in the specialize pass; it installs the agent.
 	InstallCommand string
+	// AutopilotHandover hands the PC to Windows Autopilot (Intune part 3):
+	// OOBE is not skipped and no local account is made, so Autopilot runs
+	// in OOBE; the agent is still installed in the specialize pass.
+	AutopilotHandover bool
 }
 
 var (
@@ -84,8 +88,10 @@ func (u Unattend) Validate() error {
 		return fmt.Errorf("invalid keyboard layout %q", u.InputLocale)
 	case u.ProductKey != "" && !ValidProductKey(u.ProductKey):
 		return fmt.Errorf("invalid product key")
-	case !ValidLocalUser(u.AdminUser) || u.AdminPassword == "":
+	case !u.AutopilotHandover && (!ValidLocalUser(u.AdminUser) || u.AdminPassword == ""):
 		return fmt.Errorf("invalid local administrator")
+	case u.AutopilotHandover && u.JoinDomain:
+		return fmt.Errorf("a hand-over to Autopilot cannot join a domain")
 	case u.JoinDomain && (!ValidDomain(u.Domain) || u.DomainUser == "" || u.DomainPassword == ""):
 		return fmt.Errorf("the domain join needs a domain, user and password")
 	case !u.JoinDomain && u.Workgroup != "" && !ValidDomain(u.Workgroup):
@@ -155,6 +161,11 @@ func (u Unattend) XML() (string, error) {
 	// oobeSystem
 	b.WriteString(`  <settings pass="oobeSystem">` + "\n")
 	international(&b, u)
+	if u.AutopilotHandover {
+		// OOBE runs as usual, so Windows Autopilot takes over there.
+		b.WriteString("  </settings>\n</unattend>\n")
+		return b.String(), nil
+	}
 	comp(&b, "Microsoft-Windows-Shell-Setup", func() {
 		b.WriteString("      <OOBE>\n")
 		el(&b, 8, "HideEULAPage", "true")

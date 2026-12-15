@@ -35,7 +35,9 @@ export type Permission =
   | "osdeploy.manage"
   | "osdeploy.deploy"
   | "intune.view"
-  | "intune.manage";
+  | "intune.manage"
+  | "intune.register"
+  | "intune.actions";
 
 export type Role = "administrator" | "technician" | "readonly";
 
@@ -1645,7 +1647,8 @@ export async function api<T = unknown>(
     const err = new ApiError(
       res.status,
       data.error ?? `http_${res.status}`,
-      data.detail,
+      // Graph failures (502 graph_error) carry Microsoft's text in "message".
+      data.detail ?? (res.status === 502 ? data.message : undefined),
     );
     if (
       res.status === 401 &&
@@ -2055,6 +2058,8 @@ export type DeviceConfigState = {
   revision: number;
   state: ConfigState;
   message: string;
+  /** Stable code next to message: paused_intune:<area> | partly_paused_intune:<area> (Intune part 3); "" otherwise. */
+  code?: string;
   repairedTotal: number;
   repairedAt: string | null;
   appliedAt: string | null;
@@ -3214,6 +3219,8 @@ export type DeviceBrowserState = {
   revision: number;
   state: ConfigState;
   message: string;
+  /** Stable code next to message, e.g. paused_intune:browsers. */
+  code?: string;
   repairedTotal: number;
   repairedAt: string | null;
   appliedAt: string | null;
@@ -3246,10 +3253,29 @@ export type IntuneSettings = {
   matchedCount: number;
   intuneOnlyCount: number;
   autopilotOnlyCount: number;
+  /** Part 2: register devices in Autopilot. While false every Autopilot write answers 409 autopilot_disabled. */
+  autopilotRegistration: boolean;
+  /** Part 3: enroll devices from FleetWarden. Off: the enroll routes answer 409 enrollment_disabled. */
+  enrollment?: boolean;
+  /** Part 3: Intune remote actions. Off: 409 actions_disabled. */
+  actions?: boolean;
+  /** Part 3: who enforces each policy area. */
+  ownership?: IntuneOwnership;
 };
+
+/** Part 3: the policy areas FleetWarden and Intune can both manage. */
+export const intuneAreas = ["windowsUpdate", "bitlocker", "defender", "firewall", "configurations", "browsers"] as const;
+export type IntuneArea = (typeof intuneAreas)[number];
+/** report: change nothing, only show conflicts; fleetwarden: FleetWarden enforces; intune: the agent pauses the area on MDM-enrolled devices. */
+export type IntuneOwner = "report" | "fleetwarden" | "intune";
+export type IntuneOwnership = Record<IntuneArea, IntuneOwner>;
 
 /** PUT body: write-only fields are sent only when filled in (empty keeps the stored value). */
 export type IntuneSettingsUpdate = Pick<IntuneSettings, "enabled" | "tenantId" | "clientId" | "authMethod" | "syncIntervalMinutes"> & {
+  autopilotRegistration?: boolean;
+  enrollment?: boolean;
+  actions?: boolean;
+  ownership?: IntuneOwnership;
   clientSecret?: string;
   certificatePem?: string;
   privateKeyPem?: string;
@@ -3287,6 +3313,8 @@ export type IntuneDevice = {
   lastSyncDateTime: string | null;
   enrolledDateTime: string | null;
   groupTag: string;
+  /** The user assigned in Autopilot (UPN), empty without one. */
+  assignedUser?: string;
   enrollmentState: string;
   fleetDeviceId: string;
 };
@@ -3297,7 +3325,91 @@ export type DeviceIntuneSummary = {
   lastSync: string | null;
   autopilot: boolean;
   groupTag: string;
+  /** Part 3: the agent reports an MDM enrollment (may be ahead of the Intune sync). */
+  mdmEnrolled?: boolean;
 };
+
+export type AutopilotImportStatus = "pending" | "complete" | "error";
+
+/** One upload of a hardware hash to Autopilot (importedWindowsAutopilotDeviceIdentity). */
+export type AutopilotImport = {
+  id: number;
+  deviceId: string;
+  serial: string;
+  groupTag: string;
+  assignedUser: string;
+  status: AutopilotImportStatus;
+  /** Graph's message, may be empty. */
+  error: string;
+  /** ZtdDeviceAssignedToOtherTenant | ZtdDeviceAlreadyAssigned | ZtdDeviceDuplicated | ZtdDeviceNotFound | timeout | ... */
+  errorCode: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AutopilotSkipReason = "no_hash" | "already_registered" | "not_windows" | "out_of_scope";
+export type AutopilotRegisterResult = { imports: AutopilotImport[]; skipped: { deviceId: string; reason: AutopilotSkipReason | string }[] };
+export type AutopilotGroupRule = { groupId: number; groupTag: string; autoRegister: boolean };
+
+/** GET /devices/{id}/intune since part 2: always 200; the Intune fields are only meaningful while inIntune. */
+export type DeviceIntuneInfo = Partial<IntuneDevice> & {
+  inIntune: boolean;
+  hashPresent: boolean;
+  hashCollectedAt: string | null;
+  /** Why the agent could not read the hash, in plain words. */
+  hashError: string;
+  entraDeviceId: string;
+  lastImport: AutopilotImport | null;
+  /** Part 3: what the agent reports about MDM enrollment. */
+  mdm?: DeviceMdmState | null;
+  /** Part 3: policy areas FleetWarden enforces while the device also reports MDM policies. */
+  conflicts?: { area: IntuneArea | string; owner: IntuneOwner | string }[];
+};
+
+// ---- Part 3: enrollment, remote actions and policy ownership ----
+
+export type DeviceMdmState = { enrolled: boolean; provider: string; upn: string; enrolledAt: string | null; policyAreas: string[]; /** When the agent last reported it. */ reportedAt?: string | null; /** Intune lists the PC as a managed device; false: the reported enrollment is not trusted (nothing is paused). */ inIntune?: boolean };
+
+export type IntuneEnrollMethod = "mdm" | "autopilot-reset" | "reinstall";
+export type IntuneEnrollStatus = "queued" | "running" | "enrolled" | "error";
+export type IntuneEnrollStep = "policy-set" | "enrolling" | "enrolled" | "wiping" | "reinstalling";
+export type IntuneEnrollJob = {
+  id: number;
+  deviceId: string;
+  /** Not in the contract; shown when the server sends it. */
+  hostname?: string;
+  method: IntuneEnrollMethod;
+  status: IntuneEnrollStatus;
+  step: IntuneEnrollStep | "";
+  /** The agent's or server's message. */
+  error: string;
+  /** Stable code next to error (see docs/intune-contract.md); "" for older jobs. */
+  errorCode?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+export type IntuneEnrollSkipReason = "not_windows" | "already_enrolled" | "not_entra_joined" | "not_in_autopilot" | "offline" | "out_of_scope" | "identifier_conflict" | "job_running";
+export type IntuneEnrollResult = { jobs: IntuneEnrollJob[]; skipped: { deviceId: string; reason: IntuneEnrollSkipReason | string }[] };
+export type IntuneAction = "sync" | "reboot" | "autopilotReset" | "retire" | "wipe";
+export type IntuneConflict = { deviceId: string; hostname: string; area: IntuneArea | string; owner: IntuneOwner | string };
+
+/** POSTs JSON and returns the response as a file (for CSV exports). */
+async function postDownload(path: string, body: unknown): Promise<{ blob: Blob; filename: string }> {
+  const res = await fetch(`/api/v1${path}`, {
+    method: "POST",
+    headers: { "X-Requested-With": "fleetwarden", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    credentials: "same-origin",
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data.error ?? `http_${res.status}`, data.detail ?? (res.status === 502 ? data.message : undefined));
+  }
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
+  return { blob: await res.blob(), filename: name || "autopilot.csv" };
+}
 
 export const intuneApi = {
   settings: () => get<IntuneSettings>("/intune/settings"),
@@ -3307,5 +3419,36 @@ export const intuneApi = {
   sync: () => post<void>("/intune/sync"),
   devices: (filter: IntuneFilter, q: string, page: { limit: number; offset: number }, signal?: AbortSignal) =>
     get<{ devices: IntuneDevice[]; total: number }>(`/intune/devices?${new URLSearchParams({ filter, q, limit: String(page.limit), offset: String(page.offset) })}`, signal),
-  device: (deviceId: string) => get<IntuneDevice>(`/devices/${encodeURIComponent(deviceId)}/intune`),
+  device: (deviceId: string) => get<DeviceIntuneInfo>(`/devices/${encodeURIComponent(deviceId)}/intune`),
+  // Part 2: Autopilot registration
+  register: (body: { deviceIds: string[]; groupTag: string; assignedUser: string }) => post<AutopilotRegisterResult>("/intune/autopilot/register", body),
+  imports: (q: { deviceId?: string; status?: string; limit?: number; offset?: number }, signal?: AbortSignal) => {
+    const p = new URLSearchParams();
+    Object.entries(q).forEach(([k, v]) => v !== undefined && v !== "" && p.set(k, String(v)));
+    return get<{ imports: AutopilotImport[]; total: number }>(`/intune/autopilot/imports?${p}`, signal);
+  },
+  /** assignedUser is left out when unchanged, so Autopilot keeps the user it has. */
+  updateAutopilot: (autopilotId: string, body: { groupTag: string; assignedUser?: string }) => post<void>(`/intune/autopilot/${encodeURIComponent(autopilotId)}/properties`, body),
+  /** Asks the agent to read the hardware hash now: 202, or 409 device_offline | not_windows | autopilot_disabled. */
+  collectHash: (deviceId: string) => post<void>(`/devices/${encodeURIComponent(deviceId)}/intune/autopilot-hash`),
+  removeAutopilot: (autopilotId: string) => del<void>(`/intune/autopilot/${encodeURIComponent(autopilotId)}`),
+  exportCsv: (body: { deviceIds: string[]; groupTag: string }) => postDownload("/intune/autopilot/export", body),
+  groupRules: () => get<{ rules: AutopilotGroupRule[] }>("/intune/autopilot/group-rules"),
+  saveGroupRules: (rules: AutopilotGroupRule[]) => put<{ rules: AutopilotGroupRule[] }>("/intune/autopilot/group-rules", { rules }),
+  // Part 3: enrollment, remote actions, conflicts
+  /** 202; confirm is "<hostname>" (one device) or "<n> devices" for autopilot-reset. profileId: reinstall only, a profile with
+   * autopilotHandover (without it the only such profile; 400 profile_required / invalid_profile). */
+  enroll: (body: { deviceIds: string[]; method: IntuneEnrollMethod; confirm?: string; profileId?: number }) => post<IntuneEnrollResult>("/intune/enroll", body),
+  enrollJobs: (q: { deviceId?: string; status?: string; limit?: number; offset?: number }, signal?: AbortSignal) => {
+    const p = new URLSearchParams();
+    Object.entries(q).forEach(([k, v]) => v !== undefined && v !== "" && p.set(k, String(v)));
+    return get<{ jobs: IntuneEnrollJob[]; total: number }>(`/intune/enroll/jobs?${p}`, signal);
+  },
+  /** 204 */
+  action: (deviceId: string, body: { action: IntuneAction; confirm?: string }) => post<void>(`/devices/${encodeURIComponent(deviceId)}/intune/actions`, body),
+  conflicts: (q: { limit?: number; offset?: number; deviceId?: string }, signal?: AbortSignal) => {
+    const p = new URLSearchParams();
+    Object.entries(q).forEach(([k, v]) => v !== undefined && v !== "" && p.set(k, String(v)));
+    return get<{ conflicts: IntuneConflict[]; total: number }>(`/intune/conflicts?${p}`, signal);
+  },
 };

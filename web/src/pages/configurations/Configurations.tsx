@@ -31,7 +31,7 @@ import { useGroups } from "../../components/GroupScope";
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Spinner, Switch, formatDate, useErrorText } from "../../components/ui";
 import { PlatformBadge, StatusDot, timeAgo } from "../devices/util";
 import { LocalGroupsForm, BrowserForm, DesktopForm, DrivesForm, FirewallForm, PowerForm, PrintersForm, RegistryForm, ScriptForm, defaultSettings } from "./forms";
-import { ConfigProgress, ConfigStateBadge, ConfigTabs, TypeBadge, effectiveState, typeIcons, useProfiles } from "./util";
+import { ConfigProgress, ConfigStateBadge, ConfigTabs, TypeBadge, effectiveState, typeIcons, useProfiles, useStateMessage } from "./util";
 
 function EmptyState({ onNew, canManage }: { onNew: () => void; canManage: boolean }) {
   const { t } = useTranslation();
@@ -586,6 +586,7 @@ export function ConfigDetail() {
 // configuration (on a device).
 export function DeviceStateTable({ rows, onShow, lang, by }: { rows: DeviceConfigState[]; onShow: (r: DeviceConfigState) => void; lang: string; by: "device" | "configuration" }) {
   const { t } = useTranslation();
+  const stateMessage = useStateMessage();
   return (
     <table className="w-full min-w-[760px] text-sm">
       <thead className="border-y border-line text-left text-xs text-muted uppercase">
@@ -631,7 +632,7 @@ export function DeviceStateTable({ rows, onShow, lang, by }: { rows: DeviceConfi
               <td className="max-w-[320px] px-3 py-3 text-muted">
                 <div className="truncate">
                   {d.runAt ? t("configs.lastRun", { code: d.runExitCode ?? "–", when: timeAgo(d.runAt, lang) }) + (d.message ? " · " : "") : ""}
-                  {d.message || (!d.runAt && "–")}
+                  {stateMessage(d) || (!d.runAt && "–")}
                 </div>
               </td>
               <td className="px-5 py-3 whitespace-nowrap text-muted">{d.reportedAt ? timeAgo(d.reportedAt, lang) : "–"}</td>
@@ -645,6 +646,7 @@ export function DeviceStateTable({ rows, onShow, lang, by }: { rows: DeviceConfi
 
 export function StateDialog({ row, onClose }: { row: DeviceConfigState | null; onClose: () => void }) {
   const { t, i18n } = useTranslation();
+  const stateMessage = useStateMessage();
   return (
     <Modal open={!!row} onClose={onClose} title={row ? `${row.configurationName} · ${row.hostname}` : ""} wide>
       {row && (
@@ -676,7 +678,7 @@ export function StateDialog({ row, onClose }: { row: DeviceConfigState | null; o
             )}
           </dl>
           {row.repairedTotal > 0 && <Alert tone="warning">{row.domainJoined ? t("configs.repairedDomain") : t("configs.repairedHint")}</Alert>}
-          {row.message && <pre className="max-h-40 overflow-auto rounded-md bg-surface-muted p-3 text-xs whitespace-pre-wrap">{row.message}</pre>}
+          {row.message && <pre className="max-h-40 overflow-auto rounded-md bg-surface-muted p-3 text-xs whitespace-pre-wrap">{stateMessage(row)}</pre>}
           {row.runError && <Alert tone="danger">{row.runError}</Alert>}
           {row.runOutput && (
             <div className="space-y-1">

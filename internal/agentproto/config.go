@@ -506,6 +506,10 @@ const (
 	ConfigWaiting = "waiting" // waits for a user to log on, or for the next run
 	// ConfigUnsupported: the device cannot apply it (no such browser, ...).
 	ConfigUnsupported = "unsupported"
+
+	// Codes of ConfigItemStatus (followed by ":<area>").
+	ConfigCodePausedIntune       = "paused_intune"        // left out whole: Intune owns the area
+	ConfigCodePartlyPausedIntune = "partly_paused_intune" // the settings of one area left out
 )
 
 // ConfigStatus reports the state of every configuration in the policy.
@@ -521,6 +525,10 @@ type ConfigItemStatus struct {
 	Revision int    `json:"revision"`
 	State    string `json:"state"`
 	Message  string `json:"message,omitempty"`
+	// Code is a stable code next to Message for the UI to translate, ""
+	// for none: ConfigCodePausedIntune or ConfigCodePartlyPausedIntune,
+	// followed by ":" and the policy area (e.g. "paused_intune:bitlocker").
+	Code string `json:"code,omitempty"`
 	// Repaired counts settings that had been changed outside FleetWarden
 	// and were put back in this run (another tool such as Group Policy, or
 	// the user, may be changing them).
