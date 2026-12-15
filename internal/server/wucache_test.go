@@ -70,6 +70,9 @@ func (f *wuCacheFake) Stage(_ context.Context, files map[string]map[string][]str
 
 func TestWindowsUpdateCache(t *testing.T) {
 	e := newEnv(t)
+	// The download worker writes into the data folder: stop it and wait
+	// before the temporary folder is removed.
+	t.Cleanup(func() { e.srv.bgCancel(); e.srv.bgWG.Wait() })
 	admin, _ := e.signedInAdmin()
 	const lcu, ssu = "cumulative update payload", "servicing stack payload"
 	h := sha1.Sum([]byte(lcu)) //nolint:gosec
