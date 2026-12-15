@@ -23,7 +23,7 @@ import (
 const storeScriptTimeout = 2 * time.Minute
 
 // psq quotes a string for PowerShell.
-func psq(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+func psq(s string) string { return psQuote(s) }
 
 // run runs a short script for a store and turns a failure into an error.
 func (w *winConfig) run(shell, script string, user *ConfigUser) error {

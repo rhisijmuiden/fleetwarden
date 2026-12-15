@@ -567,7 +567,11 @@
     "not_recommendable": "This policy can only be mandatory.",
     "too_many_policies": "A profile holds at most 1,000 policies.",
     "browser_cannot_change": "The browser of a profile cannot change.",
-    "invalid_value": "This value cannot be used."
+    "invalid_value": "This value cannot be used.",
+    "invalid_group_name": "A local group name is empty or has characters Windows does not allow.",
+    "duplicate_group": "A local group is listed twice.",
+    "too_many_groups": "At most 20 local groups.",
+    "invalid_local_group": "That local group does not exist."
   },
   "login": {
     "title": "Sign in",
@@ -2987,7 +2991,7 @@
       "printers": "Printers",
       "desktop": "Desktop",
       "power": "Power",
-      "admins": "Local administrators",
+      "admins": "Local groups",
       "firewall": "Firewall",
       "devicecontrol": "Device control",
       "workstation": "Desktop look",
@@ -3001,7 +3005,7 @@
       "printers": "Shared printers from a print server and TCP/IP printers, with their driver and the default printer.",
       "desktop": "Wallpaper for every user and locking the PC after a time without input.",
       "power": "When the screen turns off and the PC sleeps or hibernates, on mains power and on battery.",
-      "admins": "Accounts and groups that are added to the local Administrators group.",
+      "admins": "Accounts and groups in the local Administrators group and other local groups, such as Remote Desktop Users.",
       "firewall": "Windows Firewall rules that allow or block traffic by port, address or program.",
       "devicecontrol": "USB storage, phones and CD/DVD: allowed, read-only, blocked or BitLocker only. Made by Endpoint Management.",
       "workstation": "Theme, taskbar, search, widgets and desktop icons. Made by Endpoint Management.",
@@ -3264,7 +3268,64 @@
     "admins": {
       "members": "Members",
       "membersHint": "One per line: DOMAIN\\name, a local account, AzureAD\\user@domain or a SID.",
-      "hint": "Members that FleetWarden added are removed again when they are no longer configured. Other members of the group stay."
+      "hint": "Members that FleetWarden added are removed again when they are no longer configured. Other members of the group stay.",
+      "memberCount_one": "{{count}} member",
+      "memberCount_other": "{{count}} members",
+      "customGroup": "Other local group",
+      "customHint": "A local group by name. FleetWarden makes the group when it does not exist and never removes it.",
+      "customName": "Name of the local group",
+      "customNamePlaceholder": "For example Finance",
+      "removeGroup": "Remove {{name}}",
+      "addGroupPick": "Group to add",
+      "addGroup": "Add group",
+      "maxGroups": "At most {{count}} groups.",
+      "sidHint": "Built-in groups are found by their fixed SID, so this also works on Windows in another language (on Dutch Windows, Remote Desktop Users is \"Gebruikers van Extern bureaublad\").",
+      "groups": {
+        "administrators": {
+          "name": "Administrators",
+          "hint": "Full control of the PC: install software, change every setting and manage other accounts."
+        },
+        "users": {
+          "name": "Users",
+          "hint": "Can sign in and use the PC, but cannot change system settings or install software for everyone."
+        },
+        "remoteDesktopUsers": {
+          "name": "Remote Desktop Users",
+          "hint": "May sign in with Remote Desktop. Turn Remote Desktop on with the Remote Desktop step."
+        },
+        "remoteManagementUsers": {
+          "name": "Remote Management Users",
+          "hint": "May manage the PC remotely with PowerShell remoting and WinRM, without being an administrator."
+        },
+        "backupOperators": {
+          "name": "Backup Operators",
+          "hint": "May back up and restore every file, also files they cannot open otherwise."
+        },
+        "networkConfigurationOperators": {
+          "name": "Network Configuration Operators",
+          "hint": "May change network settings such as IP addresses and Wi-Fi, nothing else."
+        },
+        "eventLogReaders": {
+          "name": "Event Log Readers",
+          "hint": "May read the event logs of the PC, for example for support."
+        },
+        "performanceLogUsers": {
+          "name": "Performance Log Users",
+          "hint": "May collect performance logs and traces."
+        },
+        "performanceMonitorUsers": {
+          "name": "Performance Monitor Users",
+          "hint": "May watch live performance counters."
+        },
+        "distributedComUsers": {
+          "name": "Distributed COM Users",
+          "hint": "May start and use DCOM objects on the PC; needed by some management tools."
+        },
+        "hyperVAdministrators": {
+          "name": "Hyper-V Administrators",
+          "hint": "Full control of Hyper-V and its virtual machines, without being an administrator."
+        }
+      }
     },
     "firewall": {
       "name": "Name",
@@ -6585,6 +6646,10 @@
       "server": {
         "title": "Windows Server baseline",
         "text": "Hardening and security settings for your servers."
+      },
+      "standalone": {
+        "title": "Standalone PC",
+        "text": "For PCs without a domain: Defender, local administrators and Remote Desktop, as group policy would set them."
       }
     },
     "steps": {
@@ -6617,8 +6682,8 @@
         "text": "Shared and network printers, with a default."
       },
       "admins": {
-        "title": "Local administrators",
-        "text": "Accounts and groups in the local Administrators group."
+        "title": "Local groups",
+        "text": "Who is a local administrator, and members of other local groups such as Remote Desktop Users."
       },
       "bitlocker": {
         "title": "BitLocker",
@@ -6627,6 +6692,14 @@
       "serverHardening": {
         "title": "Server hardening",
         "text": "Protocol settings from Microsoft's security baselines for Windows Server: SMB signing, NTLMv2 only, no old TLS."
+      },
+      "remoteDesktop": {
+        "title": "Remote Desktop",
+        "text": "Turn Remote Desktop on or off, and choose who may sign in and from where."
+      },
+      "defender": {
+        "title": "Microsoft Defender",
+        "text": "Protection, scheduled scans and exclusions of Microsoft Defender Antivirus, locked so users cannot change them."
       }
     },
     "wizard": {
@@ -6797,6 +6870,189 @@
       "all": "All devices",
       "workstation": "Workstations",
       "server": "Servers"
+    },
+    "rdp": {
+      "on": "Remote Desktop on",
+      "onText": "Allow sign-in with Remote Desktop, only from the addresses you choose.",
+      "off": "Remote Desktop off",
+      "offText": "Turn Remote Desktop off and keep it off, also when someone turns it on locally.",
+      "offHint": "Remote Desktop stays off on these PCs. Remote support through FleetWarden keeps working.",
+      "editionTitle": "Windows Pro, Enterprise or Education only",
+      "editionText": "Windows Home cannot accept Remote Desktop connections. FleetWarden opens port 3389 (TCP and UDP) only for the addresses below. Limit it to the local subnet or your VPN subnet and never open Remote Desktop to the internet.",
+      "whoTitle": "Who may sign in",
+      "onlyAdmins": "Only administrators",
+      "users": "Remote Desktop users",
+      "usersHint": "One per line: DOMAIN\\name, a local account, AzureAD\\user@domain or a SID. They are added to the local group Remote Desktop Users; administrators may always sign in.",
+      "accessTitle": "Access",
+      "allowFrom": "Allowed from",
+      "fromSubnet": "Local subnet",
+      "fromAll": "Everyone",
+      "fromAllPlaceholder": "Empty: every address",
+      "allowFromHint": "Comma-separated: IP addresses, subnets (192.168.1.0/24), ranges (10.0.0.1-10.0.0.9) or LocalSubnet.",
+      "openWarning": "Everyone may connect. Anyone who can reach these PCs can try to sign in. Limit access to the local subnet or your VPN subnet.",
+      "profiles": "Network profiles",
+      "profilesHint": "Remote Desktop is only reachable on these kinds of network. All on is every network.",
+      "publicWarning": "Remote Desktop is open on public networks, such as hotel or café Wi-Fi. Turn Public off for laptops, or limit access to your VPN subnet.",
+      "sessionTitle": "Security and session",
+      "nla": "Require Network Level Authentication",
+      "nlaHint": "Users sign in before a session starts, over TLS with strong encryption.",
+      "nlaWarning": "Without Network Level Authentication anyone can open the sign-in screen, which makes attacks on passwords and Remote Desktop much easier.",
+      "noDrives": "No drive redirection",
+      "noDrivesHint": "Users cannot use their own drives in the session.",
+      "noClipboard": "No clipboard redirection",
+      "noClipboardHint": "Users cannot copy and paste between their PC and the session.",
+      "idle": "Disconnect idle sessions",
+      "idleHint": "An idle session is disconnected; the user's programs keep running.",
+      "idleNever": "Never",
+      "minutes_one": "After {{count}} minute",
+      "minutes_other": "After {{count}} minutes",
+      "hours_one": "After {{count}} hour",
+      "hours_other": "After {{count}} hours",
+      "sumOn": "On",
+      "sumOff": "Off",
+      "sumFromAll": "from every address",
+      "sumFromSubnet": "from the local subnet",
+      "sumFrom": "from {{from}}",
+      "sumUsers_one": "{{count}} user",
+      "sumUsers_other": "{{count}} users",
+      "sumIdleNever": "idle sessions stay connected",
+      "sumIdle": "idle sessions disconnected {{time}}"
+    },
+    "def": {
+      "managedTitle": "Managed by your organisation",
+      "managedText": "These settings are set as policies. Windows Security shows \"managed by your organisation\" and users cannot change them. Settings you leave off or not managed stay as they are.",
+      "protectionTitle": "Protection",
+      "realtime": "Real-time protection",
+      "realtimeHint": "Always on: files are checked when they are opened or saved.",
+      "behavior": "Behaviour monitoring",
+      "behaviorHint": "Watches what programs do and stops malicious behaviour.",
+      "scanDownloads": "Scan downloads and attachments",
+      "scanDownloadsHint": "Files from the internet and mail are checked before they open.",
+      "scriptScanning": "Scan scripts",
+      "scriptScanningHint": "PowerShell, JavaScript and VBScript are checked before they run.",
+      "pua": "Potentially unwanted apps",
+      "puaHint": "Adware, bundled toolbars and crypto miners. Audit only logs them.",
+      "mode": {
+        "none": "Not managed",
+        "block": "Block",
+        "audit": "Audit"
+      },
+      "cloudLevel": "Cloud protection",
+      "cloud": {
+        "none": "Not managed",
+        "default": "Default",
+        "high": "High",
+        "highPlus": "High+",
+        "zeroTolerance": "Zero tolerance"
+      },
+      "cloudHints": {
+        "none": "Windows decides; cloud protection is not changed.",
+        "default": "Cloud protection on, with Microsoft's standard blocking level.",
+        "high": "Blocks more unknown files, with few false alarms. Recommended.",
+        "highPlus": "Blocks even more and checks more thoroughly; somewhat more false alarms.",
+        "zeroTolerance": "Blocks every unknown program. Only for locked-down PCs."
+      },
+      "zeroToleranceWarning": "Zero tolerance blocks every program Microsoft does not know, also your own and new line-of-business software.",
+      "networkProtection": "Network protection",
+      "networkProtectionHint": "Blocks phishing and malicious websites for every app, not only Edge.",
+      "scanTitle": "Scheduled scan",
+      "scanDay": "Scan on",
+      "dayOptions": {
+        "none": "Not managed",
+        "daily": "Every day",
+        "monday": "Every Monday",
+        "tuesday": "Every Tuesday",
+        "wednesday": "Every Wednesday",
+        "thursday": "Every Thursday",
+        "friday": "Every Friday",
+        "saturday": "Every Saturday",
+        "sunday": "Every Sunday",
+        "never": "Never (no scheduled scan)"
+      },
+      "days": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      },
+      "scanType": "Scan type",
+      "scanTypes": {
+        "quick": "Quick scan",
+        "full": "Full scan"
+      },
+      "scanTypeHints": {
+        "quick": "Checks the places where malware usually hides. Takes a few minutes.",
+        "full": "Checks every file on every drive. Can take hours and slows the PC down."
+      },
+      "scanTime": "Time",
+      "timeRequired": "Choose a time for the scan.",
+      "quickScan": "Extra quick scan",
+      "quickScanHint": "A quick scan every day at this time, on top of the scheduled scan.",
+      "quickScanOn": "Every day",
+      "quickScanTime": "Time of the daily quick scan",
+      "cpuLimit": "CPU limit during a scan",
+      "cpuLimitHint": "5 to 100 percent. Empty is not managed (Windows uses 50%).",
+      "cpuRange": "Choose 5 to 100 percent.",
+      "notManaged": "Not managed",
+      "updateHours": "Check for new signatures",
+      "updateHoursHint": "How often Defender looks for new security intelligence.",
+      "everyHours_one": "Every hour",
+      "everyHours_other": "Every {{count}} hours",
+      "updateFirst": "Update signatures first",
+      "updateFirstHint": "Get the newest security intelligence before a scheduled scan.",
+      "catchUp": "Catch up on missed scans",
+      "catchUpHint": "A scan missed because the PC was off runs at the next start.",
+      "scanArchives": "Scan archives",
+      "scanArchivesHint": "Also look inside ZIP, RAR and other archives.",
+      "scanRemovable": "Scan USB drives",
+      "scanRemovableHint": "Include USB sticks and other removable drives in full scans.",
+      "scanEmail": "Scan mailbox files",
+      "scanEmailHint": "Also check PST and other mail files.",
+      "scanWhenInUse": "Scan while the PC is in use",
+      "scanWhenInUseHint": "Without this, the scheduled scan waits until nobody uses the PC.",
+      "exactTime": "Start at the exact time",
+      "exactTimeHint": "No random delay of up to 4 hours. Spread the time yourself on busy networks.",
+      "exclusionsTitle": "Exclusions",
+      "noExclusions": "No exclusions",
+      "exclusionsWarning": "Every exclusion weakens protection: malware can hide where Defender does not look. Only add one when an application really needs it.",
+      "excludePaths": "Folders and files",
+      "excludePathsHint": "One per line, such as C:\\Data or %ProgramData%\\App. No network paths.",
+      "excludeExtensions": "File extensions",
+      "excludeExtensionsHint": "One per line, such as log or .log.",
+      "excludeProcesses": "Processes",
+      "excludeProcessesHint": "One per line, such as app.exe or C:\\Path\\app.exe. Files these programs open are not scanned.",
+      "noUnc": "Network paths (\\\\server\\share) cannot be excluded. Use a local path.",
+      "lockTitle": "Lock down",
+      "lockLocal": "Ignore local settings",
+      "lockLocalHint": "Local administrators cannot add their own settings or exclusions.",
+      "hideVirusArea": "Hide virus and threat protection",
+      "hideVirusAreaHint": "Hide \"Virus & threat protection\" in the Windows Security app.",
+      "quietNotices": "No Defender notifications",
+      "quietNoticesHint": "Users get no pop-ups from Defender.",
+      "quietNoticesNote": "Threats are still blocked and reported in FleetWarden; users just do not see a notification.",
+      "tamperTitle": "Tamper Protection",
+      "tamperText": "Tamper Protection itself can only be turned on or off with Intune, Defender for Endpoint or by the user in Windows Security. FleetWarden never turns protection off.",
+      "neverOff": "Switches that are off mean not managed: FleetWarden never turns Defender protection off.",
+      "scanUnmanaged": "Not managed",
+      "scanNever": "No scheduled scan",
+      "scanDaily": "Every day at {{time}}: {{type}}",
+      "scanWeekly": "Every {{day}} at {{time}}: {{type}}",
+      "sumShields_one": "{{count}} of {{total}} protections on",
+      "sumShields_other": "{{count}} of {{total}} protections on",
+      "sumCloud": "cloud protection {{level}}",
+      "sumPua": {
+        "block": "unwanted apps blocked",
+        "audit": "unwanted apps audited"
+      },
+      "sumExclusions_one": "{{count}} exclusion",
+      "sumExclusions_other": "{{count}} exclusions",
+      "sumLocked": "Locked",
+      "sumNotLocked": "Not locked",
+      "sumMore_one": "+ {{count}} more",
+      "sumMore_other": "+ {{count}} more"
     }
   },
   "servers": {

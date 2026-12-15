@@ -34,7 +34,7 @@ number wins. A disabled configuration is removed from the devices.
 | Printers | Windows | Shared printers and TCP/IP printers with their driver, and the default printer |
 | Desktop | Windows | Wallpaper of every user, and locking the PC after minutes without input |
 | Power | Windows | Screen off, sleep and hibernate, on mains power and on battery |
-| Local administrators | Windows | Adds accounts and groups to the local Administrators group |
+| Local groups | Windows | Adds accounts and groups to the local Administrators group and other local groups (Remote Desktop Users, ..., or a group of your own) |
 | Firewall | Windows | Windows Firewall rules by direction, protocol, ports, addresses and program |
 
 Notes per type:
@@ -48,7 +48,7 @@ Notes per type:
 - **Desktop** and **Power** are written as Windows policies, the same keys
   group policy uses: users cannot change them. A new wallpaper shows at the
   next sign-in; power settings apply at once.
-- **Local administrators**: members FleetWarden added are removed again when
+- **Local groups**: members FleetWarden added are removed again when
   they are no longer configured. Other members stay. The group is found by
   its SID (S-1-5-32-544), so it works in every Windows language.
 - **Firewall** rules are in the Windows Firewall group *FleetWarden*.

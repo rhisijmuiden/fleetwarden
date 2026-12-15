@@ -1789,7 +1789,25 @@ export type PowerSettings = {
   hibernateAc?: number | null;
   hibernateDc?: number | null;
 };
-export type AdminSettings = { members: string[] };
+// LocalGroupKey names a built-in local group; the agent finds it by its
+// well-known SID, so it works in every language of Windows.
+export type LocalGroupKey =
+  | "administrators"
+  | "users"
+  | "remoteDesktopUsers"
+  | "remoteManagementUsers"
+  | "backupOperators"
+  | "networkConfigurationOperators"
+  | "eventLogReaders"
+  | "performanceLogUsers"
+  | "performanceMonitorUsers"
+  | "distributedComUsers"
+  | "hyperVAdministrators";
+// GroupMembers adds accounts to one local group. name is only set for
+// "custom": the agent makes that group when it does not exist and never removes it.
+export type GroupMembers = { group: LocalGroupKey | "custom"; name?: string; members: string[] };
+// AdminSettings: members are the members of Administrators.
+export type AdminSettings = { members: string[]; groups?: GroupMembers[] };
 export type FirewallProtocol = "any" | "tcp" | "udp" | "icmpv4" | "icmpv6";
 export type FirewallProfile = "domain" | "private" | "public";
 export type FirewallRule = {
@@ -1843,6 +1861,51 @@ export type SecurityBaselineSettings = {
   disableSmb1?: boolean;
 };
 export type WorkstationStep = DesktopSettings & { look: WorkstationSettings };
+
+// Remote Desktop step (Windows). enabled false turns Remote Desktop off and
+// keeps it off; the other fields are then ignored.
+export type RdpProfile = "domain" | "private" | "public";
+export type RemoteDesktopSettings = {
+  enabled: boolean;
+  requireNla?: boolean;
+  users?: string[]; // members of the local Remote Desktop Users group
+  allowFrom?: string; // firewall remote addresses; empty: every address
+  profiles?: RdpProfile[]; // empty: all
+  noDrives?: boolean;
+  noClipboard?: boolean;
+  idleMinutes?: number; // 0: never
+};
+
+// Microsoft Defender Antivirus step (Windows). Empty or false fields are not managed.
+export type DefenderScanDay = "" | "daily" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday" | "never";
+export type DefenderSettings = {
+  realtime?: boolean;
+  behavior?: boolean;
+  scanDownloads?: boolean;
+  scriptScanning?: boolean;
+  pua?: "" | "block" | "audit";
+  cloudLevel?: "" | "default" | "high" | "highPlus" | "zeroTolerance";
+  networkProtection?: "" | "block" | "audit";
+  scanDay?: DefenderScanDay;
+  scanType?: "quick" | "full"; // required when scanDay is set and not "never"
+  scanTime?: string; // HH:MM, required when scanDay is set and not "never"
+  quickScanTime?: string; // HH:MM, an extra daily quick scan
+  cpuLimit?: number; // 5..100 percent; 0 or empty: not managed
+  updateFirst?: boolean;
+  catchUp?: boolean;
+  scanArchives?: boolean;
+  scanRemovable?: boolean;
+  scanEmail?: boolean;
+  scanWhenInUse?: boolean;
+  updateHours?: number; // 1..24
+  exactTime?: boolean;
+  excludePaths?: string[];
+  excludeExtensions?: string[];
+  excludeProcesses?: string[];
+  lockLocal?: boolean;
+  hideVirusArea?: boolean;
+  quietNotices?: boolean;
+};
 
 export type ConfigSettings =
   | DeviceControlSettings

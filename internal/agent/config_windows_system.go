@@ -150,47 +150,122 @@ func (s *powerStore) Delete(name string) error {
 
 func (s *powerStore) Close() error { return nil }
 
-// The local Administrators group is found by its SID, because its name
-// depends on the language of Windows.
+// Local groups. Built-in groups are found by their SIDs, because their
+// names depend on the language of Windows; a custom group by its name. The
+// store holds the Administrators group (names "admin:<member>") and the
+// other groups (names GroupMemberValue.SettingName).
 const adminsSID = "S-1-5-32-544"
 
-type adminStore struct {
-	w     *winConfig
-	sids  map[string]bool // members by SID
-	names map[string]bool // members by lower-case DOMAIN\name
+type groupMembers struct {
+	missing bool            // the group does not exist
+	sids    map[string]bool // members by SID
+	names   map[string]bool // members by lower-case DOMAIN\name
 }
 
-// adminMembersScript lists the members of the group, one "SID<tab>path" per
-// line. It reads them through ADSI, which also lists members whose account
-// is gone (Get-LocalGroupMember fails on those).
-const adminMembersScript = `$name = (New-Object Security.Principal.SecurityIdentifier '` + adminsSID + `').Translate([Security.Principal.NTAccount]).Value.Split('\')[-1]
-$grp = [ADSI]("WinNT://$env:COMPUTERNAME/$name,group")
+type adminStore struct {
+	w      *winConfig
+	groups map[string]*groupMembers // by groupRef.id
+}
+
+// groupRef names one local group.
+type groupRef struct {
+	sid  string // built-in groups
+	name string // custom groups
+}
+
+func (g groupRef) id() string {
+	if g.sid != "" {
+		return g.sid
+	}
+	return "name:" + strings.ToLower(g.name)
+}
+
+// psGroup is the PowerShell parameter that names the group.
+func (g groupRef) psGroup() string {
+	if g.sid != "" {
+		return "-SID " + psq(g.sid)
+	}
+	return "-Group " + psq(g.name)
+}
+
+func refOf(v GroupMemberValue) (groupRef, bool) {
+	if v.Group == agentproto.LocalGroupCustom {
+		return groupRef{name: v.Name}, v.Name != ""
+	}
+	sid := agentproto.LocalGroups[v.Group]
+	return groupRef{sid: sid}, sid != ""
+}
+
+// groupMembersScript lists the members of a group, one "SID<tab>path" per
+// line, or prints MISSING when the group does not exist. It reads them
+// through ADSI, which also lists members whose account is gone
+// (Get-LocalGroupMember fails on those).
+func groupMembersScript(g groupRef) string {
+	builtinCheck := ""
+	if g.sid == "" {
+		// A custom name must not be another name for a built-in group: two
+		// settings would then manage the same members.
+		builtinCheck = `if ((New-Object Security.Principal.SecurityIdentifier([byte[]]$grp.objectSid.Value, 0)).Value -like 'S-1-5-32-*') { 'BUILTIN'; return }`
+	}
+	name := "$name = " + psq(g.name)
+	if g.sid != "" {
+		name = `try { $name = (New-Object Security.Principal.SecurityIdentifier ` + psq(g.sid) + `).Translate([Security.Principal.NTAccount]).Value.Split('\')[-1] } catch { 'MISSING'; return }`
+	}
+	return name + `
+$path = "WinNT://$env:COMPUTERNAME/$name,group"
+if (-not [System.DirectoryServices.DirectoryEntry]::Exists($path)) { 'MISSING'; return }
+$grp = [ADSI]$path
+` + builtinCheck + `
 foreach ($m in @($grp.psbase.Invoke('Members'))) {
   $t = $m.GetType()
   $sid = New-Object Security.Principal.SecurityIdentifier([byte[]]$t.InvokeMember('objectSid', 'GetProperty', $null, $m, $null), 0)
-  $path = $t.InvokeMember('ADsPath', 'GetProperty', $null, $m, $null)
-  "$($sid.Value)` + "`t" + `$path"
+  $p = $t.InvokeMember('ADsPath', 'GetProperty', $null, $m, $null)
+  "$($sid.Value)` + "`t" + `$p"
 }`
+}
 
 func (w *winConfig) openAdminStore() (PolicyStore, error) {
-	out, err := w.output(adminMembersScript)
-	if err != nil {
-		return nil, fmt.Errorf("listing the local administrators: %w", err)
+	s := &adminStore{w: w, groups: map[string]*groupMembers{}}
+	// Read the Administrators group now, so a broken PowerShell shows up
+	// before anything changes.
+	if _, err := s.members(groupRef{sid: adminsSID}); err != nil {
+		return nil, err
 	}
-	s := &adminStore{w: w, sids: map[string]bool{}, names: map[string]bool{}}
+	return s, nil
+}
+
+// members reads the members of a group once per run.
+func (s *adminStore) members(g groupRef) (*groupMembers, error) {
+	if m := s.groups[g.id()]; m != nil {
+		return m, nil
+	}
+	out, err := s.w.output(groupMembersScript(g))
+	if err != nil {
+		return nil, fmt.Errorf("listing the members of local group %s: %w", g.sid+g.name, err)
+	}
+	m := &groupMembers{sids: map[string]bool{}, names: map[string]bool{}}
 	for _, line := range strings.Split(out, "\n") {
-		sid, path, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		line = strings.TrimSpace(line)
+		switch line {
+		case "MISSING":
+			m.missing = true
+			continue
+		case "BUILTIN":
+			return nil, fmt.Errorf("local group %q is a built-in group: choose it from the list of groups", g.name)
+		}
+		sid, path, ok := strings.Cut(line, "\t")
 		if !ok {
 			continue
 		}
-		s.sids[strings.ToUpper(sid)] = true
+		m.sids[strings.ToUpper(sid)] = true
 		// WinNT://DOMAIN/name or WinNT://WORKGROUP/PC/name
 		parts := strings.Split(strings.TrimPrefix(path, "WinNT://"), "/")
 		if n := len(parts); n >= 2 {
-			s.names[strings.ToLower(parts[n-2]+`\`+parts[n-1])] = true
+			m.names[strings.ToLower(parts[n-2]+`\`+parts[n-1])] = true
 		}
 	}
-	return s, nil
+	s.groups[g.id()] = m
+	return m, nil
 }
 
 // memberSID resolves an account to its SID; "" when Windows does not know it
@@ -209,17 +284,46 @@ func memberSID(member string) string {
 	return sid.String()
 }
 
-func (s *adminStore) Matches(_ string, v any) (bool, bool, error) {
-	member, _ := v.(string)
+// target says which group and member a setting is about.
+func (s *adminStore) target(name string, v any) (groupRef, string, error) {
+	switch x := v.(type) {
+	case string:
+		return groupRef{sid: adminsSID}, x, nil
+	case GroupMemberValue:
+		g, ok := refOf(x)
+		if !ok {
+			return groupRef{}, "", fmt.Errorf("unknown local group %q", x.Group)
+		}
+		return g, x.Member, nil
+	}
+	if m, ok := strings.CutPrefix(name, "admin:"); ok {
+		return groupRef{sid: adminsSID}, m, nil
+	}
+	if gm, ok := ParseGroupMemberName(name); ok {
+		g, _ := refOf(gm)
+		return g, gm.Member, nil
+	}
+	return groupRef{}, "", fmt.Errorf("unknown local group setting %q", name)
+}
+
+func (s *adminStore) Matches(name string, v any) (bool, bool, error) {
+	g, member, err := s.target(name, v)
+	if err != nil {
+		return false, false, err
+	}
+	m, err := s.members(g)
+	if err != nil || m.missing {
+		return false, false, err
+	}
 	if sid := memberSID(member); sid != "" {
-		ok := s.sids[strings.ToUpper(sid)]
+		ok := m.sids[strings.ToUpper(sid)]
 		return ok, ok, nil
 	}
-	m := strings.ToLower(member)
-	if !strings.Contains(m, `\`) {
-		m = strings.ToLower(windowsComputerName()) + `\` + m
+	l := strings.ToLower(member)
+	if !strings.Contains(l, `\`) {
+		l = strings.ToLower(windowsComputerName()) + `\` + l
 	}
-	ok := s.names[m]
+	ok := m.names[l]
 	return ok, ok, nil
 }
 
@@ -228,22 +332,49 @@ func windowsComputerName() string {
 	return n
 }
 
-func (s *adminStore) Set(_ string, v any) error {
-	member, _ := v.(string)
-	return s.w.run(agentproto.ShellPowerShell, fmt.Sprintf(`try { Add-LocalGroupMember -SID '%s' -Member %s }
-catch { if ($_.FullyQualifiedErrorId -notlike 'MemberExists*') { throw } }`, adminsSID, psq(member)), nil)
+func (s *adminStore) Set(name string, v any) error {
+	g, member, err := s.target(name, v)
+	if err != nil {
+		return err
+	}
+	m, err := s.members(g)
+	if err != nil {
+		return err
+	}
+	if m.missing {
+		if g.sid != "" {
+			return fmt.Errorf("local group %s does not exist on this device", g.sid)
+		}
+		if err := s.w.run(agentproto.ShellPowerShell, fmt.Sprintf(`try { New-LocalGroup -Name %s -Description 'Managed by FleetWarden' | Out-Null }
+catch { if ($_.FullyQualifiedErrorId -notlike 'GroupExists*') { throw } }`, psq(g.name)), nil); err != nil {
+			return err
+		}
+		m.missing = false
+	}
+	return s.w.run(agentproto.ShellPowerShell, fmt.Sprintf(`try { Add-LocalGroupMember %s -Member %s }
+catch { if ($_.FullyQualifiedErrorId -notlike 'MemberExists*') { throw } }`, g.psGroup(), psq(member)), nil)
 }
 
 func (s *adminStore) Delete(name string) error {
-	member := strings.TrimPrefix(name, "admin:")
+	g, member, err := s.target(name, nil)
+	if err != nil {
+		return err
+	}
+	m, err := s.members(g)
+	if err != nil {
+		return err
+	}
+	if m.missing {
+		return nil
+	}
 	if sid := memberSID(member); sid != "" {
-		if !s.sids[strings.ToUpper(sid)] {
+		if !m.sids[strings.ToUpper(sid)] {
 			return nil
 		}
 		member = sid
 	}
-	return s.w.run(agentproto.ShellPowerShell, fmt.Sprintf(`try { Remove-LocalGroupMember -SID '%s' -Member %s }
-catch { if ($_.FullyQualifiedErrorId -notlike 'MemberNotFound*' -and $_.FullyQualifiedErrorId -notlike 'PrincipalNotFound*') { throw } }`, adminsSID, psq(member)), nil)
+	return s.w.run(agentproto.ShellPowerShell, fmt.Sprintf(`try { Remove-LocalGroupMember %s -Member %s }
+catch { if ($_.FullyQualifiedErrorId -notlike 'MemberNotFound*' -and $_.FullyQualifiedErrorId -notlike 'PrincipalNotFound*') { throw } }`, g.psGroup(), psq(member)), nil)
 }
 
 func (s *adminStore) Close() error { return nil }

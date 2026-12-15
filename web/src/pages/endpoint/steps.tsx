@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import type { TFunction } from "i18next";
-import { BatteryCharging, Globe, HardDrive, LayoutTemplate, LockKeyhole, Monitor, Printer, ServerCog, ShieldCheck, ShieldUser, Usb, Wand2, type LucideIcon } from "lucide-react";
+import { BatteryCharging, Globe, HardDrive, LayoutTemplate, LaptopMinimalCheck, LockKeyhole, Monitor, MonitorSmartphone, Printer, ServerCog, ShieldCheck, ShieldHalf, ShieldUser, Usb, Wand2, type LucideIcon } from "lucide-react";
 import type {
   AccessLevels,
   AdminSettings,
   BitLockerSettings,
   BrowserSettings,
+  DefenderSettings,
   DeviceControlSettings,
   DriveSettings,
   Platform,
@@ -13,11 +14,13 @@ import type {
   PolicyStepKey,
   PowerSettings,
   PrinterSettings,
+  RemoteDesktopSettings,
   SecurityBaselineSettings,
   ServerHardeningSettings,
   WorkstationStep,
 } from "../../api";
-import { AdminsForm, BrowserForm, DrivesForm, PowerForm, PrintersForm, defaultSettings } from "../configurations/forms";
+import { BrowserForm, DrivesForm, LocalGroupsForm, PowerForm, PrintersForm, defaultSettings, groupLabel } from "../configurations/forms";
+import { DefenderForm, RemoteDesktopForm, defenderDefaults, defenderSummary, rdpDefaults, rdpSummary } from "./standalone";
 import { BitLockerForm, DeviceControlForm, SecurityBaselineForm, ServerHardeningForm, WorkstationForm, baselineKeys, hardeningKeys } from "./forms";
 
 // The wizard steps of Endpoint Management. Keys and modules match the
@@ -59,6 +62,13 @@ export const stepDefs: StepDef[] = [
       ({ defenderRealtime: true, puaProtection: true, cloudProtection: true, smartScreen: true, firewallOn: true, disableLlmnr: true, disableSmb1: true }) satisfies SecurityBaselineSettings,
     Form: ({ value, onChange }) => <SecurityBaselineForm value={value as SecurityBaselineSettings} onChange={onChange} />,
     summary: (v, t) => baselineKeys.filter((k) => (v as SecurityBaselineSettings)[k]).map((k) => t(`endpoint.sb.${k}`)),
+  },
+  {
+    key: "defender",
+    icon: ShieldHalf,
+    defaults: () => defenderDefaults(),
+    Form: ({ value, onChange }) => <DefenderForm value={value as DefenderSettings} onChange={onChange} />,
+    summary: (v, t) => defenderSummary(v as DefenderSettings, t),
   },
   {
     key: "serverHardening",
@@ -132,8 +142,20 @@ export const stepDefs: StepDef[] = [
     key: "admins",
     icon: ShieldUser,
     defaults: (p) => defaultSettings("admins", p),
-    Form: ({ value, onChange }) => <AdminsForm value={value as AdminSettings} onChange={onChange} />,
-    summary: (v) => (v as AdminSettings).members,
+    Form: ({ value, onChange }) => <LocalGroupsForm value={value as AdminSettings} onChange={onChange} />,
+    summary: (v, t) => {
+      const a = v as AdminSettings;
+      const out = a.members.length ? [`${t("configs.admins.groups.administrators.name")}: ${a.members.join(", ")}`] : [];
+      for (const g of a.groups ?? []) if (g.members.length) out.push(`${groupLabel(g, t)}: ${g.members.join(", ")}`);
+      return out;
+    },
+  },
+  {
+    key: "remoteDesktop",
+    icon: MonitorSmartphone,
+    defaults: () => rdpDefaults(),
+    Form: ({ value, onChange }) => <RemoteDesktopForm value={value as RemoteDesktopSettings} onChange={onChange} />,
+    summary: (v, t) => rdpSummary(v as RemoteDesktopSettings, t),
   },
 ];
 
@@ -152,6 +174,7 @@ export const templates: Template[] = [
   { key: "deviceControl", icon: Usb, steps: ["deviceControl"], platforms: ["windows", "linux"] },
   { key: "workstation", icon: LayoutTemplate, steps: ["workstation", "deviceControl", "securityBaseline", "power"], platforms: ["windows"] },
   { key: "security", icon: ShieldCheck, steps: ["securityBaseline", "bitlocker", "deviceControl"], platforms: ["windows"] },
+  { key: "standalone", icon: LaptopMinimalCheck, steps: ["securityBaseline", "defender", "admins", "remoteDesktop"], platforms: ["windows"], kind: "workstation" },
   { key: "server", icon: ServerCog, steps: ["serverHardening", "securityBaseline"], platforms: ["windows"], kind: "server" },
   { key: "blank", icon: Wand2, steps: [], platforms: ["windows", "linux"] },
 ];
