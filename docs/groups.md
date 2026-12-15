@@ -101,5 +101,6 @@ done, skipped and offline.
   kind, osName, osBuild, osVersion, subnet, domainJoined, manufacturer, model`;
   `sort` and `dir`; `limit` (at most 1,000) and `offset`.
 - `GET /api/v1/devices/facets`, `GET /api/v1/devices/export.csv` (same
-  filters plus `ids`), `POST /api/v1/devices/bulk`,
+  filters plus `ids`; `POST` with `{ids, filters}` for a large selection),
+  `POST /api/v1/devices/bulk`,
   `POST /api/v1/devices/assign-policy` (`dryRun: true` only counts).

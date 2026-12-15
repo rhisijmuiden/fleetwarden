@@ -44,17 +44,19 @@ type GroupFacts struct {
 	ID       string
 	GroupID  int64
 	GroupIDs []int64
-	Hostname string
-	OSName   string
-	OSBuild  string
-	IP       string
-	Facts    grouprules.DeviceFacts
+	// PatchOverride is the stored patch policy from dynamic groups.
+	PatchOverride *int64
+	Hostname      string
+	OSName        string
+	OSBuild       string
+	IP            string
+	Facts         grouprules.DeviceFacts
 }
 
 // DeviceGroupFacts returns the rule facts of the given devices, or of all
 // devices when ids is nil, limited to a scope.
 func (s *Store) DeviceGroupFacts(ctx context.Context, sc Scope, ids []string) ([]GroupFacts, error) {
-	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.group_id, d.group_ids, d.platform, d.kind, d.os_name, d.os_version, d.os_build,
+	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.group_id, d.group_ids, d.patch_policy_override, d.platform, d.kind, d.os_name, d.os_version, d.os_build,
 		d.hostname, d.domain, d.domain_joined, d.ou, d.manufacturer, d.model, d.logged_in_user, d.agent_version, d.remote_ip, d.local_ips
 		FROM devices d WHERE ($1 OR d.group_id = ANY($2)) AND ($3::text[] IS NULL OR d.id::text = ANY($3))
 		ORDER BY lower(d.hostname), d.id`, sc.All, sc.groups(), ids)
@@ -66,7 +68,7 @@ func (s *Store) DeviceGroupFacts(ctx context.Context, sc Scope, ids []string) ([
 	for rows.Next() {
 		var g GroupFacts
 		f := &g.Facts
-		if err := rows.Scan(&g.ID, &g.GroupID, &g.GroupIDs, &f.Platform, &f.Kind, &f.OSName, &f.OSVersion, &f.OSBuild, &f.Hostname,
+		if err := rows.Scan(&g.ID, &g.GroupID, &g.GroupIDs, &g.PatchOverride, &f.Platform, &f.Kind, &f.OSName, &f.OSVersion, &f.OSBuild, &f.Hostname,
 			&f.Domain, &f.DomainJoined, &f.OU, &f.Manufacturer, &f.Model, &f.LoggedInUser, &f.AgentVersion, &f.RemoteIP, &f.LocalIPs); err != nil {
 			return nil, err
 		}

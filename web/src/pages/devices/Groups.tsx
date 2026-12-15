@@ -287,6 +287,8 @@ export function GroupForm({
     setBusy(true);
     setError(null);
     const body = {
+      // Explicit: on update the server keeps the rules of a dynamic group when they are left out.
+      dynamic,
       rules: dynamic ? rules : null,
       rulePriority: dynamic ? priority : 100,
       name,

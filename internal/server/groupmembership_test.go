@@ -1,8 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"io"
 	"net/http"
 	"slices"
@@ -160,6 +162,38 @@ func TestDynamicGroups(t *testing.T) {
 	recs, err := csv.NewReader(strings.NewReader(string(raw))).ReadAll()
 	if res.StatusCode != 200 || err != nil || len(recs) != 3 || recs[1][0] != "'=cmd|calc" || recs[2][0] != "pc-01" || recs[2][8] != "Win11 office" {
 		t.Errorf("export: %d %v %q", res.StatusCode, err, recs)
+	}
+	// A selection goes in the body (POST): ids plus the list filters; unknown
+	// filter keys are ignored, invalid ones refused like on GET.
+	exportPost := func(body any) (int, [][]string) {
+		t.Helper()
+		raw, _ := json.Marshal(body)
+		req, _ := http.NewRequest("POST", e.ts.URL+"/api/v1/devices/export.csv", bytes.NewReader(raw))
+		req.Header.Set("X-Requested-With", "fleetwarden")
+		req.Header.Set("Content-Type", "application/json")
+		res, err := admin.c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		out, _ := io.ReadAll(res.Body)
+		recs, _ := csv.NewReader(bytes.NewReader(out)).ReadAll()
+		return res.StatusCode, recs
+	}
+	if code, recs := exportPost(map[string]any{"ids": []string{pc1, pc2, srv}, "filters": map[string]string{"sort": "hostname", "dir": "desc", "kind": "workstation", "bogus": "x"}}); code != 200 ||
+		len(recs) != 3 || recs[1][0] != "pc-01" || recs[2][0] != "'=cmd|calc" {
+		t.Errorf("export POST: %d %q", code, recs)
+	}
+	if code, _ := exportPost(map[string]any{"ids": []string{pc1}, "filters": map[string]string{"sort": "nope"}}); code != 400 {
+		t.Errorf("export POST bad sort: %d", code)
+	}
+	if code, _ := exportPost(map[string]any{"ids": make([]string, maxBulkIDs+1)}); code != 400 {
+		t.Errorf("export POST too many ids: %d", code)
+	}
+	var exported int
+	queryRow(t, "SELECT count(*)::int FROM audit_log WHERE action = 'device.export' AND details->>'selected' = '3'", nil, &exported)
+	if exported != 1 {
+		t.Errorf("export POST audit entries: %d", exported)
 	}
 
 	// Bulk actions.

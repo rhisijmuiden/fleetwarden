@@ -251,7 +251,7 @@
     "rate_limited": "Te veel pogingen. Probeer het later opnieuw.",
     "unknown_version": "Deze versie is niet beschikbaar op de server.",
     "release_in_use": "Een lopende uitrol gebruikt deze versie. Annuleer die eerst.",
-    "invalid_action": "Dat kan niet in de huidige stand van de uitrol.",
+    "invalid_action": "Die actie kan hier niet, of niet in de huidige stand.",
     "invalid_settings": "Controleer de waarden.",
     "invalid_package_name": "Gebruik de oorspronkelijke bestandsnaam, bijvoorbeeld fleetwarden-agent_1.2.0_x64.msi.",
     "invalid_package": "Het bestand is geen MSI- of Debian-pakket.",
@@ -494,7 +494,7 @@
     "managed_by_policy": "Dit hoort bij een Endpoint Management-policy. Pas het aan via de policy.",
     "no_steps": "Kies minstens één bouwsteen.",
     "invalid_step": "Er klopt iets niet in deze stap",
-    "module_disabled": "De module van deze stap staat uit",
+    "module_disabled": "De module hiervoor staat uit.",
     "invalid_device_access": "Dit toegangsniveau bestaat niet voor dit soort apparaat op dit platform.",
     "invalid_theme": "Onbekend thema.",
     "invalid_taskbar": "Onbekende taakbalkpositie.",
@@ -570,7 +570,11 @@
     "group_is_dynamic": "Apparaten kun je niet naar een dynamische groep verplaatsen; wie erin zit volgt uit de regels.",
     "invalid_rules": "De regels kloppen niet.",
     "invalid_subnet": "Het subnet klopt niet. Gebruik een reeks zoals 10.10.1.0/24.",
-    "module_off": "De module hiervoor staat uit."
+    "invalid_sort": "Zo kan de lijst niet gesorteerd worden.",
+    "invalid_domain_joined": "Kies of de apparaten lid van een domein zijn.",
+    "invalid_rule_priority": "Gebruik een prioriteit van 0 tot 10000.",
+    "too_many_ids": "Selecteer hooguit 5.000 apparaten tegelijk.",
+    "no_devices": "Geen van de geselecteerde apparaten is voor jou beschikbaar."
   },
   "login": {
     "title": "Inloggen",
@@ -7348,7 +7352,11 @@
     "previewNoExtra": "Alleen de geselecteerde apparaten.",
     "done": "{{name}} toegewezen",
     "doneDetail_one": "Komt via {{groups}} op {{count}} apparaat.",
-    "doneDetail_other": "Komt via {{groups}} op {{count}} apparaten."
+    "doneDetail_other": "Komt via {{groups}} op {{count}} apparaten.",
+    "already": "{{name}} was al toegewezen",
+    "alreadyDetail_one": "{{groups}} had het al ({{count}} apparaat). Er is niets veranderd.",
+    "alreadyDetail_other": "{{groups}} had het al ({{count}} apparaten). Er is niets veranderd.",
+    "hasIt": "heeft het al"
   },
   "rules": {
     "title": "Regels",

@@ -105,5 +105,6 @@ hoeveel er zijn uitgevoerd, overgeslagen en offline waren.
   kind, osName, osBuild, osVersion, subnet, domainJoined, manufacturer, model`;
   `sort` en `dir`; `limit` (hoogstens 1.000) en `offset`.
 - `GET /api/v1/devices/facets`, `GET /api/v1/devices/export.csv` (dezelfde
-  filters plus `ids`), `POST /api/v1/devices/bulk`,
+  filters plus `ids`; `POST` met `{ids, filters}` voor een grote selectie),
+  `POST /api/v1/devices/bulk`,
   `POST /api/v1/devices/assign-policy` (`dryRun: true` telt alleen).

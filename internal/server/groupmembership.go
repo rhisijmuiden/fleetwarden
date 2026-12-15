@@ -28,6 +28,9 @@ const (
 	membershipSweep    = 15 * time.Minute
 	// At most this many device changes are listed in one audit entry.
 	membershipAuditMax = 200
+	// Devices written per statement, so a sweep never holds the row locks
+	// of the whole fleet at once.
+	membershipBatch = 1000
 )
 
 type groupEvalState struct {
@@ -187,17 +190,34 @@ func (s *Server) recomputeMemberships(ctx context.Context, ids []string) ([]stor
 	if err != nil {
 		return nil, err
 	}
-	ms := make([]store.Membership, 0, len(facts))
+	// Only devices whose groups or patch policy differ from what is stored
+	// are written, so a sweep that changes nothing locks no rows. The store
+	// checks again under the row lock.
+	var ms []store.Membership
 	for _, f := range facts {
-		ms = append(ms, membershipFor(groups, f))
+		if m := membershipFor(groups, f); membershipDiffers(f, m) {
+			ms = append(ms, m)
+		}
 	}
-	// TODO(DevPiet): one statement for all devices; batch it if fleets grow far beyond 5,000 devices.
-	changes, err := s.st.SetDynamicMemberships(ctx, ms)
-	if err != nil {
-		return nil, err
+	changes := []store.MembershipChange{}
+	for chunk := range slices.Chunk(ms, membershipBatch) {
+		c, err := s.st.SetDynamicMemberships(ctx, chunk)
+		if err != nil {
+			return nil, err
+		}
+		changes = append(changes, c...)
 	}
 	s.membershipChanged(ctx, groups, changes)
 	return changes, nil
+}
+
+// membershipDiffers reports whether the outcome of the rules differs from
+// the stored group_ids and patch policy override of a device.
+func membershipDiffers(f store.GroupFacts, m store.Membership) bool {
+	if (f.PatchOverride == nil) != (m.PatchOverride == nil) || (f.PatchOverride != nil && *f.PatchOverride != *m.PatchOverride) {
+		return true
+	}
+	return !store.SameGroups(f.GroupIDs, append(slices.Clone(m.Dynamic), f.GroupID))
 }
 
 // membershipChanged sends new configurations to devices whose groups
@@ -241,7 +261,8 @@ func (s *Server) membershipChanged(ctx context.Context, groups []compiledGroup, 
 	if s.mods.On(modules.Configurations) {
 		s.pushConfigPolicies(ctx, moved)
 	}
-	// TODO(DevPiet): software sets/deployments for new members follow with the next software tick; push sooner?
+	// Software sets and deployments reach new members through the software
+	// tick (every minute, ExpandDeployments); no extra push needed.
 	e := auditSystem("group.membership", strconv.Itoa(len(moved))+" devices", true, map[string]any{"devices": len(moved), "changes": details})
 	if err := s.st.Audit(context.WithoutCancel(ctx), e); err != nil {
 		s.log.Error("audit log write failed", "action", e.Action, "err", err)

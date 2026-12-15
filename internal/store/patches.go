@@ -221,13 +221,6 @@ func (s *Store) DevicePatchPolicyID(ctx context.Context, deviceID string) (*int6
 	return id, mapErr(err)
 }
 
-// DeviceGroupIDs returns the static group plus the dynamic groups of a device.
-func (s *Store) DeviceGroupIDs(ctx context.Context, deviceID string) ([]int64, error) {
-	var ids []int64
-	err := s.pool.QueryRow(ctx, "SELECT group_ids FROM devices WHERE id::text = $1", deviceID).Scan(&ids)
-	return ids, mapErr(err)
-}
-
 // MarkPatchScanRequested records that a scan was asked for.
 func (s *Store) MarkPatchScanRequested(ctx context.Context, id string) error {
 	_, err := s.pool.Exec(ctx, "UPDATE devices SET patch_scan_requested_at = now() WHERE id::text = $1", id)

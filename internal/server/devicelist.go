@@ -7,6 +7,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,7 +29,10 @@ const (
 // deviceQueryFrom reads the filters and sort of the device list. It answers
 // the request itself when a parameter is not valid.
 func (s *Server) deviceQueryFrom(w http.ResponseWriter, r *http.Request) (store.DeviceQuery, bool) {
-	q := r.URL.Query()
+	return s.deviceQueryFromValues(w, r, r.URL.Query())
+}
+
+func (s *Server) deviceQueryFromValues(w http.ResponseWriter, r *http.Request, q url.Values) (store.DeviceQuery, bool) {
 	text := func(k string) string { return cleanText(q.Get(k), maxFilterLen) }
 	dq := store.DeviceQuery{Scope: s.scope(r), Search: text("search"), Platform: text("platform"), Software: text("software"),
 		OSName: text("osName"), OSBuild: text("osBuild"), OSVersion: text("osVersion"), Manufacturer: text("manufacturer"), Model: text("model")}
@@ -130,11 +134,44 @@ func csvCell(v string) string {
 	return v
 }
 
+// exportReq is the body of POST /devices/export.csv: the list filters (the
+// query parameters of GET /devices, plus sort and dir) and the selected ids.
+type exportReq struct {
+	IDs     []string          `json:"ids"`
+	Filters map[string]string `json:"filters"`
+}
+
+var exportFilterKeys = []string{"search", "group", "platform", "status", "kind", "osName", "osVersion", "osBuild", "subnet", "domainJoined",
+	"manufacturer", "model", "software", "sort", "dir"}
+
 var exportHeader = []string{"hostname", "status", "platform", "kind", "os", "osVersion", "osBuild", "group", "dynamicGroups", "ip",
 	"remoteIp", "user", "domain", "manufacturer", "model", "serial", "lastSeen", "enrolled", "agentVersion", "patchMissing"}
 
+// handleExportDevices exports the devices that match the filters of the
+// query string (GET) or of the body (POST, for a selection of ids that does
+// not fit in a URL).
 func (s *Server) handleExportDevices(w http.ResponseWriter, r *http.Request) {
-	dq, ok := s.deviceQueryFrom(w, r)
+	q := r.URL.Query()
+	if r.Method == http.MethodPost {
+		var req exportReq
+		if !decode(w, r, &req) {
+			return
+		}
+		if len(req.IDs) > maxBulkIDs {
+			apiError(w, http.StatusBadRequest, "too_many_ids")
+			return
+		}
+		q = url.Values{}
+		for k, v := range req.Filters {
+			if slices.Contains(exportFilterKeys, k) && v != "" {
+				q.Set(k, v)
+			}
+		}
+		if len(req.IDs) > 0 {
+			q.Set("ids", strings.Join(req.IDs, ","))
+		}
+	}
+	dq, ok := s.deviceQueryFromValues(w, r, q)
 	if !ok {
 		return
 	}
@@ -169,7 +206,11 @@ func (s *Server) handleExportDevices(w http.ResponseWriter, r *http.Request) {
 		_ = cw.Write(row)
 	}
 	cw.Flush()
-	s.audit(r, "device.export", strconv.Itoa(len(items))+" devices", true, nil)
+	var details map[string]any
+	if v := q.Get("ids"); v != "" {
+		details = map[string]any{"selected": strings.Count(v, ",") + 1}
+	}
+	s.audit(r, "device.export", strconv.Itoa(len(items))+" devices", true, details)
 }
 
 // visibleDevices returns the devices of ids that lie within the user's scope.
@@ -343,8 +384,10 @@ func (s *Server) handleAssignPolicy(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.GroupID != 0 {
+		// Deliberately strict: a scoped user only reaches groups in their
+		// scope list, dynamic ones included. A dynamic group can hold devices
+		// of every static group, so it is not in reach by membership alone.
 		if _, err := s.st.GroupByID(r.Context(), req.GroupID); err != nil || !sc.Allows(req.GroupID) {
-			// TODO(DevPiet): scoped users only reach dynamic groups that are in their scope list.
 			apiError(w, http.StatusBadRequest, "invalid_group")
 			return
 		}

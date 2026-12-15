@@ -357,8 +357,8 @@ func (s *Server) patchOnConnect(ctx context.Context, dev store.Device) {
 			pol = &p
 		}
 	}
-	groups, _ := s.st.DeviceGroupIDs(ctx, dev.ID)
-	s.pushPatchConfig(dev.ID, dev.Platform, deviceGroups(dev.GroupID, groups), pol, s.patchEnv(ctx))
+	// dev comes from the agent's connect (DeviceByID): GroupIDs is loaded.
+	s.pushPatchConfig(dev.ID, dev.Platform, deviceGroups(dev.GroupID, dev.GroupIDs), pol, s.patchEnv(ctx))
 }
 
 // startPatchRun sends a patch job with Windows or apt updates and

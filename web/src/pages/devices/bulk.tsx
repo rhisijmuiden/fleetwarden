@@ -131,9 +131,20 @@ function Stat({ label, value, tone, icon }: { label: string; value: number; tone
 }
 
 // ---- CSV export ----
-/** Downloads the CSV of the given query (filters and/or ids). */
-export async function downloadCsv(query: URLSearchParams) {
-  const res = await fetch(`/api/v1/devices/export.csv?${query}`, { credentials: "same-origin", headers: { "X-Requested-With": "fleetwarden" } });
+/**
+ * Downloads the CSV of the list filters (with sort and dir). A selection of ids goes in a POST body: thousands of
+ * ids do not fit in a URL.
+ */
+export async function downloadCsv(filters: URLSearchParams, ids?: string[]) {
+  const headers: Record<string, string> = { "X-Requested-With": "fleetwarden" };
+  const init: RequestInit = { credentials: "same-origin", headers };
+  let path = `/api/v1/devices/export.csv?${filters}`;
+  if (ids) {
+    path = "/api/v1/devices/export.csv";
+    headers["Content-Type"] = "application/json";
+    Object.assign(init, { method: "POST", body: JSON.stringify({ ids, filters: Object.fromEntries(filters) }) });
+  }
+  const res = await fetch(path, init);
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new ApiError(res.status, data.error ?? `http_${res.status}`, data.detail);
@@ -263,11 +274,13 @@ export function AssignPolicyDialog({ open, ids, onClose, onDone }: { open: boole
     setError(null);
     try {
       const r = await post<AssignPolicyResult>("/devices/assign-policy", body);
-      onDone({
-        tone: "success",
-        title: t("assign.done", { name: policyName }),
-        detail: t("assign.doneDetail", { count: r?.devices ?? preview?.devices ?? ids.length, groups: (r?.groups ?? preview?.groups ?? []).map((g) => g.name).join(", ") }),
-      });
+      const groupNames = r.groups.map((g) => g.name).join(", ");
+      // applied is false when every group already had the policy: nothing changed.
+      onDone(
+        r.applied
+          ? { tone: "success", title: t("assign.done", { name: policyName }), detail: t("assign.doneDetail", { count: r.devices, groups: groupNames }) }
+          : { tone: "warning", title: t("assign.already", { name: policyName }), detail: t("assign.alreadyDetail", { count: r.devices, groups: groupNames }) },
+      );
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -287,7 +300,7 @@ export function AssignPolicyDialog({ open, ids, onClose, onDone }: { open: boole
           <Button variant="secondary" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={assign} loading={busy} disabled={!body || !preview} icon={<Layers className="size-4" />}>
+          <Button onClick={assign} loading={busy} disabled={!body || !preview || preview.added.length === 0} icon={<Layers className="size-4" />}>
             {t("assign.submit")}
           </Button>
         </>
@@ -378,12 +391,16 @@ function PreviewBox({ preview, busy, ready, selected }: { preview: AssignPolicyR
           <div>
             <p className="text-xs text-muted">{t("assign.previewGroups", { count: preview.groups.length })}</p>
             <ul className="mt-1.5 flex flex-wrap gap-1.5">
-              {preview.groups.map((g) => (
-                <li key={g.id} className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-sm font-medium">
-                  <Users className="size-3.5 text-muted" aria-hidden />
-                  {g.name}
-                </li>
-              ))}
+              {preview.groups.map((g) => {
+                const has = !preview.added.some((a) => a.id === g.id);
+                return (
+                  <li key={g.id} className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-sm font-medium">
+                    <Users className="size-3.5 text-muted" aria-hidden />
+                    {g.name}
+                    {has && <span className="text-xs font-normal text-muted">{t("assign.hasIt")}</span>}
+                  </li>
+                );
+              })}
             </ul>
           </div>
           <p className="text-sm">

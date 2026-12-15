@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -30,7 +30,7 @@ import { AddClient } from "./AddClient";
 import { GroupForm } from "./Groups";
 import { AssignPolicyDialog, BulkBar, DynamicChip, GroupSelect, ResultToast, barButton, downloadCsv, useAssignKinds, type Notice } from "./bulk";
 import { MenuButton, Popover, type MenuItem } from "./popover";
-import { filtersToRules, isCidrList, platformName, useFacets } from "./rules";
+import { filtersToRules, isIpOrCidr, platformName, useFacets } from "./rules";
 import { KindIcon, StatusDot, timeAgo } from "./util";
 
 const pageSize = 100;
@@ -156,15 +156,16 @@ export function Devices() {
   const load = useCallback(() => {
     get<DeviceList>(`/devices?${query}`)
       .then((d) => {
-        setData(d);
+        // Rows that did not change keep their object, so only changed rows render again.
+        setData((prev) => keepUnchanged(prev, d));
         setError(null);
       })
       .catch((e) => setError(errorText(e)));
   }, [query]);
   useEffect(load, [load, reload]);
-  // Online status changes all the time; refresh quietly.
+  // Online status changes all the time; refresh quietly (not while the tab is hidden).
   useEffect(() => {
-    const id = setInterval(load, 15000);
+    const id = setInterval(() => !document.hidden && load(), 15000);
     return () => clearInterval(id);
   }, [load]);
 
@@ -192,13 +193,28 @@ export function Devices() {
     setSelected(next);
     setAllMatching(false);
   };
-  const toggle = (id: string) => {
-    const next = new Set(selected);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setSelected(next);
+  const toggle = useCallback((id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
     setAllMatching(false);
-  };
+  }, []);
+  const filterByGroup = useCallback(
+    (id: number) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("group", String(id));
+          next.delete("page");
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
   const clearSelection = () => {
     setSelected(new Set());
     setAllMatching(false);
@@ -258,9 +274,8 @@ export function Devices() {
       const q = new URLSearchParams(filterQuery);
       q.set("sort", sort);
       q.set("dir", dir);
-      // "All matching" exports by filter so the URL stays short.
-      if (selection && !allMatching) q.set("ids", ids.join(","));
-      await downloadCsv(q);
+      // "All matching" exports by filter; a hand-picked selection posts its ids.
+      await downloadCsv(q, selection && !allMatching ? ids : undefined);
     } catch (e) {
       setNotice({ tone: "danger", title: t("bulk.exportFailed"), detail: errorText(e) });
     } finally {
@@ -302,7 +317,7 @@ export function Devices() {
     }
   }
 
-  const visibleCols = columns.filter((c) => cols.visible.includes(c.key) && (!c.module || on(c.module)));
+  const visibleCols = useMemo(() => columns.filter((c) => cols.visible.includes(c.key) && (!c.module || on(c.module))), [cols.visible, on]);
   const groupById = useMemo(() => new Map((groups ?? []).map((g) => [g.id, g])), [groups]);
   const activeFilters = filterKeys.filter((k) => f[k]);
   const ruleable = activeFilters.filter((k) => !["search", "group", "status", "software"].includes(k));
@@ -430,9 +445,12 @@ export function Devices() {
                     {(id) => (
                       <Select id={id} value={f.osVersion} onChange={(e) => setParam("osVersion", e.target.value)}>
                         <option value="">{t("devices.anyValue")}</option>
-                        {withCurrent(facets?.osVersions, f.osVersion).map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.value} ({o.count})
+                        {withCurrent(
+                          facets?.osVersions.filter((v) => !f.osName || v.osName.toLowerCase() === f.osName.toLowerCase()),
+                          f.osVersion,
+                        ).map((o) => (
+                          <option key={o.value + ("osName" in o ? o.osName : "")} value={o.value}>
+                            {"osName" in o && o.osName ? t("devices.buildOption", { build: o.value, os: o.osName, count: o.count }) : o.value}
                           </option>
                         ))}
                       </Select>
@@ -577,24 +595,9 @@ export function Devices() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((d) => {
-                  const sel = selected.has(d.id);
-                  const bg = sel
-                    ? "bg-[color-mix(in_srgb,var(--fw-primary)_7%,var(--fw-surface))]"
-                    : "bg-surface group-hover/row:bg-[color-mix(in_srgb,var(--fw-surface-muted)_65%,var(--fw-surface))]";
-                  return (
-                    <tr key={d.id} className="group/row" aria-selected={sel}>
-                      <td className={`${bodyCell} ${bg} sticky left-0 z-[5] w-12 min-w-12 max-w-12 pr-0 pl-4 ${sel ? "shadow-[inset_3px_0_0_var(--fw-primary)]" : ""}`}>
-                        <input type="checkbox" className="size-4 cursor-pointer accent-primary" checked={sel} onChange={() => toggle(d.id)} aria-label={t("devices.selectOne", { name: d.hostname })} />
-                      </td>
-                      {visibleCols.map((c) => (
-                        <td key={c.key} className={`${bodyCell} ${bg} ${c.key === "device" ? "sticky left-12 z-[5]" : ""} ${c.className ?? ""}`}>
-                          <Cell col={c.key} d={d} lang={i18n.language} onGroup={(id) => setParam("group", String(id))} />
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
+                {items.map((d) => (
+                  <DeviceRow key={d.id} d={d} sel={selected.has(d.id)} cols={visibleCols} lang={i18n.language} onToggle={toggle} onGroup={filterByGroup} />
+                ))}
               </tbody>
             </table>
           </div>
@@ -720,6 +723,55 @@ export function Devices() {
   );
 }
 
+/** The new list with the row objects of prev that did not change; prev itself when nothing changed. */
+function keepUnchanged(prev: DeviceList | null, next: DeviceList): DeviceList {
+  if (!prev) return next;
+  const old = new Map(prev.items.map((d) => [d.id, d]));
+  let same = prev.total === next.total && prev.items.length === next.items.length;
+  const items = next.items.map((d, i) => {
+    const o = old.get(d.id);
+    if (o && JSON.stringify(o) === JSON.stringify(d)) {
+      if (prev.items[i] !== o) same = false;
+      return o;
+    }
+    same = false;
+    return d;
+  });
+  return same ? prev : { ...next, items };
+}
+
+/** One row of the list; renders again only when its device, selection or columns change. */
+const DeviceRow = memo(function DeviceRow({
+  d,
+  sel,
+  cols,
+  lang,
+  onToggle,
+  onGroup,
+}: {
+  d: Device;
+  sel: boolean;
+  cols: Column[];
+  lang: string;
+  onToggle: (id: string) => void;
+  onGroup: (id: number) => void;
+}) {
+  const { t } = useTranslation();
+  const bg = sel ? "bg-[color-mix(in_srgb,var(--fw-primary)_7%,var(--fw-surface))]" : "bg-surface group-hover/row:bg-[color-mix(in_srgb,var(--fw-surface-muted)_65%,var(--fw-surface))]";
+  return (
+    <tr className="group/row" aria-selected={sel}>
+      <td className={`${bodyCell} ${bg} sticky left-0 z-[5] w-12 min-w-12 max-w-12 pr-0 pl-4 ${sel ? "shadow-[inset_3px_0_0_var(--fw-primary)]" : ""}`}>
+        <input type="checkbox" className="size-4 cursor-pointer accent-primary" checked={sel} onChange={() => onToggle(d.id)} aria-label={t("devices.selectOne", { name: d.hostname })} />
+      </td>
+      {cols.map((c) => (
+        <td key={c.key} className={`${bodyCell} ${bg} ${c.key === "device" ? "sticky left-12 z-[5]" : ""} ${c.className ?? ""}`}>
+          <Cell col={c.key} d={d} lang={lang} onGroup={onGroup} />
+        </td>
+      ))}
+    </tr>
+  );
+});
+
 const headCell = "sticky top-0 border-b border-line bg-surface px-3 py-2 font-medium";
 const bodyCell = "border-b border-line px-3 py-2.5 align-middle transition-colors";
 
@@ -800,7 +852,8 @@ function SubnetFilter({ value, suggestions, onApply }: { value: string; suggesti
   const apply = () => {
     const v = text.trim();
     if (v === value) return;
-    if (v && !isCidrList(v)) {
+    // The list filters on one range (GET /devices?subnet=); lists of ranges are for group rules.
+    if (v && !isIpOrCidr(v)) {
       setInvalid(true);
       return;
     }

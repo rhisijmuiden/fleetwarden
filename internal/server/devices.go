@@ -26,6 +26,7 @@ func (s *Server) deviceRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/devices/stats", view(s.handleDeviceStats))
 	mux.Handle("GET /api/v1/devices/facets", view(s.handleDeviceFacets))
 	mux.Handle("GET /api/v1/devices/export.csv", view(s.handleExportDevices))
+	mux.Handle("POST /api/v1/devices/export.csv", view(s.handleExportDevices))
 	mux.Handle("POST /api/v1/devices/bulk", manage(s.handleBulkDevices))
 	mux.Handle("POST /api/v1/devices/assign-policy", view(s.handleAssignPolicy))
 	mux.Handle("GET /api/v1/devices/{id}", view(s.handleGetDevice))

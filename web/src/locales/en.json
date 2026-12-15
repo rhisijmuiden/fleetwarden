@@ -251,7 +251,7 @@
     "rate_limited": "Too many attempts. Try again later.",
     "unknown_version": "This version is not available on the server.",
     "release_in_use": "A running rollout uses this version. Cancel it first.",
-    "invalid_action": "That is not possible in the rollout's current state.",
+    "invalid_action": "That action is not possible here, or not in the current state.",
     "invalid_settings": "Check the values.",
     "invalid_package_name": "Use the original file name, for example fleetwarden-agent_1.2.0_x64.msi.",
     "invalid_package": "The file is not an MSI or Debian package.",
@@ -494,7 +494,7 @@
     "managed_by_policy": "This belongs to an Endpoint Management policy. Change it through the policy.",
     "no_steps": "Choose at least one building block.",
     "invalid_step": "Something in this step is not valid",
-    "module_disabled": "The module of this step is switched off",
+    "module_disabled": "The module for this is switched off.",
     "invalid_device_access": "This access level is not available for this device type on this platform.",
     "invalid_theme": "Unknown theme.",
     "invalid_taskbar": "Unknown taskbar position.",
@@ -570,7 +570,11 @@
     "group_is_dynamic": "Devices cannot be moved into a dynamic group; its members follow from the rules.",
     "invalid_rules": "The rules are not valid.",
     "invalid_subnet": "The subnet is not valid. Use a range such as 10.10.1.0/24.",
-    "module_off": "The module for this is switched off."
+    "invalid_sort": "The list cannot be sorted that way.",
+    "invalid_domain_joined": "Choose whether the devices are domain members.",
+    "invalid_rule_priority": "Use a priority from 0 to 10000.",
+    "too_many_ids": "Select at most 5,000 devices at once.",
+    "no_devices": "None of the selected devices is available to you."
   },
   "login": {
     "title": "Sign in",
@@ -7348,7 +7352,11 @@
     "previewNoExtra": "Only the selected devices.",
     "done": "{{name}} assigned",
     "doneDetail_one": "Reaches {{count}} device through {{groups}}.",
-    "doneDetail_other": "Reaches {{count}} devices through {{groups}}."
+    "doneDetail_other": "Reaches {{count}} devices through {{groups}}.",
+    "already": "{{name}} was already assigned",
+    "alreadyDetail_one": "{{groups}} already had it ({{count}} device). Nothing changed.",
+    "alreadyDetail_other": "{{groups}} already had it ({{count}} devices). Nothing changed.",
+    "hasIt": "has it already"
   },
   "rules": {
     "title": "Rules",

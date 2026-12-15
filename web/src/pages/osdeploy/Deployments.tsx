@@ -389,7 +389,7 @@ function ApproveDialog({ d, profiles, onClose, onDone }: { d: OSDDeployment; pro
             {(id) => (
               <Select id={id} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
                 <option value="">{profile?.groupName ? t("osd.fields.profileGroup", { name: profile.groupName }) : t("osd.fields.noGroup")}</option>
-                {(groups ?? []).map((g) => (
+                {(groups ?? []).filter((g) => !g.dynamic).map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
                   </option>
@@ -483,7 +483,7 @@ function RegisterDialog({ d, profiles, onClose, onDone }: { d: OSDDeployment; pr
           {(id) => (
             <Select id={id} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
               <option value="">{profile?.groupName ? t("osd.fields.profileGroup", { name: profile.groupName }) : t("osd.fields.noGroup")}</option>
-              {(groups ?? []).map((g) => (
+              {(groups ?? []).filter((g) => !g.dynamic).map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>

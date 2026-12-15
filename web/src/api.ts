@@ -310,7 +310,7 @@ export type Facet = { value: string; count: number };
 export type DeviceFacets = {
   osNames: Facet[];
   osBuilds: (Facet & { osName: string })[];
-  osVersions: Facet[];
+  osVersions: (Facet & { osName: string })[];
   kinds: Facet[];
   manufacturers: Facet[];
   models: Facet[];
@@ -326,8 +326,11 @@ export type AssignPolicyRequest = {
   groupId?: number;
   dryRun?: boolean;
 };
-/** Groups the policy gets, devices that will receive it and how many of those are not selected. */
-export type AssignPolicyResult = { groups: GroupRef[]; devices: number; extraDevices: number };
+/**
+ * Groups the policy gets (added: of those, the ones it did not have yet), devices that will receive it and how
+ * many of those are not selected. applied is false for a dry run and when every group already had the policy.
+ */
+export type AssignPolicyResult = { groups: GroupRef[]; added: GroupRef[]; devices: number; extraDevices: number; applied: boolean };
 export type DeviceStats = {
   total: number;
   online: number;

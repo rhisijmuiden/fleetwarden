@@ -307,7 +307,7 @@ function ProfileEditor({ profile, copy, sources, drivers, onClose, onSaved }: { 
               {(id) => (
                 <Select id={id} value={f.groupId ?? ""} onChange={(e) => set({ groupId: e.target.value ? Number(e.target.value) : null })}>
                   <option value="">{t("osd.fields.noGroup")}</option>
-                  {(groups ?? []).map((g) => (
+                  {(groups ?? []).filter((g) => !g.dynamic).map((g) => (
                     <option key={g.id} value={g.id}>
                       {g.name}
                     </option>
