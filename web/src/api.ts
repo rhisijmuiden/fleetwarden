@@ -125,8 +125,40 @@ export type DeviceGroup = {
   inventoryMinutes: number | null;
   patchScanMinutes: number | null;
   createdAt: string;
+  /** Static: devices whose own group this is. Dynamic: devices that match the rules. */
   deviceCount: number;
   onlineCount: number;
+  /** A dynamic group has rules; its members follow from them, devices cannot be moved into it. */
+  dynamic: boolean;
+  rules: GroupRules | null;
+  /** Lower wins when several dynamic groups set a patch policy. */
+  rulePriority: number;
+};
+
+// ---- dynamic group rules (contract: migration 0054) ----
+export type RuleField =
+  | "subnet"
+  | "localIp"
+  | "remoteIp"
+  | "platform"
+  | "kind"
+  | "osName"
+  | "osVersion"
+  | "osBuild"
+  | "hostname"
+  | "domain"
+  | "domainJoined"
+  | "ou"
+  | "manufacturer"
+  | "model"
+  | "loggedInUser"
+  | "agentVersion";
+export type RuleOp = "in" | "notIn" | "eq" | "ne" | "contains" | "notContains" | "startsWith" | "endsWith" | "regex" | "versionGte" | "versionLte" | "versionGt" | "versionLt" | "versionEq";
+export type RuleCondition = { field: RuleField; op: RuleOp; value: string };
+export type GroupRules = { match: "all" | "any"; conditions: RuleCondition[] };
+export type RulePreview = {
+  count: number;
+  sample: { id: string; hostname: string; osName: string; osBuild: string; ip: string }[];
 };
 
 /** ScanSettings are the server-wide agent scan intervals, in minutes. */
@@ -264,9 +296,38 @@ export type Device = {
   patchCluster: string;
   patchRebootPending: boolean;
   patchMissing: number;
+  /** Static group plus every dynamic group the device matches. */
+  groupIds: number[];
+  dynamicGroups: GroupRef[];
+  /** First local IP, else the IP it connects from. */
+  ip: string;
 };
 
+export type GroupRef = { id: number; name: string };
 export type DeviceList = { items: Device[]; total: number };
+export type DeviceSort = "hostname" | "status" | "os" | "osVersion" | "osBuild" | "group" | "ip" | "user" | "model" | "lastSeen" | "enrolled" | "agentVersion" | "patchMissing";
+export type Facet = { value: string; count: number };
+export type DeviceFacets = {
+  osNames: Facet[];
+  osBuilds: (Facet & { osName: string })[];
+  osVersions: Facet[];
+  kinds: Facet[];
+  manufacturers: Facet[];
+  models: Facet[];
+  subnets: Facet[];
+};
+export type BulkAction = "inventory" | "patchScan" | "configApply" | "move";
+export type BulkResult = { done: number; skipped: number; offline: number };
+export type AssignPolicyKind = "endpoint" | "configProfile" | "browserProfile" | "softwareSet";
+export type AssignPolicyRequest = {
+  ids: string[];
+  kind: AssignPolicyKind;
+  policyId: number;
+  groupId?: number;
+  dryRun?: boolean;
+};
+/** Groups the policy gets, devices that will receive it and how many of those are not selected. */
+export type AssignPolicyResult = { groups: GroupRef[]; devices: number; extraDevices: number };
 export type DeviceStats = {
   total: number;
   online: number;
