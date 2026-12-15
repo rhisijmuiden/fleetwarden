@@ -1,13 +1,26 @@
-# Distributieservers (vestigingen)
+# Satellietservers (vestigingen)
 
-Een distributieserver is een cache op een vestiging. Elk goedgekeurd
+Een satellietserver (voorheen distributieserver) doet twee dingen voor een
+vestiging:
+
+1. **Cache.** Elk goedgekeurd
 installatiebestand, elk driver- of firmwarebestand en elke agent-update gaat
 **één keer** over de (trage) verbinding met de beheerserver; de agents op die
-vestiging halen het daarna via het lokale netwerk bij de distributieserver.
+vestiging halen het daarna via het lokale netwerk bij de satellietserver.
+2. **Aanspreekpunt.** De agents op zijn locatie maken verbinding met de
+   satellietserver in plaats van met de beheerserver. Hij houdt één uitgaande
+   tunnel naar de beheerserver open en stuurt hun verkeer daardoor door (de
+   agentverbinding, overname- en terminalsessies, inventaris, downloads die
+   hij niet cachet). De beheerserver maakt zelf nooit verbinding met de
+   vestiging. Zie [Locaties en doorsturen](#locaties-en-doorsturen).
 
 ```
-beheerserver ──één keer per bestand──▶ distributieserver (vestiging) ──LAN──▶ agents
+beheerserver ◀══ één tunnel ══ satellietserver (vestiging) ◀──LAN── agents
+             ──één keer per bestand──▶
 ```
+
+Verderop staat nog "distributieserver" waar de cache bedoeld is; het is
+dezelfde machine en hetzelfde pakket (`fleetwarden-distribution`).
 
 - De distributieserver **maakt zelf verbinding** met de beheerserver, op
   hetzelfde adres als de agents (via je reverse proxy of een secure gateway).
@@ -44,11 +57,18 @@ beheerserver staan, worden verspreid.
   De pagina toont de totale grootte van wat wordt verspreid.
 - De machine bereikt de beheerserver op het adres van de agents.
 - De agents op de vestiging bereiken de machine op TCP **8445** (HTTPS).
+- Voor het doorsturen: de tunnel is een WebSocket naar
+  `/agent/v1/dist/tunnel` op het adres van de agents. Hij gaat door reverse
+  proxy's en secure gateways zoals de agentverbinding; de handtekening staat
+  ook in de querystring, omdat sommige proxy's (Zoraxy) eigen headers bij een
+  WebSocket-upgrade weglaten.
 
 ## Inrichten
 
-1. Open **Administratie > Distributieservers** en kies **Distributieserver
-   toevoegen**. Geef een naam en geef aan welke agents hem gebruiken:
+1. Maak eerst de **locatie** aan (zie hieronder). Open dan **Administratie >
+   Satellietservers** en kies **Toevoegen**. Geef een naam, kies de
+   **locatie** en laat **Aanspreekpunt voor agents op deze locatie**
+   (doorsturen) aan. Voor de downloadcache kun je meer agents toevoegen:
    - **Netwerken**: CIDR's zoals `10.20.0.0/16`, of losse adressen. Een agent
      past als een van zijn lokale adressen erin valt, of het publieke adres dat
      de beheerserver ziet; een vestiging achter NAT stel je dus in met haar
@@ -57,8 +77,13 @@ beheerserver staan, worden verspreid.
      ze ook zijn.
    Passen er meerdere servers, dan komt die met het meest specifieke netwerk
    eerst (een agent probeert er maximaal drie).
+   Satellieten van de eigen locatie van een apparaat komen altijd eerst; de
+   netwerken en groepen voegen daar caches aan toe (ze maken de server nooit
+   een aanspreekpunt).
 2. Stel eventueel een **downloadlimiet** in Mbit/s in, zodat het
-   synchroniseren de internetverbinding van de vestiging niet volzet.
+   synchroniseren de internetverbinding van de vestiging niet volzet. De
+   limiet geldt voor wat de satelliet van de beheerserver downloadt om zijn
+   cache te vullen; doorgestuurd agentverkeer wordt niet begrensd.
 3. Kopieer de **installatieopdracht** die verschijnt en voer hem als root uit
    op de machine. Die installeert dezelfde versie, meldt aan met het eenmalige
    token (24 uur geldig) en start de dienst. Kwijt? Kies **Nieuwe
@@ -77,15 +102,64 @@ Opties van de installer: `--listen ADRES` (standaard `:8445`),
 `--min-free-gb N` (standaard 2: hij stopt met downloaden voordat de schijf vol
 is), `--deb BESTAND` voor een lokaal pakket.
 
+## Locaties en doorsturen
+
+Een **locatie** is een fysieke plek met eigen lokale subnetten, bijvoorbeeld
+"Hoofdkantoor" `10.0.0.0/16` en "Vestiging Amsterdam" `10.1.0.0/16`. Beheer
+ze onder **Administratie > Locaties**. Eén locatie mag de **serverlocatie**
+zijn: het netwerk waar de beheerserver zelf staat.
+
+- **Indeling.** Een apparaat hoort bij de locatie waarvan een subnet een van
+  zijn lokale adressen bevat; het meest specifieke subnet over alle locaties
+  wint (overlappende subnetten mogen, exact hetzelfde subnet op twee locaties
+  niet). Alleen als geen lokaal adres past, telt het publieke adres dat de
+  server ziet. Geen match: "Onbekende locatie", en het apparaat werkt zoals
+  voorheen (direct, gateways, distributieservers per groep). De locatie wordt
+  bij elke heartbeat bijgewerkt, en voor alle apparaten als je een locatie
+  wijzigt; het bewerkvenster toont direct hoeveel apparaten een wijziging
+  verplaatst.
+- **Aanspreekpunt.** Elke agent krijgt dezelfde adreslijst: de standaard
+  adressen (externe URL, dan de secure gateways) en per locatie de online
+  satellietservers die doorsturen (laatst geziene eerst, maximaal drie), met
+  hun gepinde certificaten. De serverlocatie krijgt geen satellieten: agents
+  daar gaan direct.
+- **Vertrouwen.** De agent accepteert het (meestal zelfondertekende)
+  certificaat van een satelliet alleen als de SHA-256 overeenkomt met de pin
+  van de beheerserver. De agentsessie bewijst nog steeds de sleutel van de
+  beheerserver die bij aanmelding is vastgelegd, dus een satelliet stuurt
+  alleen door en kan zich nooit voordoen als de server.
+- **Terugvallen.** Is een satelliet onbereikbaar, of zijn tunnel (hij
+  antwoordt 503 `server_unavailable`), dan probeert de agent het volgende
+  adres: de andere satellieten, de externe URL, de gateways, het ingestelde
+  adres. Er is geen strikte modus. Werkt de satelliet weer, dan gaat de agent
+  terug.
+- **Laptops die reizen.** De agent kiest zelf het dichtstbijzijnde adres,
+  zonder op de server te wachten: voor elke verbinding kijkt hij naar zijn
+  huidige lokale adressen en probeert eerst de satellieten van de locatie
+  waar hij is. Elke minuut controleert hij of er een dichterbij adres is (hij
+  is naar een ander kantoor gegaan, of een satelliet is terug); antwoordt dat
+  adres, dan sluit hij de sessie en maakt daar opnieuw verbinding. Hij
+  verhuist hoogstens eens per twee minuten en verlaat nooit een werkende
+  sessie voor een adres dat niet antwoordt.
+- **Wie zit waar.** De apparatenlijst en de apparaatpagina tonen per
+  apparaat de **Locatie** en **Beheerd via** (hoofdserver, satelliet of
+  gateway).
+
+Oudere agents negeren de locatieroutes en blijven de standaard adressen
+gebruiken.
+
 ## Dagelijks gebruik
 
 De pagina toont per server: opgeslagen en nog te downloaden bestanden, wat hij
 nu downloadt, schijfruimte, hoeveel agents hem gebruiken, hoeveel bestanden hij
 leverde, verzoeken voor bestanden die hij nog niet had en verzoeken die de
-beheerserver weigerde, en de laatste melding (elke minuut).
+beheerserver weigerde, de laatste melding (elke minuut), en de tunnel:
+verbonden sinds, agents die erdoor verbonden zijn, open sockets en
+doorgestuurde verzoeken.
 
 - **Uitschakelen** stuurt de agents terug naar de beheerserver; de bestanden
-  blijven staan.
+  blijven staan. **Doorsturen** uitzetten sluit de tunnel; de agents vallen
+  terug op de standaard adressen en de server blijft een downloadcache.
 - **Bijwerken naar …** verschijnt als de server een andere versie draait dan de
   beheerserver; hij installeert dezelfde release van GitHub, controleert
   `SHA256SUMS` en zet de oude versie terug als de nieuwe niet start (zoals bij
@@ -119,3 +193,8 @@ Instellingen in `distribution.env`: `FW_DIST_SERVER`, `FW_DIST_LISTEN`,
 - Een gestolen distributieserver kan de verspreide installatiebestanden lezen
   (net als elke agent met een taak), maar geen bestanden krijgen die de
   beheerserver niet uitgeeft, en niet veranderen wat agents installeren.
+- De tunnel draagt alleen agentpaden (`/agent/…`), nooit de eigen verzoeken
+  van de distributieserver of de webinterface. Een satelliet die doorstuurt,
+  ziet het agentverkeer langskomen, maar agentberichten zijn van begin tot
+  eind ondertekend met de sleutels van de aanmelding, dus hij kan ze niet
+  vervalsen of wijzigen.

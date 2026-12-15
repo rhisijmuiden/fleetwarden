@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/rhisijmuiden/fleetwarden/internal/agentproto"
 )
 
 // Config is the agent's persistent state. It holds the device's private key,
@@ -29,6 +31,12 @@ type Config struct {
 	// and secure gateways), sent by the server. The agent tries them in
 	// order, then Server.
 	Endpoints []string `json:"endpoints,omitempty"`
+	// EndpointPins pins the certificate of endpoints (satellite servers):
+	// URL -> lowercase hex SHA-256 of the leaf certificate.
+	EndpointPins map[string]string `json:"endpointPins,omitempty"`
+	// EndpointRoutes name the satellite servers per site subnet; the agent
+	// tries those of the subnet it is in first (see CandidatesFor).
+	EndpointRoutes []agentproto.EndpointRoute `json:"endpointRoutes,omitempty"`
 
 	// PriorDeviceID and PriorKey keep the previous enrollment during a forced
 	// re-enrollment, so the agent can prove to the server that it is the same

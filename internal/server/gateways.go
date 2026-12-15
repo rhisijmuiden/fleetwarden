@@ -350,15 +350,17 @@ func (s *Server) agentEndpoints(ctx context.Context) []string {
 	return out
 }
 
-func (s *Server) sendEndpoints(id string, eps []string) {
-	s.hub.sendChanged(id, gatewayEndpointsKey, agentproto.TypeEndpoints, agentproto.Endpoints{URLs: eps})
+func (s *Server) sendEndpoints(id string, ep agentproto.Endpoints) {
+	s.hub.sendChanged(id, gatewayEndpointsKey, agentproto.TypeEndpoints, ep)
 }
 
 // broadcastEndpoints tells every connected agent about changed addresses.
+// Every agent gets the same message: the routes let it pick the satellite
+// server of the site it is at itself.
 func (s *Server) broadcastEndpoints(ctx context.Context) {
-	eps := s.agentEndpoints(ctx)
+	ep := s.endpointsMessage(ctx)
 	for _, id := range s.hub.onlineIDs() {
-		s.sendEndpoints(id, eps)
+		s.sendEndpoints(id, ep)
 	}
 }
 

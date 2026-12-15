@@ -65,6 +65,8 @@ type Server struct {
 	servedBytes atomic.Int64
 	misses      atomic.Int64
 	refused     atomic.Int64
+
+	relay relayState // the tunnel that relays agent traffic
 }
 
 // New loads the key, identity and certificate. The server must be enrolled.
@@ -96,6 +98,7 @@ func New(cfg Config, log *slog.Logger, version string) (*Server, error) {
 	}
 	s := &Server{cfg: cfg, log: log, version: version, key: key, id: id, cert: cert, certSHA: distproto.CertSHA256(cert.Certificate[0]),
 		client: client, started: time.Now().UTC(), now: time.Now, kick: make(chan struct{}, 1), have: map[string]bool{}, enabled: true}
+	s.initRelay()
 	s.scanContent()
 	return s, nil
 }
@@ -247,7 +250,7 @@ func (s *Server) Status() distproto.Status {
 	st := distproto.Status{Version: s.version, Hostname: host, Port: s.cfg.Port(), Addresses: localAddresses(), CertSHA256: s.certSHA,
 		StartedAt: s.started, ServedFiles: s.served.Load(), ServedBytes: s.servedBytes.Load(), Misses: s.misses.Load(),
 		Refused: s.refused.Load(), Updatable: s.updatable(), Update: s.updateStatus(), BandwidthKbps: int(s.bandwidth.Load()),
-		ReportedAt: s.now().UTC()}
+		ReportedAt: s.now().UTC(), Tunnel: s.tunnelStatus()}
 	if free, total, ok := diskSpace(s.cfg.ContentDir); ok {
 		st.DiskFree, st.DiskTotal = int64(free), int64(total) //nolint:gosec // disk sizes fit
 	}
@@ -292,6 +295,7 @@ func (s *Server) Report(ctx context.Context) error {
 		return err
 	}
 	s.bandwidth.Store(int64(max(reply.BandwidthKbps, 0)))
+	s.relay.wanted.Store(reply.Enabled && reply.Relay)
 	s.mu.Lock()
 	s.enabled = reply.Enabled
 	changed := reply.Manifest != "" && reply.Manifest != s.manifest.Version
@@ -504,7 +508,7 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "name": s.id.Name, "version": s.version, "files": st.Files,
 			"pendingFiles": st.PendingFiles, "manifest": st.Manifest})
 	})
-	mux.HandleFunc("GET /agent/v1/", s.handleAgent)
+	mux.HandleFunc("/agent/", s.handleAgentRequest)
 	return mux
 }
 
@@ -545,6 +549,12 @@ func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) {
 		}
 		s.mu.Unlock()
 		s.wake()
+		if s.relay.wanted.Load() && s.TunnelConnected() {
+			// Agents that use this satellite as their server would only be
+			// sent back here: get it from the management server for them.
+			s.relayRequest(w, r)
+			return
+		}
 		w.Header().Set("Retry-After", "60")
 		http.Error(w, "not stored here yet", http.StatusServiceUnavailable)
 		return
@@ -621,8 +631,9 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 // Certificate is the agent-facing certificate (tests serve it themselves).
 func (s *Server) Certificate() tls.Certificate { return s.cert }
 
-// Loop reports and syncs until ctx ends.
+// Loop reports, syncs and keeps the relay tunnel open until ctx ends.
 func (s *Server) Loop(ctx context.Context) {
+	go s.runTunnel(ctx)
 	go func() {
 		t := time.NewTicker(reportEvery)
 		defer t.Stop()

@@ -183,6 +183,7 @@ type PowerDevice struct {
 	LocalIPs     []string
 	LoggedInUser string
 	LastSeenAt   *time.Time
+	SiteID       *int64
 	// Network is the adapters from the last inventory.
 	Network json.RawMessage
 }
@@ -207,7 +208,7 @@ func (s *Store) PowerDevices(ctx context.Context, q PowerDeviceQuery) ([]PowerDe
 		ids = []string{}
 	}
 	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.group_id, d.platform, d.kind, d.remote_ip, d.local_ips,
-		d.logged_in_user, d.last_seen_at, COALESCE(d.hardware->'network', 'null')
+		d.logged_in_user, d.last_seen_at, COALESCE(d.hardware->'network', 'null'), d.site_id
 		FROM devices d
 		WHERE ($1 OR d.group_id = ANY($2) OR d.id::text = ANY($3))
 		ORDER BY lower(d.hostname)`, all, groups, ids)
@@ -219,7 +220,7 @@ func (s *Store) PowerDevices(ctx context.Context, q PowerDeviceQuery) ([]PowerDe
 	for rows.Next() {
 		var d PowerDevice
 		if err := rows.Scan(&d.ID, &d.Hostname, &d.GroupID, &d.Platform, &d.Kind, &d.RemoteIP, &d.LocalIPs, &d.LoggedInUser,
-			&d.LastSeenAt, &d.Network); err != nil {
+			&d.LastSeenAt, &d.Network, &d.SiteID); err != nil {
 			return nil, err
 		}
 		out = append(out, d)

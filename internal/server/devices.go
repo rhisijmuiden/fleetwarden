@@ -72,7 +72,7 @@ type deviceList struct {
 func (s *Server) handleListDevices(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	dq := store.DeviceQuery{Scope: s.scope(r), Search: strings.TrimSpace(q.Get("search")), Platform: q.Get("platform"),
-		Software: strings.TrimSpace(q.Get("software"))}
+		Software: strings.TrimSpace(q.Get("software")), Site: strings.TrimSpace(q.Get("site"))}
 	dq.GroupID, _ = strconv.ParseInt(q.Get("group"), 10, 64)
 	dq.Limit, _ = strconv.Atoi(q.Get("limit"))
 	dq.Offset, _ = strconv.Atoi(q.Get("offset"))
@@ -604,4 +604,5 @@ func (s *Server) markOnline(d *store.Device) {
 	if online && gw != 0 {
 		d.ConnectedVia = s.gatewayName(gw)
 	}
+	d.ManagedBy = s.hub.managedBy(d.ID)
 }

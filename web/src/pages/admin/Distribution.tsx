@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpCircle, ChevronRight, HardDriveDownload, KeyRound, Laptop, Pencil, Plus, Power, Server, Trash2, Warehouse } from "lucide-react";
+import { ArrowUpCircle, Cable, ChevronRight, HardDriveDownload, KeyRound, Laptop, MapPin, Pencil, Plus, Power, SatelliteDish, Server, Trash2 } from "lucide-react";
+import { Link } from "react-router";
 import { del, get, post, put, type DistributionList, type DistributionServer, type DistributionToken } from "../../api";
 import { useAuth } from "../../auth";
 import { useGroups } from "../../components/GroupScope";
-import { Alert, Badge, Button, Card, CopyField, Field, Input, Modal, PageHeader, Spinner, formatDate, useErrorText } from "../../components/ui";
+import { Alert, Badge, Button, Card, CopyField, Field, Input, Modal, PageHeader, Select, Spinner, Switch, formatDate, useErrorText } from "../../components/ui";
+import { useSiteOptions } from "../../components/Sites";
 import { formatBytes } from "./backup/util";
 
 const stateTone = { online: "success", offline: "danger", pending: "warning", disabled: "neutral" } as const;
 
-// Admin > Distribution servers: caches in branch offices that keep approved
-// software, drivers and agent updates close to the agents.
+// Admin > Satellite servers (route /admin/distribution): servers at a site that
+// cache approved software, drivers and agent updates close to the agents and,
+// with relay on, are the contact point for the agents at that site.
 export function Distribution() {
   const { t, i18n } = useTranslation();
   const errorText = useErrorText();
@@ -46,11 +49,20 @@ export function Distribution() {
   };
 
   const toggle = (d: DistributionServer) =>
-    act(`toggle-${d.id}`, () => put(`/distribution/${d.id}`, { name: d.name, url: d.url, networks: d.networks, groupIds: d.groupIds, bandwidthKbps: d.bandwidthKbps, enabled: !d.enabled }));
-  const newToken = (d: DistributionServer) =>
-    act(`token-${d.id}`, async () => setInstall(await post<DistributionToken>(`/distribution/${d.id}/token`)));
-  const update = (d: DistributionServer) =>
-    act(`update-${d.id}`, () => post(`/distribution/${d.id}/update`), t("distribution.updateRequested", { name: d.name, version: data?.version ?? "" }));
+    act(`toggle-${d.id}`, () =>
+      put(`/distribution/${d.id}`, {
+        name: d.name,
+        url: d.url,
+        networks: d.networks,
+        groupIds: d.groupIds,
+        bandwidthKbps: d.bandwidthKbps,
+        siteId: d.siteId ?? null,
+        relay: d.relay ?? true,
+        enabled: !d.enabled,
+      }),
+    );
+  const newToken = (d: DistributionServer) => act(`token-${d.id}`, async () => setInstall(await post<DistributionToken>(`/distribution/${d.id}/token`)));
+  const update = (d: DistributionServer) => act(`update-${d.id}`, () => post(`/distribution/${d.id}/update`), t("distribution.updateRequested", { name: d.name, version: data?.version ?? "" }));
   const remove = () =>
     deleting &&
     act(
@@ -177,7 +189,7 @@ function Flow() {
       <div className="flex flex-col items-stretch gap-2 md:flex-row md:items-center">
         {node(<Server className="size-5 text-primary" />, t("distribution.flow.server"), t("distribution.flow.serverHint"), "border-line bg-surface-muted/40")}
         {arrow(t("distribution.flow.once"))}
-        {node(<Warehouse className="size-5 text-primary" />, t("distribution.flow.dist"), t("distribution.flow.distHint"), "border-primary/40 bg-primary/5")}
+        {node(<SatelliteDish className="size-5 text-primary" />, t("distribution.flow.dist"), t("distribution.flow.distHint"), "border-primary/40 bg-primary/5")}
         {arrow(t("distribution.flow.local"))}
         {node(<Laptop className="size-5 text-primary" />, t("distribution.flow.agents"), t("distribution.flow.agentsHint"), "border-line bg-surface-muted/40")}
       </div>
@@ -252,13 +264,24 @@ function DistCard({
     <Card
       title={
         <span className="flex flex-wrap items-center gap-2">
-          <Warehouse className="size-4 text-primary" />
+          <SatelliteDish className="size-4 text-primary" />
           {d.name}
           <Badge tone={stateTone[d.state]}>{t(`distribution.state.${d.state}`)}</Badge>
           {d.state === "online" && <Badge tone={synced ? "success" : "primary"}>{synced ? t("distribution.synced") : t("distribution.syncing")}</Badge>}
         </span>
       }
-      description={d.url || t("distribution.noUrl")}
+      description={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Link
+            to="/admin/sites"
+            className="inline-flex items-center gap-1 rounded-sm text-fg hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+          >
+            <MapPin className="size-3.5 text-muted" aria-hidden />
+            {d.siteName || t("distribution.noSite")}
+          </Link>
+          <span>{d.url || t("distribution.noUrl")}</span>
+        </span>
+      }
       actions={
         <>
           <Button variant="secondary" size="sm" icon={<Pencil className="size-4" />} onClick={onEdit}>
@@ -279,7 +302,11 @@ function DistCard({
       <div className="space-y-4">
         {d.state === "pending" && <Alert tone="warning">{t("distribution.pendingHint", { when: formatDate(d.tokenExpiresAt, lang) })}</Alert>}
         {d.state === "offline" && <Alert tone="danger">{t("distribution.offlineHint", { when: formatDate(d.lastSeenAt, lang) })}</Alert>}
-        {st?.syncError && d.state === "online" && <Alert tone="warning" title={t("distribution.syncErrorTitle")}>{st.syncError}</Alert>}
+        {st?.syncError && d.state === "online" && (
+          <Alert tone="warning" title={t("distribution.syncErrorTitle")}>
+            {st.syncError}
+          </Alert>
+        )}
         {version && list.version && version !== list.version && d.state === "online" && (
           <Alert tone="warning">
             {t(st?.updatable ? "distribution.versionMismatchUpdate" : "distribution.versionMismatch", { dist: version, server: list.version })}
@@ -297,6 +324,7 @@ function DistCard({
             {st.update.message}
           </Alert>
         )}
+        <TunnelStrip d={d} />
         {st && d.state !== "pending" && (
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
@@ -315,6 +343,7 @@ function DistCard({
           </div>
         )}
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {row(t("distribution.connectedAgents"), <span className="font-semibold">{d.relay && d.tunnel?.connected ? d.tunnel.agents : "–"}</span>)}
           {row(t("distribution.agents"), <span className="font-semibold">{d.agents}</span>)}
           {row(t("distribution.served"), st ? t("distribution.servedValue", { files: st.servedFiles, size: bytes(st.servedBytes) }) : "–")}
           {row(t("distribution.disk"), st && st.diskTotal > 0 ? t("distribution.diskValue", { free: bytes(st.diskFree), total: bytes(st.diskTotal) }) : "–")}
@@ -324,10 +353,16 @@ function DistCard({
           {row(t("distribution.bandwidth"), d.bandwidthKbps > 0 ? t("distribution.bandwidthValue", { mbit: (d.bandwidthKbps / 1000).toLocaleString(lang) }) : t("distribution.unlimited"))}
           {row(t("distribution.version"), version || "–")}
           {st && row(t("distribution.host"), st.hostname)}
-          {d.certSha256 && row(t("distribution.certificate"), <span className="font-mono text-xs" title={d.certSha256}>{d.certSha256.slice(0, 16)}…</span>)}
+          {d.certSha256 &&
+            row(
+              t("distribution.certificate"),
+              <span className="font-mono text-xs" title={d.certSha256}>
+                {d.certSha256.slice(0, 16)}…
+              </span>,
+            )}
           {st && row(t("distribution.misses"), t("distribution.missesValue", { misses: st.misses, refused: st.refused }))}
         </dl>
-        {d.networks.length === 0 && d.groupIds.length === 0 && <Alert tone="info">{t("distribution.noScope")}</Alert>}
+        {!d.siteId && d.networks.length === 0 && d.groupIds.length === 0 && <Alert tone="info">{t("distribution.noScope")}</Alert>}
       </div>
     </Card>
   );
@@ -354,6 +389,9 @@ function DistForm({
   const [networks, setNetworks] = useState("");
   const [groupIds, setGroupIds] = useState<number[]>([]);
   const [mbit, setMbit] = useState("");
+  const [siteId, setSiteId] = useState("");
+  const [relay, setRelay] = useState(true);
+  const sites = useSiteOptions(open ? 1 : 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -365,6 +403,8 @@ function DistForm({
     setNetworks((server?.networks ?? []).join("\n"));
     setGroupIds(server?.groupIds ?? []);
     setMbit(server && server.bandwidthKbps > 0 ? String(server.bandwidthKbps / 1000) : "");
+    setSiteId(server?.siteId ? String(server.siteId) : "");
+    setRelay(server?.relay ?? true);
   }, [open, server]);
 
   const save = async (e: React.FormEvent) => {
@@ -376,7 +416,9 @@ function DistForm({
       url,
       networks: networks.split(/[\s,;]+/).filter(Boolean),
       groupIds,
-      bandwidthKbps: mbit ? Math.round(parseFloat(mbit.replace(",", ".")) * 1000) || 0 : 0,
+      bandwidthKbps: mbit ? Math.max(0, Math.round(parseFloat(mbit.replace(",", ".")) * 1000) || 0) : 0,
+      siteId: siteId ? Number(siteId) : null,
+      relay,
       enabled: server?.enabled ?? true,
     };
     try {
@@ -412,7 +454,36 @@ function DistForm({
     >
       <form id="dist-form" onSubmit={save} className="space-y-4">
         {error && <Alert tone="danger">{error}</Alert>}
-        <Field label={t("distribution.name")}>{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder={t("distribution.namePlaceholder")} required />}</Field>
+        <Field label={t("distribution.name")}>
+          {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder={t("distribution.namePlaceholder")} required />}
+        </Field>
+        <Field
+          label={t("distribution.site")}
+          hint={
+            <>
+              {t("distribution.siteHint")}{" "}
+              <Link to="/admin/sites" className="text-primary hover:underline">
+                {t("distribution.manageSites")}
+              </Link>
+            </>
+          }
+        >
+          {(id) => (
+            <Select id={id} value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+              <option value="">{t("distribution.noSite")}</option>
+              {(sites ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+              {server?.siteId && sites && !sites.some((s) => s.id === server.siteId) && <option value={server.siteId}>{server.siteName}</option>}
+            </Select>
+          )}
+        </Field>
+        <div className="rounded-md border border-line px-3.5 py-3">
+          <Switch checked={relay} onChange={setRelay} label={t("distribution.relay")} description={t("distribution.relayHint")} />
+          {relay && !siteId && <p className="mt-2 pl-12 text-xs text-warning">{t("distribution.relayNoSite")}</p>}
+        </div>
         <Field label={t("distribution.networks")} hint={t("distribution.networksHint")}>
           {(id) => (
             <textarea
@@ -446,7 +517,12 @@ function DistForm({
           {(id) => <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={`https://10.20.0.5:${defaultPort}`} required={!!server?.enrolled} />}
         </Field>
         <Field label={t("distribution.bandwidth")} hint={t("distribution.bandwidthHint")}>
-          {(id) => <Input id={id} inputMode="decimal" value={mbit} onChange={(e) => setMbit(e.target.value)} placeholder={t("distribution.unlimited")} />}
+          {(id) => (
+            <div className="relative">
+              <Input id={id} inputMode="decimal" value={mbit} onChange={(e) => setMbit(e.target.value)} placeholder={t("distribution.unlimited")} className="pr-16" />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted">Mbit/s</span>
+            </div>
+          )}
         </Field>
       </form>
     </Modal>
@@ -456,13 +532,7 @@ function DistForm({
 function InstallModal({ info, onClose }: { info: DistributionToken | null; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   return (
-    <Modal
-      open={!!info}
-      onClose={onClose}
-      wide
-      title={t("distribution.installTitle", { name: info?.server.name ?? "" })}
-      footer={<Button onClick={onClose}>{t("distribution.done")}</Button>}
-    >
+    <Modal open={!!info} onClose={onClose} wide title={t("distribution.installTitle", { name: info?.server.name ?? "" })} footer={<Button onClick={onClose}>{t("distribution.done")}</Button>}>
       {info && (
         <div className="space-y-4 text-sm">
           <p>{t("distribution.installText")}</p>
@@ -475,5 +545,47 @@ function InstallModal({ info, onClose }: { info: DistributionToken | null; onClo
         </div>
       )}
     </Modal>
+  );
+}
+
+// TunnelStrip: whether the satellite is the contact point for its site and how
+// its tunnel to the management server is doing.
+function TunnelStrip({ d }: { d: DistributionServer }) {
+  const { t, i18n } = useTranslation();
+  if (d.state === "pending") return null;
+  const tun = d.tunnel;
+  let tone: "success" | "danger" | "neutral" = "neutral";
+  let text: string;
+  if (!d.relay) text = t("distribution.tunnel.off");
+  else if (!d.siteId) text = t("distribution.tunnel.noSite");
+  else if (tun?.connected) {
+    tone = "success";
+    text = tun.since ? t("distribution.tunnel.connectedSince", { when: formatDate(tun.since, i18n.language) }) : t("distribution.tunnel.connected");
+  } else if (d.state === "disabled") text = t("distribution.tunnel.disabled");
+  else {
+    tone = "danger";
+    text = t("distribution.tunnel.down");
+  }
+  const dot = { success: "bg-success shadow-[0_0_0_3px] shadow-success/20", danger: "bg-danger", neutral: "bg-muted/50" }[tone];
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-md border border-line bg-surface-muted/40 px-3.5 py-2.5 text-sm">
+      <span className="flex items-center gap-2 font-medium">
+        <Cable className="size-4 text-muted" aria-hidden />
+        {t("distribution.tunnel.title")}
+      </span>
+      <span className="flex items-center gap-2">
+        <span aria-hidden className={`size-2 rounded-full ${dot}`} />
+        <span className={tone === "danger" ? "text-danger" : tone === "success" ? "text-fg" : "text-muted"}>{text}</span>
+      </span>
+      {d.relay && tun?.connected && (
+        <span className="text-muted sm:ml-auto">
+          {t("distribution.tunnel.stats", {
+            agents: tun.agents.toLocaleString(i18n.language),
+            sockets: tun.sockets.toLocaleString(i18n.language),
+            requests: tun.requests.toLocaleString(i18n.language),
+          })}
+        </span>
+      )}
+    </div>
   );
 }

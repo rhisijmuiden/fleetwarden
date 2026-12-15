@@ -7,6 +7,7 @@ import { useAuth } from "../../auth";
 import { Alert, Button, Card, Input, Modal, PageHeader, Select, Spinner, useErrorText } from "../../components/ui";
 import { useGroups } from "../../components/GroupScope";
 import { AddClient } from "./AddClient";
+import { useManagedByText, useSiteOptions } from "../../components/Sites";
 import { KindIcon, PlatformBadge, StatusDot, formatBytes, timeAgo } from "./util";
 
 const pageSize = 100;
@@ -30,6 +31,9 @@ export function Devices() {
   const platform = params.get("platform") ?? "";
   const status = params.get("status") ?? "";
   const software = params.get("software") ?? "";
+  const site = params.get("site") ?? ""; // site id or "none" (unknown site)
+  const sites = useSiteOptions();
+  const managedBy = useManagedByText();
   const page = Number(params.get("page") ?? "0");
   const [searchInput, setSearchInput] = useState(search);
 
@@ -54,8 +58,9 @@ export function Devices() {
     if (platform) q.set("platform", platform);
     if (status) q.set("status", status);
     if (software) q.set("software", software);
+    if (site) q.set("site", site);
     return q.toString();
-  }, [search, group, platform, status, software, page]);
+  }, [search, group, platform, status, software, site, page]);
 
   const load = useCallback(() => {
     get<DeviceList>(`/devices?${query}`)
@@ -81,7 +86,7 @@ export function Devices() {
     else next.add(id);
     setSelected(next);
   };
-  const filtersActive = !!(search || group || platform || status || software);
+  const filtersActive = !!(search || group || platform || status || software || site);
 
   return (
     <div className="space-y-6">
@@ -138,6 +143,20 @@ export function Devices() {
             <option value="offline">{t("devices.offline")}</option>
           </Select>
         </div>
+        {(site || (sites && sites.length > 0)) && (
+          <div className="w-full sm:w-44">
+            <Select value={site} onChange={(e) => setParam("site", e.target.value)} aria-label={t("devices.site")}>
+              <option value="">{t("devices.allSites")}</option>
+              <option value="none">{t("devices.unknownSite")}</option>
+              {(sites ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+              {site && site !== "none" && !(sites ?? []).some((s) => String(s.id) === site) && <option value={site}>{t("devices.siteNumber", { id: site })}</option>}
+            </Select>
+          </div>
+        )}
         {software && (
           <Button variant="secondary" size="sm" onClick={() => setParam("software", "")}>
             {t("devices.withSoftware", { name: software })} ✕
@@ -173,7 +192,7 @@ export function Devices() {
           </div>
         ) : (
           <div className="-mx-5 -my-5 overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
+            <table className="w-full min-w-[1100px] text-sm">
               <thead className="border-b border-line text-left text-xs text-muted uppercase">
                 <tr>
                   {manage && (
@@ -185,6 +204,8 @@ export function Devices() {
                   <th className="px-3 py-3 font-medium">{t("devices.status")}</th>
                   <th className="px-3 py-3 font-medium">{t("devices.os")}</th>
                   <th className="px-3 py-3 font-medium">{t("devices.group")}</th>
+                  <th className="px-3 py-3 font-medium">{t("devices.site")}</th>
+                  <th className="px-3 py-3 font-medium">{t("devices.managedBy")}</th>
                   <th className="px-3 py-3 font-medium">{t("devices.user")}</th>
                   <th className="px-3 py-3 font-medium">{t("devices.hardware")}</th>
                   <th className="px-5 py-3 font-medium">{t("devices.lastSeen")}</th>
@@ -195,13 +216,7 @@ export function Devices() {
                   <tr key={d.id} className="hover:bg-surface-muted/50">
                     {manage && (
                       <td className="py-3 pl-5">
-                        <input
-                          type="checkbox"
-                          className="size-4 accent-primary"
-                          checked={selected.has(d.id)}
-                          onChange={() => toggle(d.id)}
-                          aria-label={d.hostname}
-                        />
+                        <input type="checkbox" className="size-4 accent-primary" checked={selected.has(d.id)} onChange={() => toggle(d.id)} aria-label={d.hostname} />
                       </td>
                     )}
                     <td className={`${manage ? "px-3" : "px-5"} py-3`}>
@@ -226,6 +241,8 @@ export function Devices() {
                       {d.domainJoined && <div className="mt-0.5 truncate text-xs text-muted">{d.domain}</div>}
                     </td>
                     <td className="px-3 py-3">{d.groupName}</td>
+                    <td className="max-w-[160px] truncate px-3 py-3">{d.siteName || (d.siteId === null ? <span className="text-muted">{t("devices.unknownSite")}</span> : "–")}</td>
+                    <td className="max-w-[180px] truncate px-3 py-3 text-muted">{managedBy(d.managedBy, d.online)}</td>
                     <td className="max-w-[160px] truncate px-3 py-3 text-muted">{d.loggedInUser || "–"}</td>
                     <td className="px-3 py-3 text-xs text-muted">
                       <div className="truncate">{[d.manufacturer, d.model].filter(Boolean).join(" ") || "–"}</div>

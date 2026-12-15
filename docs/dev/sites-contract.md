@@ -164,6 +164,64 @@ enrollment, so a satellite only relays and can never impersonate the server.
 A relay answering 503 (`server_unavailable`, tunnel down) counts as
 "not reachable" so the agent moves on to the next address.
 
+Addition (Reinder, roaming laptops, 2026-12-15): the agent picks the closest
+address itself. `agentproto.Endpoints` also carries
+`Routes []EndpointRoute` with `{ "subnets": [], "urls": [] }`:
+
+```json
+{
+  "urls": ["https://fleet.example.com", "https://gw.example.com"],
+  "pins": { "https://10.1.0.5:8445": "<sha256>" },
+  "routes": [
+    { "subnets": ["10.0.0.0/16"], "urls": [] },
+    { "subnets": ["10.1.0.0/16"], "urls": ["https://10.1.0.5:8445"] }
+  ]
+}
+```
+
+- One route per site that has online, relaying satellites with a live tunnel
+  (`urls` = those satellites, most recently seen first, at most 3, pinned via
+  `pins`), and one route for the server-location site with empty `urls`
+  (= go direct). Sites without such satellites get no route.
+- `urls` stays the default list (external URL + gateways). Every agent gets
+  the same message (this replaces "per device" in "Which address an agent
+  uses" for the contact point); it is sent again when sites, satellites,
+  their online state or their tunnel change.
+- Agent: before each connect it reads its local addresses; the most specific
+  route subnet holding one of them wins: that route's `urls` first, then the
+  default list, then the configured server. No match, or the server-location
+  route: the default list only.
+- Every minute the agent checks whether the preferred first address differs
+  from the one its session uses (laptop moved, satellite back). If so and
+  that address answers `GET /agent/v1/hello`, it closes the session and
+  reconnects there; at most once per 2 minutes (counted from the session
+  start). Falling back on failure is the normal failover.
+- Server-side matching (`devices.site_id`, `siteId`, `managedBy`) stays as
+  above, for display and download caches.
+
+## Details agreed with the UI (2026-12-15)
+
+- `serverLocation: true` on a site clears it on any other site in the same
+  transaction (no error).
+- Preview: body `id` 0 = a new site; `sample[].fromSite` is the name of the
+  device's current other site, `""` when unchanged or unknown.
+- Subnets may be bare IPs; they are stored as `/32` or `/128`.
+- `POST /sites` (201) and `PUT /sites/{id}` (200) return the site object,
+  with `devices` and `satellites`.
+- Satellite server objects: `tunnel` is `null` when relay is off or the
+  satellite has not connected a tunnel since the main server started;
+  `tunnel.since` is `null` while disconnected; `siteName` is `""` without a
+  site; `siteId` is `null` without a site. Body `siteId` must name an
+  existing site (400 `invalid_site`).
+- `GET /sites` needs only `devices.view` (the site filter in the device
+  list); POST/PUT/DELETE and preview need `settings.manage`.
+- Device objects: `siteId`/`siteName` are `null` without a site;
+  `managedBy` is `{ "kind": "server" }` (no id/name) for a direct connection.
+- A satellite that has relay on and is asked for a cached file it does not
+  hold yet fetches it through the tunnel for the agent (instead of 503
+  `Retry-After`), because agents that use it as their server would otherwise
+  be sent back to it; it still fetches the file into its cache with priority.
+
 ## Satellite <-> main server tunnel
 
 - Satellite dials `GET /agent/v1/dist/tunnel` (WebSocket over the same URL

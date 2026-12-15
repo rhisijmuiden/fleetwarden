@@ -19,6 +19,9 @@ type DistributionServer struct {
 	Networks       []string        `json:"networks"`
 	GroupIDs       []int64         `json:"groupIds"`
 	BandwidthKbps  int             `json:"bandwidthKbps"`
+	SiteID         *int64          `json:"siteId"`
+	SiteName       string          `json:"siteName"` // "" without a site
+	Relay          bool            `json:"relay"`    // contact point for the agents at its site
 	PublicKey      []byte          `json:"-"`
 	Enrolled       bool            `json:"enrolled"`
 	TokenExpiresAt *time.Time      `json:"tokenExpiresAt"`
@@ -36,12 +39,14 @@ type DistributionServer struct {
 
 const distCols = `d.id, d.name, d.enabled, d.url, d.networks, COALESCE((SELECT array_agg(g.group_id ORDER BY g.group_id)
 	FROM distribution_server_groups g WHERE g.server_id = d.id), '{}'), d.bandwidth_kbps, d.public_key, d.token_expires_at,
-	d.cert_sha256, d.hostname, d.version, d.status, d.update_version, d.enrolled_at, d.last_seen_at, d.created_by, d.created_at, d.updated_at`
+	d.cert_sha256, d.hostname, d.version, d.status, d.update_version, d.enrolled_at, d.last_seen_at, d.created_by, d.created_at, d.updated_at,
+	d.site_id, COALESCE((SELECT s.name FROM sites s WHERE s.id = d.site_id), ''), d.relay`
 
 func scanDist(row pgx.Row) (DistributionServer, error) {
 	var d DistributionServer
 	err := row.Scan(&d.ID, &d.Name, &d.Enabled, &d.URL, &d.Networks, &d.GroupIDs, &d.BandwidthKbps, &d.PublicKey, &d.TokenExpiresAt,
-		&d.CertSHA256, &d.Hostname, &d.Version, &d.Status, &d.UpdateVersion, &d.EnrolledAt, &d.LastSeenAt, &d.CreatedBy, &d.CreatedAt, &d.UpdatedAt)
+		&d.CertSHA256, &d.Hostname, &d.Version, &d.Status, &d.UpdateVersion, &d.EnrolledAt, &d.LastSeenAt, &d.CreatedBy, &d.CreatedAt, &d.UpdatedAt,
+		&d.SiteID, &d.SiteName, &d.Relay)
 	d.Enrolled = len(d.PublicKey) > 0
 	if d.Networks == nil {
 		d.Networks = []string{}
@@ -104,9 +109,10 @@ func (s *Store) CreateDistributionServer(ctx context.Context, d DistributionServ
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 	var id int64
-	if err := tx.QueryRow(ctx, `INSERT INTO distribution_servers (name, enabled, url, networks, bandwidth_kbps, token_hash, token_expires_at, created_by)
-		VALUES ($1, true, $2, $3, $4, $5, $6, $7) RETURNING id`, strings.TrimSpace(d.Name), d.URL, d.Networks, d.BandwidthKbps,
-		tokenHash, expires, d.CreatedBy).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO distribution_servers (name, enabled, url, networks, bandwidth_kbps, token_hash, token_expires_at, created_by,
+		site_id, relay)
+		VALUES ($1, true, $2, $3, $4, $5, $6, $7, (SELECT id FROM sites WHERE id = $8), $9) RETURNING id`, strings.TrimSpace(d.Name), d.URL, d.Networks, d.BandwidthKbps,
+		tokenHash, expires, d.CreatedBy, d.SiteID, d.Relay).Scan(&id); err != nil {
 		return d, mapErr(err)
 	}
 	if err := setDistGroups(ctx, tx, id, d.GroupIDs); err != nil {
@@ -126,7 +132,8 @@ func (s *Store) UpdateDistributionServer(ctx context.Context, d DistributionServ
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 	tag, err := tx.Exec(ctx, `UPDATE distribution_servers SET name = $2, enabled = $3, url = $4, networks = $5, bandwidth_kbps = $6,
-		updated_at = now() WHERE id = $1`, d.ID, strings.TrimSpace(d.Name), d.Enabled, d.URL, d.Networks, d.BandwidthKbps)
+		site_id = (SELECT id FROM sites WHERE id = $7), relay = $8, updated_at = now() WHERE id = $1`,
+		d.ID, strings.TrimSpace(d.Name), d.Enabled, d.URL, d.Networks, d.BandwidthKbps, d.SiteID, d.Relay)
 	if err != nil {
 		return mapErr(err)
 	}

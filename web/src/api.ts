@@ -254,6 +254,9 @@ export type Device = {
   notes: string;
   online: boolean;
   connectedVia?: string; // name of the secure gateway of the current connection
+  siteId?: number | null; // site matched from the device's addresses; null = unknown site
+  siteName?: string;
+  managedBy?: ManagedBy | null; // how the agent is connected now; null when offline
   updateVersion: string;
   updateState: UpdateState | "";
   updateMessage: string;
@@ -265,6 +268,8 @@ export type Device = {
   patchRebootPending: boolean;
   patchMissing: number;
 };
+
+export type ManagedBy = { kind: "server" | "satellite" | "gateway"; id?: number; name?: string };
 
 export type DeviceList = { items: Device[]; total: number };
 export type DeviceStats = {
@@ -1481,7 +1486,30 @@ export type DistributionServer = {
   state: DistributionState;
   agents: number;
   status: DistributionStatus | null;
+  siteId: number | null;
+  siteName: string;
+  relay: boolean; // contact point for the agents at its site
+  tunnel?: DistributionTunnel | null;
 };
+export type DistributionTunnel = { connected: boolean; since: string | null; agents: number; sockets: number; requests: number };
+
+// Sites: physical locations with their own subnets (docs/dev/sites-contract.md).
+export type SiteSatellite = { id: number; name: string; state: DistributionState };
+export type Site = {
+  id: number;
+  name: string;
+  description: string;
+  subnets: string[];
+  serverLocation: boolean;
+  devices: number;
+  satellites: SiteSatellite[];
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+export type SiteList = { sites: Site[]; unassignedDevices: number };
+export type SiteBody = { name: string; description: string; subnets: string[]; serverLocation: boolean };
+export type SitePreview = { devices: number; moves: number; sample: { id: string; hostname: string; ip: string; fromSite: string | null }[] };
 export type DistributionList = {
   servers: DistributionServer[];
   manifestFiles: number;

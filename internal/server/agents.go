@@ -73,8 +73,11 @@ type agentConn struct {
 	out      chan *agentproto.Envelope
 	cancel   context.CancelFunc
 	since    time.Time
-	gateway  int64             // the gateway the agent came through; 0 for direct
-	sent     map[string]string // last value of settings messages, guarded by the hub
+	gateway  int64 // the gateway the agent came through; 0 for direct
+	// satellite is the satellite server that relays the session; 0 for none.
+	satellite int64
+	viaName   string            // name of the gateway or satellite
+	sent      map[string]string // last value of settings messages, guarded by the hub
 	// sendMu makes signing and queueing one step: the agent rejects a
 	// message whose sequence number is lower than the previous one, so two
 	// goroutines must not queue their messages in a different order than
@@ -142,13 +145,44 @@ func (h *agentHub) via(id string) (bool, int64) {
 	return true, c.gateway
 }
 
+// managedBy says how a device is connected now; nil when it is offline.
+func (h *agentHub) managedBy(id string) *store.ManagedBy {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	c, ok := h.conns[id]
+	switch {
+	case !ok:
+		return nil
+	case c.satellite != 0:
+		return &store.ManagedBy{Kind: "satellite", ID: c.satellite, Name: c.viaName}
+	case c.gateway != 0:
+		return &store.ManagedBy{Kind: "gateway", ID: c.gateway, Name: c.viaName}
+	}
+	return &store.ManagedBy{Kind: "server"}
+}
+
+// satelliteCounts counts connected agents per satellite server.
+func (h *agentHub) satelliteCounts() map[int64]int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	out := map[int64]int{}
+	for _, c := range h.conns {
+		if c.satellite != 0 {
+			out[c.satellite]++
+		}
+	}
+	return out
+}
+
 // viaCounts counts connected agents per gateway (0: direct).
 func (h *agentHub) viaCounts() map[int64]int {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	out := map[int64]int{}
 	for _, c := range h.conns {
-		out[c.gateway]++
+		if c.satellite == 0 { // agents behind a satellite are not direct
+			out[c.gateway]++
+		}
 	}
 	return out
 }
@@ -457,8 +491,13 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	c := &agentConn{deviceID: dev.ID, groupID: dev.GroupID, sess: sess, ws: ws, out: make(chan *agentproto.Envelope, 32), cancel: cancel, since: s.now()}
+	var via *int64
 	if g, ok := gatewayFrom(r); ok {
-		c.gateway = g.ID
+		c.gateway, c.viaName = g.ID, g.Name
+	}
+	if sat, ok := satelliteFrom(r); ok {
+		c.satellite, c.viaName = sat.ID, sat.Name
+		via = &sat.ID
 	}
 	intervals := s.loadScanSettings(ctx)
 	if g, err := s.st.GroupByID(ctx, dev.GroupID); err == nil {
@@ -475,10 +514,12 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	defer s.hub.remove(c)
 	// The interval and the modules that are on.
 	s.pushAgentConfig(dev.ID, intervals)
-	s.sendEndpoints(dev.ID, s.agentEndpoints(ctx))
+	s.sendEndpoints(dev.ID, s.endpointsMessage(ctx))
 	go s.sendDistribution(ctx, dev.ID)
 	agentVersion := cleanText(a.AgentVersion, 50)
 	_ = s.st.TouchDevice(context.WithoutCancel(ctx), dev.ID, ip, agentVersion, dev.LoggedInUser, dev.LocalIPs, nil)
+	_ = s.st.SetDeviceVia(context.WithoutCancel(ctx), dev.ID, via)
+	s.updateDeviceSite(context.WithoutCancel(ctx), dev.ID, dev.LocalIPs, ip)
 	if dev.UpdateVersion != "" && dev.UpdateVersion == agentVersion && dev.UpdateState != "completed" {
 		_ = s.st.CompleteDeviceUpdate(context.WithoutCancel(ctx), dev.ID, agentVersion)
 		s.log.Info("agent updated", "device", dev.ID, "host", dev.Hostname, "version", agentVersion)
@@ -581,8 +622,13 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		if err := s.saveVolumes(ctx, c.deviceID, hb.Volumes); err != nil {
 			return err
 		}
-		return s.st.TouchDevice(ctx, c.deviceID, ip, cleanText(hb.AgentVersion, 50), cleanText(hb.LoggedInUser, 255),
-			cleanList(hb.LocalIPs, 32, 64), validTime(hb.BootTime))
+		local := cleanList(hb.LocalIPs, 32, 64)
+		if err := s.st.TouchDevice(ctx, c.deviceID, ip, cleanText(hb.AgentVersion, 50), cleanText(hb.LoggedInUser, 255),
+			local, validTime(hb.BootTime)); err != nil {
+			return err
+		}
+		s.siteSeen(ctx, c.deviceID, local, ip)
+		return nil
 	case agentproto.TypeInventory:
 		var inv agentproto.Inventory
 		if err := e.Decode(&inv); err != nil {
@@ -601,8 +647,13 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		if err := s.saveVolumes(ctx, c.deviceID, inv.Volumes); err != nil {
 			return err
 		}
-		return s.st.TouchDevice(ctx, c.deviceID, ip, cleanText(inv.AgentVersion, 50), cleanText(inv.LoggedInUser, 255),
-			cleanList(inv.LocalIPs, 32, 64), validTime(inv.BootTime))
+		local := cleanList(inv.LocalIPs, 32, 64)
+		if err := s.st.TouchDevice(ctx, c.deviceID, ip, cleanText(inv.AgentVersion, 50), cleanText(inv.LoggedInUser, 255),
+			local, validTime(inv.BootTime)); err != nil {
+			return err
+		}
+		s.siteSeen(ctx, c.deviceID, local, ip)
+		return nil
 	case agentproto.TypeUpdateStatus:
 		return s.handleUpdateStatusMsg(ctx, c, e)
 	case agentproto.TypePatchScanResult:
@@ -734,4 +785,12 @@ func (s *Server) saveVolumes(ctx context.Context, deviceID string, vols []agentp
 		return err
 	}
 	return s.st.SaveVolumes(ctx, deviceID, raw)
+}
+
+// siteSeen matches the device to a site again; a device that moved gets
+// the download caches of its new site.
+func (s *Server) siteSeen(ctx context.Context, id string, local []string, ip string) {
+	if s.updateDeviceSite(ctx, id, local, ip) {
+		go s.sendDistribution(context.WithoutCancel(ctx), id)
+	}
 }

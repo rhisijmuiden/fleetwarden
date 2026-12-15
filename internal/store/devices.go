@@ -10,6 +10,14 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// ManagedBy says what an online agent is connected to: the main server
+// directly, a satellite server or a secure gateway.
+type ManagedBy struct {
+	Kind string `json:"kind"` // server, satellite, gateway
+	ID   int64  `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+}
+
 // Scope limits which device groups a user sees. All means no limit.
 type Scope struct {
 	All    bool
@@ -294,6 +302,15 @@ type Device struct {
 	// ConnectedVia names the secure gateway of the current connection;
 	// empty for a direct connection (filled in by the server).
 	ConnectedVia string `json:"connectedVia,omitempty"`
+	// SiteID and SiteName are the site the device's addresses match (nil:
+	// unknown site).
+	SiteID   *int64  `json:"siteId"`
+	SiteName *string `json:"siteName"`
+	// ManagedBy is how the agent is connected now; nil when offline
+	// (filled in by the server).
+	ManagedBy *ManagedBy `json:"managedBy"`
+	// ViaDistributionID is the satellite the last session came through.
+	ViaDistributionID *int64 `json:"-"`
 
 	UpdateVersion string     `json:"updateVersion"` // agent update: target version
 	UpdateState   string     `json:"updateState"`
@@ -313,7 +330,8 @@ const deviceCols = `d.id::text, d.group_id, g.name, d.token_id, d.public_key, d.
 	d.serial, d.cpu, d.cpu_cores, d.memory_bytes, d.logged_in_user, d.remote_ip, d.local_ips, d.boot_time, d.hardware,
 	d.enrolled_at, d.last_seen_at, d.inventory_at, d.notes, d.update_version, d.update_state, d.update_message, d.update_at,
 	d.patch_scan_at, d.patch_scan_error, d.patch_source, d.patch_cluster, d.patch_reboot_pending,
-	(SELECT count(*) FROM device_patches p WHERE p.device_id = d.id)::int`
+	(SELECT count(*) FROM device_patches p WHERE p.device_id = d.id)::int,
+	d.site_id, (SELECT st.name FROM sites st WHERE st.id = d.site_id), d.via_distribution_id`
 
 func scanDevice(row pgx.Row) (Device, error) {
 	var d Device
@@ -321,7 +339,8 @@ func scanDevice(row pgx.Row) (Device, error) {
 		&d.AgentVersion, &d.OSName, &d.OSVersion, &d.OSBuild, &d.Kind, &d.Domain, &d.DomainJoined, &d.OU, &d.Manufacturer,
 		&d.Model, &d.Serial, &d.CPU, &d.CPUCores, &d.MemoryBytes, &d.LoggedInUser, &d.RemoteIP, &d.LocalIPs, &d.BootTime,
 		&d.Hardware, &d.EnrolledAt, &d.LastSeenAt, &d.InventoryAt, &d.Notes, &d.UpdateVersion, &d.UpdateState, &d.UpdateMessage, &d.UpdateAt,
-		&d.PatchScanAt, &d.PatchScanError, &d.PatchSource, &d.PatchCluster, &d.PatchRebootPending, &d.PatchMissing)
+		&d.PatchScanAt, &d.PatchScanError, &d.PatchSource, &d.PatchCluster, &d.PatchRebootPending, &d.PatchMissing,
+		&d.SiteID, &d.SiteName, &d.ViaDistributionID)
 	return d, mapErr(err)
 }
 
@@ -353,6 +372,7 @@ type DeviceQuery struct {
 	GroupID    int64
 	Platform   string
 	Software   string   // devices with this program installed (substring)
+	Site       string   // site id, or "none" for devices without a site
 	IDs        []string // only these devices
 	ExcludeIDs []string // not these devices
 	Limit      int
@@ -379,6 +399,11 @@ func (s *Store) ListDevices(ctx context.Context, q DeviceQuery) ([]Device, int, 
 	}
 	if q.Software != "" {
 		add("EXISTS (SELECT 1 FROM device_software s WHERE s.device_id = d.id AND s.name ILIKE ?)", "%"+likeEscape(q.Software)+"%")
+	}
+	if q.Site == "none" {
+		where = append(where, "d.site_id IS NULL")
+	} else if id, err := strconv.ParseInt(q.Site, 10, 64); err == nil && id > 0 {
+		add("d.site_id = ?", id)
 	}
 	if q.IDs != nil {
 		add("d.id::text = ANY(?)", q.IDs)

@@ -175,8 +175,25 @@ func (c AgentConfig) ModuleOn(key string) bool {
 // agent tries them in turn when the connection fails; the server key it
 // pinned at enrollment makes any of them equally trustworthy. An empty list
 // means: only use the configured server address.
+//
+// Pins holds, per endpoint URL, the lowercase hex SHA-256 of the leaf
+// certificate (self-signed satellite servers): a matching certificate is
+// accepted, any other one needs normal CA verification.
+//
+// Routes let the agent pick the closest address itself (roaming laptops):
+// the most specific route subnet that holds one of its local addresses
+// wins and its URLs are tried before URLs. A route with no URLs (the site
+// the server itself is on) means: use URLs directly.
 type Endpoints struct {
-	URLs []string `json:"urls"`
+	URLs   []string          `json:"urls"`
+	Pins   map[string]string `json:"pins,omitempty"`
+	Routes []EndpointRoute   `json:"routes,omitempty"`
+}
+
+// EndpointRoute is a site's subnets and the satellite servers there.
+type EndpointRoute struct {
+	Subnets []string `json:"subnets"`
+	URLs    []string `json:"urls"`
 }
 
 // Distribution lists the distribution servers near the agent, best first.

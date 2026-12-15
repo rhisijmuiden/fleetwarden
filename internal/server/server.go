@@ -97,6 +97,8 @@ type Server struct {
 	restore    restorePrep
 	gateways   gatewayManager
 	dist       distState
+	sats       satTunnels // live satellite server tunnels
+	sites      siteCache
 	drivers    driverRepo
 	wuc        wuCacheState
 	vendors    vendorSync
@@ -235,6 +237,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	s.chatRoutes(mux)
 	s.gatewayRoutes(mux)
 	s.distributionRoutes(mux)
+	s.siteRoutes(mux)
 	s.proxyRoutes(mux)
 	s.integrationRoutes(mux)
 	s.mcpRoutes(mux)
