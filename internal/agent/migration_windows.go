@@ -594,7 +594,10 @@ func setupInProgress() bool {
 	return false
 }
 
-var localUserRE = regexp.MustCompile(`^[^"/\\\[\]:;|=,+*?<>@]{1,20}$`)
+// localUserRE is a local account name Windows accepts; control characters and
+// the typographic single quotes are left out too (the name goes into a
+// PowerShell script, quoted with psq).
+var localUserRE = regexp.MustCompile(`^[^"/\\\[\]:;|=,+*?<>@\x00-\x1f\x{2018}-\x{201b}]{1,20}$`)
 
 func (winMigration) PrepareRestore(ctx context.Context, r agentproto.MigrationRestore) (restoreTarget, string, error) {
 	if setupInProgress() {

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -381,5 +382,32 @@ func TestMigrationWindowsRefusesBuiltinAccount(t *testing.T) {
 	out, _ := runPowerShell(context.Background(), `(Get-LocalGroupMember -SID S-1-5-32-544 | Where-Object { $_.SID.Value -eq '`+m+`-501' }).Count`)
 	if s := strings.TrimSpace(string(out)); s != "0" && s != "" {
 		t.Errorf("Guest added to Administrators: %q", out)
+	}
+}
+
+// The account name comes from the source device and goes into a PowerShell
+// script: PowerShell also ends a single-quoted string at ‘ ’ ‚ ‛.
+func TestMigrationWindowsQuoting(t *testing.T) {
+	for _, s := range []string{"jan", "o'brien", "a’-f(1)-f’", "‘x‛‚'’"} {
+		out, err := runPowerShell(context.Background(), `$s = `+psq(s)+`; $s.Length; [string]::Join(',', [int[]][char[]]$s)`)
+		if err != nil {
+			t.Fatalf("%q: %v", s, psError(err))
+		}
+		var codes []string
+		for _, r := range s {
+			codes = append(codes, strconv.Itoa(int(r)))
+		}
+		want := strconv.Itoa(len([]rune(s))) + "\n" + strings.Join(codes, ",")
+		if got := strings.ReplaceAll(strings.TrimSpace(string(out)), "\r\n", "\n"); got != want {
+			t.Errorf("%q: got %q, want %q", s, got, want)
+		}
+	}
+	for _, name := range []string{"a’-f(1)-f’", "a\nb", "x‘"} {
+		if localUserRE.MatchString(name) {
+			t.Errorf("%q accepted as a local account name", name)
+		}
+	}
+	if !localUserRE.MatchString("José") || !localUserRE.MatchString("o'brien") {
+		t.Error("ordinary names refused")
 	}
 }
