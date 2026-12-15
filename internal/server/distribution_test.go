@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
@@ -265,5 +266,47 @@ func TestNormalizeDist(t *testing.T) {
 	}
 	if a := firstLANAddress([]string{"127.0.0.1", "fe80::1", "2001:db8::1", "192.168.5.4"}); a != "192.168.5.4" {
 		t.Errorf("lan address: %q", a)
+	}
+}
+
+// A satellite address with the host:port of the server's public URL or a
+// gateway would let agents accept the satellite certificate for the server.
+func TestDistURLNotServerAddress(t *testing.T) {
+	e := newEnv(t)
+	t.Cleanup(e.srv.bgCancel)
+	admin, _ := e.signedInAdmin()
+	ctx := context.Background()
+	if err := e.st.PutSetting(ctx, keyGeneral, generalSettings{PublicURL: "https://10.9.0.1:8445/"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.st.CreateGateway(ctx, store.Gateway{Name: "dmz", Address: "gw:9443", PublicURL: "https://GW.example.com", PublicKey: make([]byte, 32), Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	var apiErr apiErr
+	for _, u := range []string{"10.9.0.1", "https://gw.example.com:443"} {
+		if code := admin.do("POST", "/api/v1/distribution", distReq{Name: "Sat " + u, URL: u}, &apiErr); code != 400 || apiErr.Error != "invalid_url" {
+			t.Fatalf("%s: %d %+v", u, code, apiErr)
+		}
+	}
+	var created distTokenView
+	if code := admin.do("POST", "/api/v1/distribution", distReq{Name: "Sat", URL: "https://gw.example.com:8445"}, &created); code != 201 {
+		t.Fatalf("other port: %d", code)
+	}
+
+	// An address derived at enrollment that equals the public URL stays empty.
+	var tok distTokenView
+	if code := admin.do("POST", "/api/v1/distribution", distReq{Name: "Derived"}, &tok); code != 201 {
+		t.Fatalf("create: %d", code)
+	}
+	pub, _, _ := ed25519.GenerateKey(nil)
+	raw, _ := json.Marshal(distproto.EnrollRequest{Token: tok.Token, PublicKey: pub, Hostname: "sat", Version: "1", Port: 8445,
+		Addresses: []string{"10.9.0.1"}, CertSHA256: distproto.CertSHA256([]byte("cert"))})
+	res, err := http.Post(e.ts.URL+distproto.PathEnroll, "application/json", bytes.NewReader(raw))
+	if err != nil || res.StatusCode != 200 {
+		t.Fatalf("enroll: %v %v", res, err)
+	}
+	res.Body.Close()
+	if v := e.distState(admin, tok.Server.ID); !v.Enrolled || v.URL != "" {
+		t.Fatalf("derived url: %+v", v)
 	}
 }

@@ -257,6 +257,7 @@ export type Device = {
   siteId?: number | null; // site matched from the device's addresses; null = unknown site
   siteName?: string;
   managedBy?: ManagedBy | null; // how the agent is connected now; null when offline
+  channelEncrypted?: boolean; // the agent's session is end-to-end encrypted (false when offline)
   updateVersion: string;
   updateState: UpdateState | "";
   updateMessage: string;
@@ -1508,6 +1509,9 @@ export type Site = {
   updatedAt: string;
 };
 export type SiteList = { sites: Site[]; unassignedDevices: number };
+// Without settings.manage GET /sites names the sites only (id, name, device count).
+export type SiteSummary = Pick<Site, "id" | "name" | "devices">;
+export type SiteSummaryList = { sites: SiteSummary[]; unassignedDevices: number };
 export type SiteBody = { name: string; description: string; subnets: string[]; serverLocation: boolean };
 export type SitePreview = { devices: number; moves: number; sample: { id: string; hostname: string; ip: string; fromSite: string | null }[] };
 export type DistributionList = {

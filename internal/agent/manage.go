@@ -411,7 +411,16 @@ func (a *Agent) sendFile(ctx context.Context, req agentproto.ManageRequest) agen
 	}
 	h := sha256.New()
 	src = io.TeeReader(src, h)
-	buf := make([]byte, agentproto.TransferChunk)
+	// On an encrypted session the chunks are sealed with the transfer key.
+	chunk := agentproto.TransferChunk
+	var tc *agentproto.TransferCipher
+	if req.TransferKey != nil {
+		if tc, err = agentproto.NewTransferCipher(req.TransferKey, req.Transfer, agentproto.ToServer); err != nil {
+			return manageResultOf(mErr(agentproto.ManageErrInvalid, "bad transfer key"))
+		}
+		chunk = agentproto.TransferSealedChunk
+	}
+	buf := make([]byte, chunk)
 	var off int64
 	for {
 		n, rerr := io.ReadFull(src, buf)
@@ -419,7 +428,11 @@ func (a *Agent) sendFile(ctx context.Context, req agentproto.ManageRequest) agen
 			if off+int64(n) > agentproto.MaxTransferSize {
 				return manageResultOf(mErr(agentproto.ManageErrTooLarge, "the download is larger than %d bytes", int64(agentproto.MaxTransferSize)))
 			}
-			if err := a.postChunk(ctx, req.Transfer, off, buf[:n]); err != nil {
+			body := buf[:n]
+			if tc != nil {
+				body = tc.Seal(uint64(off/agentproto.TransferSegment), body)
+			}
+			if err := a.postChunk(ctx, req.Transfer, off, body); err != nil {
 				return manageResultOf(mErr(agentproto.ManageErrFailed, "upload to the server: %v", err))
 			}
 			off += int64(n)
@@ -565,12 +578,20 @@ func (a *Agent) downloadTransfer(ctx context.Context, req agentproto.ManageReque
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("server answered %s", res.Status)
 	}
+	var body io.Reader = res.Body
+	if req.TransferKey != nil {
+		tc, err := agentproto.NewTransferCipher(req.TransferKey, req.Transfer, agentproto.ToAgent)
+		if err != nil {
+			return err
+		}
+		body = tc.Reader(res.Body)
+	}
 	f, err := os.OpenFile(dst, os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
 		return err
 	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(res.Body, req.Size+1))
+	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(body, req.Size+1))
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}

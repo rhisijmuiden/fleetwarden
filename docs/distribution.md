@@ -187,6 +187,34 @@ Settings in `distribution.env`: `FW_DIST_SERVER`, `FW_DIST_LISTEN`,
   agent with a job could) but cannot get files the management server does not
   hand out, and cannot change what agents install.
 - The tunnel only carries agent paths (`/agent/…`), never the distribution
-  server's own requests or the web interface. A relaying satellite sees the
-  agents' traffic as it passes, but agent messages are signed end to end with
-  the keys pinned at enrollment, so it cannot forge or change them.
+  server's own requests or the web interface. Agent messages are signed end
+  to end with the keys pinned at enrollment, so a relaying satellite cannot
+  forge or change them.
+- A satellite terminates TLS, so on its own it could read what passes.
+  Agents and servers of this version therefore also **encrypt the agent
+  session end to end**: the server's (signed) challenge offers an ephemeral
+  X25519 key, the agent answers with its own in its signed login, and both
+  derive one AES-256-GCM key per direction (HKDF-SHA256). Every message
+  after the login is sealed; a changed, replayed or reordered message ends
+  the session. File transfers of the file manager (to and from the device)
+  are encrypted with a random key the server sends over that channel. The
+  device page shows **Encrypted channel** for an online device.
+- What a relaying satellite **can still see**: which device connects (the
+  login message), when, how often and how large the messages and file
+  transfers are, the addresses involved, and the files it distributes
+  itself (installers, drivers, updates; they are checked by hash, not
+  secret). What it **cannot see** on an encrypted session: inventory,
+  security reports (BitLocker recovery keys), BIOS passwords, scripts and
+  their output, configurations, chat and file contents.
+- Older agents (or an older server) keep working in plaintext: the session
+  is only encrypted when both sides support it. Update the agents to get it
+  everywhere; until then a satellite can read those agents' messages. An
+  agent that supports encryption but does not receive the offer (a relay
+  removed it) is refused rather than continued in plaintext.
+- A satellite may only name client addresses inside its own site subnets
+  and extra networks; any other forwarded address is replaced by the
+  satellite's own. Failed attempts through a satellite count per satellite,
+  so a misbehaving satellite can only lock out its own clients.
+- A satellite address may not use the host and port of the server's
+  public URL or of a gateway (agents pin satellite certificates by host and
+  port); agents also ignore such a pin.

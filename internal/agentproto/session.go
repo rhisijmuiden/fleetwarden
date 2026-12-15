@@ -17,6 +17,7 @@ type Session struct {
 	mu      sync.Mutex
 	sendSeq uint64
 	recvSeq uint64
+	ch      *channel // nil: plaintext session (older peer)
 }
 
 // NewSession creates a session. own signs outgoing messages, peer verifies
@@ -37,8 +38,13 @@ func (s *Session) Seal(typ, id string, v any) (*Envelope, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.sendSeq++
 	e.Sign(s.key, s.Nonce, s.out)
+	if s.ch != nil {
+		if e, err = s.ch.seal(e, s.out); err != nil {
+			return nil, err
+		}
+	}
+	s.sendSeq++
 	return e, nil
 }
 
@@ -46,13 +52,27 @@ func (s *Session) Seal(typ, id string, v any) (*Envelope, error) {
 var ErrBadSignature = errors.New("agentproto: bad signature or sequence")
 
 // Open verifies an incoming message: a valid signature and a sequence number
-// above the previous one.
+// above the previous one. On an encrypted session the message must be
+// sealed; Open replaces it with the decrypted, verified envelope.
 func (s *Session) Open(e *Envelope) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if e.Seq <= s.recvSeq || !e.Verify(s.peer, s.Nonce, s.in) {
+	if e.Seq <= s.recvSeq {
+		return ErrBadSignature
+	}
+	in := e
+	if s.ch != nil {
+		var err error
+		if in, err = s.ch.open(e, s.in); err != nil {
+			return err
+		}
+	} else if e.Type == TypeSealed || len(e.Box) != 0 {
+		return ErrBadSignature
+	}
+	if !in.Verify(s.peer, s.Nonce, s.in) {
 		return ErrBadSignature
 	}
 	s.recvSeq = e.Seq
+	*e = *in
 	return nil
 }

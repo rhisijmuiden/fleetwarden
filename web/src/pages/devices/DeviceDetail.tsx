@@ -298,6 +298,16 @@ export function DeviceDetail() {
                   managedBy(device.managedBy, device.online),
                 ],
                 [
+                  t("devices.channelEncrypted"),
+                  device.online
+                    ? t(
+                        device.channelEncrypted
+                          ? "devices.channelEncryptedYes"
+                          : "devices.channelEncryptedNo",
+                      )
+                    : "",
+                ],
+                [
                   t("devices.bootTime"),
                   device.bootTime
                     ? `${formatDate(device.bootTime, i18n.language)} (${timeAgo(device.bootTime, i18n.language)})`

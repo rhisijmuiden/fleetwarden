@@ -85,6 +85,9 @@ type ManageRequest struct {
 	Transfer  string `json:"transfer,omitempty"`
 	Size      int64  `json:"size,omitempty"`
 	SHA256    string `json:"sha256,omitempty"`
+	// TransferKey encrypts the transfer's file (TransferCipher); only sent
+	// on an encrypted session. Without it the file travels as it is.
+	TransferKey []byte `json:"transferKey,omitempty"`
 }
 
 // ManageResult answers a request.

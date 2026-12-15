@@ -33,13 +33,26 @@ var errRoam = errors.New("moving to a closer server address")
 
 // ---- cleaning what the server sent ----
 
-// cleanPins keeps the valid pins of URLs in the endpoint lists.
-func cleanPins(pins map[string]string, urls []string) map[string]string {
+// cleanPins keeps the valid pins of URLs in the endpoint lists. A pin is
+// matched by host:port, so a pin whose host:port is also that of the
+// configured server or of an address in the default list (the management
+// server and its gateways) is dropped: a satellite certificate must never
+// be accepted for the management server itself.
+func cleanPins(pins map[string]string, urls []string, reserved []string) map[string]string {
+	taken := map[string]bool{}
+	for _, r := range reserved {
+		if u, err := url.Parse(strings.TrimSpace(r)); err == nil && u.Host != "" {
+			taken[hostPort(u)] = true
+		}
+	}
 	out := map[string]string{}
 	for u, sum := range pins {
 		n, err := NormalizeServer(u)
 		sum = strings.ToLower(strings.TrimSpace(sum))
 		if err != nil || !distproto.ValidSHA(sum) || !slices.Contains(urls, n) {
+			continue
+		}
+		if pu, err := url.Parse(n); err != nil || taken[hostPort(pu)] {
 			continue
 		}
 		out[n] = sum
@@ -48,6 +61,22 @@ func cleanPins(pins map[string]string, urls []string) map[string]string {
 		return nil
 	}
 	return out
+}
+
+// usablePins are the stored pins without those that would cover the
+// configured server or the default list (a config written by an older
+// agent may still hold one).
+func (c Config) usablePins() map[string]string {
+	if len(c.EndpointPins) == 0 {
+		return nil
+	}
+	urls := make([]string, 0, len(c.EndpointPins))
+	for u := range c.EndpointPins {
+		if n, err := NormalizeServer(u); err == nil {
+			urls = append(urls, n)
+		}
+	}
+	return cleanPins(c.EndpointPins, urls, append([]string{c.Server}, c.Endpoints...))
 }
 
 // cleanRoutes validates the routes the server sent.
@@ -193,7 +222,6 @@ func (a *Agent) saveEndpoints(ep agentproto.Endpoints) {
 	for _, r := range routes {
 		all = append(all, r.URLs...)
 	}
-	pins := cleanPins(ep.Pins, all)
 	if len(eps) == 0 {
 		eps = nil
 	}
@@ -203,6 +231,7 @@ func (a *Agent) saveEndpoints(ep agentproto.Endpoints) {
 	if err != nil || !cfg.Enrolled() {
 		return
 	}
+	pins := cleanPins(ep.Pins, all, append([]string{cfg.Server}, eps...))
 	if slices.Equal(cfg.Endpoints, eps) && maps.Equal(cfg.EndpointPins, pins) && routesEqual(cfg.EndpointRoutes, routes) {
 		return
 	}

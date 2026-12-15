@@ -29,7 +29,7 @@ const (
 	agentHeartbeat     = 60 * time.Second
 	agentPingInterval  = 30 * time.Second
 	agentWriteTimeout  = 20 * time.Second
-	agentReadLimit     = 16 << 20 // a full inventory with thousands of programs
+	agentReadLimit     = 22 << 20 // a full inventory with thousands of programs (16 MiB), base64-encoded on an encrypted session
 	maxSoftwareEntries = 10000
 )
 
@@ -77,6 +77,7 @@ type agentConn struct {
 	// satellite is the satellite server that relays the session; 0 for none.
 	satellite int64
 	viaName   string            // name of the gateway or satellite
+	encrypted bool              // the session is end-to-end encrypted
 	sent      map[string]string // last value of settings messages, guarded by the hub
 	// site is the site last stored for the device by this session (0:
 	// none), valid when siteKnown; guarded by the hub. Heartbeats that
@@ -148,6 +149,15 @@ func (h *agentHub) via(id string) (bool, int64) {
 		return false, 0
 	}
 	return true, c.gateway
+}
+
+// channelEncrypted reports whether a device's session is end-to-end
+// encrypted; false when it is offline.
+func (h *agentHub) channelEncrypted(id string) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	c, ok := h.conns[id]
+	return ok && c.encrypted
 }
 
 // managedBy says how a device is connected now; nil when it is offline.
@@ -358,7 +368,7 @@ func validPlatform(p string) bool { return p == "windows" || p == "linux" }
 
 func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(limiterIPKey(ip)) {
+	if s.agentFails.Blocked(limiterKey(r, ip)) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
@@ -380,7 +390,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, r, err)
 			return
 		}
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		s.auditAs(r, nil, "agent", "device.enroll", req.Hostname, false, map[string]any{"reason": "invalid_token", "platform": req.Platform})
 		apiError(w, http.StatusUnauthorized, "invalid_token")
 		return
@@ -496,7 +506,7 @@ func newUUID() string {
 // messages both ways.
 func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(limiterIPKey(ip)) {
+	if s.agentFails.Blocked(limiterKey(r, ip)) {
 		apiError(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
@@ -513,9 +523,18 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	if _, err := rand.Read(nonce); err != nil {
 		return
 	}
+	// The challenge offers an encrypted channel (agentproto/channel.go):
+	// signed with the server key the agent pinned, so a relay can neither
+	// swap the key nor remove the offer unnoticed.
+	chKey, err := agentproto.NewChannelKey()
+	if err != nil {
+		return
+	}
 	ch, _ := agentproto.NewEnvelope(agentproto.TypeChallenge, "", 0, agentproto.Challenge{
 		Nonce: nonce, ServerTime: s.now().UTC(), ProtocolVersion: agentproto.Version,
+		Channel: agentproto.ChannelV1, ChannelKey: chKey.Public(),
 	})
+	ch.Sign(s.agentKey, nonce, agentproto.ToAgent)
 	if err := writeEnvelope(ctx, ws, ch); err != nil {
 		return
 	}
@@ -535,7 +554,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	dev, err := s.st.DeviceByID(ctx, a.DeviceID)
 	if errors.Is(err, store.ErrNotFound) {
 		s.log.Info("unknown device tried to connect", "device", a.DeviceID, "version", a.AgentVersion, "ip", ip)
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		ws.Close(4404, "unknown device") //nolint:errcheck
 		return
 	}
@@ -545,7 +564,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := agentproto.NewSession(nonce, s.agentKey, ed25519.PublicKey(dev.PublicKey), agentproto.ToAgent)
 	if err := sess.Open(first); err != nil {
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		ws.Close(4401, "bad signature") //nolint:errcheck
 		return
 	}
@@ -553,8 +572,25 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		ws.Close(4426, "unsupported protocol version") //nolint:errcheck
 		return
 	}
+	// Encrypt when the agent took the offer. An agent that supports the
+	// channel but sent no key did not see the offer: something on the way
+	// removed it, so the session must not continue in plaintext.
+	encrypted := false
+	switch {
+	case len(a.ChannelKey) > 0:
+		if !agentproto.SupportsChannel(a.Channels) || sess.StartChannel(chKey, a.ChannelKey) != nil {
+			ws.Close(4401, "bad channel key") //nolint:errcheck
+			return
+		}
+		encrypted = true
+	case agentproto.SupportsChannel(a.Channels):
+		s.log.Warn("agent channel offer did not arrive, refused", "device", dev.ID, "ip", ip)
+		ws.Close(4401, "channel offer removed") //nolint:errcheck
+		return
+	}
 
-	c := &agentConn{deviceID: dev.ID, groupID: dev.GroupID, sess: sess, ws: ws, out: make(chan *agentproto.Envelope, 32), cancel: cancel, since: s.now()}
+	c := &agentConn{deviceID: dev.ID, groupID: dev.GroupID, sess: sess, ws: ws, out: make(chan *agentproto.Envelope, 32), cancel: cancel, since: s.now(),
+		encrypted: encrypted}
 	var via *int64
 	if g, ok := gatewayFrom(r); ok {
 		c.gateway, c.viaName = g.ID, g.Name
@@ -590,7 +626,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		_ = s.st.CompleteDeviceUpdate(context.WithoutCancel(ctx), dev.ID, agentVersion)
 		s.log.Info("agent updated", "device", dev.ID, "host", dev.Hostname, "version", agentVersion)
 	}
-	s.log.Info("agent connected", "device", dev.ID, "host", dev.Hostname, "ip", ip, "gateway", c.gateway)
+	s.log.Info("agent connected", "device", dev.ID, "host", dev.Hostname, "ip", ip, "gateway", c.gateway, "encrypted", encrypted)
 	defer s.log.Info("agent disconnected", "device", dev.ID, "host", dev.Hostname)
 
 	go s.agentWriter(ctx, c)

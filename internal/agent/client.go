@@ -286,7 +286,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		a.setPins(cfg.EndpointPins)
+		a.setPins(cfg.usablePins())
 		cands := a.candidates(cfg)
 		if next >= len(cands) {
 			next = 0
@@ -361,7 +361,8 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		return fmt.Errorf("%w: %w", errDial, err)
 	}
 	defer ws.CloseNow() //nolint:errcheck
-	ws.SetReadLimit(4 << 20)
+	// 4 MiB messages, base64-encoded in a sealed envelope on an encrypted session.
+	ws.SetReadLimit(6 << 20)
 
 	ch, err := readEnvelope(ctx, ws, 30*time.Second)
 	if err != nil {
@@ -373,9 +374,29 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 	}
 	a.noteServerTime(c.ServerTime)
 	sess := agentproto.NewSession(c.Nonce, cfg.Key(), ed25519.PublicKey(cfg.ServerPublicKey), agentproto.ToServer)
-	auth, _ := sess.Seal(agentproto.TypeAuth, "", agentproto.Auth{DeviceID: cfg.DeviceID, AgentVersion: version.Version, ProtocolVersion: agentproto.Version})
+	// Take the server's offer of an encrypted channel (agentproto/channel.go).
+	// The offer must carry the signature of the pinned server key; the
+	// agent always says it supports the channel, so the server notices an
+	// offer that was removed on the way.
+	am := agentproto.Auth{DeviceID: cfg.DeviceID, AgentVersion: version.Version, ProtocolVersion: agentproto.Version, Channels: []string{agentproto.ChannelV1}}
+	var chKey *agentproto.ChannelKey
+	if c.Channel == agentproto.ChannelV1 && len(c.ChannelKey) > 0 {
+		if !ch.Verify(ed25519.PublicKey(cfg.ServerPublicKey), c.Nonce, agentproto.ToAgent) {
+			return errors.New("the server's signature does not match the pinned server key")
+		}
+		if chKey, err = agentproto.NewChannelKey(); err != nil {
+			return err
+		}
+		am.ChannelKey = chKey.Public()
+	}
+	auth, _ := sess.Seal(agentproto.TypeAuth, "", am)
 	if err := writeEnvelope(ctx, ws, auth); err != nil {
 		return err
+	}
+	if chKey != nil {
+		if err := sess.StartChannel(chKey, c.ChannelKey); err != nil {
+			return fmt.Errorf("encrypted channel: %w", err)
+		}
 	}
 	wel, err := readEnvelope(ctx, ws, 30*time.Second)
 	if err != nil {
@@ -386,7 +407,7 @@ func (a *Agent) session(ctx context.Context, cfg Config, alternatives bool) erro
 		// The server could not prove it holds the key we pinned.
 		return errors.New("the server's signature does not match the pinned server key")
 	}
-	a.Log.Info("connected", "server", cfg.Server, "device", cfg.DeviceID)
+	a.Log.Info("connected", "server", cfg.Server, "device", cfg.DeviceID, "encrypted", sess.Encrypted())
 	a.markConnected()
 
 	out := make(chan *agentproto.Envelope, 16)

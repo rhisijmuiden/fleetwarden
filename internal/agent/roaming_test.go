@@ -77,9 +77,29 @@ func TestCleanEndpointMessage(t *testing.T) {
 		t.Fatalf("routes: %+v", routes)
 	}
 	pins := cleanPins(map[string]string{"https://sat:8445": sum, "https://elsewhere": sum, "https://fleet": "nothex"},
-		[]string{"https://sat:8445", "https://fleet"})
+		[]string{"https://sat:8445", "https://fleet"}, nil)
 	if len(pins) != 1 || pins["https://sat:8445"] != sum {
 		t.Fatalf("pins: %v", pins)
+	}
+}
+
+// A pin with the host:port of the management server or of an address in
+// the default list would let a satellite certificate pass for the server.
+func TestCleanPinsDropsServerHostPort(t *testing.T) {
+	sum := distproto.CertSHA256([]byte("x"))
+	in := map[string]string{
+		"https://fleet.example:443": sum, // the configured server, explicit port
+		"https://GW.example:8443":   sum, // a gateway, other case
+		"https://sat:8445":          sum,
+	}
+	urls := []string{"https://fleet.example:443", "https://GW.example:8443", "https://sat:8445"}
+	pins := cleanPins(in, urls, []string{"https://fleet.example", "https://gw.example:8443"})
+	if len(pins) != 1 || pins["https://sat:8445"] != sum {
+		t.Fatalf("pins: %v", pins)
+	}
+	cfg := Config{Server: "https://fleet.example", Endpoints: []string{"https://gw.example:8443"}, EndpointPins: in}
+	if got := cfg.usablePins(); len(got) != 1 || got["https://sat:8445"] != sum {
+		t.Fatalf("usable pins: %v", got)
 	}
 }
 

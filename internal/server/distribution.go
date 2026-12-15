@@ -29,15 +29,17 @@ import (
 )
 
 const (
-	distTokenTTL       = 24 * time.Hour
-	distOnlineFor      = 3 * time.Minute // a server that reported within this is online
-	distManifestCache  = 30 * time.Second
-	distMaxPerAgent    = 3
-	distAssignKey      = "agent.distribution"
-	distMaxBandwidth   = 10_000_000 // kbit/s (10 Gbit/s)
-	distMaxNetworks    = 50
-	distInstallerRepo  = "rhisijmuiden/fleetwarden"
-	distReportBodySize = 256 << 10
+	distTokenTTL      = 24 * time.Hour
+	distOnlineFor     = 3 * time.Minute // a server that reported within this is online
+	distManifestCache = 30 * time.Second
+	distMaxPerAgent   = 3
+	distAssignKey     = "agent.distribution"
+	distMaxBandwidth  = 10_000_000 // kbit/s (10 Gbit/s)
+	distMaxNetworks   = 50
+	// distMaxNetworkInput bounds the entries read, blanks and repeats included.
+	distMaxNetworkInput = 500
+	distInstallerRepo   = "rhisijmuiden/fleetwarden"
+	distReportBodySize  = 256 << 10
 )
 
 // distState is what the server keeps in memory about distribution servers.
@@ -151,7 +153,7 @@ func distAuthValue(r *http.Request) string {
 // distFromRequest checks a request signed by a distribution server.
 func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.DistributionServer, bool) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(limiterIPKey(ip)) {
+	if s.agentFails.Blocked(limiterKey(r, ip)) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return store.DistributionServer{}, false
 	}
@@ -167,7 +169,7 @@ func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.
 		}
 	}
 	if err != nil {
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
 		return d, false
 	}
@@ -177,7 +179,7 @@ func (s *Server) distFromRequest(w http.ResponseWriter, r *http.Request) (store.
 // handleDistEnroll uses a one-time token from the web interface.
 func (s *Server) handleDistEnroll(w http.ResponseWriter, r *http.Request) {
 	ip := ClientIP(r)
-	if s.agentFails.Blocked(limiterIPKey(ip)) {
+	if s.agentFails.Blocked(limiterKey(r, ip)) {
 		http.Error(w, "too many attempts", http.StatusTooManyRequests)
 		return
 	}
@@ -198,12 +200,17 @@ func (s *Server) handleDistEnroll(w http.ResponseWriter, r *http.Request) {
 	u := ""
 	if a := firstLANAddress(req.Addresses); a != "" {
 		u = "https://" + net.JoinHostPort(a, strconv.Itoa(port))
+		// Never an address of the server itself or a gateway: the admin
+		// sets one by hand then.
+		if taken, err := s.serverAddressTaken(r.Context(), u); err != nil || taken {
+			u = ""
+		}
 	}
 	d, err := s.st.EnrollDistributionServer(r.Context(), hashDistToken(req.Token), store.DistributionEnroll{
 		PublicKey: req.PublicKey, Hostname: cleanText(req.Hostname, 100), Version: cleanText(req.Version, 50), CertSHA256: cert, URL: u,
 	})
 	if errors.Is(err, store.ErrNotFound) {
-		s.agentFails.Fail(limiterIPKey(ip))
+		s.agentFails.Fail(limiterKey(r, ip))
 		s.auditAs(r, nil, "distribution", "distribution.enroll", cleanText(req.Hostname, 100), false, map[string]any{"error": "invalid_token"})
 		apiError(w, http.StatusUnauthorized, "invalid_token")
 		return
@@ -667,9 +674,14 @@ type distReq struct {
 	Relay         *bool    `json:"relay"` // default true
 }
 
-// normalizeNetworks accepts CIDRs and single addresses.
+// normalizeNetworks accepts CIDRs and single addresses, at most
+// distMaxNetworks different ones (and at most distMaxNetworkInput entries).
 func normalizeNetworks(in []string) ([]string, bool) {
+	if len(in) > distMaxNetworkInput {
+		return nil, false
+	}
 	out := []string{}
+	seen := make(map[string]bool, len(in))
 	for _, v := range in {
 		v = strings.TrimSpace(v)
 		if v == "" {
@@ -681,12 +693,15 @@ func normalizeNetworks(in []string) ([]string, bool) {
 		} else if p, err = netip.ParsePrefix(v); err != nil {
 			return nil, false
 		}
-		p = p.Masked()
-		if s := p.String(); !slices.Contains(out, s) {
+		if s := p.Masked().String(); !seen[s] {
+			seen[s] = true
 			out = append(out, s)
+			if len(out) > distMaxNetworks {
+				return nil, false
+			}
 		}
 	}
-	return out, len(out) <= distMaxNetworks
+	return out, true
 }
 
 // normalizeDistURL validates the HTTPS address agents use.
@@ -708,6 +723,58 @@ func normalizeDistURL(v string) (string, bool) {
 	return "https://" + u.Host, true
 }
 
+// urlHostPort is the lowercase host:port of an address (default port by
+// scheme), "" when it does not parse.
+func urlHostPort(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return ""
+	}
+	port := u.Port()
+	if port == "" {
+		port = "443"
+		if u.Scheme == "http" || u.Scheme == "ws" {
+			port = "80"
+		}
+	}
+	return net.JoinHostPort(strings.ToLower(u.Hostname()), port)
+}
+
+// serverAddressTaken reports whether a satellite address has the host:port
+// of the management server's public URL or of a gateway. Agents match
+// certificate pins by host:port, so such an address would let the
+// satellite's certificate be accepted for the server itself.
+func (s *Server) serverAddressTaken(ctx context.Context, satURL string) (bool, error) {
+	hp := urlHostPort(satURL)
+	if hp == "" {
+		return false, nil
+	}
+	var gen generalSettings
+	if err := s.st.GetSetting(ctx, keyGeneral, &gen); err != nil && !errors.Is(err, store.ErrNotFound) {
+		return false, err
+	}
+	if urlHostPort(gen.PublicURL) == hp {
+		return true, nil
+	}
+	gws, err := s.st.ListGateways(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, g := range gws {
+		if urlHostPort(g.PublicURL) == hp {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (s *Server) validDistReq(w http.ResponseWriter, r *http.Request, req *distReq, id int64) bool {
 	req.Name = cleanText(req.Name, 100)
 	nets, okN := normalizeNetworks(req.Networks)
@@ -727,6 +794,13 @@ func (s *Server) validDistReq(w http.ResponseWriter, r *http.Request, req *distR
 		return false
 	}
 	req.Networks, req.URL = nets, u
+	if taken, err := s.serverAddressTaken(r.Context(), u); err != nil {
+		s.internalError(w, r, err)
+		return false
+	} else if taken {
+		apiError(w, http.StatusBadRequest, "invalid_url")
+		return false
+	}
 	if req.GroupIDs == nil {
 		req.GroupIDs = []int64{}
 	}

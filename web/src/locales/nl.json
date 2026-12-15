@@ -1271,7 +1271,10 @@
     "allSites": "Alle locaties",
     "unknownSite": "Onbekende locatie",
     "siteNumber": "Locatie {{id}}",
-    "managedBy": "Beheerd via"
+    "managedBy": "Beheerd via",
+    "channelEncrypted": "Versleuteld kanaal",
+    "channelEncryptedYes": "End-to-end",
+    "channelEncryptedNo": "Nee (oudere agent)"
   },
   "addClient": {
     "button": "Add client",

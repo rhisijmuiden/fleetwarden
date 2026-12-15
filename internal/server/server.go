@@ -368,6 +368,7 @@ const (
 	userKey
 	tokenKey
 	mcpCallKey
+	limiterNSKey // namespace of the per-IP failure limits (relayed requests)
 )
 
 // ClientIP returns the client address, taking trusted reverse proxies into account.

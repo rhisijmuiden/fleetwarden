@@ -66,6 +66,7 @@ func (u *usedSigs) firstUse(key string, now time.Time) bool {
 // satTunnel is one live tunnel from a satellite server.
 type satTunnel struct {
 	ref      satelliteRef
+	ip       string // the satellite's own address, as the tunnel request came
 	sess     *yamux.Session
 	since    time.Time
 	sockets  atomic.Int64
@@ -184,7 +185,7 @@ func (s *Server) handleDistTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sess.Close()
-	t := &satTunnel{ref: satelliteRef{ID: d.ID, Name: d.Name}, sess: sess, since: s.now().UTC()}
+	t := &satTunnel{ref: satelliteRef{ID: d.ID, Name: d.Name}, ip: ClientIP(r), sess: sess, since: s.now().UTC()}
 	s.sats.put(t)
 	s.log.Info("satellite tunnel connected", "satellite", d.Name, "ip", ClientIP(r))
 	go s.broadcastEndpoints(context.WithoutCancel(ctx))
@@ -204,9 +205,60 @@ func (s *Server) handleDistTunnel(w http.ResponseWriter, r *http.Request) {
 	_ = srv.Close()     // and with it every stream still being served
 }
 
+// satelliteCovers reports whether an address lies in the satellite's site
+// subnets or its extra networks.
+func (s *Server) satelliteCovers(ctx context.Context, id int64, a netip.Addr) bool {
+	d, err := s.st.DistributionServerByID(ctx, id)
+	if err != nil {
+		return false
+	}
+	for _, v := range d.Networks {
+		if p, err := netip.ParsePrefix(v); err == nil && p.Contains(a) {
+			return true
+		}
+	}
+	if d.SiteID == nil {
+		return false
+	}
+	sites, err := s.siteNets(ctx)
+	if err != nil {
+		return false
+	}
+	for _, st := range sites {
+		if st.ID != *d.SiteID {
+			continue
+		}
+		for _, p := range st.Prefixes {
+			if p.Contains(a) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// relayedClientIP is the client address of a relayed request: the one the
+// satellite names in X-Forwarded-For when it lies in the satellite's own
+// networks, otherwise the satellite's address. A satellite can so not make
+// a request look like it came from elsewhere (another site, the server
+// location) to the site matching, the audit log or the failure limits.
+func (s *Server) relayedClientIP(ctx context.Context, t *satTunnel, xff string) string {
+	a, err := netip.ParseAddr(strings.TrimSpace(firstHeaderValue(xff)))
+	if err != nil {
+		return t.ip
+	}
+	a = a.Unmap()
+	if !s.satelliteCovers(ctx, t.ref.ID, a) {
+		return t.ip
+	}
+	return a.String()
+}
+
 // satelliteAgentHandler serves the agent requests a satellite relays. Only
 // agent paths are answered, never the distribution server paths; the
-// client address is the one the satellite saw.
+// client address is the one the satellite saw if it lies in the
+// satellite's networks. Failure limits of relayed requests count per
+// satellite.
 func (s *Server) satelliteAgentHandler(t *satTunnel) http.Handler {
 	app := s.appHandler()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -215,10 +267,7 @@ func (s *Server) satelliteAgentHandler(t *satTunnel) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		ip := ""
-		if a, err := netip.ParseAddr(strings.TrimSpace(firstHeaderValue(r.Header.Get("X-Forwarded-For")))); err == nil {
-			ip = a.Unmap().String()
-		}
+		ip := s.relayedClientIP(r.Context(), t, r.Header.Get("X-Forwarded-For"))
 		host := firstHeaderValue(r.Header.Get("X-Forwarded-Host"))
 		if host == "" {
 			host = r.Host
@@ -232,6 +281,7 @@ func (s *Server) satelliteAgentHandler(t *satTunnel) http.Handler {
 		ctx = context.WithValue(ctx, schemeKey, "https")
 		ctx = context.WithValue(ctx, hostKey, host)
 		ctx = context.WithValue(ctx, satelliteCtxKey, t.ref)
+		ctx = context.WithValue(ctx, limiterNSKey, "sat:"+strconv.FormatInt(t.ref.ID, 10)+"|")
 		app.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

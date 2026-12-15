@@ -309,6 +309,9 @@ type Device struct {
 	// ManagedBy is how the agent is connected now; nil when offline
 	// (filled in by the server).
 	ManagedBy *ManagedBy `json:"managedBy"`
+	// ChannelEncrypted: the agent's current session is end-to-end
+	// encrypted (filled in by the server; false when offline).
+	ChannelEncrypted bool `json:"channelEncrypted"`
 	// ViaDistributionID is the satellite the last session came through.
 	ViaDistributionID *int64 `json:"-"`
 

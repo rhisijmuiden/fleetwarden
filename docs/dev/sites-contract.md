@@ -115,15 +115,19 @@ are already known per session (`gatewayFrom`); expose that too.
 `DELETE /sites/{id}` -> 204 (satellites and devices keep working, their
 `site_id` becomes null).
 
+Users without `settings.manage` get `{ "sites": [{ "id", "name", "devices" }],
+"unassignedDevices" }` only (no subnets, satellites or authors).
+
 Errors (`{"error": code}`): 400 `invalid_name`, 400 `invalid_subnet`
-(bad CIDR or more than 50), 409 `name_taken`, 409 `subnet_in_use` (the exact
+(bad CIDR, more than 50, or wider than /8 for IPv4 or /16 for IPv6), 409 `name_taken`, 409 `subnet_in_use` (the exact
 same prefix is already on another site; overlapping prefixes are allowed,
 most specific wins), 404 `not_found`.
 
 `POST /sites/preview` body `{ "id": 0, "subnets": [] }` -> 200
 `{ "devices": 12, "moves": 3, "sample": [{ "id", "hostname", "ip", "fromSite": "Branch" }] }`:
 how many devices would be on this site with these subnets, how many of them
-come from another site, up to 10 examples. Used live in the edit dialog.
+come from another site, up to 10 examples, counted within the user's device
+scope. Used live in the edit dialog.
 
 ### Satellite servers (existing `/distribution` endpoints)
 
@@ -237,7 +241,13 @@ address itself. `agentproto.Endpoints` also carries
 - yamux over the WebSocket. The satellite opens one stream per relayed agent
   request; the main server serves them with its normal agent handler, only
   `/agent/` paths, never `/agent/v1/dist/`. Client IP = `X-Forwarded-For`
-  set by the satellite (trusted: the tunnel is authenticated).
+  set by the satellite, only when it lies in the satellite's site subnets or
+  extra networks; otherwise the satellite's own address. Per-IP failure
+  limits of relayed requests are keyed `sat:<id>|<ip>`.
+- A satellite URL may not have the host:port of the general public URL or a
+  gateway's public URL (400 `invalid_url`; at enrollment the derived URL then
+  stays empty). Agents drop pins whose host:port is that of their configured
+  server or an address in the default endpoint list.
 - One tunnel per satellite; a new one replaces the old.
 - Only when the satellite is enabled and relay is on.
 

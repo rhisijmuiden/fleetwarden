@@ -3,20 +3,21 @@
 // the "Managed by" text of a device.
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { get, type DistributionState, type ManagedBy, type Site, type SiteList } from "../api";
+import { get, type DistributionState, type ManagedBy, type SiteSummary, type SiteSummaryList } from "../api";
 import { useAuth } from "../auth";
 
 // The site list is shared: the device list filter, the satellite server dialog
 // and the Sites page use one GET /sites (contract: devices.view) instead of
 // each fetching it again. Only ids and names are read from it here, which do
-// not depend on the user's scope.
+// not depend on the user's scope; users without settings.manage get no more
+// than ids, names and device counts.
 const sitesFresh = 30_000;
-let sitesCache: { at: number; sites: Site[] } | null = null;
-let sitesLoading: Promise<Site[]> | null = null;
+let sitesCache: { at: number; sites: SiteSummary[] } | null = null;
+let sitesLoading: Promise<SiteSummary[]> | null = null;
 
-function loadSites(): Promise<Site[]> {
+function loadSites(): Promise<SiteSummary[]> {
   if (sitesCache && Date.now() - sitesCache.at < sitesFresh) return Promise.resolve(sitesCache.sites);
-  sitesLoading ??= get<SiteList>("/sites")
+  sitesLoading ??= get<SiteSummaryList>("/sites")
     .then((l) => {
       primeSites(l);
       return l.sites ?? [];
@@ -28,17 +29,17 @@ function loadSites(): Promise<Site[]> {
 }
 
 // primeSites hands a freshly loaded list to the other users of the site list.
-export function primeSites(l: SiteList) {
+export function primeSites(l: SiteSummaryList) {
   sitesCache = { at: Date.now(), sites: l.sites ?? [] };
 }
 
 // useSiteOptions loads the sites when the user may read them (devices.view);
 // null while loading or when not allowed. A change of reload asks again (a
 // recent list is reused).
-export function useSiteOptions(reload = 0): Site[] | null {
+export function useSiteOptions(reload = 0): SiteSummary[] | null {
   const { can } = useAuth();
   const allowed = can("devices.view");
-  const [sites, setSites] = useState<Site[] | null>(() => (allowed && sitesCache ? sitesCache.sites : null));
+  const [sites, setSites] = useState<SiteSummary[] | null>(() => (allowed && sitesCache ? sitesCache.sites : null));
   useEffect(() => {
     if (!allowed) return;
     let live = true;

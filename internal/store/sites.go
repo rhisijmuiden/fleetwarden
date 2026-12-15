@@ -176,11 +176,12 @@ type DeviceAddr struct {
 	RemoteIP string
 	LocalIPs []string
 	SiteID   *int64
+	GroupID  int64
 }
 
 // DeviceAddrs returns the addresses and site of every device.
 func (s *Store) DeviceAddrs(ctx context.Context) ([]DeviceAddr, error) {
-	rows, err := s.pool.Query(ctx, "SELECT d.id::text, d.hostname, d.remote_ip, d.local_ips, d.site_id FROM devices d ORDER BY lower(d.hostname), d.id")
+	rows, err := s.pool.Query(ctx, "SELECT d.id::text, d.hostname, d.remote_ip, d.local_ips, d.site_id, d.group_id FROM devices d ORDER BY lower(d.hostname), d.id")
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +189,7 @@ func (s *Store) DeviceAddrs(ctx context.Context) ([]DeviceAddr, error) {
 	out := []DeviceAddr{}
 	for rows.Next() {
 		var d DeviceAddr
-		if err := rows.Scan(&d.ID, &d.Hostname, &d.RemoteIP, &d.LocalIPs, &d.SiteID); err != nil {
+		if err := rows.Scan(&d.ID, &d.Hostname, &d.RemoteIP, &d.LocalIPs, &d.SiteID, &d.GroupID); err != nil {
 			return nil, err
 		}
 		out = append(out, d)

@@ -1271,7 +1271,10 @@
     "allSites": "All sites",
     "unknownSite": "Unknown site",
     "siteNumber": "Site {{id}}",
-    "managedBy": "Managed by"
+    "managedBy": "Managed by",
+    "channelEncrypted": "Encrypted channel",
+    "channelEncryptedYes": "End-to-end",
+    "channelEncryptedNo": "No (older agent)"
   },
   "addClient": {
     "button": "Add client",

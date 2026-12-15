@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -303,7 +304,29 @@ func (s *Server) handleListSites(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	if u, _ := currentUser(r); !auth.Role(u.Role).Has(auth.PermSettingsManage) {
+		// Subnets, satellites and the rest are for administrators; the
+		// device list filter needs the names only.
+		out := siteSummaryList{Sites: make([]siteSummary, 0, len(sites)), UnassignedDevices: unassigned}
+		for _, st := range sites {
+			out.Sites = append(out.Sites, siteSummary{ID: st.ID, Name: st.Name, Devices: st.Devices})
+		}
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
 	writeJSON(w, http.StatusOK, siteListView{Sites: sites, UnassignedDevices: unassigned})
+}
+
+// siteSummary is a site as users without settings.manage see it.
+type siteSummary struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Devices int    `json:"devices"`
+}
+
+type siteSummaryList struct {
+	Sites             []siteSummary `json:"sites"`
+	UnassignedDevices int           `json:"unassignedDevices"`
 }
 
 type siteReq struct {
@@ -313,10 +336,33 @@ type siteReq struct {
 	ServerLocation bool     `json:"serverLocation"`
 }
 
+// Site subnets are never wider than these: a /0 (or a few bits) would put
+// every device in one site and route it to that site's satellites.
+const (
+	siteMinBits4 = 8
+	siteMinBits6 = 16
+)
+
+// normalizeSubnets is normalizeNetworks for site subnets: no subnet wider
+// than /8 (IPv4) or /16 (IPv6).
+func normalizeSubnets(in []string) ([]string, bool) {
+	nets, ok := normalizeNetworks(in)
+	if !ok {
+		return nil, false
+	}
+	for _, v := range nets {
+		p, err := netip.ParsePrefix(v)
+		if err != nil || (p.Addr().Is4() && p.Bits() < siteMinBits4) || (!p.Addr().Is4() && p.Bits() < siteMinBits6) {
+			return nil, false
+		}
+	}
+	return nets, true
+}
+
 func (s *Server) validSiteReq(w http.ResponseWriter, r *http.Request, req *siteReq, id int64) bool {
 	req.Name = cleanText(req.Name, 100)
 	req.Description = cleanText(req.Description, 500)
-	nets, ok := normalizeNetworks(req.Subnets)
+	nets, ok := normalizeSubnets(req.Subnets)
 	if req.Name == "" {
 		apiError(w, http.StatusBadRequest, "invalid_name")
 		return false
@@ -469,6 +515,14 @@ type sitePreviewView struct {
 	Sample  []sitePreviewDevice `json:"sample"`
 }
 
+// inScope keeps the devices in the scope.
+func inScope(devs []store.DeviceAddr, sc store.Scope) []store.DeviceAddr {
+	if sc.All {
+		return devs
+	}
+	return slices.DeleteFunc(devs, func(d store.DeviceAddr) bool { return !sc.Allows(d.GroupID) })
+}
+
 // previewSite counts the devices a site would hold with other subnets.
 func previewSite(sites []siteNet, id int64, subnets []string, devs []store.DeviceAddr) sitePreviewView {
 	names := map[int64]string{}
@@ -507,7 +561,7 @@ func (s *Server) handlePreviewSite(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	nets, ok := normalizeNetworks(req.Subnets)
+	nets, ok := normalizeSubnets(req.Subnets)
 	if !ok {
 		apiError(w, http.StatusBadRequest, "invalid_subnet")
 		return
@@ -522,5 +576,6 @@ func (s *Server) handlePreviewSite(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, previewSite(sites, req.ID, nets, devs))
+	// Counts and examples within the user's scope, as in the device list.
+	writeJSON(w, http.StatusOK, previewSite(sites, req.ID, nets, inScope(devs, s.scope(r))))
 }

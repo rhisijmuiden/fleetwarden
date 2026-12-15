@@ -198,7 +198,39 @@ Instellingen in `distribution.env`: `FW_DIST_SERVER`, `FW_DIST_LISTEN`,
   (net als elke agent met een taak), maar geen bestanden krijgen die de
   beheerserver niet uitgeeft, en niet veranderen wat agents installeren.
 - De tunnel draagt alleen agentpaden (`/agent/…`), nooit de eigen verzoeken
-  van de distributieserver of de webinterface. Een satelliet die doorstuurt,
-  ziet het agentverkeer langskomen, maar agentberichten zijn van begin tot
-  eind ondertekend met de sleutels van de aanmelding, dus hij kan ze niet
-  vervalsen of wijzigen.
+  van de distributieserver of de webinterface. Agentberichten zijn van begin
+  tot eind ondertekend met de sleutels van de aanmelding, dus een satelliet
+  die doorstuurt, kan ze niet vervalsen of wijzigen.
+- Een satelliet beëindigt TLS en zou dus op zichzelf kunnen lezen wat er
+  langskomt. Agents en servers van deze versie **versleutelen de
+  agentsessie daarom ook van begin tot eind**: de (ondertekende) uitdaging
+  van de server biedt een tijdelijke X25519-sleutel aan, de agent antwoordt
+  met de zijne in zijn ondertekende aanmelding, en beide leiden per richting
+  een AES-256-GCM-sleutel af (HKDF-SHA256). Elk bericht na de aanmelding is
+  versleuteld; een gewijzigd, herhaald of verwisseld bericht beëindigt de
+  sessie. Bestandsoverdrachten van het bestandsbeheer (van en naar het
+  apparaat) worden versleuteld met een willekeurige sleutel die de server
+  over dat kanaal stuurt. De apparaatpagina toont **Versleuteld kanaal** bij
+  een apparaat dat online is.
+- Wat een satelliet die doorstuurt **nog wel ziet**: welk apparaat verbinding
+  maakt (het aanmeldbericht), wanneer, hoe vaak en hoe groot de berichten en
+  bestandsoverdrachten zijn, de betrokken adressen, en de bestanden die hij
+  zelf verspreidt (installatiebestanden, drivers, updates; die worden op hash
+  gecontroleerd en zijn niet geheim). Wat hij in een versleutelde sessie
+  **niet ziet**: inventaris, beveiligingsrapporten (BitLocker-herstelsleutels),
+  BIOS-wachtwoorden, scripts en hun uitvoer, configuraties, chat en de inhoud
+  van bestanden.
+- Oudere agents (of een oudere server) blijven onversleuteld werken: de
+  sessie wordt alleen versleuteld als beide kanten het ondersteunen. Werk de
+  agents bij om het overal te krijgen; tot dan kan een satelliet de berichten
+  van die agents lezen. Een agent die versleuteling ondersteunt maar het
+  aanbod niet krijgt (een tussenstation heeft het weggehaald), wordt
+  geweigerd in plaats van onversleuteld verder te gaan.
+- Een satelliet mag alleen clientadressen binnen zijn eigen locatiesubnetten
+  en extra netwerken doorgeven; elk ander doorgegeven adres wordt vervangen
+  door dat van de satelliet zelf. Mislukte pogingen via een satelliet tellen
+  per satelliet, dus een satelliet die zich misdraagt, kan alleen zijn eigen
+  clients buitensluiten.
+- Een satellietadres mag niet de host en poort van de publieke URL van de
+  server of van een gateway gebruiken (agents pinnen satellietcertificaten op
+  host en poort); agents negeren zo'n pin ook.
