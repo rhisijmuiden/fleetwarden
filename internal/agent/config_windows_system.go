@@ -201,6 +201,12 @@ func refOf(v GroupMemberValue) (groupRef, bool) {
 // through ADSI, which also lists members whose account is gone
 // (Get-LocalGroupMember fails on those).
 func groupMembersScript(g groupRef) string {
+	builtinCheck := ""
+	if g.sid == "" {
+		// A custom name must not be another name for a built-in group: two
+		// settings would then manage the same members.
+		builtinCheck = `if ((New-Object Security.Principal.SecurityIdentifier([byte[]]$grp.objectSid.Value, 0)).Value -like 'S-1-5-32-*') { 'BUILTIN'; return }`
+	}
 	name := "$name = " + psq(g.name)
 	if g.sid != "" {
 		name = `try { $name = (New-Object Security.Principal.SecurityIdentifier ` + psq(g.sid) + `).Translate([Security.Principal.NTAccount]).Value.Split('\')[-1] } catch { 'MISSING'; return }`
@@ -209,6 +215,7 @@ func groupMembersScript(g groupRef) string {
 $path = "WinNT://$env:COMPUTERNAME/$name,group"
 if (-not [System.DirectoryServices.DirectoryEntry]::Exists($path)) { 'MISSING'; return }
 $grp = [ADSI]$path
+` + builtinCheck + `
 foreach ($m in @($grp.psbase.Invoke('Members'))) {
   $t = $m.GetType()
   $sid = New-Object Security.Principal.SecurityIdentifier([byte[]]$t.InvokeMember('objectSid', 'GetProperty', $null, $m, $null), 0)
@@ -239,9 +246,12 @@ func (s *adminStore) members(g groupRef) (*groupMembers, error) {
 	m := &groupMembers{sids: map[string]bool{}, names: map[string]bool{}}
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
-		if line == "MISSING" {
+		switch line {
+		case "MISSING":
 			m.missing = true
 			continue
+		case "BUILTIN":
+			return nil, fmt.Errorf("local group %q is a built-in group: choose it from the list of groups", g.name)
 		}
 		sid, path, ok := strings.Cut(line, "\t")
 		if !ok {

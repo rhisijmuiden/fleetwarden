@@ -145,7 +145,10 @@ Windows Home has no Remote Desktop host.
 - **Allowed from**: the agent opens TCP and UDP 3389 with two rules in the
   FleetWarden firewall group, only from these addresses (`LocalSubnet`, a
   VPN subnet, ...) and only on the chosen network profiles. Empty means
-  every address: never open Remote Desktop to the internet.
+  every address: never open Remote Desktop to the internet. The built-in
+  *Remote Desktop* firewall rules of Windows (which allow every address once
+  someone turned Remote Desktop on by hand) are switched off, so only these
+  rules decide.
 - **Network Level Authentication** over TLS with high encryption (default
   on), no drive or clipboard redirection, and a limit for idle sessions.
 

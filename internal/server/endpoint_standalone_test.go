@@ -22,7 +22,7 @@ func TestStandaloneStepsValidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out) != 5 {
+	if len(out) != 6 {
 		t.Fatalf("compiled %d configurations", len(out))
 	}
 	for _, c := range out {

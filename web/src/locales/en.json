@@ -6888,6 +6888,7 @@
       "sumFrom": "from {{from}}",
       "sumUsers_one": "{{count}} user",
       "sumUsers_other": "{{count}} users",
+      "sumIdleNever": "idle sessions stay connected",
       "sumIdle": "idle sessions disconnected {{time}}"
     },
     "def": {

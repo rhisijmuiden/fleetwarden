@@ -6888,6 +6888,7 @@
       "sumFrom": "vanaf {{from}}",
       "sumUsers_one": "{{count}} gebruiker",
       "sumUsers_other": "{{count}} gebruikers",
+      "sumIdleNever": "inactieve sessies blijven verbonden",
       "sumIdle": "inactieve sessies verbroken {{time}}"
     },
     "def": {

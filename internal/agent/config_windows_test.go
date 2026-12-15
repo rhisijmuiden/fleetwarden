@@ -418,6 +418,14 @@ func TestConfigWindowsLocalGroups(t *testing.T) {
 	if powershell(t, "@(Get-LocalGroup -Name '"+group+"' -ErrorAction SilentlyContinue).Count") != "1" {
 		t.Error("the custom group was removed")
 	}
+
+	// A custom name that is a built-in group is refused.
+	alias := agentproto.ConfigPolicy{Items: []agentproto.ConfigItem{{ID: 2, Revision: 1, Type: agentproto.ConfigAdmins, Admins: &agentproto.AdminSettings{
+		Groups: []agentproto.GroupMembers{{Group: agentproto.LocalGroupCustom, Name: "Administrators", Members: []string{user}}}}}}}
+	a.applyConfig(ctx, alias, be.Users(), nil)
+	if s := itemState(lastStatus(t, a), 2); s.State != "failed" || !strings.Contains(s.Message, "built-in") {
+		t.Errorf("alias of Administrators: %+v", s)
+	}
 }
 
 // TestConfigWindowsBrowserProfile applies a browser module profile: any

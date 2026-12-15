@@ -155,7 +155,10 @@ Windows Home heeft geen Extern bureaublad-host.
 - **Toegestaan vanaf**: de agent opent TCP en UDP 3389 met twee regels in de
   firewallgroep FleetWarden, alleen vanaf deze adressen (`LocalSubnet`, een
   VPN-subnet, ...) en alleen op de gekozen netwerkprofielen. Leeg is elk
-  adres: zet Extern bureaublad nooit open naar internet.
+  adres: zet Extern bureaublad nooit open naar internet. De ingebouwde
+  firewallregels *Extern bureaublad* van Windows (die elk adres toelaten zodra
+  iemand Extern bureaublad met de hand aanzette) gaan uit, zodat alleen deze
+  regels beslissen.
 - **Verificatie op netwerkniveau (NLA)** over TLS met hoge versleuteling
   (standaard aan), geen schijven of klembord doorsturen, en een limiet voor
   inactieve sessies.

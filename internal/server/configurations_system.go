@@ -18,7 +18,7 @@ var (
 	// image file.
 	wallpaperRE = regexp.MustCompile(`(?i)^(?:[a-z]:\\|\\\\[^\\/:*?"<>|\s]+\\)[^:*?"<>|\x00-\x1f]+\.(?:jpe?g|png|bmp|gif|tiff?|jfif)$`)
 	// An account: DOMAIN\name, name, AzureAD\user@example.com or a SID.
-	memberRE       = regexp.MustCompile(`^(?:S-1-[0-9-]+|(?:[^\\/:*?"<>|\x00-\x1f]{1,64}\\)?[^\\/:*?"<>|\[\]=;,+\x00-\x1f]{1,104})$`)
+	memberRE       = regexp.MustCompile(`^(?:S-1-[0-9-]+|(?:[^\\/:*?"<>|\x00-\x1f\x{2018}-\x{201B}]{1,64}\\)?[^\\/:*?"<>|\[\]=;,+\x00-\x1f\x{2018}-\x{201B}]{1,104})$`)
 	ruleNameRE     = regexp.MustCompile(`^[^|\\'"\x00-\x1f]{1,100}$`)
 	programRE      = regexp.MustCompile(`(?i)^(?:[a-z]:\\|%[a-z]+%\\)[^:*?"<>|\x00-\x1f]+\.exe$`)
 	portItemRE     = regexp.MustCompile(`^\d{1,5}(?:-\d{1,5})?$`)
@@ -69,7 +69,7 @@ func validPower(p *agentproto.PowerSettings) string {
 }
 
 // groupNameRE is a local group name: no characters Windows refuses.
-var groupNameRE = regexp.MustCompile(`^[^\\/:*?"<>|\[\]=;,+@\x00-\x1f]{1,64}$`)
+var groupNameRE = regexp.MustCompile(`^[^\\/:*?"<>|\[\]=;,+@\x00-\x1f\x{2018}-\x{201B}]{1,64}$`)
 
 const maxLocalGroups = 20
 

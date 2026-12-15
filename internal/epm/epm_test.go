@@ -109,7 +109,7 @@ func TestRemoteDesktop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out) != 3 || out[0].Type != "registry" || out[1].Key() != "remoteDesktop/firewall" || out[2].Type != "admins" || out[2].Label != "Remote Desktop users" {
+	if len(out) != 4 || out[0].Type != "registry" || out[1].Key() != "remoteDesktop/firewall" || out[2].Type != "script" || out[3].Type != "admins" || out[3].Label != "Remote Desktop users" {
 		t.Fatalf("compiled: %+v", out)
 	}
 	reg := regMap(t, out[0].Settings)
@@ -120,7 +120,7 @@ func TestRemoteDesktop(t *testing.T) {
 	if s := string(out[1].Settings); !strings.Contains(s, `"localPorts":"3389"`) || !strings.Contains(s, `"remoteAddresses":"LocalSubnet"`) || !strings.Contains(s, `"protocol":"udp"`) {
 		t.Errorf("firewall: %s", s)
 	}
-	if s := string(out[2].Settings); s != `{"members":[],"groups":[{"group":"remoteDesktopUsers","members":["anna"]}]}` {
+	if s := string(out[3].Settings); s != `{"members":[],"groups":[{"group":"remoteDesktopUsers","members":["anna"]}]}` {
 		t.Errorf("users: %s", s)
 	}
 

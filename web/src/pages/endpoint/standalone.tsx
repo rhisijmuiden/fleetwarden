@@ -219,7 +219,9 @@ export function RemoteDesktopForm({ value, onChange }: { value: RemoteDesktopSet
           <Section
             icon={Laptop}
             title={t("endpoint.rdp.sessionTitle")}
-            summary={value.idleMinutes ? t("endpoint.rdp.sumIdle", { time: idleLabel(value.idleMinutes, t).toLowerCase() }) : t("endpoint.rdp.idleNever")}
+            summary={[value.requireNla ? "NLA" : "", value.idleMinutes ? t("endpoint.rdp.sumIdle", { time: idleLabel(value.idleMinutes, t).toLowerCase() }) : t("endpoint.rdp.sumIdleNever")]
+              .filter(Boolean)
+              .join(" · ")}
           >
             <div className="grid gap-5 sm:grid-cols-2">
               <Switch checked={!!value.requireNla} onChange={(requireNla) => set({ requireNla })} label={t("endpoint.rdp.nla")} description={t("endpoint.rdp.nlaHint")} />

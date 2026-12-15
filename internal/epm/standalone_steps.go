@@ -14,7 +14,7 @@ import (
 
 func init() {
 	Register(Step{Key: "defender", Label: "Microsoft Defender", Module: ModuleSecurity, Platforms: windows, Order: 21, Compile: compileDefender})
-	Register(Step{Key: "remoteDesktop", Label: "Remote Desktop", Labels: map[string]string{"firewall": "Remote Desktop firewall", "users": "Remote Desktop users"},
+	Register(Step{Key: "remoteDesktop", Label: "Remote Desktop", Labels: map[string]string{"firewall": "Remote Desktop firewall", "users": "Remote Desktop users", "builtin": "Remote Desktop built-in rules off"},
 		Module: ModuleEndpoint, Platforms: windows, Order: 85, Compile: compileRemoteDesktop})
 }
 
@@ -43,6 +43,10 @@ type RemoteDesktop struct {
 
 // RemoteDesktopPort is the port the firewall rules open.
 const RemoteDesktopPort = "3389"
+
+// RemoteDesktopBuiltinRulesOff switches off the built-in Remote Desktop
+// firewall rules of Windows when they are on.
+const RemoteDesktopBuiltinRulesOff = `Get-NetFirewallRule -Group '@FirewallAPI.dll,-28752' -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq 'True' } | Disable-NetFirewallRule`
 
 // rdpIdleMinutes are the idle limits Windows offers.
 var rdpIdleMinutes = []int{1, 5, 10, 15, 30, 60, 120, 180, 360, 480, 720, 960, 1080, 1440}
@@ -90,6 +94,13 @@ func compileRemoteDesktop(_ string, raw json.RawMessage) ([]Output, error) {
 		{Part: "firewall", Type: agentproto.ConfigFirewall, Settings: agentproto.FirewallSettings{Rules: []agentproto.FirewallRule{
 			rule("Remote Desktop (TCP-In)", "tcp"), rule("Remote Desktop (UDP-In)", "udp")}}},
 	}
+	// The built-in "Remote Desktop" rules of Windows allow every address
+	// once someone turned Remote Desktop on by hand; they are switched off
+	// so only the rules above decide. The group is named by its resource,
+	// which is the same in every language.
+	out = append(out, Output{Part: "builtin", Type: agentproto.ConfigScript, Settings: agentproto.ScriptConfig{
+		Shell: agentproto.ShellPowerShell, RunAs: agentproto.RunAsSystem, Trigger: agentproto.TriggerInterval, IntervalMinutes: 240, TimeoutMinutes: 5,
+		Content: RemoteDesktopBuiltinRulesOff}})
 	if len(r.Users) > 0 {
 		out = append(out, Output{Part: "users", Type: agentproto.ConfigAdmins, Settings: agentproto.AdminSettings{Members: []string{},
 			Groups: []agentproto.GroupMembers{{Group: "remoteDesktopUsers", Members: r.Users}}}})
