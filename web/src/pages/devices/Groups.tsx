@@ -2,23 +2,13 @@ import { patchModules, useModules } from "../../modules";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Ban, FolderTree, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
-import {
-  del,
-  get,
-  post,
-  put,
-  type Channel,
-  type DeviceGroup,
-  type EnrollmentToken,
-  type PatchPolicies,
-  type RemoteConsentSetting,
-  type ScanSettings,
-} from "../../api";
+import { Ban, FolderTree, KeyRound, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { del, get, post, put, type Channel, type DeviceGroup, type GroupRules, type EnrollmentToken, type PatchPolicies, type RemoteConsentSetting, type ScanSettings } from "../../api";
 import { useAuth } from "../../auth";
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Spinner, formatDate, useErrorText, Switch } from "../../components/ui";
 import { IntervalInput, formatInterval } from "../../components/IntervalInput";
 import { AddClient } from "./AddClient";
+import { RuleBuilder, RulePreviewPanel, newCondition, rulesValid, useRuleText } from "./rules";
 
 export function Groups() {
   const { t } = useTranslation();
@@ -48,6 +38,12 @@ export function Groups() {
   }, [patchOn]);
   useEffect(load, [load, reload]);
   const policyName = (id: number | null) => policies.find((p) => p.id === id)?.name;
+  const ruleText = useRuleText();
+  const na = (
+    <span className="text-muted" title={t("groups.notForDynamic")}>
+      –
+    </span>
+  );
 
   return (
     <div className="space-y-6">
@@ -87,54 +83,57 @@ export function Groups() {
                 {groups.map((g) => (
                   <tr key={g.id}>
                     <td className="px-5 py-3">
-                      <Link to={`/devices?group=${g.id}`} className="flex items-center gap-2 font-medium hover:text-primary">
-                        <FolderTree className="size-4 text-muted" /> {g.name}
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link to={`/devices?group=${g.id}`} className="flex items-center gap-2 font-medium hover:text-primary">
+                          {g.dynamic ? <Sparkles className="size-4 text-primary" aria-hidden /> : <FolderTree className="size-4 text-muted" aria-hidden />} {g.name}
+                        </Link>
+                        {g.dynamic && <Badge tone="primary">{t("groups.dynamic")}</Badge>}
+                      </div>
+                      {g.dynamic && g.rules && (
+                        <div className="mt-0.5 max-w-md truncate text-xs text-muted" title={g.rules.conditions.map(ruleText.condition).join("\n")}>
+                          {ruleText.summary(g.rules)}
+                        </div>
+                      )}
                       {g.description && <div className="mt-0.5 text-xs text-muted">{g.description}</div>}
                     </td>
-                    <td className="px-3 py-3">
-                      {g.deviceCount} <span className="text-xs text-muted">({t("groups.onlineCount", { count: g.onlineCount })})</span>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {g.dynamic ? t("groups.members", { count: g.deviceCount }) : g.deviceCount} <span className="text-xs text-muted">({t("groups.onlineCount", { count: g.onlineCount })})</span>
                     </td>
-                    <td className="px-3 py-3">
-                      <Badge tone={g.updateRing === 0 ? "warning" : "neutral"}>{t(`groups.rings.${g.updateRing}`)}</Badge>
-                    </td>
-                    <td className="px-3 py-3">{g.agentChannel ? t(`info.channels.${g.agentChannel}`) : t("groups.followServer")}</td>
+                    <td className="px-3 py-3">{g.dynamic ? na : <Badge tone={g.updateRing === 0 ? "warning" : "neutral"}>{t(`groups.rings.${g.updateRing}`)}</Badge>}</td>
+                    <td className="px-3 py-3">{g.dynamic ? na : g.agentChannel ? t(`info.channels.${g.agentChannel}`) : t("groups.followServer")}</td>
                     <td className="px-3 py-3 text-muted">
-                      {g.windowStart != null && g.windowEnd != null ? `${pad(g.windowStart)}:00 – ${pad(g.windowEnd)}:00` : t("groups.anyTime")}
+                      {g.dynamic ? na : g.windowStart != null && g.windowEnd != null ? `${pad(g.windowStart)}:00 – ${pad(g.windowEnd)}:00` : t("groups.anyTime")}
                     </td>
-                    {patchOn && <td className="px-3 py-3">
-                      {policyName(g.patchPolicyId) ? (
-                        <Link to="/patches?tab=policies" className="hover:text-primary">
-                          {policyName(g.patchPolicyId)}
-                        </Link>
-                      ) : (
-                        <span className="text-muted">{t("groups.noPatchPolicy")}</span>
-                      )}
-                    </td>}
-                    {remoteOn && <td className="px-3 py-3 text-muted">{t(`groups.consent.${g.remoteConsent ?? "auto"}`)}</td>}
+                    {patchOn && (
+                      <td className="px-3 py-3">
+                        {g.dynamic && !policyName(g.patchPolicyId) ? (
+                          na
+                        ) : policyName(g.patchPolicyId) ? (
+                          <Link to="/patches?tab=policies" className="hover:text-primary">
+                            {policyName(g.patchPolicyId)}
+                          </Link>
+                        ) : (
+                          <span className="text-muted">{t("groups.noPatchPolicy")}</span>
+                        )}
+                      </td>
+                    )}
+                    {remoteOn && <td className="px-3 py-3 text-muted">{g.dynamic ? na : t(`groups.consent.${g.remoteConsent ?? "auto"}`)}</td>}
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-1">
-                        {manageDevices && (
+                        {manageDevices && !g.dynamic && (
                           <Button variant="ghost" size="sm" icon={<Plus className="size-4" />} onClick={() => setAdding(g.id)}>
                             {t("addClient.button")}
                           </Button>
                         )}
                         {manageGroups && (
                           <>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={t("common.edit")}
-                              title={t("common.edit")}
-                              icon={<Pencil className="size-4" />}
-                              onClick={() => setEditing(g)}
-                            />
+                            <Button variant="ghost" size="sm" aria-label={t("common.edit")} title={t("common.edit")} icon={<Pencil className="size-4" />} onClick={() => setEditing(g)} />
                             <Button
                               variant="ghost"
                               size="sm"
                               aria-label={t("common.delete")}
-                              title={g.deviceCount > 0 ? t("groups.notEmpty") : t("common.delete")}
-                              disabled={g.deviceCount > 0}
+                              title={!g.dynamic && g.deviceCount > 0 ? t("groups.notEmpty") : t("common.delete")}
+                              disabled={!g.dynamic && g.deviceCount > 0}
                               icon={<Trash2 className="size-4" />}
                               onClick={() => setDeleting(g)}
                             />
@@ -205,14 +204,17 @@ export function Groups() {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-function GroupForm({
+/** Create or edit a group. prefill opens a new dynamic group with these rules (from the device list filters). */
+export function GroupForm({
   editing,
-  policies,
+  policies: givenPolicies,
+  prefill,
   onClose,
   onSaved,
 }: {
   editing: DeviceGroup | "new" | null;
-  policies: PatchPolicies["policies"];
+  policies?: PatchPolicies["policies"];
+  prefill?: { rules: GroupRules; skipped: string[] };
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -222,6 +224,18 @@ function GroupForm({
   const patchOn = on(patchModules);
   const remoteOn = on("remote");
   const group = editing && editing !== "new" ? editing : null;
+  const [loadedPolicies, setLoadedPolicies] = useState<PatchPolicies["policies"]>([]);
+  const policies = givenPolicies ?? loadedPolicies;
+  useEffect(() => {
+    if (givenPolicies || !editing || !patchOn) return;
+    get<PatchPolicies>("/patches/policies")
+      .then((p) => setLoadedPolicies(p.policies))
+      .catch(() => setLoadedPolicies([]));
+  }, [editing, patchOn]);
+  const [dynamic, setDynamic] = useState(false);
+  const [rules, setRules] = useState<GroupRules>({ match: "all", conditions: [newCondition()] });
+  const [priority, setPriority] = useState(100);
+  const [tried, setTried] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [ring, setRing] = useState(1);
@@ -251,6 +265,10 @@ function GroupForm({
     setUnattended(group?.remoteUnattended ?? false);
     setInventory(group?.inventoryMinutes ?? null);
     setPatchScan(group?.patchScanMinutes ?? null);
+    setDynamic(group ? !!group.dynamic : !!prefill);
+    setRules(group?.rules ?? prefill?.rules ?? { match: "all", conditions: [newCondition()] });
+    setPriority(group?.rulePriority ?? 100);
+    setTried(false);
     setError(null);
     // Only shown as a hint, so a user without access to Settings just misses it.
     if (editing)
@@ -261,9 +279,16 @@ function GroupForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setTried(true);
+    if (dynamic && !rulesValid(rules)) {
+      setError(t("rules.errors.fix"));
+      return;
+    }
     setBusy(true);
     setError(null);
     const body = {
+      rules: dynamic ? rules : null,
+      rulePriority: dynamic ? priority : 100,
       name,
       description,
       updateRing: ring,
@@ -288,11 +313,28 @@ function GroupForm({
   };
 
   const hours = Array.from({ length: 24 }, (_, i) => i);
+  // A static group with devices cannot become dynamic (409 group_not_empty).
+  const lockedStatic = !!group && !group.dynamic && group.deviceCount > 0;
+  const patchField = patchOn && (
+    <Field label={t("groups.patchPolicy")} hint={dynamic ? t("groups.patchPolicyDynamicHint") : t("groups.patchPolicyHint")}>
+      {(id) => (
+        <Select id={id} value={policy} onChange={(e) => setPolicy(Number(e.target.value))}>
+          <option value={0}>{dynamic ? t("groups.noPatchPolicyDynamic") : t("groups.noPatchPolicy")}</option>
+          {policies.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
+  );
   return (
     <Modal
       open={!!editing}
       onClose={onClose}
-      title={group ? t("groups.editTitle") : t("groups.add")}
+      size={dynamic ? "xl" : "md"}
+      title={group ? t("groups.editTitle") : prefill ? t("groups.addDynamic") : t("groups.add")}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -304,131 +346,159 @@ function GroupForm({
         </>
       }
     >
-      <form id="group-form" onSubmit={submit} className="space-y-4">
+      <form id="group-form" onSubmit={submit} noValidate={dynamic} className="space-y-4">
         {error && <Alert tone="danger">{error}</Alert>}
-        <Field label={t("groups.name")}>{(id) => <Input id={id} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        <Field label={t("groups.description")}>
-          {(id) => <Input id={id} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />}
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t("groups.ring")} hint={t("groups.ringHint")}>
-            {(id) => (
-              <Select id={id} value={ring} onChange={(e) => setRing(Number(e.target.value))}>
-                {[0, 1, 2, 3].map((r) => (
-                  <option key={r} value={r}>
-                    {t(`groups.rings.${r}`)}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label={t("groups.channel")} hint={t("groups.channelHint")}>
-            {(id) => (
-              <Select id={id} value={channel} onChange={(e) => setChannel(e.target.value as "" | Channel)}>
-                <option value="">{t("groups.followServer")}</option>
-                <option value="production">{t("info.channels.production")}</option>
-                <option value="test">{t("info.channels.test")}</option>
-              </Select>
-            )}
-          </Field>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">{t("groups.type")}</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([false, true] as const).map((d) => {
+              const disabled = d && lockedStatic;
+              return (
+                <label
+                  key={String(d)}
+                  className={`flex items-start gap-2.5 rounded-md border px-3 py-2.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary ${
+                    dynamic === d ? "border-primary bg-primary/5" : "border-line"
+                  } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-surface-muted"}`}
+                >
+                  <input type="radio" name="group-type" className="mt-0.5 size-4 accent-primary" checked={dynamic === d} disabled={disabled} onChange={() => setDynamic(d)} />
+                  <span>
+                    <span className="flex items-center gap-1.5 font-medium">
+                      {d ? <Sparkles className="size-3.5 text-primary" aria-hidden /> : <FolderTree className="size-3.5 text-muted" aria-hidden />}
+                      {d ? t("groups.dynamic") : t("groups.static")}
+                    </span>
+                    <span className="block text-xs text-muted">{disabled ? t("groups.dynamicLocked") : d ? t("groups.dynamicHint") : t("groups.staticHint")}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div className={dynamic ? "grid gap-4 sm:grid-cols-2" : "space-y-4"}>
+          <Field label={t("groups.name")}>{(id) => <Input id={id} required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+          <Field label={t("groups.description")}>{(id) => <Input id={id} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
         </div>
-        <div className="space-y-2">
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" className="size-4 accent-primary" checked={windowOn} onChange={(e) => setWindowOn(e.target.checked)} />
-            {t("groups.windowLimit")}
-          </label>
-          {windowOn && (
-            <div className="flex items-center gap-2 text-sm">
-              <Select value={start} onChange={(e) => setStart(Number(e.target.value))} className="w-24" aria-label={t("groups.windowStart")}>
-                {hours.map((h) => (
-                  <option key={h} value={h}>
-                    {pad(h)}:00
-                  </option>
-                ))}
-              </Select>
-              <span>–</span>
-              <Select value={end} onChange={(e) => setEnd(Number(e.target.value))} className="w-24" aria-label={t("groups.windowEnd")}>
-                {hours.map((h) => (
-                  <option key={h} value={h}>
-                    {pad(h)}:00
-                  </option>
-                ))}
-              </Select>
+        {dynamic ? (
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+            <div className="space-y-4">
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold">{t("rules.title")}</h3>
+                {prefill && prefill.skipped.length > 0 && <Alert tone="info">{t("rules.skippedFilters", { names: prefill.skipped.map((k) => t(`devices.filterNames.${k}`)).join(", ") })}</Alert>}
+                <RuleBuilder rules={rules} onChange={setRules} showErrors={tried} />
+              </section>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={t("groups.rulePriority")} hint={t("groups.rulePriorityHint")}>
+                  {(id) => <Input id={id} type="number" min={0} max={10000} value={priority} onChange={(e) => setPriority(Math.max(0, Number(e.target.value) || 0))} className="tabular-nums" />}
+                </Field>
+                {patchField}
+              </div>
+              <p className="text-xs text-muted">{t("groups.dynamicIgnores")}</p>
             </div>
-          )}
-          <p className="text-xs text-muted">{t("groups.windowHint")}</p>
-        </div>
-        {patchOn && <Field label={t("groups.patchPolicy")} hint={t("groups.patchPolicyHint")}>
-          {(id) => (
-            <Select id={id} value={policy} onChange={(e) => setPolicy(Number(e.target.value))}>
-              <option value={0}>{t("groups.noPatchPolicy")}</option>
-              {policies.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>}
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold">{t("groups.scans")}</h3>
-          <IntervalOverride
-            label={t("groups.overrideInventory")}
-            value={inventory}
-            fallback={defaults?.inventoryMinutes ?? 360}
-            hint={
-              defaults &&
-              t("groups.scanDefault", {
-                value: formatInterval(defaults.inventoryMinutes, t),
-              })
-            }
-            onChange={setInventory}
-          />
-          {patchOn && <IntervalOverride
-            label={t("groups.overridePatchScan")}
-            value={patchScan}
-            fallback={defaults?.patchScanMinutes ?? 360}
-            hint={
-              defaults &&
-              t("groups.scanDefault", {
-                value: formatInterval(defaults.patchScanMinutes, t),
-              })
-            }
-            onChange={setPatchScan}
-          />}
-        </section>
-        {remoteOn && <Field label={t("groups.remoteConsent")} hint={t(`groups.consentHint.${consent}`)}>
-          {(id) => (
-            <Select id={id} value={consent} onChange={(e) => setConsent(e.target.value as RemoteConsentSetting)}>
-              {(["auto", "ask", "notify", "direct"] as RemoteConsentSetting[]).map((c) => (
-                <option key={c} value={c}>
-                  {t(`groups.consent.${c}`)}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>}
-        {remoteOn && consent !== "direct" && consent !== "notify" && (
-          <Switch checked={unattended} onChange={setUnattended} label={t("groups.unattended")} description={t("groups.unattendedHint")} />
+            <RulePreviewPanel rules={rules} />
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t("groups.ring")} hint={t("groups.ringHint")}>
+                {(id) => (
+                  <Select id={id} value={ring} onChange={(e) => setRing(Number(e.target.value))}>
+                    {[0, 1, 2, 3].map((r) => (
+                      <option key={r} value={r}>
+                        {t(`groups.rings.${r}`)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Field label={t("groups.channel")} hint={t("groups.channelHint")}>
+                {(id) => (
+                  <Select id={id} value={channel} onChange={(e) => setChannel(e.target.value as "" | Channel)}>
+                    <option value="">{t("groups.followServer")}</option>
+                    <option value="production">{t("info.channels.production")}</option>
+                    <option value="test">{t("info.channels.test")}</option>
+                  </Select>
+                )}
+              </Field>
+            </div>
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" className="size-4 accent-primary" checked={windowOn} onChange={(e) => setWindowOn(e.target.checked)} />
+                {t("groups.windowLimit")}
+              </label>
+              {windowOn && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Select value={start} onChange={(e) => setStart(Number(e.target.value))} className="w-24" aria-label={t("groups.windowStart")}>
+                    {hours.map((h) => (
+                      <option key={h} value={h}>
+                        {pad(h)}:00
+                      </option>
+                    ))}
+                  </Select>
+                  <span>–</span>
+                  <Select value={end} onChange={(e) => setEnd(Number(e.target.value))} className="w-24" aria-label={t("groups.windowEnd")}>
+                    {hours.map((h) => (
+                      <option key={h} value={h}>
+                        {pad(h)}:00
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+              <p className="text-xs text-muted">{t("groups.windowHint")}</p>
+            </div>
+            {patchField}
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">{t("groups.scans")}</h3>
+              <IntervalOverride
+                label={t("groups.overrideInventory")}
+                value={inventory}
+                fallback={defaults?.inventoryMinutes ?? 360}
+                hint={
+                  defaults &&
+                  t("groups.scanDefault", {
+                    value: formatInterval(defaults.inventoryMinutes, t),
+                  })
+                }
+                onChange={setInventory}
+              />
+              {patchOn && (
+                <IntervalOverride
+                  label={t("groups.overridePatchScan")}
+                  value={patchScan}
+                  fallback={defaults?.patchScanMinutes ?? 360}
+                  hint={
+                    defaults &&
+                    t("groups.scanDefault", {
+                      value: formatInterval(defaults.patchScanMinutes, t),
+                    })
+                  }
+                  onChange={setPatchScan}
+                />
+              )}
+            </section>
+            {remoteOn && (
+              <Field label={t("groups.remoteConsent")} hint={t(`groups.consentHint.${consent}`)}>
+                {(id) => (
+                  <Select id={id} value={consent} onChange={(e) => setConsent(e.target.value as RemoteConsentSetting)}>
+                    {(["auto", "ask", "notify", "direct"] as RemoteConsentSetting[]).map((c) => (
+                      <option key={c} value={c}>
+                        {t(`groups.consent.${c}`)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            )}
+            {remoteOn && consent !== "direct" && consent !== "notify" && (
+              <Switch checked={unattended} onChange={setUnattended} label={t("groups.unattended")} description={t("groups.unattendedHint")} />
+            )}
+          </>
         )}
       </form>
     </Modal>
   );
 }
 
-function IntervalOverride({
-  label,
-  value,
-  fallback,
-  hint,
-  onChange,
-}: {
-  label: string;
-  value: number | null;
-  fallback: number;
-  hint?: string | null;
-  onChange: (v: number | null) => void;
-}) {
+function IntervalOverride({ label, value, fallback, hint, onChange }: { label: string; value: number | null; fallback: number; hint?: string | null; onChange: (v: number | null) => void }) {
   return (
     <div className="space-y-2">
       <label className="flex items-center gap-2 text-sm font-medium">
@@ -507,14 +577,7 @@ function Tokens({ reload }: { reload: number }) {
                           <Button variant="ghost" size="sm" icon={<KeyRound className="size-4" />} onClick={() => setShowing(tk)}>
                             {t("tokens.show")}
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={t("tokens.revoke")}
-                            title={t("tokens.revoke")}
-                            icon={<Ban className="size-4" />}
-                            onClick={() => setRevoking(tk)}
-                          />
+                          <Button variant="ghost" size="sm" aria-label={t("tokens.revoke")} title={t("tokens.revoke")} icon={<Ban className="size-4" />} onClick={() => setRevoking(tk)} />
                         </>
                       )}
                     </div>
