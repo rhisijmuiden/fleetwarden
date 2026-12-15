@@ -777,7 +777,7 @@ func (s *Server) serverAddressTaken(ctx context.Context, satURL string) (bool, e
 
 func (s *Server) validDistReq(w http.ResponseWriter, r *http.Request, req *distReq, id int64) bool {
 	req.Name = cleanText(req.Name, 100)
-	nets, okN := normalizeNetworks(req.Networks)
+	nets, okN := normalizeSubnets(req.Networks) // as wide as a site at most: forwarded client addresses are trusted inside them
 	u, okU := normalizeDistURL(req.URL)
 	switch {
 	case req.Name == "":

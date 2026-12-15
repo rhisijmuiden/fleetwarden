@@ -232,6 +232,11 @@ func (h *agentHub) sendID(id, typ, msgID string, v any) bool {
 	if c == nil {
 		return false
 	}
+	// A transfer key only travels on an end-to-end encrypted session: the
+	// device may have reconnected (e.g. an older agent) since the caller checked.
+	if m, ok := v.(agentproto.ManageRequest); ok && len(m.TransferKey) > 0 && !c.encrypted {
+		return false
+	}
 	return c.enqueue(typ, msgID, v)
 }
 
