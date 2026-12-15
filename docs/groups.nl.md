@@ -61,7 +61,14 @@ Regels voor dynamische groepen:
   van de vaste groep.
 - Een dynamische groep verwijderen haalt hem uit elk beleid, profiel en elke
   uitrol die erop gericht is. De apparaten blijven waar ze zijn.
-- Het rolbereik werkt alleen op vaste groepen.
+- Het rolbereik werkt alleen op vaste groepen: een bereik kan alleen vaste
+  groepen bevatten, dus gebruikers met een bereik kunnen geen dynamische
+  groepen als doel kiezen.
+- De meeste regelvelden (hostnaam, OS, build, lokale IP's, OU, model,
+  gebruiker) meldt de agent zelf. Een gehackt apparaat kan die vervalsen en zo
+  in een dynamische groep komen. Gebruik voor groepen met gevoelige
+  configuraties of scripts het **externe IP** (dat ziet de server zelf) of een
+  vaste groep.
 
 ## Filters in de lijst met endpoints
 

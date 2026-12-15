@@ -58,7 +58,12 @@ Rules of dynamic groups:
   group). Without one the static group's patch policy applies.
 - Deleting a dynamic group takes it out of every policy, profile and
   deployment that targets it. The devices stay where they are.
-- Role scope keeps working on static groups only.
+- Role scope keeps working on static groups only: a scope can hold static
+  groups only, so scoped users cannot target dynamic groups.
+- Most rule fields (hostname, OS, build, local IPs, OU, model, user) are
+  reported by the agent itself. A compromised endpoint can fake them and join
+  a dynamic group. For groups that carry sensitive configurations or scripts,
+  use **remote IP** (seen by the server) or a static group instead.
 
 ## Endpoint list filters
 
