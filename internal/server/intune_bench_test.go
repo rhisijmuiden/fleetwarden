@@ -17,21 +17,21 @@ import (
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
 )
 
-// queryCounter counts the statements the server sends to PostgreSQL.
-type queryCounter struct{ n atomic.Int64 }
+// intuneQueryCounter counts the statements the server sends to PostgreSQL.
+type intuneQueryCounter struct{ n atomic.Int64 }
 
-func (q *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+func (q *intuneQueryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
 	q.n.Add(1)
 	return ctx
 }
-func (q *queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
-func (q *queryCounter) TraceBatchStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceBatchStartData) context.Context {
+func (q *intuneQueryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+func (q *intuneQueryCounter) TraceBatchStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceBatchStartData) context.Context {
 	return ctx
 }
-func (q *queryCounter) TraceBatchQuery(context.Context, *pgx.Conn, pgx.TraceBatchQueryData) {
+func (q *intuneQueryCounter) TraceBatchQuery(context.Context, *pgx.Conn, pgx.TraceBatchQueryData) {
 	q.n.Add(1)
 }
-func (q *queryCounter) TraceBatchEnd(context.Context, *pgx.Conn, pgx.TraceBatchEndData) {}
+func (q *intuneQueryCounter) TraceBatchEnd(context.Context, *pgx.Conn, pgx.TraceBatchEndData) {}
 
 // TestIntuneScale measures the Intune sync, the Intune device list and the
 // device list at 2,000 devices. It only runs with FW_INTUNE_BENCH=1:
@@ -108,7 +108,7 @@ func TestIntuneScale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	qc := &queryCounter{}
+	qc := &intuneQueryCounter{}
 	cfg.ConnConfig.Tracer = qc
 	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
 	if err != nil {
