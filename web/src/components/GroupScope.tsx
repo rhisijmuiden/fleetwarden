@@ -35,7 +35,8 @@ export function GroupScope({ scoped, groups, onChange, disabled }: Props) {
       />
       {scoped && !disabled && (
         <div className="grid max-h-48 gap-1 overflow-y-auto sm:grid-cols-2">
-          {(all ?? []).map((g) => (
+          {/* A scope holds static groups only: a dynamic group can hold devices of every static group. */}
+          {(all ?? []).filter((g) => !g.dynamic).map((g) => (
             <label key={g.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-muted">
               <input
                 type="checkbox"

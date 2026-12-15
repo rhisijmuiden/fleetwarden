@@ -150,3 +150,63 @@ func defaultPatchPolicyNamed(name string) store.PatchPolicy {
 	p.Name = name
 	return p
 }
+
+// A dynamic group can hold devices of every static group, so it never counts
+// as part of a user's scope: a scoped technician whose scope list holds one
+// (picked by an administrator, or a static group that later became dynamic)
+// must not reach devices outside their static groups through it, for example
+// by adding it to a software set an administrator created.
+func TestScopeIgnoresDynamicGroups(t *testing.T) {
+	e := newEnv(t)
+	admin, _ := e.signedInAdmin()
+	ctx := context.Background()
+	var office, lab, dyn store.DeviceGroup
+	admin.do("POST", "/api/v1/groups", groupReq{Name: "Office"}, &office)
+	admin.do("POST", "/api/v1/groups", groupReq{Name: "Lab"}, &lab)
+	rules := map[string]any{"match": "all", "conditions": []map[string]string{{"field": "platform", "op": "eq", "value": "windows"}}}
+	if code := admin.do("POST", "/api/v1/groups", map[string]any{"name": "All Windows", "rules": rules}, &dyn); code != 201 || !dyn.Dynamic {
+		t.Fatalf("dynamic group: %d", code)
+	}
+	in := insertTestDevice(t, office.ID, "PC-OFFICE")
+	out := insertTestDevice(t, lab.ID, "PC-LAB")
+	execSQL(t, "UPDATE devices SET group_ids = ARRAY[group_id, $1::bigint]", dyn.ID)
+
+	var pkg store.SoftwarePackage
+	if code := admin.do("POST", "/api/v1/software/packages", map[string]any{"name": "Tool", "source": "url", "downloadUrl": "https://vendor.example/tool.msi",
+		"installerKind": "msi", "detectName": "Tool"}, &pkg); code != 201 {
+		t.Fatalf("package: %d", code)
+	}
+	var set setView
+	if code := admin.do("POST", "/api/v1/software/sets", map[string]any{"name": "Office tools", "packageIds": []int64{pkg.ID}, "groupIds": []int64{office.ID}}, &set); code != 201 {
+		t.Fatalf("set: %d", code)
+	}
+
+	tech := e.newUserClient(admin, "dyntech", "technician")
+	u, err := e.st.UserByUsername(ctx, "dyntech")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Through the store (users page, role mappings) and as a leftover row.
+	if err := e.st.SetUserScope(ctx, u.ID, true, []int64{office.ID, dyn.ID}); err != nil {
+		t.Fatal(err)
+	}
+	execSQL(t, "INSERT INTO user_group_scopes (user_id, group_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", u.ID, dyn.ID)
+	if u, _ = e.st.UserByID(ctx, u.ID); store.UserScope(u).Allows(dyn.ID) || !store.UserScope(u).Allows(office.ID) {
+		t.Errorf("scope of the technician: %+v", u.ScopeGroups)
+	}
+
+	code := tech.do("PUT", fmt.Sprintf("/api/v1/software/sets/%d", set.ID), map[string]any{"name": "Office tools", "packageIds": []int64{pkg.ID},
+		"groupIds": []int64{office.ID, dyn.ID}}, nil)
+	if code != 403 {
+		t.Errorf("technician adds the dynamic group to the set: %d", code)
+	}
+	code = tech.do("POST", "/api/v1/devices/assign-policy", map[string]any{"ids": []string{in}, "kind": "softwareSet", "policyId": set.ID, "groupId": dyn.ID}, nil)
+	if code != 400 {
+		t.Errorf("technician assigns the set to the dynamic group: %d", code)
+	}
+	var jobs int
+	queryRow(t, "SELECT count(*) FROM software_jobs WHERE device_id::text = $1", []any{out}, &jobs)
+	if jobs != 0 {
+		t.Errorf("device outside the technician's scope got %d jobs", jobs)
+	}
+}

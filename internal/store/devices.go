@@ -876,6 +876,9 @@ func (s *Store) CountDevices(ctx context.Context, sc Scope) (DeviceStats, error)
 // ---- scopes ----
 
 // UserScope returns the device-group scope of a user. Administrators are never scoped.
+// A scope holds static groups only: a dynamic group can hold devices of every
+// static group, so it never widens or stands for a scope (the user and
+// mapping loaders and SetUserScope/SetMappingScope leave dynamic groups out).
 func UserScope(u User) Scope {
 	if !u.Scoped || u.Role == "administrator" {
 		return Scope{All: true}
@@ -902,7 +905,7 @@ func (s *Store) SetUserScope(ctx context.Context, userID int64, scoped bool, gro
 	}
 	if scoped && len(groups) > 0 {
 		if _, err := tx.Exec(ctx, `INSERT INTO user_group_scopes (user_id, group_id)
-			SELECT $1, g.id FROM device_groups g WHERE g.id = ANY($2) ON CONFLICT DO NOTHING`, userID, groups); err != nil {
+			SELECT $1, g.id FROM device_groups g WHERE g.id = ANY($2) AND g.rules IS NULL ON CONFLICT DO NOTHING`, userID, groups); err != nil {
 			return err
 		}
 	}
@@ -924,7 +927,7 @@ func (s *Store) SetMappingScope(ctx context.Context, mappingID int64, scoped boo
 	}
 	if scoped && len(groups) > 0 {
 		if _, err := tx.Exec(ctx, `INSERT INTO role_mapping_scopes (mapping_id, group_id)
-			SELECT $1, g.id FROM device_groups g WHERE g.id = ANY($2) ON CONFLICT DO NOTHING`, mappingID, groups); err != nil {
+			SELECT $1, g.id FROM device_groups g WHERE g.id = ANY($2) AND g.rules IS NULL ON CONFLICT DO NOTHING`, mappingID, groups); err != nil {
 			return err
 		}
 	}
