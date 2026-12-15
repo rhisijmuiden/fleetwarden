@@ -5,6 +5,7 @@ import {
   Bell,
   Blocks,
   Bot,
+  Cloud,
   ScrollText,
   DatabaseBackup,
   FileBarChart,
@@ -48,6 +49,7 @@ export const navigation: NavGroup[] = [
     items: [
       { path: "/devices", label: "nav.devices", icon: Monitor, perm: "devices.view" },
       { path: "/groups", label: "nav.groups", icon: FolderTree, perm: "devices.view" },
+      { path: "/intune", label: "nav.intune", icon: Cloud, perm: "intune.view", module: "intune" },
     ],
   },
   {

@@ -13,7 +13,7 @@ import (
 
 const keyModules = "modules"
 
-// loadModules reads the switched-off modules from the settings.
+// loadModules reads the module overrides from the settings.
 func (s *Server) loadModules(ctx context.Context) {
 	if s.st == nil {
 		return
@@ -102,6 +102,8 @@ var moduleRules = []moduleRule{
 	rule("/oauth", modules.MCP),
 	rule("/.well-known/oauth-authorization-server", modules.MCP),
 	rule("/.well-known/oauth-protected-resource", modules.MCP),
+	rule("/api/v1/intune", modules.Intune),
+	rule("/api/v1/devices/*/intune", modules.Intune),
 }
 
 func (m moduleRule) match(segs []string, method string) bool {
@@ -225,11 +227,9 @@ func (s *Server) handlePutModules(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, "no_modules")
 		return
 	}
-	stored := map[string]bool{}
+	next := map[string]bool{}
 	for _, d := range modules.Available() {
-		if !s.mods.On(d.Key) {
-			stored[d.Key] = false
-		}
+		next[d.Key] = s.mods.On(d.Key)
 	}
 	changed := map[string]any{}
 	for k, on := range req.Modules {
@@ -240,12 +240,11 @@ func (s *Server) handlePutModules(w http.ResponseWriter, r *http.Request) {
 		if s.mods.On(k) != on {
 			changed[k] = on
 		}
-		if on {
-			delete(stored, k)
-		} else {
-			stored[k] = false
-		}
+		next[k] = on
 	}
+	// Only values that differ from a module's default are stored: false for
+	// normal modules, true for default-off ones.
+	stored := modules.Overrides(func(k string) bool { return next[k] })
 	if err := s.st.PutSetting(r.Context(), keyModules, stored); err != nil {
 		s.internalError(w, r, err)
 		return

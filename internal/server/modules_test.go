@@ -37,6 +37,8 @@ func TestPathModules(t *testing.T) {
 		{"GET", "/api/v1/modules", nil},
 		{"GET", "/api/v1/settings/mail", nil},
 		{"GET", "/api/v1/softwarex", nil},
+		{"GET", "/api/v1/intune/devices", []string{modules.Intune}},
+		{"GET", "/api/v1/devices/abc/intune", []string{modules.Intune}},
 	}
 	for _, c := range cases {
 		if got := pathModules(c.method, c.path); !slices.Equal(got, c.want) {
@@ -59,8 +61,8 @@ func TestModulesAPI(t *testing.T) {
 		t.Fatalf("list: %d %+v", code, got)
 	}
 	for _, m := range got.Modules {
-		if !m.Enabled {
-			t.Errorf("%s off by default", m.Key)
+		if m.Enabled == modules.IsDefaultOff(m.Key) {
+			t.Errorf("%s: enabled=%v by default", m.Key, m.Enabled)
 		}
 	}
 	if code := e.client().do("GET", "/api/v1/modules", nil, nil); code != 401 {
@@ -105,5 +107,29 @@ func TestModulesAPI(t *testing.T) {
 	admin.do("PUT", "/api/v1/modules", map[string]any{"modules": map[string]bool{"manage": false}}, nil)
 	if e.srv.mcpToolOn("list_processes") || !e.srv.mcpToolOn("list_devices") {
 		t.Error("MCP tools do not follow the modules")
+	}
+
+	// A default-off module can be switched on, survives a restart and can
+	// be switched off again.
+	var ae2 apiErr
+	if code := admin.do("GET", "/api/v1/intune/settings", nil, &ae2); code != 404 || ae2.Error != "module_disabled" {
+		t.Errorf("intune off by default: %d %+v", code, ae2)
+	}
+	if code := admin.do("PUT", "/api/v1/modules", map[string]any{"modules": map[string]bool{"intune": true}}, &got); code != 200 || !slices.Contains(got.Enabled, modules.Intune) {
+		t.Fatalf("intune on: %d %v", code, got.Enabled)
+	}
+	e.srv.mods = &modules.State{}
+	e.srv.loadModules(t.Context())
+	if !e.srv.mods.On(modules.Intune) || e.srv.mods.On(modules.Manage) {
+		t.Errorf("reloaded: intune=%v manage=%v", e.srv.mods.On(modules.Intune), e.srv.mods.On(modules.Manage))
+	}
+	if code := admin.do("GET", "/api/v1/intune/settings", nil, nil); code != 200 {
+		t.Errorf("intune settings: %d", code)
+	}
+	admin.do("PUT", "/api/v1/modules", map[string]any{"modules": map[string]bool{"intune": false}}, nil)
+	e.srv.mods = &modules.State{}
+	e.srv.loadModules(t.Context())
+	if e.srv.mods.On(modules.Intune) {
+		t.Error("intune still on")
 	}
 }

@@ -7,6 +7,7 @@ import {
   Boxes,
   CheckCircle2,
   ChevronRight,
+  Cloud,
   Cpu,
   Globe,
   HardDrive,
@@ -23,7 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Alert, Badge, Button, Card, Modal, PageHeader, Spinner, useErrorText } from "../../components/ui";
-import { useModules, type ModuleKey } from "../../modules";
+import { integrationModules, useModules, type ModuleKey } from "../../modules";
 
 const icons: Partial<Record<ModuleKey, LucideIcon>> = {
   "windows-update": ShieldCheck,
@@ -42,6 +43,7 @@ const icons: Partial<Record<ModuleKey, LucideIcon>> = {
   assets: Boxes,
   selfservice: LifeBuoy,
   mcp: Bot,
+  intune: Cloud,
 };
 
 // Where a module's start page (or main page) lives.
@@ -58,6 +60,7 @@ const links: Partial<Record<ModuleKey, string>> = {
   assets: "/start/assets",
   selfservice: "/start/selfservice",
   mcp: "/admin/mcp",
+  intune: "/admin/integrations/intune",
 };
 
 type Profile = "all" | "remote" | "patching" | "custom";
@@ -78,14 +81,16 @@ export function Modules() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
+  // Integrations (such as Intune) need their own setup, so profiles leave them as they are.
+  const profiled = modules.filter((m) => !integrationModules.includes(m.key));
   const profileChanges = (p: Exclude<Profile, "custom">) => {
     const want = profileModules[p];
-    return Object.fromEntries(modules.map((m) => [m.key, want === "all" || want.includes(m.key)])) as Record<ModuleKey, boolean>;
+    return Object.fromEntries(profiled.map((m) => [m.key, want === "all" || want.includes(m.key)])) as Record<ModuleKey, boolean>;
   };
   const current: Profile = useMemo(() => {
     for (const p of ["all", "remote", "patching"] as const) {
       const want = profileModules[p];
-      if (modules.every((m) => m.enabled === (want === "all" || want.includes(m.key)))) return p;
+      if (profiled.every((m) => m.enabled === (want === "all" || want.includes(m.key)))) return p;
     }
     return "custom";
   }, [modules]);

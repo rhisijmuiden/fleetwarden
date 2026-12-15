@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { FolderInput, MonitorSmartphone, Plus, RefreshCw, Search } from "lucide-react";
 import { get, post, type DeviceList } from "../../api";
 import { useAuth } from "../../auth";
+import { useModules } from "../../modules";
+import { IntuneCell } from "../intune/util";
 import { Alert, Button, Card, Input, Modal, PageHeader, Select, Spinner, useErrorText } from "../../components/ui";
 import { useGroups } from "../../components/GroupScope";
 import { AddClient } from "./AddClient";
@@ -24,6 +26,8 @@ export function Devices() {
   const [reload, setReload] = useState(0);
   const groups = useGroups(reload);
   const manage = can("devices.manage");
+  const { on } = useModules();
+  const intune = on("intune") && can("intune.view");
 
   const search = params.get("search") ?? "";
   const group = params.get("group") ?? "";
@@ -187,6 +191,7 @@ export function Devices() {
                   <th className="px-3 py-3 font-medium">{t("devices.group")}</th>
                   <th className="px-3 py-3 font-medium">{t("devices.user")}</th>
                   <th className="px-3 py-3 font-medium">{t("devices.hardware")}</th>
+                  {intune && <th className="px-3 py-3 font-medium">{t("intune.column")}</th>}
                   <th className="px-5 py-3 font-medium">{t("devices.lastSeen")}</th>
                 </tr>
               </thead>
@@ -218,10 +223,12 @@ export function Devices() {
                     <td className="px-3 py-3">
                       <StatusDot online={d.online} />
                     </td>
-                    <td className="px-3 py-3">
+                    <td className={`px-3 py-3 ${intune ? "max-w-[220px]" : ""}`}>
                       <div className="flex items-center gap-2">
                         <PlatformBadge platform={d.platform} />
-                        <span className="truncate">{d.osName || "–"}</span>
+                        <span className="truncate" title={d.osName}>
+                          {d.osName || "–"}
+                        </span>
                       </div>
                       {d.domainJoined && <div className="mt-0.5 truncate text-xs text-muted">{d.domain}</div>}
                     </td>
@@ -231,6 +238,11 @@ export function Devices() {
                       <div className="truncate">{[d.manufacturer, d.model].filter(Boolean).join(" ") || "–"}</div>
                       {d.memoryBytes > 0 && <div>{formatBytes(d.memoryBytes, i18n.language)} RAM</div>}
                     </td>
+                    {intune && (
+                      <td className="px-3 py-3">
+                        <IntuneCell intune={d.intune} />
+                      </td>
+                    )}
                     <td className="px-5 py-3 whitespace-nowrap text-muted">{d.online ? t("devices.now") : timeAgo(d.lastSeenAt, i18n.language)}</td>
                   </tr>
                 ))}

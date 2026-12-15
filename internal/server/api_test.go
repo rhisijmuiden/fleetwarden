@@ -245,7 +245,7 @@ func TestLocalRBAC(t *testing.T) {
 	}
 	var me meResp
 	viewer.do("GET", "/api/v1/auth/me", nil, &me)
-	if me.Role != "readonly" || len(me.Permissions) != 2 {
+	if me.Role != "readonly" || len(me.Permissions) != 3 { // dashboard, devices, intune view
 		t.Errorf("viewer: %+v", me)
 	}
 	for _, p := range []string{"/api/v1/users", "/api/v1/settings/mail", "/api/v1/audit", "/api/v1/system/update"} {

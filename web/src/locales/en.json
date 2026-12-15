@@ -50,7 +50,8 @@
     "osdeploy": "OS deployment",
     "endpointManagement": "Endpoint management",
     "servers": "Servers",
-    "browsers": "Browsers"
+    "browsers": "Browsers",
+    "intune": "Intune"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -566,7 +567,13 @@
     "not_recommendable": "This policy can only be mandatory.",
     "too_many_policies": "A profile holds at most 1,000 policies.",
     "browser_cannot_change": "The browser of a profile cannot change.",
-    "invalid_value": "This value cannot be used."
+    "invalid_value": "This value cannot be used.",
+    "invalid_tenant_id": "The tenant ID must be a GUID, such as 00000000-0000-0000-0000-000000000000.",
+    "invalid_client_id": "The application (client) ID must be a GUID, such as 00000000-0000-0000-0000-000000000000.",
+    "credential_required": "Add a certificate or a client secret before you turn the connection on.",
+    "invalid_certificate": "The certificate or private key cannot be read. Paste both in PEM format.",
+    "not_configured": "Set up the connection first.",
+    "not_in_intune": "This device is not in Intune."
   },
   "login": {
     "title": "Sign in",
@@ -699,7 +706,9 @@
     "selfservice_manage": "Manage the self-service catalog and settings",
     "selfservice_handle": "Approve install requests and handle help requests",
     "osdeploy_manage": "Manage OS deployment: Windows images, boot media, profiles and drivers",
-    "osdeploy_deploy": "Install machines: approve, register and download boot media"
+    "osdeploy_deploy": "Install machines: approve, register and download boot media",
+    "intune_view": "View the Intune connection and Intune devices",
+    "intune_manage": "Set up the Intune connection and start a sync"
   },
   "auth": {
     "title": "Authentication",
@@ -952,7 +961,8 @@
       "power_schedule_update": "Power schedule changed",
       "power_schedule_delete": "Power schedule deleted",
       "power_schedule_run": "Power schedule run by hand",
-      "power_settings": "Power settings changed"
+      "power_settings": "Power settings changed",
+      "intune_settings": "Intune settings changed"
     }
   },
   "backup": {
@@ -1220,7 +1230,8 @@
       "manage": "Manage",
       "security": "Security",
       "bios": "BIOS",
-      "server": "Server"
+      "server": "Server",
+      "intune": "Intune"
     },
     "system": "System",
     "osVersion": "Version",
@@ -5070,7 +5081,8 @@
       "selfservice": "Self-service and tickets",
       "mcp": "AI assistants (MCP)",
       "macos": "macOS",
-      "windows-server": "Windows Server"
+      "windows-server": "Windows Server",
+      "intune": "Microsoft Intune"
     },
     "descriptions": {
       "windows-update": "Scan, approve and install Windows updates in your own maintenance windows.",
@@ -5090,7 +5102,8 @@
       "selfservice": "Software catalog and help requests from the tray app, service desk tickets.",
       "mcp": "Let Claude and other AI assistants look up and manage devices.",
       "macos": "Agent and management for Macs.",
-      "windows-server": "Server roles, features and server policies."
+      "windows-server": "Server roles, features and server policies.",
+      "intune": "Import Windows devices, compliance and Autopilot records from Intune and link them to your devices."
     },
     "effects": {
       "windows-update": "Windows devices get Windows Update back in their own hands; no more scans or installs from FleetWarden. Linux updates keep running if that module is on.",
@@ -5110,7 +5123,8 @@
       "selfservice": "The tray app no longer offers the catalog or help requests; ticket sync stops.",
       "mcp": "AI assistants lose access at once; tokens are kept.",
       "macos": "Macs are no longer managed.",
-      "windows-server": "Server management stops."
+      "windows-server": "Server management stops.",
+      "intune": "The sync stops and the Intune page, column and device tab disappear. The connection settings are kept."
     }
   },
   "bios": {
@@ -7162,5 +7176,198 @@
     },
     "deviceTitle": "Browser profiles",
     "deviceHint": "Edge and Chrome profiles from the Browsers module that reach this device."
+  },
+  "intune": {
+    "opensNewTab": "(opens in a new tab)",
+    "column": "Intune",
+    "enrolled": "Enrolled",
+    "notEnrolled": "Not enrolled",
+    "autopilot": "Registered in Autopilot",
+    "autopilotWithTag": "Registered in Autopilot, group tag {{tag}}",
+    "compliance": {
+      "compliant": "Compliant",
+      "noncompliant": "Not compliant",
+      "inGracePeriod": "Grace period",
+      "unknown": "Unknown",
+      "conflict": "Conflict",
+      "error": "Error",
+      "configManager": "Configuration Manager"
+    },
+    "state": {
+      "off": "Off",
+      "incomplete": "Setup incomplete",
+      "error": "Sync failed",
+      "waiting": "Waiting for first sync",
+      "ok": "Connected",
+      "warning": "Synced with warnings"
+    },
+    "lastSyncAt": "Last sync {{when}}",
+    "neverSynced": "Not synced yet",
+    "every": "every {{interval}}",
+    "linkedOf_one": "of {{count}} Intune device linked to FleetWarden",
+    "linkedOf_other": "of {{count}} Intune devices linked to FleetWarden",
+    "linkedShort_one": "of {{count}} Intune device linked",
+    "linkedShort_other": "of {{count}} Intune devices linked",
+    "coverage": "Intune devices linked to FleetWarden",
+    "viewDevices": "View Intune devices",
+    "test": "Test connection",
+    "syncNow": "Sync now",
+    "syncStarted": "Sync started. The numbers update when it is done.",
+    "syncRunning": "A sync is already running.",
+    "lastSyncFailed": "The last sync failed",
+    "tileSummary": "{{matched}} of {{count}} devices linked. Last sync {{when}}.",
+    "tileHint": "Import Windows devices, compliance and Autopilot records from Microsoft Intune and see them next to your FleetWarden devices.",
+    "tileOpen": "Set up",
+    "tileEnableModule": "Turn on under Modules",
+    "settings": {
+      "title": "Microsoft Intune",
+      "subtitle": "Read Windows devices and Autopilot records from Intune through Microsoft Graph. FleetWarden only reads; nothing changes in Intune.",
+      "guide": "Step-by-step guide",
+      "readOnly": "You can view these settings. Only administrators can change them.",
+      "connection": "Connection",
+      "connectionHint": "The app registration in Microsoft Entra ID that FleetWarden signs in with.",
+      "enable": "Sync with Intune",
+      "enableHint": "Off: FleetWarden keeps the settings but does not contact Microsoft Graph.",
+      "tenantId": "Tenant ID",
+      "tenantIdHint": "Entra admin center > Overview > Tenant ID",
+      "clientId": "Application (client) ID",
+      "clientIdHint": "From the overview page of your app registration.",
+      "guidInvalid": "Use the GUID format: 00000000-0000-0000-0000-000000000000.",
+      "authMethod": "Sign in with",
+      "certificate": "Certificate",
+      "certificateHint": "FleetWarden makes a key pair. The private key never leaves the server.",
+      "recommended": "Recommended",
+      "secret": "Client secret",
+      "secretHint": "A shared secret that expires and has to be renewed by hand.",
+      "stored": "Stored",
+      "clientSecret": "Client secret value",
+      "clientSecretHint": "The secret value (not the secret ID) from Certificates & secrets.",
+      "interval": "Sync every",
+      "intervalHint": "Between 5 minutes and 24 hours.",
+      "unsaved": "You have changes that are not saved.",
+      "replaceTitle": "Replace the certificate?",
+      "replaceText": "FleetWarden makes a new certificate and stops using the current one. Sync fails until you upload the new .cer to the app registration in Entra.",
+      "replaceConfirm": "Generate new certificate",
+      "certGenerated": "Certificate generated",
+      "certGeneratedText": "Download the .cer file and upload it in Entra under App registrations > your app > Certificates & secrets > Certificates. Then save and test the connection.",
+      "thumbprint": "Thumbprint",
+      "thumbprintHint": "Entra shows the same thumbprint once the certificate is uploaded.",
+      "validUntil": "Valid until",
+      "expired": "Expired",
+      "expiresIn_one": "Expires in {{count}} day",
+      "expiresIn_other": "Expires in {{count}} days",
+      "noCertificate": "No certificate yet. Generate one here and upload the .cer file to your app registration in Entra.",
+      "downloadCer": "Download .cer",
+      "generate": "Generate certificate",
+      "regenerate": "Generate new certificate",
+      "ownCertificate": "Use your own certificate",
+      "ownCertificateHint": "Paste a certificate and its unencrypted private key in PEM format. Both are stored encrypted.",
+      "certificatePem": "Certificate (PEM)",
+      "privateKeyPem": "Private key (PEM)"
+    },
+    "permissions": {
+      "title": "Microsoft Graph permissions",
+      "subtitle": "Application permissions with admin consent. Each one unlocks a feature.",
+      "tokenOk": "FleetWarden signed in to Microsoft Graph.",
+      "tokenFailed": "FleetWarden could not sign in to Microsoft Graph",
+      "notTestedHint": "Save the settings and test the connection to check which permissions are granted.",
+      "later": "Later feature",
+      "granted": "Granted",
+      "missing": "Not granted",
+      "unknown": "Not checked",
+      "untested": "Not tested"
+    },
+    "features": {
+      "import": "Import devices and compliance",
+      "autopilot-read": "Read Autopilot records",
+      "autopilot-register": "Register devices in Autopilot",
+      "actions": "Remote actions such as sync and restart"
+    },
+    "steps": {
+      "title": "Set up in Microsoft Entra",
+      "register": "Register an app",
+      "registerText": "Entra admin center > App registrations > New registration. Single tenant, no redirect URI.",
+      "permissions": "Add Graph permissions",
+      "permissionsText": "API permissions > Microsoft Graph > Application permissions. Add the read permissions listed here and grant admin consent.",
+      "credential": "Add the certificate",
+      "credentialText": "Generate a certificate here and upload the .cer under Certificates & secrets. Or create a client secret.",
+      "ids": "Fill in the IDs",
+      "idsText": "Copy the tenant ID and application (client) ID from the app overview, then save.",
+      "test": "Test and sync",
+      "testText": "Test the connection, turn on the sync and start the first sync.",
+      "readGuide": "Read the full guide"
+    },
+    "devices": {
+      "title": "Intune devices",
+      "subtitle": "Windows devices and Autopilot records from Microsoft Intune, linked to FleetWarden devices by serial number.",
+      "settings": "Intune settings",
+      "filter": "Show",
+      "searchPlaceholder": "Search by name, serial number or user",
+      "search": "Search Intune devices",
+      "noMatch": "No Intune devices match.",
+      "empty": "Intune has no Windows devices or Autopilot records.",
+      "notSyncedYet": "The first sync has not run yet.",
+      "shown_one": "{{count}} device shown",
+      "shown_other": "{{count}} devices shown",
+      "noName": "No name",
+      "open": "Open",
+      "openDeviceFor": "Open {{name}} in FleetWarden",
+      "noAgent": "Not linked",
+      "notConfigured": "Connect Microsoft Intune first",
+      "notConfiguredText": "Add the app registration from Microsoft Entra and turn on the sync. Your Intune devices then appear here, linked to their FleetWarden devices.",
+      "openSettings": "Open Intune settings",
+      "noAgentHint": "No FleetWarden device has this serial number.",
+      "pageInfo": "{{from}}–{{to}} of {{total}}",
+      "paging": "Pages"
+    },
+    "filters": {
+      "all": "All",
+      "matched": "Linked",
+      "intune-only": "Only in Intune",
+      "autopilot-only": "Only Autopilot"
+    },
+    "sources": {
+      "intune": "Intune",
+      "autopilot": "Autopilot"
+    },
+    "cols": {
+      "name": "Name",
+      "serial": "Serial number",
+      "model": "Model",
+      "os": "OS version",
+      "compliance": "Compliance",
+      "user": "User",
+      "lastSync": "Last sync",
+      "groupTag": "Group tag",
+      "fleet": "FleetWarden"
+    },
+    "device": {
+      "notInIntune": "This device is not in Intune",
+      "notInIntuneText": "No Intune device or Autopilot record has serial number {{serial}}. Devices are linked by serial number at every sync.",
+      "showUnlinked": "Show Intune devices without an agent",
+      "managed": "Intune",
+      "autopilotOnly": "Only an Autopilot record, not enrolled yet.",
+      "openInIntune": "Open in Intune",
+      "enrolled": "Enrolled",
+      "agent": "Management agent",
+      "intuneId": "Intune device ID",
+      "entraId": "Entra device ID",
+      "noManagedDevice": "This device has not enrolled in Intune yet.",
+      "autopilot": "Autopilot",
+      "noGroupTag": "No group tag",
+      "enrollmentState": "Enrollment state",
+      "autopilotId": "Autopilot ID",
+      "noAutopilot": "This device is not registered in Autopilot."
+    },
+    "enrollment": {
+      "enrolled": "Enrolled",
+      "notContacted": "Not contacted",
+      "failed": "Failed",
+      "pendingReset": "Pending reset",
+      "blocked": "Blocked",
+      "unknown": "Unknown"
+    },
+    "lastSyncWarning": "The last sync reported a problem",
+    "testNotConfigured": "Fill in the tenant ID, the client ID and a certificate or client secret, and save, before you test the connection."
   }
 }

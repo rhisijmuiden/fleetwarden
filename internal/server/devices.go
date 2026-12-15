@@ -69,6 +69,20 @@ type deviceList struct {
 	Total int            `json:"total"`
 }
 
+// deviceListOut is what the device list sends: deviceList with the optional
+// state of integrations per device.
+type deviceListOut struct {
+	Items []deviceListItem `json:"items"`
+	Total int              `json:"total"`
+}
+
+// deviceListItem is a device with the optional state of integrations.
+type deviceListItem struct {
+	store.Device
+	// Intune is set while the Intune module is on and the device matches.
+	Intune *store.IntuneSummary `json:"intune,omitempty"`
+}
+
 func (s *Server) handleListDevices(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	dq := store.DeviceQuery{Scope: s.scope(r), Search: strings.TrimSpace(q.Get("search")), Platform: q.Get("platform"),
@@ -87,10 +101,16 @@ func (s *Server) handleListDevices(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	intune := s.intuneSummaries(r.Context(), items)
+	out := make([]deviceListItem, len(items))
 	for i := range items {
 		s.markOnline(&items[i])
+		out[i].Device = items[i]
+		if v, ok := intune[items[i].ID]; ok {
+			out[i].Intune = &v
+		}
 	}
-	writeJSON(w, http.StatusOK, deviceList{Items: items, Total: total})
+	writeJSON(w, http.StatusOK, deviceListOut{Items: out, Total: total})
 }
 
 type deviceStats struct {
