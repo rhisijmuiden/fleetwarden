@@ -68,30 +68,81 @@ func validPower(p *agentproto.PowerSettings) string {
 	return ""
 }
 
-func validAdmins(a *agentproto.AdminSettings) string {
+// groupNameRE is a local group name: no characters Windows refuses.
+var groupNameRE = regexp.MustCompile(`^[^\\/:*?"<>|\[\]=;,+@\x00-\x1f]{1,64}$`)
+
+const maxLocalGroups = 20
+
+// cleanMembers checks a list of accounts; "" when it is fine.
+func cleanMembers(in []string) ([]string, string) {
 	out := []string{}
 	seen := map[string]bool{}
-	for _, m := range a.Members {
+	for _, m := range in {
 		m = strings.TrimSpace(strings.ReplaceAll(m, "/", `\`))
 		if m == "" {
 			continue
 		}
 		if !memberRE.MatchString(m) {
-			return "invalid_member"
+			return nil, "invalid_member"
 		}
 		if seen[strings.ToLower(m)] {
-			return "duplicate_member"
+			return nil, "duplicate_member"
 		}
 		seen[strings.ToLower(m)] = true
 		out = append(out, m)
 	}
-	if len(out) == 0 {
-		return "nothing_configured"
-	}
 	if len(out) > 50 {
-		return "too_many_members"
+		return nil, "too_many_members"
+	}
+	return out, ""
+}
+
+func validAdmins(a *agentproto.AdminSettings) string {
+	out, bad := cleanMembers(a.Members)
+	if bad != "" {
+		return bad
 	}
 	a.Members = out
+	n := len(out)
+	if len(a.Groups) > maxLocalGroups {
+		return "too_many_groups"
+	}
+	seen := map[string]bool{}
+	groups := make([]agentproto.GroupMembers, 0, len(a.Groups))
+	for _, g := range a.Groups {
+		g.Name = strings.TrimSpace(g.Name)
+		key := g.Group
+		switch {
+		case g.Group == agentproto.LocalGroupCustom:
+			if !groupNameRE.MatchString(g.Name) || strings.TrimRight(g.Name, ". ") != g.Name {
+				return "invalid_group_name"
+			}
+			key = "custom:" + strings.ToLower(g.Name)
+		case agentproto.LocalGroups[g.Group] != "":
+			g.Name = ""
+		default:
+			return "invalid_local_group"
+		}
+		if seen[key] {
+			return "duplicate_group"
+		}
+		seen[key] = true
+		if g.Members, bad = cleanMembers(g.Members); bad != "" {
+			return bad
+		}
+		if len(g.Members) == 0 {
+			continue
+		}
+		n += len(g.Members)
+		groups = append(groups, g)
+	}
+	if n == 0 {
+		return "nothing_configured"
+	}
+	a.Groups = groups
+	if len(groups) == 0 {
+		a.Groups = nil
+	}
 	return ""
 }
 

@@ -37,7 +37,7 @@ verwijderd.
 | Printers | Windows | Gedeelde printers en TCP/IP-printers met hun driver, en de standaardprinter |
 | Bureaublad | Windows | Achtergrond van elke gebruiker, en de pc vergrendelen na minuten zonder invoer |
 | Energie | Windows | Scherm uit, slaapstand en sluimerstand, op netstroom en op de accu |
-| Lokale beheerders | Windows | Voegt accounts en groepen toe aan de lokale groep Administrators |
+| Lokale groepen | Windows | Voegt accounts en groepen toe aan de lokale groep Administrators en andere lokale groepen (Gebruikers van Extern bureaublad, ..., of een eigen groep) |
 | Firewall | Windows | Windows Firewall-regels op richting, protocol, poorten, adressen en programma |
 
 Opmerkingen per type:
@@ -52,7 +52,7 @@ Opmerkingen per type:
   dezelfde plek als groepsbeleid: gebruikers kunnen ze niet wijzigen. Een
   nieuwe achtergrond verschijnt bij de volgende aanmelding; energie-instellingen
   gelden meteen.
-- **Lokale beheerders**: leden die FleetWarden heeft toegevoegd worden weer
+- **Lokale groepen**: leden die FleetWarden heeft toegevoegd worden weer
   verwijderd als ze niet meer geconfigureerd zijn. Andere leden blijven. De
   groep wordt gevonden op zijn SID (S-1-5-32-544), dus het werkt in elke
   Windows-taal.

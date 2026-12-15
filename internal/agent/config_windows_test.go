@@ -373,6 +373,53 @@ func TestConfigWindowsSystem(t *testing.T) {
 	}
 }
 
+// TestConfigWindowsLocalGroups adds a user to Remote Desktop Users (found by
+// its SID) and to a custom group that the agent makes, repairs it and
+// removes the memberships again; the custom group stays.
+func TestConfigWindowsLocalGroups(t *testing.T) {
+	const user, group = "fwtestgrp", "FW Test Group"
+	cleanup := func() {
+		powershell(t, "Remove-LocalUser -Name '"+user+"' -ErrorAction SilentlyContinue; Remove-LocalGroup -Name '"+group+"' -ErrorAction SilentlyContinue; exit 0")
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+	powershell(t, "New-LocalUser -Name '"+user+"' -NoPassword | Out-Null")
+
+	be := NewWindowsTestConfigBackend(`Software\FleetWardenTestGrp`, t.TempDir())
+	t.Cleanup(func() { _ = deleteKeyTree(registry.CURRENT_USER, `Software\FleetWardenTestGrp`) })
+	a := testConfigAgent(t, be)
+	pol := agentproto.ConfigPolicy{Items: []agentproto.ConfigItem{{ID: 1, Revision: 1, Type: agentproto.ConfigAdmins, Admins: &agentproto.AdminSettings{
+		Groups: []agentproto.GroupMembers{{Group: "remoteDesktopUsers", Members: []string{user}}, {Group: agentproto.LocalGroupCustom, Name: group, Members: []string{user}}}}}}}
+	ctx := context.Background()
+	a.applyConfig(ctx, pol, be.Users(), nil)
+	if s := itemState(lastStatus(t, a), 1); s.State != "applied" {
+		t.Fatalf("item: %+v", s)
+	}
+	inRDP := func() bool {
+		return powershell(t, "@(Get-LocalGroupMember -SID 'S-1-5-32-555' | Where-Object { $_.Name -like '*\\"+user+"' }).Count") == "1"
+	}
+	inGroup := func() bool {
+		return powershell(t, "@(Get-LocalGroupMember -Group '"+group+"' -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*\\"+user+"' }).Count") == "1"
+	}
+	if !inRDP() || !inGroup() {
+		t.Fatalf("members: remote desktop %v, custom group %v", inRDP(), inGroup())
+	}
+
+	powershell(t, "Remove-LocalGroupMember -SID 'S-1-5-32-555' -Member '"+user+"'")
+	a.applyConfig(ctx, pol, be.Users(), nil)
+	if s := itemState(lastStatus(t, a), 1); s.Repaired != 1 || s.State != "applied" || !inRDP() {
+		t.Errorf("repair: %+v, member %v", s, inRDP())
+	}
+
+	a.applyConfig(ctx, agentproto.ConfigPolicy{}, be.Users(), nil)
+	if inRDP() || inGroup() {
+		t.Errorf("left: remote desktop %v, custom group %v", inRDP(), inGroup())
+	}
+	if powershell(t, "@(Get-LocalGroup -Name '"+group+"' -ErrorAction SilentlyContinue).Count") != "1" {
+		t.Error("the custom group was removed")
+	}
+}
+
 // TestConfigWindowsBrowserProfile applies a browser module profile: any
 // policy by name, mandatory or recommended, lists as numbered values and
 // dictionaries as JSON strings.
