@@ -23,23 +23,7 @@ import (
 const storeScriptTimeout = 2 * time.Minute
 
 // psq quotes a string for PowerShell.
-//
-// PowerShell takes the typographic quotes U+2018..U+201B for single quotes
-// too, so they are doubled like ': a name with ’ cannot end the string.
-func psq(s string) string {
-	var b strings.Builder
-	b.Grow(len(s) + 2)
-	b.WriteByte('\'')
-	for _, r := range s {
-		b.WriteRune(r)
-		switch r {
-		case '\'', '\u2018', '\u2019', '\u201a', '\u201b':
-			b.WriteRune(r)
-		}
-	}
-	b.WriteByte('\'')
-	return b.String()
-}
+func psq(s string) string { return psQuote(s) }
 
 // run runs a short script for a store and turns a failure into an error.
 func (w *winConfig) run(shell, script string, user *ConfigUser) error {

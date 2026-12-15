@@ -507,7 +507,7 @@ func localAdminSIDs(ctx context.Context) map[string]bool {
 	out := map[string]bool{}
 	cctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	raw, err := runPowerShell(cctx, adminMembersScript)
+	raw, err := runPowerShell(cctx, groupMembersScript(groupRef{sid: adminsSID}))
 	if err != nil {
 		return out
 	}

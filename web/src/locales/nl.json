@@ -566,7 +566,11 @@
     "not_recommendable": "Deze policy kan alleen verplicht zijn.",
     "too_many_policies": "Een profiel bevat maximaal 1.000 policies.",
     "browser_cannot_change": "De browser van een profiel kan niet veranderen.",
-    "invalid_value": "Deze waarde kan niet gebruikt worden."
+    "invalid_value": "Deze waarde kan niet gebruikt worden.",
+    "invalid_group_name": "Een naam van een lokale groep is leeg of bevat tekens die Windows niet toestaat.",
+    "duplicate_group": "Een lokale groep staat er twee keer in.",
+    "too_many_groups": "Maximaal 20 lokale groepen.",
+    "invalid_local_group": "Die lokale groep bestaat niet."
   },
   "login": {
     "title": "Inloggen",
@@ -2978,7 +2982,7 @@
       "printers": "Printers",
       "desktop": "Bureaublad",
       "power": "Energie",
-      "admins": "Lokale beheerders",
+      "admins": "Lokale groepen",
       "firewall": "Firewall",
       "devicecontrol": "Apparaatbeheer",
       "workstation": "Uiterlijk bureaublad",
@@ -2992,7 +2996,7 @@
       "printers": "Gedeelde printers van een printserver en TCP/IP-printers, met hun driver en de standaardprinter.",
       "desktop": "Achtergrond voor elke gebruiker en de pc vergrendelen na een tijd zonder invoer.",
       "power": "Wanneer het scherm uitgaat en de pc slaapt of in sluimerstand gaat, op netstroom en op de accu.",
-      "admins": "Accounts en groepen die aan de lokale groep Administrators worden toegevoegd.",
+      "admins": "Accounts en groepen in de lokale groep Administrators en andere lokale groepen, zoals Gebruikers van Extern bureaublad.",
       "firewall": "Windows Firewall-regels die verkeer toestaan of blokkeren op poort, adres of programma.",
       "devicecontrol": "USB-opslag, telefoons en cd/dvd: toegestaan, alleen-lezen, geblokkeerd of alleen met BitLocker. Gemaakt door Endpoint Management.",
       "workstation": "Thema, taakbalk, zoeken, widgets en bureaubladiconen. Gemaakt door Endpoint Management.",
@@ -3255,7 +3259,64 @@
     "admins": {
       "members": "Leden",
       "membersHint": "Eén per regel: DOMEIN\\naam, een lokaal account, AzureAD\\gebruiker@domein of een SID.",
-      "hint": "Leden die FleetWarden heeft toegevoegd worden weer verwijderd als ze niet meer geconfigureerd zijn. Andere leden van de groep blijven."
+      "hint": "Leden die FleetWarden heeft toegevoegd worden weer verwijderd als ze niet meer geconfigureerd zijn. Andere leden van de groep blijven.",
+      "memberCount_one": "{{count}} lid",
+      "memberCount_other": "{{count}} leden",
+      "customGroup": "Andere lokale groep",
+      "customHint": "Een lokale groep op naam. FleetWarden maakt de groep aan als hij niet bestaat en verwijdert hem nooit.",
+      "customName": "Naam van de lokale groep",
+      "customNamePlaceholder": "Bijvoorbeeld Financiën",
+      "removeGroup": "{{name}} verwijderen",
+      "addGroupPick": "Groep om toe te voegen",
+      "addGroup": "Groep toevoegen",
+      "maxGroups": "Maximaal {{count}} groepen.",
+      "sidHint": "Ingebouwde groepen worden gevonden aan hun vaste SID, dus dit werkt ook op Windows in een andere taal (op Nederlandstalige Windows heet Remote Desktop Users \"Gebruikers van Extern bureaublad\").",
+      "groups": {
+        "administrators": {
+          "name": "Administrators",
+          "hint": "Volledige controle over de pc: software installeren, elke instelling wijzigen en andere accounts beheren."
+        },
+        "users": {
+          "name": "Gebruikers",
+          "hint": "Kunnen aanmelden en de pc gebruiken, maar geen systeeminstellingen wijzigen of software voor iedereen installeren."
+        },
+        "remoteDesktopUsers": {
+          "name": "Gebruikers van Extern bureaublad",
+          "hint": "Mogen aanmelden met Extern bureaublad. Zet Extern bureaublad aan met de stap Extern bureaublad."
+        },
+        "remoteManagementUsers": {
+          "name": "Gebruikers van beheer op afstand",
+          "hint": "Mogen de pc op afstand beheren met PowerShell remoting en WinRM, zonder beheerder te zijn."
+        },
+        "backupOperators": {
+          "name": "Back-upoperators",
+          "hint": "Mogen elk bestand back-uppen en terugzetten, ook bestanden die ze anders niet kunnen openen."
+        },
+        "networkConfigurationOperators": {
+          "name": "Operators voor netwerkconfiguratie",
+          "hint": "Mogen netwerkinstellingen zoals IP-adressen en wifi wijzigen, verder niets."
+        },
+        "eventLogReaders": {
+          "name": "Logboeklezers",
+          "hint": "Mogen de logboeken van de pc lezen, bijvoorbeeld voor support."
+        },
+        "performanceLogUsers": {
+          "name": "Gebruikers van prestatielogboek",
+          "hint": "Mogen prestatielogboeken en traces verzamelen."
+        },
+        "performanceMonitorUsers": {
+          "name": "Gebruikers van prestatiemeter",
+          "hint": "Mogen live prestatiemeteritems bekijken."
+        },
+        "distributedComUsers": {
+          "name": "Distributed COM-gebruikers",
+          "hint": "Mogen DCOM-objecten op de pc starten en gebruiken; nodig voor sommige beheertools."
+        },
+        "hyperVAdministrators": {
+          "name": "Hyper-V-beheerders",
+          "hint": "Volledige controle over Hyper-V en de virtuele machines, zonder beheerder te zijn."
+        }
+      }
     },
     "firewall": {
       "name": "Naam",
@@ -6763,6 +6824,10 @@
       "server": {
         "title": "Windows Server-baseline",
         "text": "Hardening en beveiligingsinstellingen voor je servers."
+      },
+      "standalone": {
+        "title": "Losse pc (geen domein)",
+        "text": "Voor pc's zonder domein: Defender, lokale beheerders en Extern bureaublad, zoals groepsbeleid ze zou instellen."
       }
     },
     "steps": {
@@ -6795,8 +6860,8 @@
         "text": "Gedeelde en netwerkprinters, met een standaardprinter."
       },
       "admins": {
-        "title": "Lokale beheerders",
-        "text": "Accounts en groepen in de lokale groep Administrators."
+        "title": "Lokale groepen",
+        "text": "Wie lokale beheerder is, en leden van andere lokale groepen zoals Gebruikers van Extern bureaublad."
       },
       "bitlocker": {
         "title": "BitLocker",
@@ -6805,6 +6870,14 @@
       "serverHardening": {
         "title": "Serverhardening",
         "text": "Protocolinstellingen uit de beveiligingsbaselines van Microsoft voor Windows Server: SMB-ondertekening, alleen NTLMv2, geen oude TLS."
+      },
+      "remoteDesktop": {
+        "title": "Extern bureaublad",
+        "text": "Zet Extern bureaublad aan of uit en kies wie mag aanmelden en vanaf waar."
+      },
+      "defender": {
+        "title": "Microsoft Defender",
+        "text": "Bescherming, geplande scans en uitsluitingen van Microsoft Defender Antivirus, op slot zodat gebruikers ze niet kunnen wijzigen."
       }
     },
     "wizard": {
@@ -6975,6 +7048,189 @@
       "all": "Alle apparaten",
       "workstation": "Werkplekken",
       "server": "Servers"
+    },
+    "rdp": {
+      "on": "Extern bureaublad aan",
+      "onText": "Aanmelden met Extern bureaublad toestaan, alleen vanaf de adressen die je kiest.",
+      "off": "Extern bureaublad uit",
+      "offText": "Extern bureaublad uitzetten en uit houden, ook als iemand het lokaal aanzet.",
+      "offHint": "Extern bureaublad blijft uit op deze pc's. Hulp op afstand via FleetWarden blijft werken.",
+      "editionTitle": "Alleen Windows Pro, Enterprise of Education",
+      "editionText": "Windows Home kan geen verbindingen met Extern bureaublad ontvangen. FleetWarden opent poort 3389 (TCP en UDP) alleen voor de adressen hieronder. Beperk het tot het lokale subnet of je VPN-subnet en zet Extern bureaublad nooit open naar internet.",
+      "whoTitle": "Wie mag aanmelden",
+      "onlyAdmins": "Alleen beheerders",
+      "users": "Gebruikers van Extern bureaublad",
+      "usersHint": "Eén per regel: DOMEIN\\naam, een lokaal account, AzureAD\\gebruiker@domein of een SID. Ze worden lid van de lokale groep Gebruikers van Extern bureaublad; beheerders mogen altijd aanmelden.",
+      "accessTitle": "Toegang",
+      "allowFrom": "Toegestaan vanaf",
+      "fromSubnet": "Lokaal subnet",
+      "fromAll": "Iedereen",
+      "fromAllPlaceholder": "Leeg: elk adres",
+      "allowFromHint": "Kommagescheiden: IP-adressen, subnetten (192.168.1.0/24), reeksen (10.0.0.1-10.0.0.9) of LocalSubnet.",
+      "openWarning": "Iedereen mag verbinden. Wie deze pc's kan bereiken, kan proberen aan te melden. Beperk de toegang tot het lokale subnet of je VPN-subnet.",
+      "profiles": "Netwerkprofielen",
+      "profilesHint": "Extern bureaublad is alleen bereikbaar op deze soorten netwerk. Alles aan is elk netwerk.",
+      "publicWarning": "Extern bureaublad staat open op openbare netwerken, zoals wifi in een hotel of café. Zet Openbaar uit voor laptops, of beperk de toegang tot je VPN-subnet.",
+      "sessionTitle": "Beveiliging en sessie",
+      "nla": "Verificatie op netwerkniveau verplicht",
+      "nlaHint": "Gebruikers melden zich aan voordat een sessie start, via TLS met sterke versleuteling.",
+      "nlaWarning": "Zonder verificatie op netwerkniveau kan iedereen het aanmeldscherm openen; aanvallen op wachtwoorden en op Extern bureaublad worden dan veel makkelijker.",
+      "noDrives": "Geen schijven doorsturen",
+      "noDrivesHint": "Gebruikers kunnen hun eigen schijven niet gebruiken in de sessie.",
+      "noClipboard": "Geen klembord doorsturen",
+      "noClipboardHint": "Gebruikers kunnen niet kopiëren en plakken tussen hun pc en de sessie.",
+      "idle": "Inactieve sessies verbreken",
+      "idleHint": "Een inactieve sessie wordt verbroken; de programma's van de gebruiker blijven draaien.",
+      "idleNever": "Nooit",
+      "minutes_one": "Na {{count}} minuut",
+      "minutes_other": "Na {{count}} minuten",
+      "hours_one": "Na {{count}} uur",
+      "hours_other": "Na {{count}} uur",
+      "sumOn": "Aan",
+      "sumOff": "Uit",
+      "sumFromAll": "vanaf elk adres",
+      "sumFromSubnet": "vanaf het lokale subnet",
+      "sumFrom": "vanaf {{from}}",
+      "sumUsers_one": "{{count}} gebruiker",
+      "sumUsers_other": "{{count}} gebruikers",
+      "sumIdleNever": "inactieve sessies blijven verbonden",
+      "sumIdle": "inactieve sessies verbroken {{time}}"
+    },
+    "def": {
+      "managedTitle": "Beheerd door je organisatie",
+      "managedText": "Deze instellingen worden als beleid gezet. Windows Beveiliging toont \"beheerd door uw organisatie\" en gebruikers kunnen ze niet wijzigen. Instellingen die uit of niet beheerd zijn, blijven zoals ze zijn.",
+      "protectionTitle": "Bescherming",
+      "realtime": "Realtimebeveiliging",
+      "realtimeHint": "Altijd aan: bestanden worden gecontroleerd bij openen en opslaan.",
+      "behavior": "Gedragscontrole",
+      "behaviorHint": "Kijkt wat programma's doen en stopt kwaadaardig gedrag.",
+      "scanDownloads": "Downloads en bijlagen scannen",
+      "scanDownloadsHint": "Bestanden van internet en uit mail worden gecontroleerd voordat ze opengaan.",
+      "scriptScanning": "Scripts scannen",
+      "scriptScanningHint": "PowerShell, JavaScript en VBScript worden gecontroleerd voordat ze draaien.",
+      "pua": "Mogelijk ongewenste apps",
+      "puaHint": "Adware, meegeleverde werkbalken en cryptominers. Controleren legt ze alleen vast.",
+      "mode": {
+        "none": "Niet beheerd",
+        "block": "Blokkeren",
+        "audit": "Controleren"
+      },
+      "cloudLevel": "Cloudbeveiliging",
+      "cloud": {
+        "none": "Niet beheerd",
+        "default": "Standaard",
+        "high": "Hoog",
+        "highPlus": "Hoog+",
+        "zeroTolerance": "Nultolerantie"
+      },
+      "cloudHints": {
+        "none": "Windows bepaalt; cloudbeveiliging wordt niet gewijzigd.",
+        "default": "Cloudbeveiliging aan, met het standaard blokkeerniveau van Microsoft.",
+        "high": "Blokkeert meer onbekende bestanden, met weinig vals alarm. Aanbevolen.",
+        "highPlus": "Blokkeert nog meer en controleert grondiger; iets meer vals alarm.",
+        "zeroTolerance": "Blokkeert elk onbekend programma. Alleen voor dichtgetimmerde pc's."
+      },
+      "zeroToleranceWarning": "Nultolerantie blokkeert elk programma dat Microsoft niet kent, ook je eigen en nieuwe bedrijfssoftware.",
+      "networkProtection": "Netwerkbeveiliging",
+      "networkProtectionHint": "Blokkeert phishing en kwaadaardige websites voor elke app, niet alleen Edge.",
+      "scanTitle": "Geplande scan",
+      "scanDay": "Scannen op",
+      "dayOptions": {
+        "none": "Niet beheerd",
+        "daily": "Elke dag",
+        "monday": "Elke maandag",
+        "tuesday": "Elke dinsdag",
+        "wednesday": "Elke woensdag",
+        "thursday": "Elke donderdag",
+        "friday": "Elke vrijdag",
+        "saturday": "Elke zaterdag",
+        "sunday": "Elke zondag",
+        "never": "Nooit (geen geplande scan)"
+      },
+      "days": {
+        "monday": "Maandag",
+        "tuesday": "Dinsdag",
+        "wednesday": "Woensdag",
+        "thursday": "Donderdag",
+        "friday": "Vrijdag",
+        "saturday": "Zaterdag",
+        "sunday": "Zondag"
+      },
+      "scanType": "Soort scan",
+      "scanTypes": {
+        "quick": "Snelle scan",
+        "full": "Volledige scan"
+      },
+      "scanTypeHints": {
+        "quick": "Controleert de plekken waar malware zich meestal verstopt. Duurt een paar minuten.",
+        "full": "Controleert elk bestand op elke schijf. Kan uren duren en maakt de pc trager."
+      },
+      "scanTime": "Tijd",
+      "timeRequired": "Kies een tijd voor de scan.",
+      "quickScan": "Extra snelle scan",
+      "quickScanHint": "Elke dag op deze tijd een snelle scan, naast de geplande scan.",
+      "quickScanOn": "Elke dag",
+      "quickScanTime": "Tijd van de dagelijkse snelle scan",
+      "cpuLimit": "CPU-limiet tijdens een scan",
+      "cpuLimitHint": "5 tot 100 procent. Leeg is niet beheerd (Windows gebruikt 50%).",
+      "cpuRange": "Kies 5 tot 100 procent.",
+      "notManaged": "Niet beheerd",
+      "updateHours": "Controleren op nieuwe handtekeningen",
+      "updateHoursHint": "Hoe vaak Defender zoekt naar nieuwe beveiligingsinformatie.",
+      "everyHours_one": "Elk uur",
+      "everyHours_other": "Elke {{count}} uur",
+      "updateFirst": "Eerst handtekeningen bijwerken",
+      "updateFirstHint": "De nieuwste beveiligingsinformatie ophalen voor een geplande scan.",
+      "catchUp": "Gemiste scans inhalen",
+      "catchUpHint": "Een scan die gemist is omdat de pc uit stond, draait bij de volgende start.",
+      "scanArchives": "Archieven scannen",
+      "scanArchivesHint": "Ook in ZIP, RAR en andere archieven kijken.",
+      "scanRemovable": "USB-schijven scannen",
+      "scanRemovableHint": "USB-sticks en andere verwisselbare schijven meenemen in volledige scans.",
+      "scanEmail": "Mailbestanden scannen",
+      "scanEmailHint": "Ook PST- en andere mailbestanden controleren.",
+      "scanWhenInUse": "Scannen terwijl de pc in gebruik is",
+      "scanWhenInUseHint": "Zonder dit wacht de geplande scan tot niemand de pc gebruikt.",
+      "exactTime": "Precies op tijd starten",
+      "exactTimeHint": "Geen willekeurige vertraging tot 4 uur. Spreid de tijd zelf op drukke netwerken.",
+      "exclusionsTitle": "Uitsluitingen",
+      "noExclusions": "Geen uitsluitingen",
+      "exclusionsWarning": "Elke uitsluiting verzwakt de bescherming: malware kan zich verstoppen waar Defender niet kijkt. Voeg er alleen een toe als een toepassing het echt nodig heeft.",
+      "excludePaths": "Mappen en bestanden",
+      "excludePathsHint": "Eén per regel, zoals C:\\Data of %ProgramData%\\App. Geen netwerkpaden.",
+      "excludeExtensions": "Bestandsextensies",
+      "excludeExtensionsHint": "Eén per regel, zoals log of .log.",
+      "excludeProcesses": "Processen",
+      "excludeProcessesHint": "Eén per regel, zoals app.exe of C:\\Pad\\app.exe. Bestanden die deze programma's openen worden niet gescand.",
+      "noUnc": "Netwerkpaden (\\\\server\\share) kunnen niet uitgesloten worden. Gebruik een lokaal pad.",
+      "lockTitle": "Op slot",
+      "lockLocal": "Lokale instellingen negeren",
+      "lockLocalHint": "Lokale beheerders kunnen geen eigen instellingen of uitsluitingen toevoegen.",
+      "hideVirusArea": "Virus- en bedreigingsbeveiliging verbergen",
+      "hideVirusAreaHint": "\"Virus- en bedreigingsbeveiliging\" verbergen in de app Windows Beveiliging.",
+      "quietNotices": "Geen Defender-meldingen",
+      "quietNoticesHint": "Gebruikers krijgen geen pop-ups van Defender.",
+      "quietNoticesNote": "Bedreigingen worden nog steeds geblokkeerd en gemeld in FleetWarden; gebruikers zien alleen geen melding.",
+      "tamperTitle": "Bescherming tegen manipulatie",
+      "tamperText": "Bescherming tegen manipulatie zelf kan alleen aan- of uitgezet worden via Intune, Defender for Endpoint of door de gebruiker in Windows Beveiliging. FleetWarden zet nooit beveiliging uit.",
+      "neverOff": "Schakelaars die uit staan zijn niet beheerd: FleetWarden zet Defender-bescherming nooit uit.",
+      "scanUnmanaged": "Niet beheerd",
+      "scanNever": "Geen geplande scan",
+      "scanDaily": "Elke dag om {{time}}: {{type}}",
+      "scanWeekly": "Elke {{day}} om {{time}}: {{type}}",
+      "sumShields_one": "{{count}} van {{total}} beschermingen aan",
+      "sumShields_other": "{{count}} van {{total}} beschermingen aan",
+      "sumCloud": "cloudbeveiliging {{level}}",
+      "sumPua": {
+        "block": "ongewenste apps geblokkeerd",
+        "audit": "ongewenste apps gecontroleerd"
+      },
+      "sumExclusions_one": "{{count}} uitsluiting",
+      "sumExclusions_other": "{{count}} uitsluitingen",
+      "sumLocked": "Op slot",
+      "sumNotLocked": "Niet op slot",
+      "sumMore_one": "+ nog {{count}}",
+      "sumMore_other": "+ nog {{count}}"
     }
   },
   "servers": {

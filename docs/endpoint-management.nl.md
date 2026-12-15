@@ -17,8 +17,9 @@ maken en wijzigen `config.manage` (beheerders).
 
 1. **Start**: Windows of Linux, het soort apparaat (*Alle apparaten*,
    *Werkplekken* of *Servers*) en een startpunt: *Apparaatbeheer*,
-   *Standaardwerkplek*, *Beveiligingsbasis*, *Windows Server-baseline* of
-   *Leeg beginnen*.
+   *Standaardwerkplek*, *Beveiligingsbasis*, *Losse pc* (geen domein:
+   beveiligingsbasis, Defender, lokale groepen en Extern bureaublad),
+   *Windows Server-baseline* of *Leeg beginnen*.
 2. **Bouwstenen**: wat de policy regelt. Een bouwsteen waarvan de module uit
    staat kun je niet kiezen (de beveiligingsbasis vraagt bijvoorbeeld de module
    Beveiliging).
@@ -42,6 +43,7 @@ serverpolicies.
 | --- | --- | --- | --- |
 | Apparaatbeheer | Endpointbeheer | Windows, Linux | `devicecontrol` |
 | Beveiligingsbasis | Beveiliging | Windows | `registry` |
+| Microsoft Defender | Beveiliging | Windows | `registry` |
 | BitLocker | Beveiliging | Windows | `bitlocker` |
 | Serverhardening (alleen servers) | Windows Server | Windows | `registry` |
 | Bureaublad en taakbalk | Endpointbeheer | Windows | `desktop`, `workstation` |
@@ -49,7 +51,8 @@ serverpolicies.
 | Browser | Browserbeheer | Windows, Linux | `browser` |
 | Netwerkschijven | Endpointbeheer | Windows | `drives` |
 | Printers | Endpointbeheer | Windows | `printers` |
-| Lokale beheerders | Endpointbeheer | Windows | `admins` |
+| Lokale groepen | Endpointbeheer | Windows | `admins` |
+| Extern bureaublad | Endpointbeheer | Windows | `registry`, `firewall`, `admins` |
 
 ### Apparaatbeheer
 
@@ -124,6 +127,70 @@ Snelkoppelingen komen op het openbare bureaublad (iedere gebruiker): een
 `%ProgramFiles%\...` werkt, met optionele parameters en pictogram). De agent
 markeert zijn snelkoppelingen en verwijdert alleen die van hemzelf als ze uit
 de policy gaan; een gewijzigde snelkoppeling wordt teruggezet.
+
+### Lokale groepen
+
+Accounts in de lokale groep Administrators en in andere lokale groepen:
+Gebruikers van Extern bureaublad, Gebruikers, Gebruikers van extern beheer,
+Back-upoperators, Netwerkconfiguratieoperators, Lezers van gebeurtenislogboeken,
+Gebruikers van prestatielogboeken/-meter, Gebruikers van DCOM en
+Hyper-V-beheerders. Ingebouwde groepen worden op hun vaste SID gevonden en
+werken dus op elke taal van Windows. *Andere lokale groep* neemt een naam; de
+agent maakt die groep aan als hij niet bestaat (omschrijving "Managed by
+FleetWarden") en verwijdert hem nooit.
+
+Een lid is `DOMEIN\naam`, een lokaal account, `AzureAD\gebruiker@domein` of
+een SID. Leden die FleetWarden toevoegde, gaan eruit als ze uit de policy
+gaan; leden die iemand anders toevoegde, blijven. Een lid dat iemand
+verwijdert, komt terug.
+
+### Extern bureaublad
+
+Zet Extern bureaublad aan of uit met dezelfde policy als groepsbeleid
+(`fDenyTSConnections`), dus ook op pc's die niet in een domein zitten.
+Windows Home heeft geen Extern bureaublad-host.
+
+- **Wie mag inloggen**: de accounts gaan in de lokale groep Gebruikers van
+  Extern bureaublad. Beheerders mogen altijd.
+- **Toegestaan vanaf**: de agent opent TCP en UDP 3389 met twee regels in de
+  firewallgroep FleetWarden, alleen vanaf deze adressen (`LocalSubnet`, een
+  VPN-subnet, ...) en alleen op de gekozen netwerkprofielen. Leeg is elk
+  adres: zet Extern bureaublad nooit open naar internet. De ingebouwde
+  firewallregels *Extern bureaublad* van Windows (die elk adres toelaten zodra
+  iemand Extern bureaublad met de hand aanzette) gaan uit, zodat alleen deze
+  regels beslissen.
+- **Verificatie op netwerkniveau (NLA)** over TLS met hoge versleuteling
+  (standaard aan), geen schijven of klembord doorsturen, en een limiet voor
+  inactieve sessies.
+
+*Uit* schrijft `fDenyTSConnections` = 1 en houdt dat zo.
+
+### Microsoft Defender
+
+Instellingen van Defender Antivirus als policies
+(`SOFTWARE\Policies\Microsoft\Windows Defender`). Windows-beveiliging toont ze
+als beheerd door je organisatie en gebruikers kunnen ze niet wijzigen. Lege
+velden blijven met rust.
+
+- **Bescherming**: realtimebeveiliging, gedragscontrole, scannen van downloads
+  en scripts, mogelijk ongewenste apps (blokkeren of controleren),
+  niveau van cloudbeveiliging, netwerkbeveiliging (blokkeren of controleren).
+- **Geplande scan**: dag (of elke dag / nooit), snel of volledig, tijd, een
+  extra dagelijkse snelle scan, CPU-limiet, eerst beveiligingsinformatie
+  bijwerken, een gemiste scan inhalen, archieven, USB-schijven en
+  mailbestanden scannen, ook scannen als de pc in gebruik is, interval voor
+  updates en geen willekeurige vertraging.
+- **Uitsluitingen**: mappen (`C:\...` of `%ProgramData%\...`, geen
+  netwerkpaden), extensies en processen, maximaal 50 per soort. Elke
+  uitsluiting is een gat in de bescherming.
+- **Op slot**: instellingen en uitsluitingen van lokale beheerders negeren
+  (`DisableLocalAdminMerge`), *Virus- en bedreigingsbeveiliging* verbergen in
+  Windows-beveiliging, geen meldingen van Defender.
+
+Manipulatiebeveiliging (Tamper Protection) is op pc's buiten Intune of
+Defender for Endpoint niet met een policy in te stellen. Staat die aan, dan
+negeert Windows policies die bescherming uitzetten; FleetWarden zet alleen
+bescherming aan, dus dat zit niet in de weg.
 
 ### Serverhardening
 
