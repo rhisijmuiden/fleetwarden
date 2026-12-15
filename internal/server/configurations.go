@@ -179,6 +179,7 @@ func (s *Server) handleConfigStatusMsg(ctx context.Context, c *agentConn, e *age
 			continue
 		}
 		r := store.ConfigItemReport{ConfigurationID: it.ID, Revision: it.Revision, State: it.State, Message: cleanOutput(it.Message, 1000),
+			Code:     configStatusCode(it.Code),
 			Repaired: max(min(it.Repaired, 10000), 0), AppliedAt: validTime(it.AppliedAt)}
 		runs := it.Runs
 		if len(runs) > 20 {
@@ -1018,4 +1019,18 @@ func (s *Server) handleApplyDeviceConfigs(w http.ResponseWriter, r *http.Request
 	}
 	s.audit(r, "config.apply", d.Hostname, true, map[string]any{"deviceId": d.ID})
 	writeJSON(w, http.StatusOK, applyResult{Sent: 1})
+}
+
+// configStatusCode keeps a known status code of a configuration
+// ("paused_intune:<area>", "partly_paused_intune:<area>"); "" otherwise.
+func configStatusCode(c string) string {
+	kind, area, ok := strings.Cut(c, ":")
+	if !ok || !agentproto.ValidIntuneArea(area) {
+		return ""
+	}
+	switch kind {
+	case agentproto.ConfigCodePausedIntune, agentproto.ConfigCodePartlyPausedIntune:
+		return c
+	}
+	return ""
 }

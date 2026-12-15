@@ -29,7 +29,9 @@ type Device struct {
 	EnrolledDateTime  *time.Time `json:"enrolledDateTime"`
 	GroupTag          string     `json:"groupTag"`
 	EnrollmentState   string     `json:"enrollmentState"`
-	FleetDeviceID     string     `json:"fleetDeviceId"`
+	// AssignedUser is the user assigned in Autopilot (part 2).
+	AssignedUser  string `json:"assignedUser"`
+	FleetDeviceID string `json:"fleetDeviceId"`
 }
 
 // junkSerials are placeholders that firmware reports instead of a serial.
@@ -108,7 +110,7 @@ func Merge(managed []ManagedDevice, autopilot []AutopilotDevice) []Device {
 				AzureADDeviceID: a.AzureActiveDirectoryDeviceID}
 			rows[key] = d
 		}
-		d.AutopilotID, d.GroupTag, d.EnrollmentState = a.ID, a.GroupTag, a.EnrollmentState
+		d.AutopilotID, d.GroupTag, d.EnrollmentState, d.AssignedUser = a.ID, a.GroupTag, a.EnrollmentState, a.UserPrincipalName
 		if d.AzureADDeviceID == "" {
 			d.AzureADDeviceID = a.AzureActiveDirectoryDeviceID
 		}
@@ -124,5 +126,6 @@ func Merge(managed []ManagedDevice, autopilot []AutopilotDevice) []Device {
 // Matching to FleetWarden devices happens in the database when rows are
 // read (store.ListIntuneDevices and friends): a row belongs to the device
 // whose intune_serial_key(serial) equals its Key; when several devices share
-// a serial, the one seen most recently wins (then the lowest id). Part 2+
-// also matches on the Entra device ID once the agent reports it.
+// a serial, the one seen most recently wins (then the lowest id). Part 2:
+// a row no device matches by serial matches the device whose Entra device ID
+// (reported by the agent) equals the row's AzureADDeviceID.

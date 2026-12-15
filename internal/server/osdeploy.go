@@ -673,6 +673,8 @@ type osdProfileReq struct {
 	DomainPassword *string `json:"domainPassword"`
 	AdminPassword  *string `json:"adminPassword"`
 	ProductKey     *string `json:"productKey"`
+	// AutopilotHandover (Intune part 3): null keeps the stored value.
+	AutopilotHandover *bool `json:"autopilotHandover"`
 }
 
 func (s *Server) handleSaveOSDProfile(w http.ResponseWriter, r *http.Request) {
@@ -751,6 +753,15 @@ func (s *Server) handleSaveOSDProfile(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, code)
 		return
 	}
+	handover := cur.AutopilotHandover
+	if req.AutopilotHandover != nil {
+		handover = *req.AutopilotHandover
+	}
+	if handover && p.JoinType == "domain" {
+		// Autopilot joins the PC to Entra in OOBE.
+		apiError(w, http.StatusBadRequest, "invalid_join_type")
+		return
+	}
 	saved, err := s.st.SaveOSDProfile(r.Context(), p)
 	if err != nil {
 		if errors.Is(err, store.ErrConflict) {
@@ -760,11 +771,19 @@ func (s *Server) handleSaveOSDProfile(w http.ResponseWriter, r *http.Request) {
 		s.storeError(w, r, err)
 		return
 	}
+	if handover != saved.AutopilotHandover {
+		if err := s.st.SetOSDProfileAutopilotHandover(r.Context(), saved.ID, handover); err != nil {
+			s.storeError(w, r, err)
+			return
+		}
+		saved.AutopilotHandover = handover
+	}
 	action := "osdeploy.profile_update"
 	if cur.ID == 0 {
 		action = "osdeploy.profile_create"
 	}
-	s.audit(r, action, saved.Name, true, map[string]any{"id": saved.ID, "join": saved.JoinType, "domain": saved.Domain})
+	s.audit(r, action, saved.Name, true, map[string]any{"id": saved.ID, "join": saved.JoinType, "domain": saved.Domain,
+		"autopilotHandover": saved.AutopilotHandover})
 	writeJSON(w, http.StatusOK, saved)
 }
 

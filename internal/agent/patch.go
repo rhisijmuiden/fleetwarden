@@ -174,8 +174,8 @@ type patchState struct {
 }
 
 type pendingMsg struct {
-	typ string
-	v   any
+	typ, key string // the newest message of each typ and key is kept
+	v        any
 }
 
 // ScanPatches lists the missing updates of this machine (the patch-scan command).
@@ -222,7 +222,11 @@ func (a *Agent) detachPatchSession(gen uint64) {
 
 // emit sends a message on the current session or queues it for the next one.
 // Only the newest scan result and job status are kept while offline.
-func (a *Agent) emit(typ string, v any) {
+func (a *Agent) emit(typ string, v any) { a.emitKeyed(typ, "", v) }
+
+// emitKeyed is emit that keeps, while offline, the newest message of each
+// key (a job) rather than of the type.
+func (a *Agent) emitKeyed(typ, key string, v any) {
 	p := &a.patch
 	p.mu.Lock()
 	fn := p.sendFn
@@ -233,11 +237,11 @@ func (a *Agent) emit(typ string, v any) {
 	p.mu.Lock()
 	kept := p.pending[:0]
 	for _, m := range p.pending {
-		if m.typ != typ {
+		if m.typ != typ || m.key != key {
 			kept = append(kept, m)
 		}
 	}
-	p.pending = append(kept, pendingMsg{typ, v})
+	p.pending = append(kept, pendingMsg{typ, key, v})
 	p.mu.Unlock()
 }
 
@@ -249,6 +253,17 @@ func (a *Agent) handlePatchConfig(e *agentproto.Envelope) {
 	a.patch.mu.Lock()
 	a.patch.cfg, a.patch.cfgSet = c, true
 	a.patch.mu.Unlock()
+	a.configurePatches(c)
+}
+
+// configurePatches applies the patch settings. While Microsoft Intune owns
+// Windows Update (intuneOwns), FleetWarden hands Windows Update back to
+// Windows as if no patch policy applied, so the update policies of Intune
+// decide; scans go on.
+func (a *Agent) configurePatches(c agentproto.PatchConfig) {
+	if a.intuneOwns(agentproto.AreaWindowsUpdate) {
+		c.Managed = false
+	}
 	if err := a.patchBackend().Configure(c); err != nil {
 		a.Log.Warn("patch settings", "err", err)
 	}

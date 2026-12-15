@@ -103,7 +103,18 @@ type configState struct {
 	Scripts map[string]scriptState `json:"scripts"`
 	// Sessions are the user sessions seen, for logon scripts.
 	Sessions []string `json:"sessions"`
+
+	// Set for one run, not saved: the stores of areas Microsoft Intune owns
+	// (left alone), the registry values of those areas (forgotten, not
+	// removed) and every configuration, paused ones included (their script
+	// records are kept).
+	paused       func(key string) bool
+	keepRegistry map[string]bool
+	allItems     []agentproto.ConfigItem
 }
+
+// isPaused reports whether a store belongs to an area Intune owns.
+func (st *configState) isPaused(key string) bool { return st.paused != nil && st.paused(key) }
 
 type scriptState struct {
 	Revision int       `json:"revision"`
@@ -285,6 +296,7 @@ type itemResult struct {
 	state    string
 	messages []string
 	repaired int
+	code     string // agentproto.ConfigItemStatus.Code
 }
 
 func (r *itemResult) fail(msg string) {
@@ -365,13 +377,29 @@ func (a *Agent) applyConfig(ctx context.Context, p agentproto.ConfigPolicy, user
 		res[it.ID] = &itemResult{state: agentproto.ConfigApplied}
 	}
 
-	a.applyBrowsers(be, &st, p.Items, res)
-	a.applyRegistry(be, &st, p.Items, users, res)
-	a.applyDrives(be, &st, p.Items, users, res)
-	a.applyPrinters(be, &st, p.Items, users, res)
-	a.applySystem(be, &st, p.Items, res)
-	a.applyFiles(be, &st, p.Items, res)
-	a.runScripts(ctx, be, &st, p.Items, users, fresh, res)
+	// Areas Microsoft Intune owns are paused (intune_owned.go).
+	owned := a.intuneOwnedSet()
+	split := splitIntuneOwned(p.Items, owned)
+	st.paused = func(key string) bool { return storePaused(key, owned) }
+	st.keepRegistry, st.allItems = split.keepRegistry, p.Items
+	items := split.items
+
+	a.applyBrowsers(be, &st, items, res)
+	a.applyRegistry(be, &st, items, users, res)
+	a.applyDrives(be, &st, items, users, res)
+	a.applyPrinters(be, &st, items, users, res)
+	a.applySystem(be, &st, items, res)
+	a.applyFiles(be, &st, items, res)
+	a.runScripts(ctx, be, &st, items, users, fresh, res)
+	for id, area := range split.paused {
+		res[id].state = agentproto.ConfigWaiting
+		res[id].note(intunePausedNote(area))
+		res[id].code = agentproto.ConfigCodePausedIntune + ":" + area
+	}
+	for id, area := range split.partial {
+		res[id].note("the " + intuneAreaLabel(area) + " settings are " + intunePausedNote(area))
+		res[id].code = agentproto.ConfigCodePartlyPausedIntune + ":" + area
+	}
 
 	if err := a.saveConfigFile(configStateFile, st); err != nil {
 		a.Log.Warn("saving the configuration state", "err", err)
@@ -381,7 +409,7 @@ func (a *Agent) applyConfig(ctx context.Context, p agentproto.ConfigPolicy, user
 	a.config.mu.Lock()
 	for _, it := range p.Items {
 		r := res[it.ID]
-		is := agentproto.ConfigItemStatus{ID: it.ID, Revision: it.Revision, State: r.state, Repaired: r.repaired,
+		is := agentproto.ConfigItemStatus{ID: it.ID, Revision: it.Revision, State: r.state, Repaired: r.repaired, Code: r.code,
 			Message: tailString(strings.Join(r.messages, "\n"), 1000), Runs: a.config.runs[it.ID]}
 		if r.state == agentproto.ConfigApplied {
 			is.AppliedAt = now
@@ -415,7 +443,7 @@ func (a *Agent) applyBrowsers(be ConfigBackend, st *configState, items []agentpr
 		if t.recommended {
 			key, policies = "browser-recommended:"+b, rec[b]
 		}
-		if len(policies) == 0 && len(st.Managed[key]) == 0 {
+		if (len(policies) == 0 && len(st.Managed[key]) == 0) || st.isPaused(key) {
 			continue
 		}
 		s, err := be.BrowserStore(b, t.recommended)
@@ -510,6 +538,12 @@ func (a *Agent) applyRegistry(be ConfigBackend, st *configState, items []agentpr
 				if h, name, _ := strings.Cut(k, "|"); h == hive {
 					out[name] = true
 				}
+			}
+		}
+		// Values of areas Intune owns stay as they are.
+		for k := range st.keepRegistry {
+			if h, name, _ := strings.Cut(k, "|"); h == hive {
+				out[name] = true
 			}
 		}
 		return out
@@ -670,9 +704,13 @@ func (a *Agent) runScripts(ctx context.Context, be ConfigBackend, st *configStat
 	}
 	// Forget scripts that are no longer configured. Records of users who
 	// logged off stay, so a "once" script does not run twice for them.
+	configured := items
+	if st.allItems != nil {
+		configured = st.allItems // paused scripts are still configured
+	}
 	for k := range st.Scripts {
 		id, _, _ := strings.Cut(k, "|")
-		if !scriptConfigured(items, id) {
+		if !scriptConfigured(configured, id) {
 			delete(st.Scripts, k)
 		}
 	}
@@ -703,7 +741,7 @@ func sameBoot(a, b time.Time) bool {
 // syncFor applies want to one store and records the outcome on the
 // configurations in ids. A nil store means the platform has none.
 func syncFor(st *configState, key string, open func() (PolicyStore, error), want map[string]any, ids []int64, res map[int64]*itemResult, what string) {
-	if len(want) == 0 && len(st.Managed[key]) == 0 {
+	if (len(want) == 0 && len(st.Managed[key]) == 0) || st.isPaused(key) {
 		return
 	}
 	s, err := open()

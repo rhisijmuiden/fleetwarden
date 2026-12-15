@@ -19,7 +19,7 @@ import { useAuth } from "../../auth";
 import { useGroups } from "../../components/GroupScope";
 import { Alert, Badge, Button, Card, Field, Input, Modal, Spinner, Switch, useErrorText } from "../../components/ui";
 import { StatusDot, timeAgo } from "../devices/util";
-import { ConfigStateBadge } from "../configurations/util";
+import { ConfigStateBadge, useStateMessage } from "../configurations/util";
 import { BrowserMark, ProfileProgress, browserNames, useCatalog } from "./Browsers";
 import { PolicyInfo, PolicyRow, valueProblem } from "./editors";
 import { quickSections, templates } from "./quick";
@@ -538,6 +538,7 @@ function SettingsTab({ p, manage, onChange }: { p: BrowserProfile; manage: boole
 
 export function DevicesTab({ devices }: { devices: DeviceBrowserState[] }) {
   const { t, i18n } = useTranslation();
+  const stateMessage = useStateMessage();
   if (devices.length === 0) return <Card><p className="py-6 text-center text-sm text-muted">{t("browsers.devices.none")}</p></Card>;
   return (
     <Card>
@@ -581,8 +582,8 @@ export function DevicesTab({ devices }: { devices: DeviceBrowserState[] }) {
                     </span>
                   </td>
                   <td className="max-w-[340px] px-3 py-3 text-muted">
-                    <div className="truncate" title={d.message}>
-                      {d.message || "–"}
+                    <div className="truncate" title={stateMessage(d)}>
+                      {stateMessage(d) || "–"}
                     </div>
                   </td>
                   <td className="px-5 py-3 whitespace-nowrap text-muted">{d.reportedAt ? timeAgo(d.reportedAt, i18n.language) : "–"}</td>

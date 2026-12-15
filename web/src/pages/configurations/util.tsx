@@ -7,6 +7,18 @@ import { Badge } from "../../components/ui";
 
 export const typeIcons: Record<ConfigType, LucideIcon> = { browser: Globe, registry: ListTree, script: Code2, drives: HardDrive, printers: Printer, desktop: Monitor, power: BatteryCharging, admins: ShieldUser, firewall: BrickWall, devicecontrol: Usb, workstation: LayoutTemplate, bitlocker: LockKeyhole };
 
+/** The status message of a configuration or browser profile on a device: a known code in the user's
+ * language (Intune part 3 pauses areas Intune owns), else the agent's message. */
+export function useStateMessage() {
+  const { t } = useTranslation();
+  return (d: { message: string; code?: string }): string => {
+    const [code, area] = (d.code ?? "").split(":");
+    if ((code === "paused_intune" || code === "partly_paused_intune") && area)
+      return t(`configs.codes.${code}`, { area: t(`intune.areas.${area}.name`, { defaultValue: area }) });
+    return d.message;
+  };
+}
+
 // TypeBadge shows the type of a configuration, or its name with the type's icon.
 export function TypeBadge({ type, label }: { type: ConfigType; label?: string }) {
   const { t } = useTranslation();

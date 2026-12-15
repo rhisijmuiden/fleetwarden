@@ -246,6 +246,7 @@ type OSDProfile struct {
 	DriverIDs         []int64   `json:"driverIds"`
 	InWizard          bool      `json:"inWizard"`
 	ServerFeatures    []string  `json:"serverFeatures"`
+	AutopilotHandover bool      `json:"autopilotHandover"` // Intune part 3, see SetOSDProfileAutopilotHandover
 	CreatedAt         time.Time `json:"createdAt"`
 	UpdatedAt         time.Time `json:"updatedAt"`
 }
@@ -254,7 +255,8 @@ const osdProfileCols = `p.id, p.name, p.description, p.source_id, s.name, p.imag
 	COALESCE((SELECT e->>'name' FROM jsonb_array_elements(s.editions) e WHERE (e->>'index')::int = p.image_index LIMIT 1), ''),
 	p.group_id, COALESCE(g.name, ''), p.hostname_template, p.ui_language, p.user_locale, p.input_locale, p.time_zone, p.join_type, p.workgroup,
 	p.domain, p.domain_ou, p.domain_user, p.domain_password_enc, p.admin_user, p.admin_password_mode, p.admin_password_enc,
-	p.product_key_enc, p.organization, p.driver_ids, p.in_wizard, p.server_features, p.created_at, p.updated_at`
+	p.product_key_enc, p.organization, p.driver_ids, p.in_wizard, p.server_features, p.created_at, p.updated_at,
+	p.autopilot_handover`
 
 const osdProfileFrom = ` FROM osd_profiles p JOIN osd_sources s ON s.id = p.source_id LEFT JOIN device_groups g ON g.id = p.group_id`
 
@@ -263,7 +265,7 @@ func scanOSDProfile(row pgx.Row) (OSDProfile, error) {
 	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.SourceID, &p.SourceName, &p.ImageIndex, &p.EditionName, &p.GroupID, &p.GroupName,
 		&p.HostnameTemplate, &p.UILanguage, &p.UserLocale, &p.InputLocale, &p.TimeZone, &p.JoinType, &p.Workgroup, &p.Domain, &p.DomainOU,
 		&p.DomainUser, &p.DomainPasswordEnc, &p.AdminUser, &p.AdminPasswordMode, &p.AdminPasswordEnc, &p.ProductKeyEnc,
-		&p.Organization, &p.DriverIDs, &p.InWizard, &p.ServerFeatures, &p.CreatedAt, &p.UpdatedAt)
+		&p.Organization, &p.DriverIDs, &p.InWizard, &p.ServerFeatures, &p.CreatedAt, &p.UpdatedAt, &p.AutopilotHandover)
 	if err != nil {
 		return p, mapErr(err)
 	}

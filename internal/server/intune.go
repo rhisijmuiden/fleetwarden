@@ -10,10 +10,12 @@ package server
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rhisijmuiden/fleetwarden/internal/auth"
@@ -55,6 +57,14 @@ type intuneSettings struct {
 	CertificatePEM      string `json:"certificatePem"` // public, not secret
 	PrivateKey          string `json:"privateKey"`     // sealed PEM
 	SyncIntervalMinutes int    `json:"syncIntervalMinutes"`
+	// AutopilotRegistration switches the Autopilot write routes and
+	// auto-registration on (part 2).
+	AutopilotRegistration bool `json:"autopilotRegistration"`
+	// Part 3: the feature switches of enrollment and remote actions, and
+	// who enforces each policy area (see intune_enroll.go).
+	Enrollment bool              `json:"enrollment"`
+	Actions    bool              `json:"actions"`
+	Ownership  map[string]string `json:"ownership"`
 }
 
 // intuneStatus is the outcome of the last sync, kept apart from the
@@ -65,14 +75,29 @@ type intuneStatus struct {
 }
 
 type intuneState struct {
-	mu        sync.Mutex
-	running   bool
+	mu      sync.Mutex
+	running bool
+	// again asks the running sync for another sync when it is done (see
+	// queueIntuneSync).
+	again     bool
 	tried     time.Time
 	client    *intune.Client
 	clientKey string // the settings the client was made with
 	// settings is the copy the workers read, loaded at settingsAt.
 	settings   *intuneSettings
 	settingsAt time.Time
+	// autopilotBusy is set while the Autopilot imports are sent or polled.
+	autopilotBusy atomic.Bool
+	// hashAsked holds when each device was last asked for its hardware
+	// hash (autopilotMayAsk), guarded by mu.
+	hashAsked map[string]time.Time
+	// Part 3: the devices that report an MDM enrollment and that Intune
+	// lists as managed devices (loaded on first use, see
+	// intuneManagedDevice) and when timed-out enrollment jobs were last
+	// looked for; guarded by mu.
+	mdmLoaded     bool
+	mdmManaged    map[string]bool
+	enrollChecked time.Time
 }
 
 func (s *Server) intuneRoutes(mux *http.ServeMux) {
@@ -85,6 +110,8 @@ func (s *Server) intuneRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/intune/sync", manage(s.handleIntuneSync))
 	mux.Handle("GET /api/v1/intune/devices", view(s.handleIntuneDevices))
 	mux.Handle("GET /api/v1/devices/{id}/intune", view(s.handleDeviceIntune))
+	s.intuneAutopilotRoutes(mux)
+	s.intuneEnrollRoutes(mux)
 }
 
 func (s *Server) loadIntune(ctx context.Context) (intuneSettings, error) {
@@ -202,6 +229,12 @@ type intuneSettingsView struct {
 	MatchedCount        int        `json:"matchedCount"`
 	IntuneOnlyCount     int        `json:"intuneOnlyCount"`
 	AutopilotOnlyCount  int        `json:"autopilotOnlyCount"`
+	// AutopilotRegistration: part 2, see intuneSettings.
+	AutopilotRegistration bool `json:"autopilotRegistration"`
+	// Part 3.
+	Enrollment bool              `json:"enrollment"`
+	Actions    bool              `json:"actions"`
+	Ownership  map[string]string `json:"ownership"`
 }
 
 func (s *Server) handleGetIntuneSettings(w http.ResponseWriter, r *http.Request) {
@@ -221,7 +254,8 @@ func (s *Server) handleGetIntuneSettings(w http.ResponseWriter, r *http.Request)
 		ClientSecretSet: c.ClientSecret != "", CertificateSet: c.CertificatePEM != "" && c.PrivateKey != "",
 		SyncIntervalMinutes: c.SyncIntervalMinutes, LastSync: st.LastSync, LastSyncError: st.LastSyncError,
 		DeviceCount: counts.Total, MatchedCount: counts.Matched, IntuneOnlyCount: counts.IntuneOnly,
-		AutopilotOnlyCount: counts.AutopilotOnly,
+		AutopilotOnlyCount: counts.AutopilotOnly, AutopilotRegistration: c.AutopilotRegistration,
+		Enrollment: c.Enrollment, Actions: c.Actions, Ownership: c.ownership(),
 	}
 	if cert, err := intune.ParseCertificate(c.CertificatePEM); err == nil {
 		na := cert.NotAfter
@@ -236,6 +270,12 @@ type intuneSettingsReq struct {
 	ClientID            string `json:"clientId"`
 	AuthMethod          string `json:"authMethod"`
 	SyncIntervalMinutes int    `json:"syncIntervalMinutes"`
+	// AutopilotRegistration: part 2, default false.
+	AutopilotRegistration bool `json:"autopilotRegistration"`
+	// Part 3, default false / "report"; ownership null keeps the stored one.
+	Enrollment bool              `json:"enrollment"`
+	Actions    bool              `json:"actions"`
+	Ownership  map[string]string `json:"ownership"`
 	// Write-only; empty keeps the stored value.
 	ClientSecret   string `json:"clientSecret"`
 	CertificatePEM string `json:"certificatePem"`
@@ -254,6 +294,16 @@ func (s *Server) handlePutIntuneSettings(w http.ResponseWriter, r *http.Request)
 	}
 	next := cur
 	next.Enabled = req.Enabled
+	next.AutopilotRegistration = req.AutopilotRegistration
+	next.Enrollment, next.Actions = req.Enrollment, req.Actions
+	if req.Ownership != nil {
+		own, ok := cleanOwnership(req.Ownership)
+		if !ok {
+			apiError(w, http.StatusBadRequest, "invalid_ownership")
+			return
+		}
+		next.Ownership = own
+	}
 	next.TenantID = strings.ToLower(strings.TrimSpace(req.TenantID))
 	next.ClientID = strings.ToLower(strings.TrimSpace(req.ClientID))
 	next.AuthMethod = req.AuthMethod
@@ -327,7 +377,13 @@ func (s *Server) handlePutIntuneSettings(w http.ResponseWriter, r *http.Request)
 	s.audit(r, "intune.settings", "intune", true, map[string]any{
 		"enabled": next.Enabled, "tenantId": next.TenantID, "clientId": next.ClientID, "authMethod": next.AuthMethod,
 		"syncIntervalMinutes": next.SyncIntervalMinutes, "secretChanged": req.ClientSecret != "", "certificateChanged": certChanged,
+		"autopilotRegistration": next.AutopilotRegistration, "enrollment": next.Enrollment, "actions": next.Actions,
+		"ownership": next.ownership(),
 	})
+	if !maps.Equal(cur.ownership(), next.ownership()) {
+		// Online agents pause or resume the areas at once.
+		s.pushIntuneOwnership(r.Context())
+	}
 	s.handleGetIntuneSettings(w, r)
 }
 
@@ -428,6 +484,7 @@ func (s *Server) handleIntuneSync(w http.ResponseWriter, r *http.Request) {
 // minute while the module is on; it reads the settings from the database at
 // most every intuneSettingsTTL.
 func (s *Server) intuneTick(ctx context.Context) {
+	s.intuneEnrollTick(ctx)
 	c, err := s.cachedIntune(ctx)
 	if err != nil || !c.Enabled || !c.configured() {
 		return
@@ -437,6 +494,9 @@ func (s *Server) intuneTick(ctx context.Context) {
 	s.intune.mu.Unlock()
 	if due {
 		s.startIntuneSync()
+	}
+	if c.AutopilotRegistration {
+		s.startAutopilotPump()
 	}
 }
 
@@ -452,25 +512,62 @@ func (s *Server) startIntuneSync() bool {
 	s.bgWG.Add(1)
 	go func() {
 		defer s.bgWG.Done()
-		ctx, cancel := context.WithTimeout(s.bgCtx, intuneSyncTimeout)
-		defer cancel()
-		warn, err := s.syncIntune(ctx)
-		st := s.loadIntuneStatus(ctx)
-		if err != nil {
-			st.LastSyncError = err.Error()
-			s.log.Warn("intune sync", "err", err)
-		} else {
-			now := s.now()
-			st.LastSync, st.LastSyncError = &now, warn
+		for {
+			s.runIntuneSync()
+			s.intune.mu.Lock()
+			again := s.intune.again && s.bgCtx.Err() == nil
+			s.intune.again = false
+			if !again {
+				s.intune.running = false
+				s.intune.mu.Unlock()
+				return
+			}
+			s.intune.tried = s.now()
+			s.intune.mu.Unlock()
 		}
-		if err := s.st.PutSetting(ctx, keyIntuneStatus, st); err != nil {
-			s.log.Warn("intune sync status", "err", err)
-		}
-		s.intune.mu.Lock()
-		s.intune.running = false
-		s.intune.mu.Unlock()
 	}()
 	return true
+}
+
+// queueIntuneSync starts a sync, or, when one runs, has another one follow
+// it: the running one may have read Intune before the change that asks for
+// the sync (a completed Autopilot import). Several requests during one sync
+// give one follow-up.
+func (s *Server) queueIntuneSync() {
+	s.intune.mu.Lock()
+	if s.intune.running {
+		s.intune.again = true
+		s.intune.mu.Unlock()
+		return
+	}
+	s.intune.mu.Unlock()
+	if !s.startIntuneSync() {
+		// It started in between; make sure it is followed.
+		s.intune.mu.Lock()
+		s.intune.again = true
+		s.intune.mu.Unlock()
+	}
+}
+
+// runIntuneSync runs one sync and records its outcome.
+func (s *Server) runIntuneSync() {
+	ctx, cancel := context.WithTimeout(s.bgCtx, intuneSyncTimeout)
+	defer cancel()
+	warn, err := s.syncIntune(ctx)
+	st := s.loadIntuneStatus(ctx)
+	if err != nil {
+		st.LastSyncError = err.Error()
+		s.log.Warn("intune sync", "err", err)
+	} else {
+		now := s.now()
+		st.LastSync, st.LastSyncError = &now, warn
+		s.autopilotAutoRegister(ctx)
+		s.intuneEnrollProgress(ctx, false)
+		s.refreshIntuneManaged(ctx)
+	}
+	if err := s.st.PutSetting(ctx, keyIntuneStatus, st); err != nil {
+		s.log.Warn("intune sync status", "err", err)
+	}
 }
 
 // syncIntune reads Intune and Autopilot, matches and stores the rows. A
@@ -545,21 +642,41 @@ func (s *Server) handleIntuneDevices(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"devices": list, "total": total})
 }
 
+// deviceIntuneView is GET /api/v1/devices/{id}/intune: the Intune row when
+// the device is in Intune (its fields, inIntune true) and the Autopilot state
+// of the device. The hash itself is never sent.
+type deviceIntuneView struct {
+	*intune.Device
+	InIntune bool `json:"inIntune"`
+	store.AutopilotState
+	LastImport *store.AutopilotImport `json:"lastImport"`
+	// Part 3: the MDM state the agent reports and the conflicts.
+	deviceMDMView
+}
+
 func (s *Server) handleDeviceIntune(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.deviceInScope(w, r)
 	if !ok {
 		return
 	}
+	var v deviceIntuneView
 	row, err := s.st.IntuneDeviceByFleetID(r.Context(), d.ID)
-	if errors.Is(err, store.ErrNotFound) {
-		apiError(w, http.StatusNotFound, "not_in_intune")
-		return
-	}
-	if err != nil {
+	switch {
+	case err == nil:
+		v.Device, v.InIntune = &row, true
+	case !errors.Is(err, store.ErrNotFound):
 		s.internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, row)
+	if v.AutopilotState, v.LastImport, err = s.st.DeviceAutopilotState(r.Context(), d.ID); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if v.deviceMDMView, err = s.deviceMDMView(r.Context(), d.ID); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
 }
 
 // intuneSummaries returns the Intune state per device for the device list,

@@ -595,6 +595,16 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 		if err := s.saveInventory(ctx, c.deviceID, inv); err != nil {
 			return err
 		}
+		if inv.Autopilot != nil && s.mods.On(modules.Intune) {
+			if err := s.saveAutopilotReading(ctx, c.deviceID, *inv.Autopilot); err != nil {
+				return err
+			}
+		}
+		if inv.MDM != nil && s.mods.On(modules.Intune) {
+			if err := s.saveMDMReading(ctx, c.deviceID, *inv.MDM); err != nil {
+				return err
+			}
+		}
 		// A new server learns it is one with its first inventory.
 		if validKind(inv.OS.Kind) == "server" && s.mods.On(modules.WindowsServer) {
 			if d, err := s.st.DeviceByID(ctx, c.deviceID); err == nil && isWindowsServer(d) {
@@ -609,6 +619,8 @@ func (s *Server) handleAgentMessage(ctx context.Context, c *agentConn, ip string
 			cleanList(inv.LocalIPs, 32, 64), validTime(inv.BootTime))
 	case agentproto.TypeUpdateStatus:
 		return s.handleUpdateStatusMsg(ctx, c, e)
+	case agentproto.TypeIntuneEnrollStatus:
+		return s.handleIntuneEnrollStatusMsg(ctx, c, e)
 	case agentproto.TypePatchScanResult:
 		return s.handlePatchScanMsg(ctx, c, e)
 	case agentproto.TypePatchStatus:

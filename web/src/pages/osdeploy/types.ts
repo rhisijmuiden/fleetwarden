@@ -88,6 +88,8 @@ export type OSDProfile = {
   driverIds: number[];
   inWizard: boolean;
   serverFeatures: string[];
+  /** Intune part 3: OOBE runs so Windows Autopilot takes over; no local account. Cannot be combined with a domain join. */
+  autopilotHandover?: boolean;
   createdAt: string;
   updatedAt: string;
 };

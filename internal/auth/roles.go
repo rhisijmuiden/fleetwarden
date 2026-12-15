@@ -55,14 +55,21 @@ const (
 	// the connection settings and start a sync.
 	PermIntuneView   Permission = "intune.view"
 	PermIntuneManage Permission = "intune.manage"
+	// Register devices in Windows Autopilot, change or remove their
+	// registration and export hardware hashes (part 2).
+	PermIntuneRegister Permission = "intune.register"
+	// Intune remote actions (sync, restart, Autopilot reset, retire, wipe),
+	// enrollment in Intune and policy ownership conflicts (part 3). Admin
+	// only: most of these wipe or release a device.
+	PermIntuneActions Permission = "intune.actions"
 )
 
 // Roles lists the roles in order of privilege.
 var Roles = []Role{RoleAdministrator, RoleTechnician, RoleReadOnly}
 
 var rolePermissions = map[Role][]Permission{
-	RoleAdministrator: {PermDashboardView, PermDevicesView, PermDevicesManage, PermUsersManage, PermSettingsManage, PermAuditView, PermSystemUpdate, PermBackupManage, PermGroupsManage, PermAgentsManage, PermPatchesManage, PermPatchesApprove, PermSoftwareManage, PermSoftwareDeploy, PermRemoteControl, PermRemoteTerminal, PermReportsManage, PermAlertsManage, PermConfigManage, PermDriversManage, PermRemoteManage, PermAssetsManage, PermVulnsManage, PermPowerControl, PermPowerManage, PermSecurityKeys, PermBIOSManage, PermBIOSPasswords, PermSelfServiceManage, PermSelfServiceHandle, PermOSDManage, PermOSDDeploy, PermIntuneView, PermIntuneManage},
-	RoleTechnician:    {PermDashboardView, PermDevicesView, PermDevicesManage, PermPatchesApprove, PermSoftwareDeploy, PermRemoteControl, PermAlertsManage, PermRemoteManage, PermAssetsManage, PermPowerControl, PermSecurityKeys, PermBIOSPasswords, PermSelfServiceHandle, PermOSDDeploy, PermIntuneView},
+	RoleAdministrator: {PermDashboardView, PermDevicesView, PermDevicesManage, PermUsersManage, PermSettingsManage, PermAuditView, PermSystemUpdate, PermBackupManage, PermGroupsManage, PermAgentsManage, PermPatchesManage, PermPatchesApprove, PermSoftwareManage, PermSoftwareDeploy, PermRemoteControl, PermRemoteTerminal, PermReportsManage, PermAlertsManage, PermConfigManage, PermDriversManage, PermRemoteManage, PermAssetsManage, PermVulnsManage, PermPowerControl, PermPowerManage, PermSecurityKeys, PermBIOSManage, PermBIOSPasswords, PermSelfServiceManage, PermSelfServiceHandle, PermOSDManage, PermOSDDeploy, PermIntuneView, PermIntuneManage, PermIntuneRegister, PermIntuneActions},
+	RoleTechnician:    {PermDashboardView, PermDevicesView, PermDevicesManage, PermPatchesApprove, PermSoftwareDeploy, PermRemoteControl, PermAlertsManage, PermRemoteManage, PermAssetsManage, PermPowerControl, PermSecurityKeys, PermBIOSPasswords, PermSelfServiceHandle, PermOSDDeploy, PermIntuneView, PermIntuneRegister},
 	RoleReadOnly:      {PermDashboardView, PermDevicesView, PermIntuneView},
 }
 

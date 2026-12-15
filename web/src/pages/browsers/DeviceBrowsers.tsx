@@ -3,13 +3,14 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { get, type Device, type DeviceBrowserState } from "../../api";
 import { Card } from "../../components/ui";
-import { ConfigStateBadge } from "../configurations/util";
+import { ConfigStateBadge, useStateMessage } from "../configurations/util";
 import { timeAgo } from "../devices/util";
 import { BrowserMark } from "./Browsers";
 
 // The browser profiles that reach a device, on its configurations tab.
 export function DeviceBrowserProfiles({ device }: { device: Device }) {
   const { t, i18n } = useTranslation();
+  const stateMessage = useStateMessage();
   const [items, setItems] = useState<DeviceBrowserState[] | null>(null);
   useEffect(() => {
     const load = () =>
@@ -33,8 +34,8 @@ export function DeviceBrowserProfiles({ device }: { device: Device }) {
                 {d.profileName}
               </Link>
               <ConfigStateBadge state={st} />
-              <span className="min-w-0 flex-1 truncate text-muted" title={d.message}>
-                {d.message}
+              <span className="min-w-0 flex-1 truncate text-muted" title={stateMessage(d)}>
+                {stateMessage(d)}
               </span>
               <span className="text-xs text-muted">{d.reportedAt ? timeAgo(d.reportedAt, i18n.language) : "–"}</span>
             </div>

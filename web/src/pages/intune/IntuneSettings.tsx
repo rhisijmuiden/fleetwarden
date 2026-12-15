@@ -1,15 +1,46 @@
 // Administration > Integrations > Microsoft Intune: connection, credential,
 // sync interval, permission test and manual sync (contract: docs/intune-contract.md).
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
-import { Link } from "react-router";
+import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, BadgeCheck, CheckCircle2, CircleDashed, Download, ExternalLink, FileKey2, FlaskConical, KeyRound, MinusCircle, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
-import { ApiError, intuneApi, type IntuneAuthMethod, type IntuneGeneratedCertificate, type IntunePermissionCheck, type IntuneSettings, type IntuneTestResult } from "../../api";
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Check,
+  CheckCircle2,
+  CircleDashed,
+  CloudUpload,
+  Copy,
+  Download,
+  ExternalLink,
+  FileKey2,
+  FlaskConical,
+  Info,
+  KeyRound,
+  MinusCircle,
+  RefreshCw,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
+import {
+  ApiError,
+  intuneApi,
+  type AutopilotGroupRule,
+  type IntuneAuthMethod,
+  type IntuneGeneratedCertificate,
+  type IntuneOwnership,
+  type IntunePermissionCheck,
+  type IntuneSettings,
+  type IntuneTestResult,
+} from "../../api";
 import { useAuth } from "../../auth";
 import { Alert, Badge, Button, Card, CopyField, Field, Input, Modal, PageHeader, Spinner, Switch, formatDate, useErrorText } from "../../components/ui";
 import { IntervalInput, formatInterval } from "../../components/IntervalInput";
 import { timeAgo } from "../devices/util";
 import { intuneConfigured, intuneGuideUrl, intuneState } from "./util";
+import { AutopilotGlyph, entraRule, groupTagValid } from "./autopilot";
+import { useGroups } from "../../components/GroupScope";
+import { OwnershipCard } from "./ownership";
 
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -20,8 +51,8 @@ const knownPermissions: IntunePermissionCheck[] = [
   { key: "DeviceManagementServiceConfig.ReadWrite.All", granted: null, feature: "autopilot-register" },
   { key: "DeviceManagementManagedDevices.PrivilegedOperations.All", granted: null, feature: "actions" },
 ];
-/** Needed for part 1; the others unlock later features. */
-const requiredFeatures = ["import", "autopilot-read"];
+/** Needed for part 1; the others unlock later features. Registration adds autopilot-register while it is on. */
+const baseFeatures = ["import", "autopilot-read"];
 
 type Form = {
   enabled: boolean;
@@ -54,7 +85,7 @@ export function IntuneSettingsPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"" | "save" | "test" | "sync" | "cert">("");
+  const [busy, setBusy] = useState<"" | "save" | "test" | "sync" | "cert" | "autopilot" | "enroll">("");
   const [test, setTest] = useState<IntuneTestResult | null>(null);
   const [cert, setCert] = useState<IntuneGeneratedCertificate | null>(null);
   const [confirmCert, setConfirmCert] = useState(false);
@@ -74,6 +105,15 @@ export function IntuneSettingsPage() {
   useEffect(() => {
     void load().then((r) => r && setForm(toForm(r)));
   }, []);
+  // Links such as "#ownership" scroll to their card once the page is there.
+  const { hash } = useLocation();
+  const ready = !!s;
+  useEffect(() => {
+    // Scroll only the main area: scrollIntoView would also shift the app shell.
+    const el = ready && hash ? document.getElementById(hash.slice(1)) : null;
+    const main = document.getElementById("main");
+    if (el && main) main.scrollTop += el.getBoundingClientRect().top - main.getBoundingClientRect().top - 24;
+  }, [ready, hash]);
 
   if (!s || !form) return error ? <Alert tone="danger">{error}</Alert> : <Spinner />;
 
@@ -133,6 +173,32 @@ export function IntuneSettingsPage() {
       });
       setForm({ ...form, authMethod: "certificate" });
     });
+
+  // The switch saves at once with the stored values, so unsaved edits in the connection form stay.
+  const setAutopilot = (on: boolean) =>
+    void run("autopilot", async () => {
+      const r = await intuneApi.saveSettings({
+        enabled: s.enabled,
+        tenantId: s.tenantId,
+        clientId: s.clientId,
+        authMethod: s.authMethod,
+        syncIntervalMinutes: s.syncIntervalMinutes,
+        autopilotRegistration: on,
+      });
+      setS(r);
+      setNotice(on ? t("intune.registration.settings.turnedOn") : t("intune.registration.settings.turnedOff"));
+    });
+
+  // Part 3: the enrollment and actions switches and the ownership choices save at once, like the Autopilot switch.
+  const stored = { enabled: s.enabled, tenantId: s.tenantId, clientId: s.clientId, authMethod: s.authMethod, syncIntervalMinutes: s.syncIntervalMinutes };
+  const setFlag = (k: "enrollment" | "actions", on: boolean) =>
+    void run("enroll", async () => {
+      const r = await intuneApi.saveSettings({ ...stored, [k]: on });
+      setS(r);
+      setNotice(t(`intune.part3.${k}.${on ? "turnedOn" : "turnedOff"}`));
+    });
+  // The card shows its own result next to its save button; errors are thrown to it.
+  const saveOwnership = async (ownership: IntuneOwnership) => setS(await intuneApi.saveSettings({ ...stored, ownership }));
 
   const runTest = () =>
     void run("test", async () => {
@@ -276,7 +342,20 @@ export function IntuneSettingsPage() {
             </fieldset>
           </form>
 
-          <PermissionsCard test={test} manage={manage} busy={busy === "test"} disabled={!s.tenantId || !s.clientId} onTest={runTest} />
+          <AutopilotCard s={s} manage={manage} busy={busy === "autopilot"} onChange={setAutopilot} />
+          {s.autopilotRegistration && <GroupRulesCard manage={manage} />}
+
+          <EnrollmentCard s={s} manage={manage && can("intune.actions")} busy={busy === "enroll"} onChange={setFlag} />
+          <OwnershipCard s={s} manage={manage} onSave={saveOwnership} />
+
+          <PermissionsCard
+            test={test}
+            manage={manage}
+            busy={busy === "test"}
+            disabled={!s.tenantId || !s.clientId}
+            onTest={runTest}
+            required={[...baseFeatures, ...(s.autopilotRegistration ? ["autopilot-register"] : []), ...(s.actions ? ["actions"] : [])]}
+          />
         </div>
 
         <SetupSteps />
@@ -537,7 +616,21 @@ function PemArea({ id, label, value, onChange, placeholder }: { id: string; labe
 
 // ---- permissions ----
 
-function PermissionsCard({ test, manage, busy, disabled, onTest }: { test: IntuneTestResult | null; manage: boolean; busy: boolean; disabled: boolean; onTest: () => void }) {
+function PermissionsCard({
+  test,
+  manage,
+  busy,
+  disabled,
+  onTest,
+  required,
+}: {
+  test: IntuneTestResult | null;
+  manage: boolean;
+  busy: boolean;
+  disabled: boolean;
+  onTest: () => void;
+  required: string[];
+}) {
   const { t } = useTranslation();
   const rows = test?.permissions?.length ? test.permissions : knownPermissions;
   return (
@@ -563,7 +656,7 @@ function PermissionsCard({ test, manage, busy, disabled, onTest }: { test: Intun
           ))}
         <ul className="-mx-5 divide-y divide-line border-y border-line">
           {rows.map((p) => (
-            <PermissionRow key={p.key} p={p} tested={!!test?.ok} />
+            <PermissionRow key={p.key} p={p} tested={!!test?.ok} required={required.includes(p.feature)} />
           ))}
         </ul>
         {!test && <p className="text-xs text-muted">{t("intune.permissions.notTestedHint")}</p>}
@@ -572,9 +665,8 @@ function PermissionsCard({ test, manage, busy, disabled, onTest }: { test: Intun
   );
 }
 
-function PermissionRow({ p, tested }: { p: IntunePermissionCheck; tested: boolean }) {
+function PermissionRow({ p, tested, required }: { p: IntunePermissionCheck; tested: boolean; required: boolean }) {
   const { t } = useTranslation();
-  const required = requiredFeatures.includes(p.feature);
   const state = !tested ? "untested" : p.granted === true ? "granted" : p.granted === false ? "missing" : "unknown";
   const icon = {
     granted: <CheckCircle2 className="size-5 text-success" aria-hidden />,
@@ -597,6 +689,279 @@ function PermissionRow({ p, tested }: { p: IntunePermissionCheck; tested: boolea
         <Badge tone={tone[state]}>{t(`intune.permissions.${state}`)}</Badge>
       </span>
     </li>
+  );
+}
+
+// ---- Autopilot registration (part 2) ----
+
+function AutopilotCard({ s, manage, busy, onChange }: { s: IntuneSettings; manage: boolean; busy: boolean; onChange: (on: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <Card
+      title={
+        <span className="flex items-center gap-3">
+          <AutopilotGlyph />
+          {t("intune.registration.settings.title")}
+        </span>
+      }
+    >
+      <div className="space-y-5">
+        <fieldset disabled={!manage || busy} className="min-w-0">
+          <Switch checked={s.autopilotRegistration} onChange={onChange} label={t("intune.registration.settings.enable")} description={t("intune.registration.settings.enableHint")} />
+        </fieldset>
+        <div className="flex gap-3 rounded-lg border border-line bg-surface-muted/50 p-4">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+          <div className="min-w-0 space-y-1.5 text-sm">
+            <p className="font-medium">{t("intune.registration.settings.permissionTitle")}</p>
+            <p className="font-mono text-xs break-all">DeviceManagementServiceConfig.ReadWrite.All</p>
+            <p className="max-w-prose text-xs text-muted">{t("intune.registration.settings.permissionText")}</p>
+          </div>
+        </div>
+        <ul className="grid gap-x-6 gap-y-2 text-sm text-muted sm:grid-cols-3">
+          {(["hash", "register", "follow"] as const).map((k) => (
+            <li key={k} className="flex gap-2">
+              <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+              {t(`intune.registration.settings.what.${k}`)}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Card>
+  );
+}
+
+// ---- enrollment and remote actions (part 3) ----
+
+function EnrollmentCard({ s, manage, busy, onChange }: { s: IntuneSettings; manage: boolean; busy: boolean; onChange: (k: "enrollment" | "actions", on: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <Card
+      title={
+        <span className="flex items-center gap-3">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary" aria-hidden>
+            <CloudUpload className="size-4" />
+          </span>
+          {t("intune.part3.title")}
+        </span>
+      }
+    >
+      <fieldset disabled={!manage || busy} className="min-w-0 divide-y divide-line">
+        <legend className="sr-only">{t("intune.part3.title")}</legend>
+        <div className="space-y-4 pb-5">
+          <Switch checked={!!s.enrollment} onChange={(v) => onChange("enrollment", v)} label={t("intune.part3.enrollment.enable")} description={t("intune.part3.enrollment.enableHint")} />
+          <div className="ml-12 flex gap-3 rounded-lg border border-line bg-surface-muted/50 p-4">
+            <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            <div className="min-w-0 space-y-1.5 text-sm">
+              <p className="font-medium">{t("intune.part3.enrollment.needsTitle")}</p>
+              <ul className="max-w-prose list-disc space-y-1 pl-4 text-xs text-muted marker:text-line">
+                {(["permission", "scope", "licence"] as const).map((k) => (
+                  <li key={k}>{t(`intune.part3.enrollment.needs.${k}`)}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div className="space-y-4 pt-5">
+          <Switch checked={!!s.actions} onChange={(v) => onChange("actions", v)} label={t("intune.part3.actions.enable")} description={t("intune.part3.actions.enableHint")} />
+          <div className="ml-12 flex gap-3 rounded-lg border border-line bg-surface-muted/50 p-4">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            <div className="min-w-0 space-y-1.5 text-sm">
+              <p className="font-medium">{t("intune.registration.settings.permissionTitle")}</p>
+              <p className="font-mono text-xs break-all">DeviceManagementManagedDevices.PrivilegedOperations.All</p>
+              <p className="max-w-prose text-xs text-muted">{t("intune.part3.actions.permissionText")}</p>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+      {!manage && <p className="mt-4 text-xs text-muted">{t("intune.part3.adminOnly")}</p>}
+    </Card>
+  );
+}
+
+function GroupRulesCard({ manage }: { manage: boolean }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const groups = useGroups();
+  const [rules, setRules] = useState<AutopilotGroupRule[] | null>(null);
+  const [saved, setSaved] = useState<AutopilotGroupRule[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    intuneApi
+      .groupRules()
+      .then((r) => {
+        setRules(r.rules ?? []);
+        setSaved(r.rules ?? []);
+      })
+      .catch((e) => {
+        setRules([]);
+        setError(errorText(e));
+      });
+  }, []);
+
+  const rule = (groupId: number) => rules?.find((r) => r.groupId === groupId) ?? { groupId, groupTag: "", autoRegister: false };
+  const setRule = (groupId: number, patch: Partial<AutopilotGroupRule>) => {
+    if (!rules) return;
+    const next = { ...rule(groupId), ...patch };
+    setRules([...rules.filter((r) => r.groupId !== groupId), next].sort((a, b) => a.groupId - b.groupId));
+    setNotice(null);
+  };
+  const clean = (list: AutopilotGroupRule[]) => list.map((r) => ({ ...r, groupTag: r.groupTag.trim() })).filter((r) => r.groupTag || r.autoRegister);
+  const dirty = JSON.stringify(clean(rules ?? [])) !== JSON.stringify(clean(saved));
+  const bad = (rules ?? []).some((r) => !groupTagValid(r.groupTag.trim()));
+  const firstTag = useMemo(() => (rules ?? []).find((r) => r.groupTag.trim())?.groupTag.trim() || "Sales", [rules]);
+
+  const save = () => {
+    setBusy(true);
+    setError(null);
+    intuneApi
+      .saveGroupRules(clean(rules ?? []))
+      .then((r) => {
+        setRules(r.rules ?? []);
+        setSaved(r.rules ?? []);
+        setNotice(t("common.saved"));
+      })
+      .catch((e) => setError(errorText(e)))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <Card title={t("intune.registration.rules.title")} description={t("intune.registration.rules.subtitle")}>
+      <div className="space-y-5">
+        {!rules || !groups ? (
+          <Spinner />
+        ) : groups.length === 0 ? (
+          <p className="text-sm text-muted">{t("intune.registration.rules.noGroups")}</p>
+        ) : (
+          <div className="-mx-5 -mt-5 overflow-x-auto border-b border-line">
+            <table className="w-full min-w-[560px] text-sm">
+              <caption className="sr-only">{t("intune.registration.rules.title")}</caption>
+              <thead className="border-b border-line text-left text-xs text-muted">
+                <tr>
+                  <th scope="col" className="py-2.5 pr-3 pl-5 font-medium">
+                    {t("intune.registration.rules.group")}
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">
+                    {t("intune.registration.groupTag")}
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">
+                    {t("intune.registration.rules.auto")}
+                  </th>
+                  <th scope="col" className="py-2.5 pr-5 pl-3 font-medium">
+                    <span className="sr-only">{t("intune.registration.rules.copyRule")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {groups.map((g) => {
+                  const r = rule(g.id);
+                  const tagBad = !groupTagValid(r.groupTag.trim());
+                  return (
+                    <tr key={g.id}>
+                      <th scope="row" className="max-w-[220px] py-2.5 pr-3 pl-5 text-left font-medium">
+                        <span className="block truncate">{g.name}</span>
+                      </th>
+                      <td className="px-3 py-2.5">
+                        <Input
+                          value={r.groupTag}
+                          onChange={(e) => setRule(g.id, { groupTag: e.target.value })}
+                          disabled={!manage}
+                          maxLength={128}
+                          placeholder={t("intune.registration.rules.noTag")}
+                          aria-label={t("intune.registration.rules.tagFor", { group: g.name })}
+                          aria-invalid={tagBad || undefined}
+                          spellCheck={false}
+                          autoComplete="off"
+                          className="h-8 max-w-[220px]"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <MiniSwitch
+                          checked={r.autoRegister}
+                          disabled={!manage}
+                          onChange={(v) => setRule(g.id, { autoRegister: v })}
+                          label={t("intune.registration.rules.autoFor", { group: g.name })}
+                        />
+                      </td>
+                      <td className="py-2.5 pr-5 pl-3 text-right">{r.groupTag.trim() && <CopyRule tag={r.groupTag.trim()} group={g.name} />}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-xs text-muted">{t("intune.registration.rules.autoHint")}</p>
+        {error && <Alert tone="danger">{error}</Alert>}
+        {notice && <Alert tone="success">{notice}</Alert>}
+        {manage && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button loading={busy} disabled={!dirty || bad} onClick={save}>
+              {t("common.save")}
+            </Button>
+            {bad && <span className="text-xs text-danger">{t("intune.registration.groupTagInvalid")}</span>}
+            {dirty && !bad && <span className="text-xs text-muted">{t("intune.settings.unsaved")}</span>}
+          </div>
+        )}
+
+        <section aria-labelledby="ap-entra" className="rounded-lg border border-line bg-surface-muted/50 p-4">
+          <h3 id="ap-entra" className="text-sm font-medium">
+            {t("intune.registration.rules.entraTitle")}
+          </h3>
+          <p className="mt-1 max-w-prose text-xs text-muted">{t("intune.registration.rules.entraText")}</p>
+          <ol className="mt-3 list-decimal space-y-1 pl-5 text-xs text-fg/90 marker:text-muted">
+            <li>{t("intune.registration.rules.entraStep1")}</li>
+            <li>{t("intune.registration.rules.entraStep2")}</li>
+            <li>{t("intune.registration.rules.entraStep3", { tag: firstTag })}</li>
+          </ol>
+          <div className="mt-3">
+            <CopyField value={entraRule(firstTag)} label={t("intune.registration.rules.ruleFor", { tag: firstTag })} />
+          </div>
+        </section>
+      </div>
+    </Card>
+  );
+}
+
+/** A compact switch for table cells, named by aria-label. */
+function MiniSwitch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60 ${checked ? "bg-primary" : "bg-line"}`}
+    >
+      <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-4" : "translate-x-0.5"}`} />
+    </button>
+  );
+}
+
+function CopyRule({ tag, group }: { tag: string; group: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const label = t("intune.registration.rules.copyRuleFor", { group });
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={() =>
+        void navigator.clipboard?.writeText(entraRule(tag)).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        })
+      }
+      className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap text-muted outline-none hover:bg-surface-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      {copied ? <Check className="size-3.5 text-success" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+      <span aria-live="polite">{copied ? t("intune.registration.rules.copied") : t("intune.registration.rules.entraRule")}</span>
+    </button>
   );
 }
 

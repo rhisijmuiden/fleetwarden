@@ -242,7 +242,7 @@
     "location_failed": "The location cannot be reached.",
     "confirm_required": "Type RESTORE to confirm.",
     "backup_newer": "The backup is from a newer FleetWarden version. Update this server first.",
-    "invalid_group": "Choose a group you may manage.",
+    "invalid_group": "That FleetWarden group does not exist, appears twice or is outside your device groups.",
     "group_exists": "A group with this name already exists.",
     "group_not_empty": "Move the devices out of this group first.",
     "invalid_ring": "Choose an update ring from 0 to 3.",
@@ -574,6 +574,22 @@
     "invalid_certificate": "The certificate or private key cannot be read. Paste both in PEM format.",
     "not_configured": "Set up the connection first.",
     "not_in_intune": "This device is not in Intune.",
+    "invalid_group_name": "A local group name is empty or has characters Windows does not allow.",
+    "duplicate_group": "A local group is listed twice.",
+    "too_many_groups": "At most 20 local groups.",
+    "invalid_local_group": "That local group does not exist.",
+    "autopilot_disabled": "Autopilot registration is off. Turn it on in the Intune settings.",
+    "too_many": "Too many devices selected: at most 500 to register or 10,000 to export at a time.",
+    "invalid_group_tag": "The group tag is too long or has characters that are not allowed.",
+    "invalid_assigned_user": "The assigned user must be a sign-in name like name@company.com.",
+    "not_windows": "This only works on Windows devices.",
+    "graph_error": "Microsoft Intune refused the change.",
+    "graph_forbidden": "The app registration lacks the permission DeviceManagementServiceConfig.ReadWrite.All. Add it in Entra and grant admin consent.",
+    "identifier_conflict": "A device outside your device groups reports the same serial number or Entra device ID. Ask a user with access to all groups.",
+    "too_soon": "The device was asked for its hardware hash less than a minute ago. Try again in a minute.",
+    "enrollment_disabled": "Enrolling from FleetWarden is off. Turn it on in the Intune settings.",
+    "actions_disabled": "Intune actions are off. Turn them on in the Intune settings.",
+    "osdeploy_off": "OS deployment is off. Turn on the OS deployment module to reinstall devices.",
     "group_is_dynamic": "Devices cannot be moved into a dynamic group; its members follow from the rules.",
     "invalid_rules": "The rules are not valid.",
     "invalid_subnet": "The subnet is not valid. Use a range such as 10.10.1.0/24.",
@@ -581,11 +597,7 @@
     "invalid_domain_joined": "Choose whether the devices are domain members.",
     "invalid_rule_priority": "Use a priority from 0 to 10000.",
     "too_many_ids": "Select at most 5,000 devices at once.",
-    "no_devices": "None of the selected devices is available to you.",
-    "invalid_group_name": "A local group name is empty or has characters Windows does not allow.",
-    "duplicate_group": "A local group is listed twice.",
-    "too_many_groups": "At most 20 local groups.",
-    "invalid_local_group": "That local group does not exist."
+    "no_devices": "None of the selected devices is available to you."
   },
   "login": {
     "title": "Sign in",
@@ -720,7 +732,9 @@
     "osdeploy_manage": "Manage OS deployment: Windows images, boot media, profiles and drivers",
     "osdeploy_deploy": "Install machines: approve, register and download boot media",
     "intune_view": "View the Intune connection and Intune devices",
-    "intune_manage": "Set up the Intune connection and start a sync"
+    "intune_manage": "Set up the Intune connection and start a sync",
+    "intune_register": "Register devices in Autopilot, change group tags and export the Autopilot CSV",
+    "intune_actions": "Enroll devices in Intune and run Intune actions (sync, restart, Autopilot reset, retire, wipe)"
   },
   "auth": {
     "title": "Authentication",
@@ -974,7 +988,13 @@
       "power_schedule_delete": "Power schedule deleted",
       "power_schedule_run": "Power schedule run by hand",
       "power_settings": "Power settings changed",
-      "intune_settings": "Intune settings changed"
+      "intune_settings": "Intune settings changed",
+      "intune_autopilot_register": "Devices registered in Autopilot",
+      "intune_autopilot_properties": "Autopilot group tag changed",
+      "intune_autopilot_delete": "Device removed from Autopilot",
+      "intune_autopilot_export": "Autopilot CSV exported",
+      "intune_autopilot_rules": "Autopilot group tags per group changed",
+      "intune_autopilot_collect": "Hardware hash requested"
     }
   },
   "backup": {
@@ -3444,6 +3464,10 @@
       },
       "add": "Add rule",
       "hint": "The rules are in the Windows Firewall group \"FleetWarden\". Someone who changes or removes one gets it back; rules that are no longer configured are removed."
+    },
+    "codes": {
+      "paused_intune": "Paused: Microsoft Intune manages {{area}} on this device.",
+      "partly_paused_intune": "Partly paused: Microsoft Intune manages the {{area}} settings on this device; the rest is applied."
     }
   },
   "drivers": {
@@ -5558,12 +5582,12 @@
     "waitingCount_other": "{{count}} machines waiting",
     "tabs": {
       "deployments": "Deployments",
-      "migrations": "Profile migration",
       "registrations": "Registered machines",
       "profiles": "Profiles",
       "media": "Boot media",
       "sources": "Windows images",
-      "drivers": "Drivers"
+      "drivers": "Drivers",
+      "migrations": "Profile migration"
     },
     "status": {
       "missingTitle": "Tools missing on the server",
@@ -5658,186 +5682,6 @@
       "backupFailedText": "Copy the profile again, or cancel the profile migration to install without it.",
       "backupView": "View profile migration",
       "backupApprove": "Wait for the profile backup, or cancel the profile migration first"
-    },
-    "migrations": {
-      "title": "Profile migrations",
-      "hint": "The user's files, AppData and settings, copied to the server before a reinstall and put back on the new Windows. The list refreshes every 5 seconds.",
-      "new": "Reinstall with profile migration",
-      "reinstall": "Reinstall with profile migration",
-      "reinstallHint": "Copy the user's profile to the server and install Windows again",
-      "filters": {
-        "open": "Open",
-        "all": "All"
-      },
-      "empty": "No profile migrations yet",
-      "emptyOpen": "No open profile migrations",
-      "emptyHint": "Start one before you reinstall a PC: the user gets their files, desktop and app settings back on the new Windows.",
-      "user": "User",
-      "route": "Old PC → server → new PC",
-      "state": "State",
-      "dates": "Created / copy",
-      "mainUser": "Main user (the agent picks)",
-      "admin": "Administrator",
-      "accountTypes": {
-        "local": "Local account",
-        "domain": "Domain account",
-        "entra": "Entra ID account"
-      },
-      "states": {
-        "capture_queued": "Copy queued",
-        "capturing": "Copying",
-        "captured": "Copy ready",
-        "capture_failed": "Copy failed",
-        "restore_queued": "Restore queued",
-        "restore_waiting": "Restore waiting",
-        "restoring": "Restoring",
-        "restored": "Restored",
-        "restore_failed": "Restore failed",
-        "canceled": "Canceled",
-        "expired": "Expired"
-      },
-      "reasons": {
-        "user_logged_on": "The user is signed in on the new PC. The restore starts as soon as they sign out.",
-        "account_unknown": "The new PC does not know this account yet. Join it to the domain or Entra ID; the restore then starts by itself.",
-        "account_missing": "The local account does not exist on the new PC and may not be made again. Create the account, or start the restore again with “Recreate local account” on.",
-        "setup_in_progress": "Windows setup is not finished yet. The restore starts after the first start-up."
-      },
-      "notes": {
-        "captureQueued": "Starts as soon as the agent on {{host}} is connected.",
-        "capturing": "Uses a shadow copy, so the user can keep working.",
-        "captured": "Now boot {{host}} from a FleetWarden medium. The installation starts by itself.",
-        "capturedInstalling": "Windows is being installed. The restore starts when the new Windows enrolls.",
-        "restoreQueued": "Starts as soon as the agent on {{host}} is connected.",
-        "restoreWaiting": "Waiting until the restore can start.",
-        "restoring": "Keep the user signed out until the restore is done.",
-        "restored": "Done. The user can sign in and finds their files back.",
-        "failed": "Something went wrong. Try again, or look in the agent log.",
-        "canceled": "Canceled. The copy on the server was removed.",
-        "expired": "The copy was removed before it was restored."
-      },
-      "progress": {
-        "scanning": "Counting files · {{bytes}} sent",
-        "capturing": "{{bytes}} sent · {{done}} of {{total}} files",
-        "restoring": "{{done}} of {{total}} · {{files}} files",
-        "restoringFiles": "{{files}} files restored",
-        "total": "{{bytes}} · {{files}} files"
-      },
-      "track": {
-        "source": "Old Windows",
-        "capture": "Copy to the server",
-        "server": "Server",
-        "restore": "Restore on the new Windows",
-        "target": "New Windows",
-        "afterInstall": "Known after the installation"
-      },
-      "skippedTitle": "Left out",
-      "skipped": {
-        "cloud_one": "{{n}} cloud-only file",
-        "cloud_other": "{{n}} cloud-only files",
-        "oneDrive_one": "{{n}} OneDrive file",
-        "oneDrive_other": "{{n}} OneDrive files",
-        "outlook_one": "{{n}} Outlook cache",
-        "outlook_other": "{{n}} Outlook caches",
-        "excluded_one": "{{n}} excluded",
-        "excluded_other": "{{n}} excluded",
-        "tooLarge_one": "{{n}} too large",
-        "tooLarge_other": "{{n}} too large",
-        "locked_one": "{{n}} locked",
-        "locked_other": "{{n}} locked"
-      },
-      "skippedHint": {
-        "cloud": "Files that only exist in the cloud (OneDrive and the like). They come back when the user signs in.",
-        "oneDrive": "Files in OneDrive folders. OneDrive puts them back when the user signs in.",
-        "outlook": "Outlook cache files (.ost). Outlook downloads the mailbox again.",
-        "excluded": "Caches, temporary files and the extra excludes.",
-        "tooLarge": "Files larger than the size limit.",
-        "locked": "Files that could not be read."
-      },
-      "createdBy": "{{when}} by {{user}}",
-      "expires": "Copy kept until {{date}}",
-      "purged": "Copy removed",
-      "viewDeployment": "View installation",
-      "password": "Temporary password",
-      "passwordTitle": "Temporary password of {{name}}",
-      "passwordHint": "The local account was made again on the new Windows with this one-time password. The user must choose a new one at the first sign-in.",
-      "captureAgain": "Copy again",
-      "restoreTo": "Restore to device…",
-      "cancel": "Cancel migration",
-      "confirm": {
-        "cancel": "Cancel the profile migration of {{name}}? The copy on the server is removed. A waiting installation can then be approved without it.",
-        "delete": "Delete the profile migration of {{name}}? The copy on the server is removed."
-      },
-      "done": {
-        "create": "The profile of {{name}} is being copied. Then boot {{host}} from a FleetWarden medium.",
-        "capture": "Copying the profile of {{name}} again.",
-        "restore": "The profile of {{name}} is being restored to {{host}}.",
-        "cancel": "Profile migration of {{name}} canceled.",
-        "delete": "Profile migration of {{name}} deleted."
-      },
-      "searchDevice": "Search by computer name, user or serial number",
-      "noOnlineDevices": "No online Windows device found. The agent must be connected to read the user profiles.",
-      "noDevices": "No Windows device found.",
-      "profiles": {
-        "loading": "Asking {{host}} which user profiles it has…",
-        "none": "This PC has no user profiles to copy.",
-        "main": "Main user",
-        "signedIn": "Signed in",
-        "lastUsed": "used {{when}}",
-        "unknownAccount": "Unknown account",
-        "retry": "Try again",
-        "errorTitle": "The user profiles could not be read",
-        "agent_offlineTitle": "{{host}} is offline",
-        "agent_offlineText": "The agent must be connected to list the user profiles. Turn the PC on and try again.",
-        "agent_timeoutTitle": "{{host}} did not answer in time",
-        "agent_timeoutText": "The agent is connected but did not answer. The PC may be busy; try again in a moment."
-      },
-      "create": {
-        "title": "Reinstall with profile migration",
-        "steps": "Steps",
-        "step": {
-          "device": "Device",
-          "setup": "User and installation"
-        },
-        "intro": "Choose the Windows PC you want to install again. It must be online so FleetWarden can read its user profiles.",
-        "device": "Device",
-        "next": "Next",
-        "back": "Back",
-        "user": "User profile to take along",
-        "sidSame": "Domain and Entra ID account: files, AppData and the registry settings all come back.",
-        "sidLocal": "Local account: files and AppData come back. Registry settings do not, because a recreated account gets a new identity (SID).",
-        "trustNote": "Everything in the profile comes along, including anything harmful in it. Reinstalling because of malware? Leave the migration out.",
-        "install": "Installation",
-        "hostnameHint": "Name of the PC after the installation. By default its current name.",
-        "options": "What to copy",
-        "nextTitle": "What happens next",
-        "nextText": "The profile is copied now. Then boot the PC from a FleetWarden medium; the install waits until the copy is done.",
-        "sizeNote": "Estimated size: {{size}}. The copy can take a while on a slow network.",
-        "submit": "Copy profile and register"
-      },
-      "options": {
-        "skipOneDrive": "Leave OneDrive folders out",
-        "skipOneDriveHint": "OneDrive puts these files back when the user signs in, so copying them only costs time.",
-        "skipOutlookCache": "Leave the Outlook cache out (.ost)",
-        "skipOutlookCacheHint": "Outlook downloads the mailbox again; .ost files are often many gigabytes.",
-        "recreateLocalAccount": "Recreate a local account",
-        "recreateLocalAccountHint": "Only for local accounts: makes the account again with a one-time password, which you can look up here afterwards.",
-        "restoreAdmin": "Restore administrator rights",
-        "restoreAdminHint": "Puts the recreated account back in Administrators when it was a member before.",
-        "limit": "Size limit",
-        "limitHint": "The copy stops above this size.",
-        "limitInvalid": "Enter 1 to 500 GB.",
-        "excludes": "Leave these folders out too",
-        "excludesHint": "One per line, relative to the profile folder. * and ? are wildcards.",
-        "excludesInvalid": "Not valid: {{list}}. Use a relative path with /, without \\ or :.",
-        "excludesTooMany": "At most {{max}} lines."
-      },
-      "restore": {
-        "title": "Restore the profile of {{name}}",
-        "hint": "Choose the device to put the profile on, for example a replacement laptop. The restore starts when its agent is connected and the user is signed out.",
-        "hintTarget": "By default the profile goes back to {{host}}. Choose another device to restore it there instead, for example a replacement laptop.",
-        "device": "Restore to",
-        "submit": "Restore to {{host}}"
-      }
     },
     "approve": {
       "title": "Approve {{code}}",
@@ -5994,7 +5838,17 @@
       },
       "driversHint": "Always added to machines with this profile, on top of the drivers that match the manufacturer and model.",
       "serverFeaturesHint": "Windows feature names as Install-WindowsFeature knows them, e.g. AD-Domain-Services, DNS, Web-Server. Press Enter after each one.",
-      "serverModuleNote": "Roles and features are installed by the Windows Server module after the machine has enrolled in FleetWarden."
+      "serverModuleNote": "Roles and features are installed by the Windows Server module after the machine has enrolled in FleetWarden.",
+      "handover": "Hand over to Autopilot at OOBE",
+      "handoverHint": "For PCs that should end up in Intune: Windows setup shows the normal first-run screens, where Windows Autopilot takes over.",
+      "handoverBadge": "Autopilot hand-over",
+      "handoverNoAdmin": "With the Autopilot hand-over no local account is created. Autopilot and Intune decide who can sign in.",
+      "handoverWhat": {
+        "oobe": "The first-run screens (OOBE) are not skipped, so Autopilot can run there.",
+        "account": "No local administrator account is created.",
+        "agent": "The FleetWarden agent is installed in the specialize pass, so it stays on the PC.",
+        "join": "No domain or workgroup join: Autopilot joins the PC to Entra ID. A domain join cannot be combined with this."
+      }
     },
     "keyboards": {
       "usIntl": "US International",
@@ -6230,6 +6084,186 @@
       "migration_pending": "This machine waits for its profile backup. Cancel the profile migration to install without it.",
       "not_failed": "Only a failed or canceled copy can be started again.",
       "agent_error": "The agent could not read the user profiles."
+    },
+    "migrations": {
+      "title": "Profile migrations",
+      "hint": "The user's files, AppData and settings, copied to the server before a reinstall and put back on the new Windows. The list refreshes every 5 seconds.",
+      "new": "Reinstall with profile migration",
+      "reinstall": "Reinstall with profile migration",
+      "reinstallHint": "Copy the user's profile to the server and install Windows again",
+      "filters": {
+        "open": "Open",
+        "all": "All"
+      },
+      "empty": "No profile migrations yet",
+      "emptyOpen": "No open profile migrations",
+      "emptyHint": "Start one before you reinstall a PC: the user gets their files, desktop and app settings back on the new Windows.",
+      "user": "User",
+      "route": "Old PC → server → new PC",
+      "state": "State",
+      "dates": "Created / copy",
+      "mainUser": "Main user (the agent picks)",
+      "admin": "Administrator",
+      "accountTypes": {
+        "local": "Local account",
+        "domain": "Domain account",
+        "entra": "Entra ID account"
+      },
+      "states": {
+        "capture_queued": "Copy queued",
+        "capturing": "Copying",
+        "captured": "Copy ready",
+        "capture_failed": "Copy failed",
+        "restore_queued": "Restore queued",
+        "restore_waiting": "Restore waiting",
+        "restoring": "Restoring",
+        "restored": "Restored",
+        "restore_failed": "Restore failed",
+        "canceled": "Canceled",
+        "expired": "Expired"
+      },
+      "reasons": {
+        "user_logged_on": "The user is signed in on the new PC. The restore starts as soon as they sign out.",
+        "account_unknown": "The new PC does not know this account yet. Join it to the domain or Entra ID; the restore then starts by itself.",
+        "account_missing": "The local account does not exist on the new PC and may not be made again. Create the account, or start the restore again with “Recreate local account” on.",
+        "setup_in_progress": "Windows setup is not finished yet. The restore starts after the first start-up."
+      },
+      "notes": {
+        "captureQueued": "Starts as soon as the agent on {{host}} is connected.",
+        "capturing": "Uses a shadow copy, so the user can keep working.",
+        "captured": "Now boot {{host}} from a FleetWarden medium. The installation starts by itself.",
+        "capturedInstalling": "Windows is being installed. The restore starts when the new Windows enrolls.",
+        "restoreQueued": "Starts as soon as the agent on {{host}} is connected.",
+        "restoreWaiting": "Waiting until the restore can start.",
+        "restoring": "Keep the user signed out until the restore is done.",
+        "restored": "Done. The user can sign in and finds their files back.",
+        "failed": "Something went wrong. Try again, or look in the agent log.",
+        "canceled": "Canceled. The copy on the server was removed.",
+        "expired": "The copy was removed before it was restored."
+      },
+      "progress": {
+        "scanning": "Counting files · {{bytes}} sent",
+        "capturing": "{{bytes}} sent · {{done}} of {{total}} files",
+        "restoring": "{{done}} of {{total}} · {{files}} files",
+        "restoringFiles": "{{files}} files restored",
+        "total": "{{bytes}} · {{files}} files"
+      },
+      "track": {
+        "source": "Old Windows",
+        "capture": "Copy to the server",
+        "server": "Server",
+        "restore": "Restore on the new Windows",
+        "target": "New Windows",
+        "afterInstall": "Known after the installation"
+      },
+      "skippedTitle": "Left out",
+      "skipped": {
+        "cloud_one": "{{n}} cloud-only file",
+        "cloud_other": "{{n}} cloud-only files",
+        "oneDrive_one": "{{n}} OneDrive file",
+        "oneDrive_other": "{{n}} OneDrive files",
+        "outlook_one": "{{n}} Outlook cache",
+        "outlook_other": "{{n}} Outlook caches",
+        "excluded_one": "{{n}} excluded",
+        "excluded_other": "{{n}} excluded",
+        "tooLarge_one": "{{n}} too large",
+        "tooLarge_other": "{{n}} too large",
+        "locked_one": "{{n}} locked",
+        "locked_other": "{{n}} locked"
+      },
+      "skippedHint": {
+        "cloud": "Files that only exist in the cloud (OneDrive and the like). They come back when the user signs in.",
+        "oneDrive": "Files in OneDrive folders. OneDrive puts them back when the user signs in.",
+        "outlook": "Outlook cache files (.ost). Outlook downloads the mailbox again.",
+        "excluded": "Caches, temporary files and the extra excludes.",
+        "tooLarge": "Files larger than the size limit.",
+        "locked": "Files that could not be read."
+      },
+      "createdBy": "{{when}} by {{user}}",
+      "expires": "Copy kept until {{date}}",
+      "purged": "Copy removed",
+      "viewDeployment": "View installation",
+      "password": "Temporary password",
+      "passwordTitle": "Temporary password of {{name}}",
+      "passwordHint": "The local account was made again on the new Windows with this one-time password. The user must choose a new one at the first sign-in.",
+      "captureAgain": "Copy again",
+      "restoreTo": "Restore to device…",
+      "cancel": "Cancel migration",
+      "confirm": {
+        "cancel": "Cancel the profile migration of {{name}}? The copy on the server is removed. A waiting installation can then be approved without it.",
+        "delete": "Delete the profile migration of {{name}}? The copy on the server is removed."
+      },
+      "done": {
+        "create": "The profile of {{name}} is being copied. Then boot {{host}} from a FleetWarden medium.",
+        "capture": "Copying the profile of {{name}} again.",
+        "restore": "The profile of {{name}} is being restored to {{host}}.",
+        "cancel": "Profile migration of {{name}} canceled.",
+        "delete": "Profile migration of {{name}} deleted."
+      },
+      "searchDevice": "Search by computer name, user or serial number",
+      "noOnlineDevices": "No online Windows device found. The agent must be connected to read the user profiles.",
+      "noDevices": "No Windows device found.",
+      "profiles": {
+        "loading": "Asking {{host}} which user profiles it has…",
+        "none": "This PC has no user profiles to copy.",
+        "main": "Main user",
+        "signedIn": "Signed in",
+        "lastUsed": "used {{when}}",
+        "unknownAccount": "Unknown account",
+        "retry": "Try again",
+        "errorTitle": "The user profiles could not be read",
+        "agent_offlineTitle": "{{host}} is offline",
+        "agent_offlineText": "The agent must be connected to list the user profiles. Turn the PC on and try again.",
+        "agent_timeoutTitle": "{{host}} did not answer in time",
+        "agent_timeoutText": "The agent is connected but did not answer. The PC may be busy; try again in a moment."
+      },
+      "create": {
+        "title": "Reinstall with profile migration",
+        "steps": "Steps",
+        "step": {
+          "device": "Device",
+          "setup": "User and installation"
+        },
+        "intro": "Choose the Windows PC you want to install again. It must be online so FleetWarden can read its user profiles.",
+        "device": "Device",
+        "next": "Next",
+        "back": "Back",
+        "user": "User profile to take along",
+        "sidSame": "Domain and Entra ID account: files, AppData and the registry settings all come back.",
+        "sidLocal": "Local account: files and AppData come back. Registry settings do not, because a recreated account gets a new identity (SID).",
+        "trustNote": "Everything in the profile comes along, including anything harmful in it. Reinstalling because of malware? Leave the migration out.",
+        "install": "Installation",
+        "hostnameHint": "Name of the PC after the installation. By default its current name.",
+        "options": "What to copy",
+        "nextTitle": "What happens next",
+        "nextText": "The profile is copied now. Then boot the PC from a FleetWarden medium; the install waits until the copy is done.",
+        "sizeNote": "Estimated size: {{size}}. The copy can take a while on a slow network.",
+        "submit": "Copy profile and register"
+      },
+      "options": {
+        "skipOneDrive": "Leave OneDrive folders out",
+        "skipOneDriveHint": "OneDrive puts these files back when the user signs in, so copying them only costs time.",
+        "skipOutlookCache": "Leave the Outlook cache out (.ost)",
+        "skipOutlookCacheHint": "Outlook downloads the mailbox again; .ost files are often many gigabytes.",
+        "recreateLocalAccount": "Recreate a local account",
+        "recreateLocalAccountHint": "Only for local accounts: makes the account again with a one-time password, which you can look up here afterwards.",
+        "restoreAdmin": "Restore administrator rights",
+        "restoreAdminHint": "Puts the recreated account back in Administrators when it was a member before.",
+        "limit": "Size limit",
+        "limitHint": "The copy stops above this size.",
+        "limitInvalid": "Enter 1 to 500 GB.",
+        "excludes": "Leave these folders out too",
+        "excludesHint": "One per line, relative to the profile folder. * and ? are wildcards.",
+        "excludesInvalid": "Not valid: {{list}}. Use a relative path with /, without \\ or :.",
+        "excludesTooMany": "At most {{max}} lines."
+      },
+      "restore": {
+        "title": "Restore the profile of {{name}}",
+        "hint": "Choose the device to put the profile on, for example a replacement laptop. The restore starts when its agent is connected and the user is signed out.",
+        "hintTarget": "By default the profile goes back to {{host}}. Choose another device to restore it there instead, for example a replacement laptop.",
+        "device": "Restore to",
+        "submit": "Restore to {{host}}"
+      }
     }
   },
   "areas": {
@@ -7769,7 +7803,7 @@
     "tileEnableModule": "Turn on under Modules",
     "settings": {
       "title": "Microsoft Intune",
-      "subtitle": "Read Windows devices and Autopilot records from Intune through Microsoft Graph. FleetWarden only reads; nothing changes in Intune.",
+      "subtitle": "Read Windows devices and Autopilot records from Intune through Microsoft Graph. FleetWarden only writes to Intune when you turn on Autopilot registration.",
       "guide": "Step-by-step guide",
       "readOnly": "You can view these settings. Only administrators can change them.",
       "connection": "Connection",
@@ -7916,7 +7950,514 @@
       "unknown": "Unknown"
     },
     "lastSyncWarning": "The last sync reported a problem",
-    "testNotConfigured": "Fill in the tenant ID, the client ID and a certificate or client secret, and save, before you test the connection."
+    "testNotConfigured": "Fill in the tenant ID, the client ID and a certificate or client secret, and save, before you test the connection.",
+    "registration": {
+      "tabs": {
+        "devices": "Devices",
+        "registrations": "Autopilot registrations",
+        "enrollments": "Enrollments",
+        "conflicts": "Conflicts"
+      },
+      "bulkRegister": "Register in Autopilot",
+      "bulkExport": "Export Autopilot CSV",
+      "register": "Register in Autopilot",
+      "registerAgain": "Register again",
+      "registerNeedsHash": "Registering needs the hardware hash. The agent sends it with the next inventory.",
+      "registerPending": "A registration is in progress at Microsoft.",
+      "cardTitle": "Hardware hash and registration",
+      "cardText": "What FleetWarden needs to register this device in Windows Autopilot.",
+      "noEntraId": "Not joined to Entra ID",
+      "lastImport": "Last registration",
+      "noImport": "FleetWarden has not registered this device in Autopilot.",
+      "changeTag": "Change group tag",
+      "changeTagFor": "Change the group tag of {{name}}",
+      "groupTag": "Group tag",
+      "groupTagHint": "Optional. Intune uses it to put the device in a dynamic group with a deployment profile.",
+      "groupTagInvalid": "Use at most 128 characters, without line breaks or tabs.",
+      "assignedUser": "Assigned user",
+      "assignedUserHint": "Optional. The user's sign-in name (UPN); Windows fills it in during setup.",
+      "assignedUserInvalid": "Enter a sign-in name like name@company.com.",
+      "statusFilter": "Registration status",
+      "importsEmpty": "No registrations yet",
+      "importsEmptyText": "Select Windows devices in the device list and choose Register in Autopilot.",
+      "toDevices": "Go to devices",
+      "importsNoMatch": "No registrations with this status.",
+      "cols": {
+        "status": "Status",
+        "sent": "Sent",
+        "actions": "Actions"
+      },
+      "status": {
+        "pending": "In progress",
+        "complete": "Registered",
+        "error": "Failed"
+      },
+      "hash": {
+        "title": "Hardware hash",
+        "present": "Hardware hash collected",
+        "collectedAt": "Read {{when}}",
+        "error": "The agent could not read the hardware hash",
+        "errorHint": "This is normal on virtual machines and on Windows editions without the MDM bridge. Export the hash by hand there.",
+        "none": "No hardware hash yet",
+        "noneHint": "The agent reads it once a day while the Intune module is on.",
+        "collectNow": "Read hash now",
+        "collectRequested": "Requested. The agent sends the hash within a few minutes; reopen this tab to see it."
+      },
+      "timeline": {
+        "label": "Registration steps",
+        "sent": "Sent to Microsoft",
+        "by": "by {{user}}",
+        "pending": "Processing at Microsoft",
+        "pendingText": "This usually takes a few minutes, sometimes up to an hour. FleetWarden checks every minute.",
+        "complete": "Registered in Autopilot",
+        "completeText": "The device starts the Autopilot setup at its next reset or first start.",
+        "failed": "Not registered",
+        "state": {
+          "done": "done",
+          "current": "in progress",
+          "todo": "not yet",
+          "failed": "failed"
+        },
+        "byRule": "automatically by a group rule"
+      },
+      "errorCodes": {
+        "ZtdDeviceAssignedToOtherTenant": "This device is registered in the Autopilot of another organisation. Ask the supplier or previous owner to release it, then register it again.",
+        "ZtdDeviceAlreadyAssigned": "This device is already in your Autopilot. Nothing to do: it appears here after the next sync.",
+        "ZtdDeviceDuplicated": "The same device was sent twice at the same time. Wait for the other registration to finish.",
+        "ZtdDeviceNotFound": "Microsoft could not process the hardware hash. Let the agent read it again and register the device again.",
+        "timeout": "Microsoft did not finish within 24 hours. Register again; if it fails again, upload the CSV by hand in Intune.",
+        "unknown": "Microsoft refused the registration. The message from Microsoft is shown below.",
+        "forbidden": "FleetWarden may not register devices: the app registration lacks DeviceManagementServiceConfig.ReadWrite.All. Add the permission in Entra, grant admin consent and register again.",
+        "bad_hash": "Microsoft rejected the hardware hash as damaged or incomplete. Let the agent read it again and register again.",
+        "import_gone": "Microsoft no longer knows this registration, for example because it was deleted in Intune. Register again if the device is not in Autopilot."
+      },
+      "skip": {
+        "no_hash": "No hardware hash",
+        "already_registered": "Already in Autopilot",
+        "not_windows": "Not a Windows device",
+        "out_of_scope": "Outside your device groups"
+      },
+      "skipHint": {
+        "no_hash": "The agent has not sent a hardware hash yet, or could not read it.",
+        "already_registered": "Change the group tag on the Intune devices page instead.",
+        "not_windows": "Autopilot only works with Windows 10 and 11.",
+        "out_of_scope": "Your role only gives access to some device groups."
+      },
+      "dialog": {
+        "registerTitle_one": "Register {{count}} device in Autopilot",
+        "registerTitle_other": "Register {{count}} devices in Autopilot",
+        "exportTitle_one": "Export {{count}} device as Autopilot CSV",
+        "exportTitle_other": "Export {{count}} devices as Autopilot CSV",
+        "registerIntro": "FleetWarden sends the hardware hash to Microsoft. The device then starts the Autopilot setup at its next reset.",
+        "exportIntro": "A CSV in Microsoft's format, to upload in Intune under Devices > Enrollment > Windows Autopilot > Devices > Import.",
+        "tagFromRule": "Filled in from the group tag of group {{group}}.",
+        "preview": "What happens",
+        "willRegister_one": "{{count}} device will be registered",
+        "willRegister_other": "Up to {{count}} devices will be registered",
+        "willExport_one": "{{count}} device will be exported",
+        "willExport_other": "Up to {{count}} devices will be exported",
+        "hashNote": "Devices without a hardware hash are skipped too. You see which ones after sending.",
+        "register": "Register",
+        "download": "Download CSV",
+        "exported": "Autopilot CSV downloaded.",
+        "sent_one": "{{count}} device sent to Microsoft",
+        "sent_other": "{{count}} devices sent to Microsoft",
+        "sentText": "Registration usually takes a few minutes. Follow it under Intune > Autopilot registrations.",
+        "noneSent": "No device was sent to Microsoft",
+        "skippedTitle_one": "{{count}} device skipped",
+        "skippedTitle_other": "{{count}} devices skipped",
+        "viewRegistrations": "View registrations",
+        "tooManyRegister": "Select at most 500 devices to register at a time.",
+        "tooManyExport": "Select at most 10,000 devices to export at a time."
+      },
+      "tagDialog": {
+        "title": "Change group tag of {{name}}",
+        "hint": "Intune applies it within a few minutes. The dynamic group in Entra can take longer to update.",
+        "saved": "Group tag of {{name}} changed.",
+        "userHint": "The user's sign-in name (UPN). Leave empty to remove the user from the device."
+      },
+      "remove": {
+        "button": "Remove from Autopilot",
+        "buttonFor": "Remove {{name}} from Autopilot",
+        "title": "Remove {{name}} from Autopilot?",
+        "text": "{{name}} (serial number {{serial}}) is removed from Windows Autopilot. The device keeps working, but a reset no longer starts the Autopilot setup.",
+        "enrolledNote": "If the device is still enrolled in Intune, Microsoft may refuse until you delete the Intune device record.",
+        "confirm": "Remove from Autopilot",
+        "done": "{{name}} removed from Autopilot."
+      },
+      "settings": {
+        "title": "Autopilot registration",
+        "enable": "Register devices in Autopilot",
+        "enableHint": "Lets administrators and technicians send hardware hashes to Windows Autopilot from FleetWarden. Off: nothing is written to Intune.",
+        "permissionTitle": "Needs one extra Graph permission",
+        "permissionText": "Add this application permission to the app registration in Entra and grant admin consent. FleetWarden can only check it by registering a device; a missing permission shows as an error on the registration.",
+        "turnedOn": "Autopilot registration is on.",
+        "turnedOff": "Autopilot registration is off.",
+        "what": {
+          "hash": "Agents read the hardware hash once a day",
+          "register": "Register from the device list or device page",
+          "follow": "Follow each registration until Microsoft confirms it"
+        }
+      },
+      "rules": {
+        "title": "Group tags per group",
+        "subtitle": "Give each FleetWarden group a group tag, and register new devices in that group automatically.",
+        "group": "FleetWarden group",
+        "auto": "Register automatically",
+        "autoFor": "Register devices in {{group}} automatically",
+        "tagFor": "Group tag for {{group}}",
+        "noTag": "No group tag",
+        "noGroups": "There are no device groups yet.",
+        "autoHint": "Automatic: at every sync FleetWarden registers devices in the group that have a hardware hash, are not in Autopilot yet and have no earlier registration that failed. Register those by hand after fixing the cause.",
+        "copyRule": "Entra rule",
+        "copyRuleFor": "Copy the Entra dynamic group rule for {{group}}",
+        "entraRule": "Copy Entra rule",
+        "copied": "Copied",
+        "entraTitle": "Assign a deployment profile by group tag",
+        "entraText": "Intune assigns Autopilot profiles to groups. A dynamic device group in Entra picks up every device with a given group tag.",
+        "entraStep1": "Entra admin center > Groups > New group. Group type Security, membership type Dynamic Device.",
+        "entraStep2": "Add dynamic query > Edit, and paste the rule below.",
+        "entraStep3": "Assign the Autopilot deployment profile to this group in Intune. Devices with group tag {{tag}} follow within minutes.",
+        "ruleFor": "Dynamic group rule for group tag {{tag}}"
+      }
+    },
+    "errors": {
+      "enrollment_disabled": "Enrolling from FleetWarden is off. Turn it on in the Intune settings.",
+      "actions_disabled": "Intune actions are off. Turn them on in the Intune settings.",
+      "confirm_required": "Type the confirmation exactly as shown to go on.",
+      "osdeploy_off": "OS deployment is off. Turn on the OS deployment module to reinstall devices.",
+      "not_entra_joined": "The PC is not joined to Entra ID. MDM enrollment needs an Entra-joined PC; use Autopilot reset or a reinstall instead.",
+      "already_enrolled": "The PC is already enrolled in Intune.",
+      "not_in_autopilot": "The PC is not registered in Autopilot. Register it first, then try again.",
+      "offline": "The FleetWarden agent is offline. Try again when the PC is on.",
+      "device_offline": "The FleetWarden agent is offline. Try again when the PC is on.",
+      "timeout": "The PC did not show up in Intune in time (24 hours, or 7 days for a reinstall). Check the licence and MDM settings, then try again.",
+      "not_in_intune": "This device is not in Intune (yet). Wait for the next sync.",
+      "not_windows": "This only works on Windows devices.",
+      "out_of_scope": "The device is outside your device groups.",
+      "identifier_conflict": "A device outside your device groups reports the same serial number or Entra device ID.",
+      "unknown": "The enrollment stopped without a reason. Look at the agent log on the PC.",
+      "invalid_ownership": "Choose Report only, FleetWarden or Intune for every area.",
+      "bad_request": "FleetWarden could not read this request. Reload the page and try again.",
+      "profile_required": "Choose an OS deployment profile with Autopilot hand-over for the reinstall.",
+      "invalid_profile": "This OS deployment profile cannot be used: it has no Autopilot hand-over, or it is outside your device groups.",
+      "job_running": "An enrollment is already running for this device. Wait until it finishes."
+    },
+    "mdm": {
+      "enrolledMark": "MDM enrolled",
+      "waitingSync": "Enrolled on the PC; it shows in Intune after the next sync",
+      "title": "Intune enrollment",
+      "subtitle": "What the PC itself reports about MDM, and the last enrollment from FleetWarden.",
+      "enrolled": "Enrolled in MDM",
+      "enrolledText": "The PC reports an enrollment with Microsoft Intune.",
+      "notEnrolled": "Not enrolled in MDM",
+      "notEnrolledText": "The PC has no MDM enrollment. Enroll it to manage it with Intune too.",
+      "unknown": "No MDM report yet",
+      "unknownText": "The agent reports MDM state with its next inventory.",
+      "provider": "Provider",
+      "upn": "Enrolled by",
+      "since": "Since",
+      "policyAreas": "Intune policies for",
+      "noPolicies": "No Intune policies on the PC",
+      "conflictsTitle": "Who manages what",
+      "noConflicts": "No conflicts: FleetWarden and Intune do not manage the same area on this PC.",
+      "reportedAt": "Reported {{when}}",
+      "notInIntuneTitle": "Not a managed device in Intune",
+      "notInIntuneText": "The PC reports an MDM enrollment, but Intune does not list it as a managed device. FleetWarden keeps enforcing the areas set to Intune on this PC until a sync finds it in Intune. If the PC should be in Intune, check the enrollment; otherwise someone may have faked it on the PC."
+    },
+    "enroll": {
+      "bulk": "Enroll in Intune",
+      "button": "Enroll in Intune",
+      "again": "Enroll again",
+      "running": "An enrollment is running",
+      "lastJob": "Last enrollment",
+      "noJob": "Not enrolled from FleetWarden yet.",
+      "statusFilter": "Filter by status",
+      "jobsEmpty": "No enrollments yet",
+      "jobsEmptyText": "Select Windows devices in the device list and choose Enroll in Intune.",
+      "jobsNoMatch": "No enrollments with this status",
+      "tab": "Enrollments",
+      "cols": {
+        "method": "Method",
+        "started": "Started",
+        "updated": "Last change"
+      },
+      "status": {
+        "queued": "Queued",
+        "running": "Running",
+        "enrolled": "Enrolled",
+        "error": "Failed"
+      },
+      "timeline": {
+        "label": "Enrollment progress",
+        "queued": "Queued",
+        "policy-set": "Enrollment policy set",
+        "enrolling": "Enrolling with Intune",
+        "wiping": "Resetting Windows",
+        "reinstalling": "Reinstalling Windows",
+        "enrolled": "Enrolled in Intune",
+        "failed": "Not enrolled",
+        "text": {
+          "policy-set": "The agent sets the MDM enrollment policy on the PC.",
+          "enrolling": "Windows enrolls with the signed-in user's account. This can take a few minutes.",
+          "wiping": "Windows resets and starts the setup screens; Autopilot takes over from there.",
+          "reinstalling": "The PC boots from the network and Windows is installed from your image.",
+          "done": "The PC showed up in Intune."
+        }
+      },
+      "methods": {
+        "mdm": {
+          "title": "Enroll in MDM",
+          "short": "MDM enrollment",
+          "needs": "Entra-joined PC",
+          "when": "The PC is joined to Entra ID and in use, but not managed by Intune yet.",
+          "user": "Nothing to do. Needs a signed-in user with an Intune licence; a notification may appear.",
+          "agent": "Stays",
+          "submit_one": "Enroll {{count}} device",
+          "submit_other": "Enroll {{count}} devices",
+          "will_one": "{{count}} device will be enrolled",
+          "will_other": "{{count}} devices will be enrolled"
+        },
+        "autopilot-reset": {
+          "title": "Autopilot reset",
+          "short": "Autopilot reset",
+          "needs": "Registered in Autopilot",
+          "when": "The PC should start over as a fresh, Intune-managed device.",
+          "user": "Windows is reset: apps, files and settings on the PC are removed. The user signs in again at the setup screens.",
+          "agent": "Removed by the reset",
+          "submit_one": "Reset {{count}} device",
+          "submit_other": "Reset {{count}} devices",
+          "will_one": "{{count}} device will be reset",
+          "will_other": "{{count}} devices will be reset"
+        },
+        "reinstall": {
+          "title": "Reinstall via OS deployment",
+          "short": "Reinstall",
+          "needs": "Registered in Autopilot",
+          "when": "You want a clean Windows from your own image, with Autopilot during setup.",
+          "user": "The PC restarts into setup and Windows is reinstalled; files on the PC are removed. Then the user goes through Autopilot.",
+          "agent": "Installed again during setup",
+          "off": "Needs the OS deployment module, which is off.",
+          "submit_one": "Reinstall {{count}} device",
+          "submit_other": "Reinstall {{count}} devices",
+          "will_one": "{{count}} device will be reinstalled",
+          "will_other": "{{count}} devices will be reinstalled"
+        }
+      },
+      "dialog": {
+        "titleOne": "Enroll {{name}} in Intune",
+        "title_one": "Enroll {{count}} device in Intune",
+        "title_other": "Enroll {{count}} devices in Intune",
+        "how": "How should the PC get into Intune?",
+        "userNotices": "What the user notices",
+        "agent": "FleetWarden agent",
+        "confirmHost": "Type {{name}} to reset this PC",
+        "confirmCount": "Type “{{text}}” to reset these PCs",
+        "preview": "Preview",
+        "previewHint": "FleetWarden checks every device again when you start",
+        "tooMany": "Enroll at most 100 devices at a time.",
+        "started_one": "Enrollment started for {{count}} device",
+        "started_other": "Enrollment started for {{count}} devices",
+        "startedText": {
+          "mdm": "Follow the progress under Intune > Enrollments. A PC counts as enrolled once it shows up in Intune.",
+          "autopilot-reset": "The PCs reset now and go through Autopilot. They show up in Intune after setup.",
+          "reinstall": "The PCs are queued for OS deployment and reinstall at their next start."
+        },
+        "noneStarted": "No enrollment was started",
+        "skippedTitle_one": "{{count}} device skipped",
+        "skippedTitle_other": "{{count}} devices skipped",
+        "viewJobs": "View enrollments"
+      },
+      "skip": {
+        "not_windows": "Not a Windows device",
+        "already_enrolled": "Already enrolled in Intune",
+        "not_entra_joined": "Not joined to Entra ID",
+        "not_in_autopilot": "Not registered in Autopilot",
+        "offline": "Agent offline",
+        "out_of_scope": "Outside your device groups",
+        "identifier_conflict": "Same serial number as a device outside your groups",
+        "job_running": "Enrollment already running"
+      },
+      "skipHint": {
+        "not_windows": "Intune enrollment only works with Windows 10 and 11.",
+        "already_enrolled": "Nothing to do. Use the Intune actions on the device page instead.",
+        "not_entra_joined": "Use Autopilot reset or a reinstall for PCs that are only domain-joined or in a workgroup.",
+        "not_in_autopilot": "Register the PC in Autopilot first: select it and choose Register in Autopilot.",
+        "offline": "The agent has to start the enrollment. Try again when the PC is on.",
+        "out_of_scope": "Your role only gives access to some device groups.",
+        "identifier_conflict": "Ask a user with access to all groups.",
+        "job_running": "Follow it under Intune > Enrollments; start again once it has finished or failed."
+      },
+      "profile": {
+        "label": "OS deployment profile",
+        "hint": "Only profiles with Autopilot hand-over are listed.",
+        "choose": "Choose a profile",
+        "none": "No OS deployment profile has Autopilot hand-over yet.",
+        "toProfiles": "Set one up under OS deployment > Profiles"
+      },
+      "bulkHint": "Through MDM, an Autopilot reset or a reinstall"
+    },
+    "actions": {
+      "title": "Intune actions",
+      "subtitle": "Sent through Microsoft Intune to the enrolled PC. They also work while the FleetWarden agent is offline.",
+      "dangerTitle": "Removes data from the PC",
+      "typeHost": "Type {{name}} to confirm",
+      "sync": {
+        "title": "Sync",
+        "text": "Ask the PC to check in with Intune now for new policies and apps.",
+        "button": "Sync now"
+      },
+      "reboot": {
+        "title": "Restart",
+        "text": "Restart the PC through Intune. The user gets no time to save their work.",
+        "button": "Restart",
+        "confirmTitle": "Restart {{name}}?",
+        "confirmText": "{{name}} restarts at its next Intune check-in. Unsaved work is lost."
+      },
+      "autopilotReset": {
+        "title": "Autopilot reset",
+        "text": "Reset Windows and keep the Intune and Autopilot enrollment. The user starts at the setup screens.",
+        "button": "Autopilot reset",
+        "confirmTitle": "Autopilot reset of {{name}}?",
+        "confirmText": "Windows on {{name}} is reset: apps, files and settings are removed. The PC stays enrolled and goes through Autopilot again.",
+        "agentNote": "The FleetWarden agent is removed by the reset. Deploy it through Intune to get it back."
+      },
+      "retire": {
+        "title": "Retire",
+        "text": "Remove company data, apps and Intune policies. Personal data stays; the PC leaves Intune.",
+        "button": "Retire",
+        "confirmTitle": "Retire {{name}}?",
+        "confirmText": "Company data, apps and policies from Intune are removed from {{name}} and the PC leaves Intune.",
+        "agentNote": "The FleetWarden agent stays on the PC."
+      },
+      "wipe": {
+        "title": "Wipe",
+        "text": "Return the PC to factory settings. All data is removed and the PC leaves Intune.",
+        "button": "Wipe",
+        "confirmTitle": "Wipe {{name}}?",
+        "confirmText": "{{name}} goes back to factory settings. All apps, files and settings are removed and the PC leaves Intune.",
+        "agentNote": "The FleetWarden agent is removed too."
+      },
+      "done": {
+        "sync": "Sync sent to {{name}}.",
+        "reboot": "Restart sent to {{name}}.",
+        "autopilotReset": "Autopilot reset sent to {{name}}.",
+        "retire": "Retire sent to {{name}}.",
+        "wipe": "Wipe sent to {{name}}."
+      }
+    },
+    "areas": {
+      "windowsUpdate": {
+        "name": "Windows Update",
+        "what": "Update rings, deferrals, restart windows"
+      },
+      "bitlocker": {
+        "name": "BitLocker",
+        "what": "Drive encryption and recovery keys"
+      },
+      "defender": {
+        "name": "Defender",
+        "what": "Antivirus, protection and exclusions"
+      },
+      "firewall": {
+        "name": "Firewall",
+        "what": "Windows Firewall profiles and rules"
+      },
+      "configurations": {
+        "name": "Configurations",
+        "what": "Registry settings, scripts and local groups"
+      },
+      "browsers": {
+        "name": "Browsers",
+        "what": "Edge and Chrome policies"
+      }
+    },
+    "ownership": {
+      "title": "Who manages what",
+      "subtitle": "Choose per area who enforces the settings on PCs that are also enrolled in Intune.",
+      "legend": "Who manages {{area}}",
+      "owner": {
+        "report": "Report only",
+        "fleetwarden": "FleetWarden",
+        "intune": "Intune"
+      },
+      "effect": {
+        "report": "Nothing changes on the PC. FleetWarden keeps enforcing its {{area}} settings and reports a conflict when Intune has policies for them too.",
+        "fleetwarden": "FleetWarden enforces the {{area}} settings. Remove the Intune policies for this area, or the two will keep overriding each other.",
+        "intune": "On PCs enrolled in Intune the agent stops enforcing {{area}} and only reports. PCs without Intune keep FleetWarden's settings."
+      },
+      "conflicts_one": "{{count}} conflict",
+      "conflicts_other": "{{count}} conflicts",
+      "conflictsLink": "Show the conflicts",
+      "footnote": "Applies only to PCs whose agent reports an MDM enrollment. The agent picks up a change within a few minutes.",
+      "saved": "Saved."
+    },
+    "conflicts": {
+      "tab": "Conflicts",
+      "introTitle": "FleetWarden and Intune both manage these areas",
+      "intro": "FleetWarden enforces its settings on these PCs while Intune has policies for the same area. Choose who manages each area to stop them overriding each other.",
+      "toSettings": "Choose who manages what",
+      "empty": "No conflicts",
+      "emptyText": "FleetWarden and Intune do not manage the same area on any PC.",
+      "cols": {
+        "device": "Device",
+        "area": "Area",
+        "owner": "Setting now",
+        "what": "What happens"
+      },
+      "what": {
+        "report": "FleetWarden enforces {{area}}; Intune policies for it are on the PC too.",
+        "fleetwarden": "FleetWarden owns {{area}}, but the PC still gets Intune policies for it. Remove them in Intune."
+      }
+    },
+    "part3": {
+      "title": "Enrollment and Intune actions",
+      "adminOnly": "Only administrators can change these switches.",
+      "enrollment": {
+        "enable": "Enroll from FleetWarden",
+        "enableHint": "Enroll PCs in Intune from the device list or device page: through MDM on Entra-joined PCs, an Autopilot reset or a reinstall. Off: nothing is enrolled.",
+        "needsTitle": "What enrollment needs",
+        "needs": {
+          "permission": "No extra Graph permission: the agent enrolls the PC itself.",
+          "scope": "MDM automatic enrollment turned on in Entra (Mobility, MDM user scope).",
+          "licence": "A signed-in user with an Intune licence for MDM enrollment."
+        },
+        "turnedOn": "Enrolling from FleetWarden is on.",
+        "turnedOff": "Enrolling from FleetWarden is off."
+      },
+      "actions": {
+        "enable": "Intune actions",
+        "enableHint": "Sync, restart, Autopilot reset, retire and wipe from the device page. Off: FleetWarden sends no actions to Intune.",
+        "permissionText": "Add this application permission to the app registration in Entra and grant admin consent. The permission test shows whether it is there.",
+        "turnedOn": "Intune actions are on.",
+        "turnedOff": "Intune actions are off."
+      }
+    },
+    "bulkMenu": "Intune",
+    "jobErrors": {
+      "unsupported_platform": "This Windows version cannot enroll in MDM (for example Windows Home or Server).",
+      "job_running": "Another enrollment was already running on the PC.",
+      "unknown_method": "The agent does not know this method. Update the agent and try again.",
+      "not_entra_joined": "The PC is not joined to Entra ID. Use an Autopilot reset or a reinstall instead.",
+      "policy_failed": "The agent could not set the MDM enrollment policy on the PC.",
+      "start_failed": "The agent could not start the Windows enrollment task.",
+      "enroll_timeout": "Windows did not finish the enrollment in time. Check the event log DeviceManagement-Enterprise-Diagnostics-Provider on the PC.",
+      "no_user": "No Entra user is signed in on the PC. MDM enrollment needs a signed-in user; try again while someone is working on it.",
+      "user_scope": "The user is not in the MDM user scope in Entra, or their UPN cannot be used. Check Entra > Mobility (MDM and WIP).",
+      "enrollment_restricted": "An Intune enrollment restriction blocks this PC or user. Check the enrollment restrictions in Intune.",
+      "other_mdm": "The PC is already enrolled in another MDM. Remove that enrollment first.",
+      "mdm_blocked": "MDM enrollment is blocked on this PC, for example by a policy.",
+      "enroll_failed": "Windows could not enroll the PC in Intune. Check the event log DeviceManagement-Enterprise-Diagnostics-Provider on the PC.",
+      "wipe_access_denied": "Windows refused the reset: the agent had no access to the reset function.",
+      "wipe_unavailable": "The reset function is not available on this PC (for example no recovery environment).",
+      "wipe_failed": "Windows could not start the reset.",
+      "offline": "The PC went offline before the agent received the job. Try again when it is on.",
+      "timeout": "The PC did not show up in Intune in time (24 hours, or 7 days for a reinstall). Check the licence and MDM settings, then try again.",
+      "no_serial": "The PC reports no serial number, so OS deployment cannot recognise it.",
+      "invalid_hostname": "The hostname cannot be used for OS deployment (at most 15 letters, digits and hyphens).",
+      "osd_registration_exists": "An OS deployment is already registered for this PC. Remove or finish it first.",
+      "osd_registration_failed": "The OS deployment could not be registered."
+    }
   },
   "bulk": {
     "toolbar": "Actions for the selected devices",

@@ -54,7 +54,18 @@ export function AutopilotMark({ groupTag }: { groupTag?: string }) {
   );
 }
 
-/** The Intune column of the device list: enrolment and compliance, plus the Autopilot mark. */
+/** Small "MDM" mark: the agent reports an MDM enrollment on the PC (part 3). */
+export function MdmMark() {
+  const { t } = useTranslation();
+  return (
+    <span title={t("intune.mdm.enrolledMark")} className="inline-flex h-6 shrink-0 items-center rounded-sm bg-success/10 px-1.5 text-[11px] font-semibold tracking-wide text-success">
+      <span aria-hidden>MDM</span>
+      <span className="sr-only">{t("intune.mdm.enrolledMark")}</span>
+    </span>
+  );
+}
+
+/** The Intune column of the device list: enrolment and compliance, plus the MDM and Autopilot marks. */
 export function IntuneCell({ intune }: { intune?: DeviceIntuneSummary }) {
   const { t } = useTranslation();
   if (!intune) return <span className="text-muted">–</span>;
@@ -66,9 +77,14 @@ export function IntuneCell({ intune }: { intune?: DeviceIntuneSummary }) {
         ) : (
           <Badge tone="primary">{t("intune.enrolled")}</Badge>
         )
+      ) : intune.mdmEnrolled ? (
+        <span title={t("intune.mdm.waitingSync")}>
+          <Badge tone="success">{t("intune.mdm.enrolledMark")}</Badge>
+        </span>
       ) : (
         <Badge>{t("intune.notEnrolled")}</Badge>
       )}
+      {intune.mdmEnrolled && intune.enrolled && <MdmMark />}
       {intune.autopilot && <AutopilotMark groupTag={intune.groupTag} />}
     </span>
   );

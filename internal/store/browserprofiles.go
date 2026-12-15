@@ -211,13 +211,14 @@ func (s *Store) SaveBrowserProfileReport(ctx context.Context, deviceID string, i
 		if it.Repaired > 0 {
 			repairedAt = &at
 		}
-		batch.Queue(`INSERT INTO device_browser_profiles (device_id, profile_id, revision, state, message, repaired_total, repaired_at, applied_at, reported_at)
-			SELECT $1, p.id, $3, $4, $5, $6, $7, $8, $9 FROM browser_profiles p WHERE p.id = $2
+		batch.Queue(`INSERT INTO device_browser_profiles (device_id, profile_id, revision, state, message, repaired_total, repaired_at, applied_at, reported_at, code)
+			SELECT $1, p.id, $3, $4, $5, $6, $7, $8, $9, $10 FROM browser_profiles p WHERE p.id = $2
 			ON CONFLICT (device_id, profile_id) DO UPDATE SET revision = EXCLUDED.revision, state = EXCLUDED.state, message = EXCLUDED.message,
+				code = EXCLUDED.code,
 				repaired_total = CASE WHEN device_browser_profiles.revision = EXCLUDED.revision THEN device_browser_profiles.repaired_total ELSE 0 END + EXCLUDED.repaired_total,
 				repaired_at = COALESCE(EXCLUDED.repaired_at, CASE WHEN device_browser_profiles.revision = EXCLUDED.revision THEN device_browser_profiles.repaired_at END),
 				applied_at = COALESCE(EXCLUDED.applied_at, device_browser_profiles.applied_at), reported_at = EXCLUDED.reported_at`,
-			deviceID, it.ConfigurationID, it.Revision, it.State, it.Message, it.Repaired, repairedAt, it.AppliedAt, at)
+			deviceID, it.ConfigurationID, it.Revision, it.State, it.Message, it.Repaired, repairedAt, it.AppliedAt, at, it.Code)
 	}
 	return s.pool.SendBatch(ctx, batch).Close()
 }
@@ -237,6 +238,7 @@ type DeviceBrowserState struct {
 	Revision        int        `json:"revision"`
 	State           string     `json:"state"` // pending until the device reports
 	Message         string     `json:"message"`
+	Code            string     `json:"code"` // stable code next to message, e.g. "paused_intune:browsers"
 	RepairedTotal   int        `json:"repairedTotal"`
 	RepairedAt      *time.Time `json:"repairedAt"`
 	AppliedAt       *time.Time `json:"appliedAt"`
@@ -245,7 +247,7 @@ type DeviceBrowserState struct {
 
 const deviceBrowserCols = `d.id::text, d.hostname, d.platform, d.group_id, d.domain_joined, p.id, p.name, p.browser, p.revision,
 	COALESCE(dp.revision, 0), COALESCE(dp.state, 'pending'), COALESCE(dp.message, ''), COALESCE(dp.repaired_total, 0), dp.repaired_at,
-	dp.applied_at, dp.reported_at`
+	dp.applied_at, dp.reported_at, COALESCE(dp.code, '')`
 
 func scanDeviceBrowser(rows pgx.Rows) ([]DeviceBrowserState, error) {
 	defer rows.Close()
@@ -253,7 +255,7 @@ func scanDeviceBrowser(rows pgx.Rows) ([]DeviceBrowserState, error) {
 	for rows.Next() {
 		var x DeviceBrowserState
 		if err := rows.Scan(&x.DeviceID, &x.Hostname, &x.Platform, &x.GroupID, &x.DomainJoined, &x.ProfileID, &x.ProfileName, &x.Browser,
-			&x.CurrentRevision, &x.Revision, &x.State, &x.Message, &x.RepairedTotal, &x.RepairedAt, &x.AppliedAt, &x.ReportedAt); err != nil {
+			&x.CurrentRevision, &x.Revision, &x.State, &x.Message, &x.RepairedTotal, &x.RepairedAt, &x.AppliedAt, &x.ReportedAt, &x.Code); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
