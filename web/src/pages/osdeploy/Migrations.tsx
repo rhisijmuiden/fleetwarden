@@ -746,6 +746,7 @@ export function NewMigrationDialog({ device: given, onClose, onDone }: { device?
                 {local ? t("osd.migrations.create.sidLocal") : t("osd.migrations.create.sidSame")}
               </p>
             )}
+            {user && <p className="text-xs text-muted">{t("osd.migrations.create.trustNote")}</p>}
           </section>
 
           <section className="space-y-3" aria-labelledby="osd-mig-install">

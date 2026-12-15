@@ -5643,6 +5643,7 @@
         "user": "User profile to take along",
         "sidSame": "Domain and Entra ID account: files, AppData and the registry settings all come back.",
         "sidLocal": "Local account: files and AppData come back. Registry settings do not, because a recreated account gets a new identity (SID).",
+        "trustNote": "Everything in the profile comes along, including anything harmful in it. Reinstalling because of malware? Leave the migration out.",
         "install": "Installation",
         "hostnameHint": "Name of the PC after the installation. By default its current name.",
         "options": "What to copy",

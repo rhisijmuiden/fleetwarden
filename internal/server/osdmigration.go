@@ -98,7 +98,7 @@ func (s *Server) lockOSDMig(id int64) (unlock func()) {
 }
 
 func (s *Server) osdMigrationRoutes(mux *http.ServeMux, view, deploy func(http.HandlerFunc) http.Handler) {
-	mux.Handle("GET /api/v1/osdeploy/devices/{id}/profiles", view(s.handleOSDDeviceProfiles))
+	mux.Handle("GET /api/v1/osdeploy/devices/{id}/profiles", deploy(s.handleOSDDeviceProfiles))
 	mux.Handle("GET /api/v1/osdeploy/migrations", view(s.handleListOSDMigrations))
 	mux.Handle("GET /api/v1/osdeploy/migrations/{id}", view(s.handleGetOSDMigration))
 	mux.Handle("POST /api/v1/osdeploy/migrations", deploy(s.handleCreateOSDMigration))
@@ -1068,6 +1068,38 @@ func (s *Server) osdMigInScope(r *http.Request, m store.OSDMigration) bool {
 	return false
 }
 
+// osdMigAllScope reports whether every group a migration touches is in the
+// user's scope. Changing a migration or reading its password needs this: a
+// technician of the target's group alone may not move, cancel or delete a
+// profile that came from another group.
+func (s *Server) osdMigAllScope(r *http.Request, m store.OSDMigration) bool {
+	sc := s.scope(r)
+	if sc.All {
+		return true
+	}
+	seen := false
+	for _, g := range []*int64{m.SourceGroupID, m.TargetGroupID, m.RegGroupID} {
+		if g != nil {
+			if !sc.Allows(*g) {
+				return false
+			}
+			seen = true
+		}
+	}
+	return seen
+}
+
+// osdMigrationForChange is osdMigrationFor for actions that change a
+// migration or read its secrets.
+func (s *Server) osdMigrationForChange(w http.ResponseWriter, r *http.Request) (store.OSDMigration, bool) {
+	m, ok := s.osdMigrationFor(w, r)
+	if ok && !s.osdMigAllScope(r, m) {
+		apiError(w, http.StatusForbidden, "forbidden")
+		return m, false
+	}
+	return m, ok
+}
+
 func (s *Server) osdMigrationFor(w http.ResponseWriter, r *http.Request) (store.OSDMigration, bool) {
 	id, ok := pathID(r)
 	if !ok {
@@ -1403,7 +1435,7 @@ func (s *Server) handleCreateOSDMigration(w http.ResponseWriter, r *http.Request
 
 // handleCaptureOSDMigration starts a failed or canceled capture again.
 func (s *Server) handleCaptureOSDMigration(w http.ResponseWriter, r *http.Request) {
-	m, ok := s.osdMigrationFor(w, r)
+	m, ok := s.osdMigrationForChange(w, r)
 	if !ok {
 		return
 	}
@@ -1478,7 +1510,7 @@ func (s *Server) osdMigrationRegistration(r *http.Request, m store.OSDMigration)
 
 // handleRestoreOSDMigration restores a capture to a device by hand.
 func (s *Server) handleRestoreOSDMigration(w http.ResponseWriter, r *http.Request) {
-	m, ok := s.osdMigrationFor(w, r)
+	m, ok := s.osdMigrationForChange(w, r)
 	if !ok {
 		return
 	}
@@ -1520,7 +1552,7 @@ func (s *Server) handleRestoreOSDMigration(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) handleCancelOSDMigration(w http.ResponseWriter, r *http.Request) {
-	m, ok := s.osdMigrationFor(w, r)
+	m, ok := s.osdMigrationForChange(w, r)
 	if !ok {
 		return
 	}
@@ -1550,7 +1582,7 @@ func (s *Server) handleCancelOSDMigration(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handleDeleteOSDMigration(w http.ResponseWriter, r *http.Request) {
-	m, ok := s.osdMigrationFor(w, r)
+	m, ok := s.osdMigrationForChange(w, r)
 	if !ok {
 		return
 	}
@@ -1575,7 +1607,7 @@ func (s *Server) handleDeleteOSDMigration(w http.ResponseWriter, r *http.Request
 // handleOSDMigrationPassword shows the one-time password of a recreated
 // local account. Like the admin password, it needs security.keys.
 func (s *Server) handleOSDMigrationPassword(w http.ResponseWriter, r *http.Request) {
-	m, ok := s.osdMigrationFor(w, r)
+	m, ok := s.osdMigrationForChange(w, r)
 	if !ok {
 		return
 	}

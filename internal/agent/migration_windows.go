@@ -651,6 +651,19 @@ func (winMigration) PrepareRestore(ctx context.Context, r agentproto.MigrationRe
 			return restoreTarget{}, agentproto.WaitAccountUnknown, nil
 		}
 	}
+	if strings.EqualFold(sid, r.UserSID) {
+		// The SID and name come from the source device. A hostile source
+		// could name "jan" but send an administrator's SID, so that his
+		// profile gets the source's registry and startup files: the name the
+		// SID resolves to here must be the name the capture reported, and
+		// the built-in Administrator is never a target.
+		if sidRID(sid) == 500 {
+			return restoreTarget{}, "", errors.New("cannot restore to the built-in Administrator account")
+		}
+		if got := sidName(sid); !strings.EqualFold(accountPart(got), accountPart(r.UserName)) {
+			return restoreTarget{}, "", fmt.Errorf("the account %s here is %s, not %s as captured", sid, got, r.UserName)
+		}
+	}
 	if profileLoaded(sid) {
 		return restoreTarget{}, agentproto.WaitUserLoggedOn, nil
 	}

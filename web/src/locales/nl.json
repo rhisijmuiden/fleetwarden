@@ -5643,6 +5643,7 @@
         "user": "Gebruikersprofiel om mee te nemen",
         "sidSame": "Domein- en Entra ID-account: bestanden, AppData en de registerinstellingen komen allemaal terug.",
         "sidLocal": "Lokaal account: bestanden en AppData komen terug. Registerinstellingen niet, want een opnieuw gemaakt account krijgt een nieuwe identiteit (SID).",
+        "trustNote": "Alles in het profiel gaat mee, ook wat er schadelijk in zit. Herinstalleer je vanwege malware? Laat de migratie dan weg.",
         "install": "Installatie",
         "hostnameHint": "Naam van de pc na de installatie. Standaard de huidige naam.",
         "options": "Wat wordt gekopieerd",
