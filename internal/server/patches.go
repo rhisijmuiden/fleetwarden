@@ -379,7 +379,7 @@ func (s *Server) patchOnConnect(ctx context.Context, dev store.Device) {
 	s.pushPatchConfig(dev.ID, dev.Platform, deviceGroups(dev.GroupID, dev.GroupIDs), pol, s.patchEnv(ctx))
 	// A new device (never scanned) gets a full scan right away.
 	if dev.PatchScanAt == nil && s.patchModuleOn(dev.Platform) {
-		s.fullScan(ctx, dev)
+		s.fullScan(ctx, dev, false)
 	}
 }
 

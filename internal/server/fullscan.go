@@ -12,9 +12,13 @@ import (
 // fullScan asks an online agent for everything it reports: inventory
 // (hardware and installed software), missing updates and drivers, security
 // status and BIOS. A new device gets one when it first connects. It reports
-// whether the agent was reached.
-func (s *Server) fullScan(ctx context.Context, d store.Device) bool {
-	if !s.hub.send(d.ID, agentproto.TypeInventoryRequest, nil) {
+// whether the agent was reached. inventory is false on connect, where the
+// welcome message already asks for the inventory when it is due.
+func (s *Server) fullScan(ctx context.Context, d store.Device, inventory bool) bool {
+	if inventory && !s.hub.send(d.ID, agentproto.TypeInventoryRequest, nil) {
+		return false
+	}
+	if !inventory && !s.hub.online(d.ID) {
 		return false
 	}
 	if s.patchModuleOn(d.Platform) && s.hub.send(d.ID, agentproto.TypePatchScan, nil) {
@@ -35,7 +39,7 @@ func (s *Server) handleFullScan(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.fullScan(r.Context(), d) {
+	if !s.fullScan(r.Context(), d, true) {
 		apiError(w, http.StatusConflict, "device_offline")
 		return
 	}

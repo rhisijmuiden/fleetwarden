@@ -280,7 +280,7 @@ func (s *Server) handleBulkDevices(w http.ResponseWriter, r *http.Request) {
 		}
 	case "fullScan":
 		for _, d := range devs {
-			if s.fullScan(r.Context(), d) {
+			if s.fullScan(r.Context(), d, true) {
 				res.Done++
 			} else {
 				res.Offline++
