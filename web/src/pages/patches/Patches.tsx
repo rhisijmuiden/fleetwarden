@@ -10,8 +10,10 @@ import { PolicyForm } from "./PolicyForm";
 import { CategoryBadge, RunState, formatInZone, windowText } from "./util";
 import { PatchDevicesTab, PauseBanner, TakeoverSettingsTab, WUCacheTab, usePatchPause } from "./WindowsUpdate";
 import { useModules } from "../../modules";
+import { AutoApprovalTab } from "./AutoApproval";
+import { FewUpdatesCheck } from "./FewUpdatesCheck";
 
-type Tab = "overview" | "devices" | "updates" | "policies" | "cache" | "settings";
+type Tab = "overview" | "devices" | "updates" | "autoApproval" | "policies" | "cache" | "settings";
 
 export function Patches() {
   const { t } = useTranslation();
@@ -19,20 +21,20 @@ export function Patches() {
   const { pause, reload: reloadPause } = usePatchPause();
   const [params, setParams] = useSearchParams();
   // Takeover settings only exist for Windows Update.
-  const tabs: Tab[] = on("windows-update") ? ["overview", "devices", "updates", "policies", "cache", "settings"] : ["overview", "devices", "updates", "policies"];
+  const tabs: Tab[] = on("windows-update") ? ["overview", "devices", "updates", "autoApproval", "policies", "cache", "settings"] : ["overview", "devices", "updates", "autoApproval", "policies"];
   const tab = (tabs.includes(params.get("tab") as Tab) ? params.get("tab") : "overview") as Tab;
   return (
     <div className="space-y-6">
       <PageHeader title={t("patches.title")} description={t("patches.subtitle")} actions={<PauseBanner pause={pause} reload={reloadPause} button />} />
       <PauseBanner pause={pause} reload={reloadPause} />
-      <div className="flex gap-1 border-b border-line" role="tablist">
+      <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist">
         {tabs.map((k) => (
           <button
             key={k}
             role="tab"
             aria-selected={tab === k}
             onClick={() => setParams(k === "overview" ? {} : { tab: k })}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${tab === k ? "border-primary text-fg" : "border-transparent text-muted hover:text-fg"}`}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap ${tab === k ? "border-primary text-fg" : "border-transparent text-muted hover:text-fg"}`}
           >
             {t(`patches.tabs.${k}`)}
           </button>
@@ -41,6 +43,7 @@ export function Patches() {
       {tab === "overview" && <Overview />}
       {tab === "devices" && <PatchDevicesTab />}
       {tab === "updates" && <Updates />}
+      {tab === "autoApproval" && <AutoApprovalTab />}
       {tab === "policies" && <Policies />}
       {tab === "cache" && <WUCacheTab />}
       {tab === "settings" && <TakeoverSettingsTab />}
@@ -89,7 +92,7 @@ function Overview() {
           </Link>
         </Alert>
       )}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4 2xl:grid-cols-8">
         <Stat label={t("patches.stats.compliance")} value={s.scanned ? `${pct}%` : "–"} icon={<ShieldCheck className="size-4" />} />
         <Stat label={t("patches.stats.missing")} value={s.missing} tone={s.missing ? "text-warning" : ""} />
         <Stat label={t("patches.stats.security")} value={s.security} tone={s.security ? "text-danger" : ""} icon={<ShieldAlert className="size-4" />} />
@@ -100,6 +103,7 @@ function Overview() {
         <Stat label={t("patches.stats.failed")} value={s.runsFailed} tone={s.runsFailed ? "text-danger" : ""} />
       </div>
       {s.scanErrors > 0 && <Alert tone="warning">{t("patches.scanErrors", { count: s.scanErrors })}</Alert>}
+      <FewUpdatesCheck stats={s} policies={sum.policies} />
       <Card title={t("patches.recentRuns")}>
         {sum.runs.length === 0 ? (
           <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{t("patches.noRuns")}</p>
@@ -138,8 +142,8 @@ export function RunsTable({ runs, lang, showDevice }: { runs: PatchSummary["runs
                 </td>
               )}
               <td className="px-3 py-2 text-muted">
-                {t(`patches.triggers.${r.trigger}`)}
-                {r.requestedBy && ` · ${r.requestedBy}`}
+                {r.requestedBy === "catch-up" ? t("patches.triggers.catchUp") : t(`patches.triggers.${r.trigger}`)}
+                {r.requestedBy && r.requestedBy !== "catch-up" && ` · ${r.requestedBy}`}
               </td>
               <td className="px-3 py-2">
                 <RunState run={r} />
@@ -258,7 +262,7 @@ function Updates() {
       ) : list.length === 0 ? (
         <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{t("patches.noMissing")}</p>
       ) : (
-        <div className="-mx-5 -my-5 max-h-[640px] overflow-auto">
+        <div className="-mx-5 -my-5 max-h-[70vh] overflow-auto">
           <table className="w-full min-w-[820px] text-sm">
             <thead className="sticky top-0 border-b border-line bg-surface text-left text-xs text-muted uppercase">
               <tr>

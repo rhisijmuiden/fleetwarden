@@ -250,8 +250,7 @@ func TestPatchPolicyAndJobs(t *testing.T) {
 		return fp.cfg.Managed && fp.cfg.TakeOverWindowsUpdate && fp.cfg.ProductName != ""
 	})
 
-	// First tick: the device was never scanned, so it is asked to scan.
-	e.srv.patchTick(ctx)
+	// A new device is scanned as soon as it connects.
 	var dp devicePatchesView
 	waitFor(t, "scan result", func() bool {
 		admin.do("GET", "/api/v1/devices/"+d.ID+"/patches", nil, &dp)
@@ -277,7 +276,7 @@ func TestPatchPolicyAndJobs(t *testing.T) {
 		t.Fatalf("approve: %d", code)
 	}
 
-	// Second tick: the window is open, so the approved updates are installed.
+	// The window is open, so the approved updates are installed.
 	e.srv.patchTick(ctx)
 	var runs []store.PatchRun
 	waitFor(t, "patch job to finish", func() bool {

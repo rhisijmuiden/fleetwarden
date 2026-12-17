@@ -183,9 +183,16 @@ const statusTone: Record<DeviceStatus, "neutral" | "primary" | "success" | "warn
   upToDate: "success",
 };
 
-function Count({ n, tone, label }: { n: number; tone: string; label: string }) {
+function Count({ n, tone, label, to }: { n: number; tone: string; label: string; to?: string }) {
+  const cls = `inline-flex min-w-7 justify-center rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${n ? tone : "bg-surface-muted text-muted"}`;
+  if (n && to)
+    return (
+      <Link to={to} title={label} onClick={(e) => e.stopPropagation()} className={`${cls} hover:ring-1 hover:ring-current`}>
+        {n}
+      </Link>
+    );
   return (
-    <span title={label} className={`inline-flex min-w-7 justify-center rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${n ? tone : "bg-surface-muted text-muted"}`}>
+    <span title={label} className={cls}>
       {n}
     </span>
   );
@@ -321,9 +328,9 @@ export function PatchDevicesTab() {
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex gap-1">
-                          <Count n={d.critical} tone="bg-danger/15 text-danger" label={t("wu.devices.critical")} />
-                          <Count n={d.security} tone="bg-warning/15 text-warning" label={t("wu.devices.securityCount")} />
-                          <Count n={d.other} tone="bg-primary/10 text-primary" label={t("wu.devices.other")} />
+                          <Count n={d.critical} tone="bg-danger/15 text-danger" label={t("wu.devices.critical")} to={`/devices/${d.id}?tab=updates`} />
+                          <Count n={d.security} tone="bg-warning/15 text-warning" label={t("wu.devices.securityCount")} to={`/devices/${d.id}?tab=updates`} />
+                          <Count n={d.other} tone="bg-primary/10 text-primary" label={t("wu.devices.other")} to={`/devices/${d.id}?tab=updates`} />
                         </div>
                       </td>
                       <td className="px-3 py-2">

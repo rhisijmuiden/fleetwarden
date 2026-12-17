@@ -229,7 +229,7 @@ export function PackageBuilder() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto w-full max-w-[160rem]">
       <Link to="/software" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
         <ArrowLeft className="size-4" />
         {t("software.builder.back")}

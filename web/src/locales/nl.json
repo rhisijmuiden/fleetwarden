@@ -1378,7 +1378,14 @@
     "columnsTitle": "Kolommen tonen",
     "columnsButton": "Kolommen",
     "columnsReset": "Standaardkolommen terugzetten",
-    "moveDynamicHint": "Dynamische groepen staan er niet bij: wie erin zit volgt uit de regels."
+    "moveDynamicHint": "Dynamische groepen staan er niet bij: wie erin zit volgt uit de regels.",
+    "fullScan": "Volledige scan",
+    "fullScanRequested": "De agent voert een volledige scan uit: hardware, geïnstalleerde software, ontbrekende updates en drivers, beveiligingsstatus. De resultaten verschijnen binnen een paar minuten.",
+    "missingUpdates": "Ontbrekende updates",
+    "missingUpdatesCount_one": "{{count}} update, bekijken",
+    "missingUpdatesCount_other": "{{count}} updates, bekijken",
+    "notScannedYet": "Nog niet gescand",
+    "showMissing": "Ontbrekende updates van dit apparaat bekijken"
   },
   "addClient": {
     "button": "Add client",
@@ -1636,7 +1643,8 @@
       "policies": "Beleid",
       "devices": "Apparaten",
       "settings": "Overname-instellingen",
-      "cache": "Servercache"
+      "cache": "Servercache",
+      "autoApproval": "Automatisch goedkeuren"
     },
     "noPolicyTitle": "Nog geen patchbeleid",
     "noPolicyText": "Apparaten worden pas gepatcht als hun groep een patchbeleid heeft.",
@@ -1661,7 +1669,8 @@
     "triggers": {
       "window": "Onderhoudsvenster",
       "manual": "Handmatig",
-      "selfservice": "Door de gebruiker (selfservice)"
+      "selfservice": "Door de gebruiker (selfservice)",
+      "catchUp": "Gemist venster, ingehaald"
     },
     "status": "Status",
     "result": "Resultaat",
@@ -8585,7 +8594,9 @@
       "patchScan_one": "Updatescan gestart op {{count}} apparaat",
       "patchScan_other": "Updatescan gestart op {{count}} apparaten",
       "configApply_one": "Configuraties verstuurd naar {{count}} apparaat",
-      "configApply_other": "Configuraties verstuurd naar {{count}} apparaten"
+      "configApply_other": "Configuraties verstuurd naar {{count}} apparaten",
+      "fullScan_one": "Volledige scan gestart op {{count}} apparaat",
+      "fullScan_other": "Volledige scan gestart op {{count}} apparaten"
     },
     "commandFailed": "De opdracht is niet verstuurd",
     "exportFailed": "Het exporteren is mislukt",
@@ -8597,12 +8608,14 @@
     "commands": {
       "inventory": "Inventaris vernieuwen",
       "patchScan": "Op updates scannen",
-      "configApply": "Configuraties toepassen"
+      "configApply": "Configuraties toepassen",
+      "fullScan": "Volledige scan"
     },
     "commandHints": {
       "inventory": "Hardware en software opnieuw ophalen",
       "patchScan": "Nu zoeken naar ontbrekende updates",
-      "configApply": "Toegewezen configuraties opnieuw uitrollen"
+      "configApply": "Toegewezen configuraties opnieuw uitrollen",
+      "fullScan": "Software, updates, drivers en beveiliging, nu"
     },
     "commandRun": {
       "inventory_one": "{{count}} apparaat vernieuwen",
@@ -8610,7 +8623,9 @@
       "patchScan_one": "{{count}} apparaat scannen",
       "patchScan_other": "{{count}} apparaten scannen",
       "configApply_one": "Toepassen op {{count}} apparaat",
-      "configApply_other": "Toepassen op {{count}} apparaten"
+      "configApply_other": "Toepassen op {{count}} apparaten",
+      "fullScan_one": "{{count}} apparaat scannen",
+      "fullScan_other": "{{count}} apparaten scannen"
     },
     "commandConfirm": {
       "inventory_one": "De agent op {{count}} apparaat haalt hardware en software opnieuw op.",
@@ -8618,7 +8633,9 @@
       "patchScan_one": "{{count}} apparaat zoekt nu naar ontbrekende updates. Er wordt niets geïnstalleerd.",
       "patchScan_other": "{{count}} apparaten zoeken nu naar ontbrekende updates. Er wordt niets geïnstalleerd.",
       "configApply_one": "{{count}} apparaat krijgt de toegewezen configuraties opnieuw.",
-      "configApply_other": "{{count}} apparaten krijgen de toegewezen configuraties opnieuw."
+      "configApply_other": "{{count}} apparaten krijgen de toegewezen configuraties opnieuw.",
+      "fullScan_one": "{{count}} apparaat stuurt nu de inventaris, geïnstalleerde software, ontbrekende updates en drivers en beveiligingsstatus. Er wordt niets geïnstalleerd.",
+      "fullScan_other": "{{count}} apparaten sturen nu de inventaris, geïnstalleerde software, ontbrekende updates en drivers en beveiligingsstatus. Er wordt niets geïnstalleerd."
     },
     "offlineNote": "Apparaten die offline zijn worden overgeslagen; in het resultaat zie je hoeveel.",
     "moved_one": "{{count}} apparaat verplaatst",
@@ -8758,5 +8775,274 @@
       "sampleOf": "Eerste {{shown}} van {{count}}."
     },
     "skippedFilters": "Niet overgenomen, want een regel kan ze niet gebruiken: {{names}}."
+  },
+  "autoApproval": {
+    "title": "Automatisch goedkeuren met test-pc's",
+    "hint": "Test-pc's krijgen nieuwe updates als eerste. Zodra ze een update zonder fouten hebben geïnstalleerd, volgen alle andere apparaten automatisch.",
+    "how": {
+      "step1": {
+        "title": "Test-pc's gaan voor",
+        "text": "Ze installeren de automatisch goedgekeurde updates in hun eerstvolgende onderhoudsvenster, zonder de wachtdagen van het beleid."
+      },
+      "step2": {
+        "title": "FleetWarden controleert het resultaat",
+        "text": "Een update telt als getest zodra genoeg test-pc's hem zonder fouten hebben geïnstalleerd. Een fout houdt hem tegen."
+      },
+      "step3": {
+        "title": "De rest volgt",
+        "text": "Na de wachttijd krijgen alle andere apparaten de update in hun eigen onderhoudsvenster. Je kunt altijd met de hand goedkeuren of afwijzen."
+      }
+    },
+    "enabled": "Test-pc's gebruiken",
+    "enabledHint": "Uit: de goedkeuringsregels van elk patchbeleid beslissen zelf (categorie plus wachtdagen).",
+    "needTestDevices": "Kies minstens één test-pc of testgroep voordat je dit aanzet.",
+    "categories": "Categorieën die via de test-pc's gaan",
+    "categoriesHint": "Alleen categorieën die het beleid automatisch goedkeurt. Definitie-updates (Defender) laat je beter buiten: die veranderen meerdere keren per dag.",
+    "minSuccess": "Geslaagde testinstallaties",
+    "minSuccessHint": "Hoeveel test-pc's hem zonder fouten moeten installeren. Hebben er minder hem nodig, dan zijn die allemaal genoeg.",
+    "waitHours": "Wachttijd (uren)",
+    "waitHoursHint": "Na de test, voordat de rest volgt. Tijd om problemen te merken.",
+    "fallbackDays": "Niet nodig op test-pc's (dagen)",
+    "fallbackDaysHint": "Een update die geen test-pc nodig heeft, volgt na zoveel dagen. 0 = alleen met de hand.",
+    "stopOnFailure": "Een mislukte testinstallatie houdt de update tegen",
+    "stopOnFailureHint": "Hij wacht dan tot je hem met de hand goedkeurt of afwijst.",
+    "catchUp": "Gemiste onderhoudsvensters inhalen",
+    "catchUpHint": "Een apparaat dat uit stond tijdens zijn venster installeert de goedgekeurde updates zodra het weer online is, met de herstartregels van zijn beleid.",
+    "catchUpHours": "Inhalen binnen (uren)",
+    "catchUpHoursHint": "Na het einde van het gemiste venster. Daarna wacht het apparaat op zijn volgende venster.",
+    "testDevices": "Test-pc's",
+    "testDevicesHint": "Kies een paar pc's die elke dag gebruikt worden en de rest goed vertegenwoordigen (modellen, software).",
+    "testGroups": "Of hele groepen",
+    "testGroupsHint": "Elk apparaat in deze groepen is een test-pc, dynamische groepen ook.",
+    "addDevice": "Test-pc toevoegen op naam…",
+    "alreadyAdded": "toegevoegd",
+    "remove": "Verwijderen",
+    "saveToSeeDevices": "Sla op om de lijst hieronder bij te werken.",
+    "noTestDevices": "Nog geen test-pc's.",
+    "addedByHand": "Met de hand toegevoegd",
+    "viaGroup": "Via groep {{group}}",
+    "scanned": "gescand {{when}}",
+    "saved": "Automatisch goedkeuren opgeslagen. Het geldt vanaf de volgende minuut.",
+    "pilot": "Updates in de test",
+    "pilotHint": "Ontbrekende updates van de gekozen categorieën zonder handmatige beslissing, en waar ze staan.",
+    "pilotOff": "Automatisch goedkeuren staat uit: dit laat zien wat er zou gebeuren als je het aanzet.",
+    "countTesting_one": "{{count}} in test",
+    "countTesting_other": "{{count}} in test",
+    "countReleased_one": "{{count}} vrijgegeven",
+    "countReleased_other": "{{count}} vrijgegeven",
+    "countFailed_one": "{{count}} mislukt",
+    "countFailed_other": "{{count}} mislukt",
+    "noUpdates": "Geen ontbrekende updates in deze categorieën.",
+    "devicesMissing": "Apparaten",
+    "testResult": "Test",
+    "rest": "Overige apparaten",
+    "firstSeen": "eerst gezien {{when}}",
+    "released": "Vrijgegeven",
+    "waiting": "Wacht op de test",
+    "approveAll": "Nu voor alle apparaten goedkeuren",
+    "approveAllShort": "Alles goedkeuren",
+    "state": {
+      "testing": "In test",
+      "failed": "Mislukt op test-pc",
+      "passed": "Geslaagd",
+      "fallback": "Niet op test-pc's",
+      "notNeeded": "Niet op test-pc's, met de hand"
+    },
+    "testDeviceBadge": "Test-pc",
+    "testDeviceHint": "Krijgt nieuwe updates vóór de andere apparaten"
+  },
+  "fewUpdates": {
+    "title": "Weinig updates te zien? Controleer dit",
+    "problems_one": "{{count}} punt vraagt aandacht.",
+    "problems_other": "{{count}} punten vragen aandacht.",
+    "allGood": "Alles ziet er goed uit. Weinig updates betekent dan gewoon dat je apparaten bijgewerkt zijn.",
+    "notScanned_one": "{{count}} apparaat heeft nog geen scan gemeld (offline, of de agent is nog bezig). Start een volledige scan vanuit de apparatenlijst.",
+    "notScanned_other": "{{count}} apparaten hebben nog geen scan gemeld (offline, of de agent is nog bezig). Start een volledige scan vanuit de apparatenlijst.",
+    "allScanned": "Elk apparaat heeft een scan gemeld.",
+    "openDevices": "Apparaten openen",
+    "scanErrors_one": "{{count}} apparaat kon niet scannen; de fout staat bij het apparaat.",
+    "scanErrors_other": "{{count}} apparaten konden niet scannen; de fout staat bij elk apparaat.",
+    "noScanErrors": "Geen scanfouten.",
+    "openUpdateDevices": "Apparaten tonen",
+    "noPolicy_one": "{{count}} apparaat heeft geen patchbeleid: het wordt gescand, maar er wordt niets automatisch geïnstalleerd.",
+    "noPolicy_other": "{{count}} apparaten hebben geen patchbeleid: ze worden gescand, maar er wordt niets automatisch geïnstalleerd.",
+    "allPolicy": "Elk apparaat heeft een patchbeleid.",
+    "openPolicies": "Beleid openen",
+    "conflicts_one": "{{count}} apparaat haalt zijn updates van WSUS of houdt ze tegen met uitstel- of Intune-beleid, en ziet daardoor minder updates.",
+    "conflicts_other": "{{count}} apparaten halen hun updates van WSUS of houden ze tegen met uitstel- of Intune-beleid, en zien daardoor minder updates.",
+    "noConflicts": "Geen WSUS-server of uitstelbeleid in de weg.",
+    "openTakeover": "Overname-instellingen",
+    "catchUpOn": "Apparaten die uit staan tijdens hun venster halen dat in zodra ze weer online zijn.",
+    "catchUpOff": "Apparaten die uit staan tijdens hun onderhoudsvenster slaan dat over. Zet inhalen aan.",
+    "openAutoApproval": "Automatisch goedkeuren",
+    "approvalDelay": "Goedkeuringsregels houden sommige updates bewust tegen: cumulatieve updates wachten standaard 7 dagen en drivers vragen om goedkeuring. Die staan als \"wacht op goedkeuring\".",
+    "openUpdates": "Updates openen"
+  },
+  "tips": {
+    "count_one": "{{count}} tip",
+    "count_other": "{{count}} tips",
+    "updates": {
+      "title": "Tips voor updates",
+      "items": [
+        "Elk apparaat wordt gescand op ontbrekende updates, ook zonder patchbeleid. Installeren gebeurt alleen voor apparaten waarvan de groep een beleid heeft.",
+        "Weinig updates te zien? Kijk op het overzicht: apparaten zonder scan, scanfouten, WSUS- of uitstelbeleid en de wachtdagen van de goedkeuringsregels.",
+        "Gebruik test-pc's onder Automatisch goedkeuren: die installeren eerst en de rest volgt automatisch zodra het gelukt is.",
+        "Pc's die 's nachts uit staan slaan hun onderhoudsvenster over. Zet inhalen aan onder Automatisch goedkeuren, of kies een venster tijdens werktijd.",
+        "Klik op het aantal ontbrekende updates van een apparaat om precies te zien welke het zijn, en installeer ze meteen."
+      ]
+    },
+    "software": {
+      "title": "Tips voor software",
+      "items": [
+        "Geïnstalleerde software komt uit de inventaris. Een volledige scan op een apparaat ververst die meteen.",
+        "Begin vanuit een sjabloon: de detectieregels en stille installatieparameters zijn al ingevuld.",
+        "Test een pakket eerst op één apparaat en rol het daarna uit naar een groep.",
+        "Met automatisch herstellen aan worden bekende kwetsbare versies automatisch bijgewerkt."
+      ]
+    },
+    "remote": {
+      "title": "Tips voor overname",
+      "items": [
+        "Zonder aangemelde gebruiker kun je nog steeds de terminal, processen, services en bestanden gebruiken.",
+        "Of de gebruiker toestemming moet geven stel je per groep in.",
+        "Een directe verbinding (WebRTC) is sneller; lukt die niet, dan loopt de sessie via de server."
+      ]
+    },
+    "configurations": {
+      "title": "Tips voor configuraties",
+      "items": [
+        "Een configuratie is één instelling; een profiel bundelt er meerdere en wijs je toe aan groepen.",
+        "Agents controleren hun configuratie regelmatig en zetten terug wat er veranderd is.",
+        "Het tabblad Configuraties van een apparaat laat zien wat er geldt en of het gelukt is."
+      ]
+    },
+    "browsers": {
+      "title": "Tips voor browsers",
+      "items": [
+        "Begin met snel instellen: de aanbevolen policies voor Edge en Chrome in één keer.",
+        "Zoek in de volledige policycatalogus op naam of omschrijving; elke policy heeft uitleg.",
+        "Profielen gelden per groep; de browser toont ze onder edge://policy of chrome://policy."
+      ]
+    },
+    "endpoint": {
+      "title": "Tips voor endpointbeheer",
+      "items": [
+        "De wizard biedt alleen de stappen van modules die aan staan.",
+        "Een beleid bouwt de configuraties voor je; wijzig ze via het beleid, niet los.",
+        "USB-opslag blokkeren laat muizen en toetsenborden gewoon werken."
+      ]
+    },
+    "drivers": {
+      "title": "Tips voor drivers",
+      "items": [
+        "Drivers en BIOS-updates komen uit de fabrikantcatalogi (Dell, HP, Lenovo) en je eigen pakketten.",
+        "Ze worden in het onderhoudsvenster geïnstalleerd als het patchbeleid drivers of firmware toestaat.",
+        "Test een BIOS-update eerst op één apparaat van elk model."
+      ]
+    },
+    "devicemgmt": {
+      "title": "Tips voor apparaatbeheer",
+      "items": [
+        "Een BIOS-wachtwoord per groep kan geen, uniek per apparaat of gedeeld zijn.",
+        "Wachtwoorden worden versleuteld opgeslagen; elke inzage komt in het auditlog.",
+        "Niet elk model ondersteunt elke instelling: de apparaatpagina laat zien wat de fabrikant toestaat."
+      ]
+    },
+    "osdeploy": {
+      "title": "Tips voor OS-uitrol",
+      "items": [
+        "Bouw het opstartmedium één keer en start een apparaat vanaf USB of het netwerk.",
+        "Voeg de drivers van je modellen toe, anders mist de installatie mogelijk netwerk- of schijfdrivers.",
+        "Profielmigratie houdt de bestanden en instellingen van de gebruiker vast bij een herinstallatie."
+      ]
+    },
+    "servers": {
+      "title": "Tips voor servers",
+      "items": [
+        "Rollen, onderdelen en services worden uit Windows Server zelf gelezen.",
+        "Geef servers een eigen patchbeleid met een rustig venster en herstarts op een vast tijdstip."
+      ]
+    },
+    "security": {
+      "title": "Tips voor beveiliging",
+      "items": [
+        "Kwetsbaarheden worden vergeleken met geïnstalleerde software en ontbrekende updates; een volledige scan ververst beide.",
+        "Begin met de bekend misbruikte (KEV) kwetsbaarheden: die worden actief misbruikt.",
+        "BitLocker-herstelsleutels worden versleuteld bewaard; elke inzage staat in het auditlog."
+      ]
+    },
+    "power": {
+      "title": "Tips voor energie",
+      "items": [
+        "Wake-on-LAN loopt via een andere agent in hetzelfde netwerk, dus dat apparaat moet aan staan.",
+        "Een patchbeleid kan apparaten wekken voor het venster en ze daarna weer uitzetten."
+      ]
+    },
+    "assets": {
+      "title": "Tips voor assets",
+      "items": [
+        "Hardwaregegevens komen uit de inventaris; aankoop- en garantiegegevens voeg je zelf toe of via CSV-import.",
+        "Meldingsregels waarschuwen voordat een garantie of licentie afloopt."
+      ]
+    },
+    "selfservice": {
+      "title": "Tips voor selfservice",
+      "items": [
+        "Gebruikers vinden de catalogus in het tray-icoon van de agent.",
+        "Alleen software die je in de catalogus zet, kan door gebruikers worden geïnstalleerd."
+      ]
+    },
+    "devices": {
+      "title": "Tips voor apparaten",
+      "items": [
+        "Een nieuw apparaat wordt direct na enrollment volledig gescand: software, updates, drivers en beveiliging.",
+        "Selecteer apparaten en gebruik Opdrachten > Volledige scan om alles in één keer te verversen.",
+        "Klik op het aantal ontbrekende updates om direct naar de updates van dat apparaat te gaan.",
+        "Kies je eigen kolommen en sla filters op als dynamische groep."
+      ]
+    },
+    "groups": {
+      "title": "Tips voor groepen",
+      "items": [
+        "Een apparaat zit in één vaste groep en kan daarnaast in dynamische groepen zitten.",
+        "Het patchbeleid, de scanintervallen en de overnameregels stel je per groep in."
+      ]
+    },
+    "reports": {
+      "title": "Tips voor rapporten",
+      "items": [
+        "Klik op een apparaat of een getal om de details te openen.",
+        "Plan een rapport in om het elke week per mail te ontvangen."
+      ]
+    },
+    "alerts": {
+      "title": "Tips voor meldingen",
+      "items": [
+        "Meldingen gaan per mail; stel eerst de mailserver in onder Beheer > Mail.",
+        "Begin met een paar regels (offline, schijf vol, mislukte updates) en voeg er meer toe als dat nodig is."
+      ]
+    },
+    "backup": {
+      "title": "Tips voor back-ups",
+      "items": [
+        "Houd naast de lokale back-ups minstens één externe locatie aan (FTP, FTPS of SCP).",
+        "Incrementele back-ups zijn klein; maak daarnaast regelmatig een volledige back-up.",
+        "Test af en toe een restore, zodat je weet dat het werkt als het erop aankomt."
+      ]
+    },
+    "mail": {
+      "title": "Tips voor mail",
+      "items": [
+        "Stuur na elke wijziging een testmail.",
+        "Gebruik poort 587 met STARTTLS of 465 met TLS; gewone poort 25 is vaak geblokkeerd."
+      ]
+    },
+    "agentUpdates": {
+      "title": "Tips voor agentupdates",
+      "items": [
+        "Keur een van de nieuwste versies goed; elke agent werkt zichzelf dan bij.",
+        "Agents gaan nooit terug naar een oudere versie."
+      ]
+    }
   }
 }

@@ -388,9 +388,10 @@ func (s *Server) approvedForDevice(ctx context.Context, deviceID string, pol *st
 		return nil, nil, err
 	}
 	now := s.now()
+	gate := s.loadPilotGate(ctx)
 	var ids []string
 	for _, r := range rows {
-		if ok, _ := approval(*pol, r, now); ok {
+		if ok, _ := gate.approval(*pol, deviceID, r, now); ok {
 			ids = append(ids, r.UpdateID)
 		}
 	}

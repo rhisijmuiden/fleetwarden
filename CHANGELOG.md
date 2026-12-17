@@ -7,6 +7,20 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Update auto-approval with test devices (Updates > Auto-approval): test
+  devices (by hand or whole groups) install the automatically approved
+  updates first, without the waiting days of the policy; every other device
+  follows once enough test devices installed an update without errors and
+  the wait time passed. A failed test install holds the update back; an
+  update no test device needs follows after a fallback period.
+- Catching up on missed maintenance windows: a device that was off during
+  its window installs its approved updates once it is online again (on by
+  default, within 72 hours).
+- A full scan (inventory, installed software, missing updates and drivers,
+  security status, BIOS) right after a new device enrolls, as a button on
+  the device page and as a bulk command in the device list.
+- Tips at the top of every module page and the main pages of the left menu,
+  and a "Seeing few updates?" check on the Updates overview.
 - Sites and satellite servers: a site is a location with its own subnets
   (one can be the server location). Distribution servers are now satellite
   servers: besides caching software, drivers, Windows Update and agent
@@ -199,6 +213,11 @@ published as `X.Y.Z-test.N` before a release.
   with warnings for too little memory or disk.
 
 ### Changed
+- Every device is now scanned for missing updates, also without a patch
+  policy, so the update lists and reports cover the whole fleet. Installing
+  still needs a policy.
+- Pages use the full width of large screens.
+- The number of missing updates links to the updates of that device.
 - New house style: IJmond360 (purple, pink and aubergine, Inter with Epilogue
   for page titles, the IJmond360 logo). It replaces the blue FleetWarden style in
   the web interface, e-mails, PDF reports and the Windows tray pop-up. The old

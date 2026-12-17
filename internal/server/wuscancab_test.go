@@ -124,7 +124,7 @@ func TestOfflineScanCatalog(t *testing.T) {
 	if c.SHA256 != first || c.Size != int64(len(cab)) || c.Error != "" || c.Date == nil || c.Date.Day() != 9 {
 		t.Fatalf("catalog: %+v", c)
 	}
-	e.srv.patchTick(ctx)
+	admin.do("POST", "/api/v1/devices/"+d.ID+"/patches/scan", nil, nil) // a scan with the new settings
 	waitFor(t, "offline catalog on the agent", func() bool {
 		mode, got := fp.seen()
 		return mode == agentproto.OfflineScanAlways && bytes.Equal(got, cab)
