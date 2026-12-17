@@ -128,7 +128,8 @@ func (s *Server) selfService(ctx context.Context, deviceID string, req agentprot
 		return agentproto.SelfServiceReply{Error: agentproto.SelfServiceErrDisabled}
 	}
 	user := cleanText(req.User, 255)
-	lang := langOf(req.Lang)
+	look := s.loadLook(ctx)
+	lang := look.trayLang(langOf(req.Lang))
 	set := s.loadSelfService(ctx)
 	dev, err := s.st.DeviceByID(ctx, deviceID)
 	if err != nil {
@@ -149,6 +150,15 @@ func (s *Server) selfService(ctx context.Context, deviceID string, req agentprot
 		return agentproto.SelfServiceReply{Error: agentproto.SelfServiceErrInvalid}
 	}
 	cat, err := s.selfServiceCatalog(ctx, dev, set, user, lang)
+	if err == nil {
+		cat.Look = look.forTray(lang, req.LogoRev)
+		if look.AccentColor != "" {
+			cat.AccentColor = look.AccentColor
+		}
+		for i := range cat.Items {
+			cat.Items[i].Featured = slices.Contains(look.Featured, cat.Items[i].ID)
+		}
+	}
 	if err != nil {
 		s.log.Warn("self-service catalog", "device", deviceID, "err", err)
 		if out.Error == "" {
@@ -515,7 +525,7 @@ func (s *Server) selfServiceCatalog(ctx context.Context, dev store.Device, set s
 		for _, e := range entries {
 			st, msg := itemState(e)
 			cat.Items = append(cat.Items, agentproto.SelfServiceItem{ID: e.Item.ID, Name: e.Item.Name(), Publisher: e.Item.Publisher,
-				Description: e.Item.Text(), Category: e.Item.Category, Version: e.Item.Version, Approval: e.Item.Approval, State: st, Message: msg})
+				Description: e.Item.Text(), Category: catalogCategory(lang, e.Item.Category), Version: e.Item.Version, Approval: e.Item.Approval, State: st, Message: msg})
 		}
 	}
 	if set.Updates {
@@ -569,6 +579,9 @@ func (s *Server) selfServiceRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/selfservice/count", view(s.handleSelfServiceCount))
 	mux.Handle("GET /api/v1/selfservice/items", view(s.handleListSelfServiceItems))
 	mux.Handle("POST /api/v1/selfservice/items", manage(s.handleCreateSelfServiceItem))
+	mux.Handle("POST /api/v1/selfservice/items/bulk", manage(s.handleBulkSelfServiceItems))
+	mux.Handle("GET /api/v1/selfservice/look", view(s.handleGetSelfServiceLook))
+	mux.Handle("PUT /api/v1/selfservice/look", manage(s.handlePutSelfServiceLook))
 	mux.Handle("PUT /api/v1/selfservice/items/{id}", manage(s.handleUpdateSelfServiceItem))
 	mux.Handle("DELETE /api/v1/selfservice/items/{id}", manage(s.handleDeleteSelfServiceItem))
 	mux.Handle("GET /api/v1/selfservice/requests", view(s.handleListSelfServiceRequests))
@@ -608,6 +621,10 @@ func (s *Server) handleListSelfServiceItems(w http.ResponseWriter, r *http.Reque
 			return len(i.GroupIDs) > 0 && !slices.ContainsFunc(i.GroupIDs, sc.Allows)
 		})
 	}
+	featured := s.loadLook(r.Context()).Featured
+	for i := range items {
+		items[i].Featured = slices.Contains(featured, items[i].ID)
+	}
 	writeJSON(w, http.StatusOK, selfServiceItemsView{Items: items})
 }
 
@@ -619,6 +636,7 @@ type selfServiceItemReq struct {
 	GroupIDs    []int64 `json:"groupIds"`
 	Approval    bool    `json:"approval"`
 	Enabled     *bool   `json:"enabled"`
+	Featured    *bool   `json:"featured"`
 }
 
 // validItem cleans an item request and checks its groups; it returns an
@@ -683,11 +701,18 @@ func (s *Server) handleCreateSelfServiceItem(w http.ResponseWriter, r *http.Requ
 		s.internalError(w, r, err)
 		return
 	}
+	if req.Featured != nil && *req.Featured {
+		if err := s.setFeatured(r.Context(), id, true); err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+	}
 	item, err := s.st.SelfServiceItemByID(r.Context(), id)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
 	}
+	item.Featured = req.Featured != nil && *req.Featured
 	s.audit(r, "selfservice.item_add", item.Name(), true, map[string]any{"item": id, "package": pkg.Name, "approval": req.Approval, "groups": req.GroupIDs})
 	writeJSON(w, http.StatusCreated, item)
 }
@@ -723,11 +748,18 @@ func (s *Server) handleUpdateSelfServiceItem(w http.ResponseWriter, r *http.Requ
 		s.internalError(w, r, err)
 		return
 	}
+	if req.Featured != nil {
+		if err := s.setFeatured(r.Context(), id, *req.Featured); err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+	}
 	item, err := s.st.SelfServiceItemByID(r.Context(), id)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
 	}
+	item.Featured = slices.Contains(s.loadLook(r.Context()).Featured, id)
 	s.audit(r, "selfservice.item_update", item.Name(), true, map[string]any{"item": id, "approval": item.Approval, "enabled": item.Enabled,
 		"groups": item.GroupIDs})
 	writeJSON(w, http.StatusOK, item)
@@ -753,6 +785,7 @@ func (s *Server) handleDeleteSelfServiceItem(w http.ResponseWriter, r *http.Requ
 		s.internalError(w, r, err)
 		return
 	}
+	_ = s.setFeatured(r.Context(), id, false)
 	s.audit(r, "selfservice.item_remove", item.Name(), true, map[string]any{"item": id})
 	w.WriteHeader(http.StatusNoContent)
 }

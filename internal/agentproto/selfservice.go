@@ -42,6 +42,9 @@ type SelfServiceRequest struct {
 	Help *HelpRequest `json:"help,omitempty"`
 	// Text is the user's message for SelfServiceOpChat.
 	Text string `json:"text,omitempty"`
+	// LogoRev is the revision of the logo the tray has; the catalog only
+	// carries the logo itself when it differs.
+	LogoRev string `json:"logoRev,omitempty"`
 }
 
 // HelpRequest is what the user writes when asking for help.
@@ -152,6 +155,36 @@ type SelfServiceCatalog struct {
 	Ticket *TicketForm `json:"ticket,omitempty"`
 	// Chat is the open chat with the IT department, if any.
 	Chat *ChatState `json:"chat,omitempty"`
+	// Look is how the IT department set up the window (nil from servers
+	// before appearance settings): colours, texts, language and logo.
+	Look *SelfServiceLook `json:"look,omitempty"`
+}
+
+// SelfServiceLook is the appearance of the tray's self-service window. The
+// texts are already in the user's language.
+type SelfServiceLook struct {
+	// Language is "en" or "nl" for every tray text; empty follows Windows.
+	Language string `json:"language,omitempty"`
+	// Theme is "light" or "dark"; empty follows the Windows app setting.
+	Theme string `json:"theme,omitempty"`
+	// SidebarColor is the menu colour (#RRGGBB); empty is the house style.
+	SidebarColor string `json:"sidebarColor,omitempty"`
+	// Title replaces the product name; Subtitle the "Self-service" line.
+	Title    string `json:"title,omitempty"`
+	Subtitle string `json:"subtitle,omitempty"`
+	// ManagedBy replaces "Managed by your IT department"; Contact and
+	// ContactURL show under it (phone, mailbox, intranet page).
+	ManagedBy  string `json:"managedBy,omitempty"`
+	Contact    string `json:"contact,omitempty"`
+	ContactURL string `json:"contactUrl,omitempty"`
+	// Welcome replaces the text under the Software heading.
+	Welcome string `json:"welcome,omitempty"`
+	// StartTab is the page the window opens on: software, updates or help.
+	StartTab string `json:"startTab,omitempty"`
+	// LogoRev names the logo; Logo is the PNG or JPEG in base64, sent only
+	// when the request's LogoRev differs. No LogoRev: the house-style mark.
+	LogoRev string `json:"logoRev,omitempty"`
+	Logo    string `json:"logo,omitempty"`
 }
 
 // Catalog item states for the user.
@@ -178,6 +211,8 @@ type SelfServiceItem struct {
 	State    string `json:"state"`
 	// Message explains a rejected or failed request.
 	Message string `json:"message,omitempty"`
+	// Featured items show first, under "Recommended".
+	Featured bool `json:"featured,omitempty"`
 }
 
 // Help request states.

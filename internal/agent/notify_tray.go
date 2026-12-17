@@ -78,6 +78,8 @@ type trayMsg struct {
 	Help   *agentproto.HelpRequest      `json:"help,omitempty"`
 	Text   string                       `json:"text,omitempty"`
 	Reply  *agentproto.SelfServiceReply `json:"reply,omitempty"`
+	// LogoRev is the logo the tray has (ss).
+	LogoRev string `json:"logoRev,omitempty"`
 	// chat
 	Chat *agentproto.ChatState `json:"chat,omitempty"`
 	// progress, activity, restart-plan, restart
@@ -321,7 +323,7 @@ func (h *trayHub) handleSelfService(c *trayClient, m trayMsg) {
 		r.Error = agentproto.SelfServiceErrNoUser
 	default:
 		ctx, cancel := context.WithTimeout(context.Background(), selfServiceTimeout+5*time.Second)
-		r = fn(ctx, agentproto.SelfServiceRequest{Op: m.Op, User: c.user, Lang: c.lang, ItemID: m.ItemID, Reason: m.Reason, Help: m.Help, Text: m.Text})
+		r = fn(ctx, agentproto.SelfServiceRequest{Op: m.Op, User: c.user, Lang: c.lang, ItemID: m.ItemID, Reason: m.Reason, Help: m.Help, Text: m.Text, LogoRev: m.LogoRev})
 		cancel()
 	}
 	r.RequestID = ""

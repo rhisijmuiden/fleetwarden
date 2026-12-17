@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCircle2, Inbox, LifeBuoy, MessageSquare, MonitorPlay, Pencil, Plus, Store, Trash2, X } from "lucide-react";
+import { Check, CheckCircle2, Inbox, LayoutList, LifeBuoy, MessageSquare, MonitorPlay, Palette, Pencil, Plus, Store, Trash2, X } from "lucide-react";
 import { del, get, post, put, type JobState, type PackagesView, type SoftwarePackage } from "../../api";
 import { useAuth } from "../../auth";
 import { useGroups } from "../../components/GroupScope";
@@ -11,8 +11,9 @@ import { timeAgo } from "../devices/util";
 import { JobStateBadge, SourceBadge } from "../software/util";
 import type { HelpRequest, HelpState, SelfServiceItem, SelfServiceRequest, SelfServiceSettings } from "./types";
 import { PreviewButton, ReportView, TicketSettings } from "./Tickets";
+import { AppearanceTab, BulkAddDialog, FeaturedStar, categoryLabel } from "./Appearance";
 
-type Tab = "requests" | "help" | "catalog" | "settings";
+type Tab = "requests" | "help" | "catalog" | "appearance" | "settings";
 
 // notifyCounts lets the menu badge refresh after a decision.
 const notifyCounts = () => window.dispatchEvent(new Event("fw:selfservice"));
@@ -21,7 +22,7 @@ export function SelfService() {
   const { t } = useTranslation();
   const { can, me } = useAuth();
   const [params, setParams] = useSearchParams();
-  const tabs: Tab[] = ["requests", "help", "catalog", ...(can("selfservice.manage") && !me?.scoped ? (["settings"] as Tab[]) : [])];
+  const tabs: Tab[] = ["requests", "help", "catalog", ...(can("selfservice.manage") && !me?.scoped ? (["appearance", "settings"] as Tab[]) : [])];
   const tab = (tabs.includes(params.get("tab") as Tab) ? params.get("tab") : "requests") as Tab;
   return (
     <div className="space-y-6">
@@ -42,6 +43,7 @@ export function SelfService() {
       {tab === "requests" && <Requests />}
       {tab === "help" && <HelpRequests />}
       {tab === "catalog" && <Catalog />}
+      {tab === "appearance" && <AppearanceTab />}
       {tab === "settings" && <SettingsTab />}
     </div>
   );
@@ -131,8 +133,7 @@ function Requests() {
         {r.reason && <p className="rounded-md bg-surface-muted px-3 py-2 text-sm">“{r.reason}”</p>}
         <p className="text-xs text-muted">
           {t("selfservice.requestedAt", { when: timeAgo(r.createdAt, i18n.language), date: formatDate(r.createdAt, i18n.language) })}
-          {r.decidedAt &&
-            ` · ${t(r.decidedBy === "automatic" ? "selfservice.decidedAuto" : `selfservice.decided.${r.state}`, { user: r.decidedBy, date: formatDate(r.decidedAt, i18n.language) })}`}
+          {r.decidedAt && ` · ${t(r.decidedBy === "automatic" ? "selfservice.decidedAuto" : `selfservice.decided.${r.state}`, { user: r.decidedBy, date: formatDate(r.decidedAt, i18n.language) })}`}
           {r.note && ` · “${r.note}”`}
           {r.deploymentId && (
             <>
@@ -146,10 +147,25 @@ function Requests() {
       </div>
       {r.state === "pending" && handle && (
         <div className="flex gap-2">
-          <Button size="sm" variant="secondary" icon={<X className="size-4" />} onClick={() => { setNote(""); setDeciding({ r, approve: false }); }}>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<X className="size-4" />}
+            onClick={() => {
+              setNote("");
+              setDeciding({ r, approve: false });
+            }}
+          >
             {t("selfservice.reject")}
           </Button>
-          <Button size="sm" icon={<Check className="size-4" />} onClick={() => { setNote(""); setDeciding({ r, approve: true }); }}>
+          <Button
+            size="sm"
+            icon={<Check className="size-4" />}
+            onClick={() => {
+              setNote("");
+              setDeciding({ r, approve: true });
+            }}
+          >
             {t("selfservice.approve")}
           </Button>
         </div>
@@ -160,11 +176,7 @@ function Requests() {
     <div className="space-y-6">
       {error && <Alert tone="danger">{error}</Alert>}
       <Card title={t("selfservice.pendingTitle", { count: pending.length })} description={t("selfservice.pendingHint")}>
-        {pending.length === 0 ? (
-          <Empty icon={<CheckCircle2 className="size-6" />} title={t("selfservice.noPending")} />
-        ) : (
-          <ul className="-mx-5 -my-5 divide-y divide-line">{pending.map(row)}</ul>
-        )}
+        {pending.length === 0 ? <Empty icon={<CheckCircle2 className="size-6" />} title={t("selfservice.noPending")} /> : <ul className="-mx-5 -my-5 divide-y divide-line">{pending.map(row)}</ul>}
       </Card>
       <Card title={t("selfservice.historyTitle")}>
         {done.length === 0 ? (
@@ -386,7 +398,11 @@ function HelpDialog({ help, canHandle, canRemote, onClose, onSaved }: { help: He
           </>
         )}
       </dl>
-      {help.ticketError && <Alert tone="danger" title={t("tickets.errorTitle")}>{help.ticketError}</Alert>}
+      {help.ticketError && (
+        <Alert tone="danger" title={t("tickets.errorTitle")}>
+          {help.ticketError}
+        </Alert>
+      )}
       <div className="rounded-md bg-surface-muted px-4 py-3 text-sm whitespace-pre-wrap">{help.message || t("selfservice.noMessage")}</div>
       {help.report && (
         <details className="rounded-md border border-line px-4 py-3">
@@ -397,10 +413,7 @@ function HelpDialog({ help, canHandle, canRemote, onClose, onSaved }: { help: He
         </details>
       )}
       {canHandle && (help.online || help.state !== "closed") && (
-        <Link
-          to={`/devices/${help.deviceId}?ticket=${help.id}&action=chat`}
-          className="mr-4 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
-        >
+        <Link to={`/devices/${help.deviceId}?ticket=${help.id}&action=chat`} className="mr-4 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline">
           <MessageSquare className="size-4" />
           {t("chat.withUser")}
         </Link>
@@ -446,10 +459,13 @@ function HelpDialog({ help, canHandle, canRemote, onClose, onSaved }: { help: He
 
 // ---- catalog ----
 
-type Draft = { id?: number; packageId: number; displayName: string; description: string; category: string; groupIds: number[]; approval: boolean; enabled: boolean };
+type Draft = { id?: number; packageId: number; displayName: string; description: string; category: string; groupIds: number[]; approval: boolean; enabled: boolean; featured: boolean };
 
 function Catalog() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [, setParams] = useSearchParams();
+  const [bulk, setBulk] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const { can } = useAuth();
   const errorText = useErrorText();
   const manage = can("selfservice.manage");
@@ -493,28 +509,42 @@ function Catalog() {
   return (
     <div className="space-y-4">
       {error && <Alert tone="danger">{error}</Alert>}
+      {notice && <Alert tone="success">{notice}</Alert>}
       <Card
         title={t("selfservice.catalogTitle", { count: items.length })}
         description={t("selfservice.catalogHint")}
         actions={
           manage && (
-            <Button
-              icon={<Plus className="size-4" />}
-              disabled={available.length === 0}
-              title={available.length === 0 ? t("selfservice.allAdded") : undefined}
-              onClick={() => setDraft({ packageId: available[0]?.id ?? 0, displayName: "", description: "", category: "", groupIds: [], approval: false, enabled: true })}
-            >
-              {t("selfservice.addItem")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" icon={<Palette className="size-4" />} onClick={() => setParams({ tab: "appearance" })}>
+                {t("selfservice.look.open")}
+              </Button>
+              <Button
+                variant="secondary"
+                icon={<Plus className="size-4" />}
+                disabled={available.length === 0}
+                title={available.length === 0 ? t("selfservice.allAdded") : undefined}
+                onClick={() => setDraft({ packageId: available[0]?.id ?? 0, displayName: "", description: "", category: "", groupIds: [], approval: false, enabled: true, featured: false })}
+              >
+                {t("selfservice.addItem")}
+              </Button>
+              <Button
+                icon={<LayoutList className="size-4" />}
+                disabled={available.length === 0}
+                title={available.length === 0 ? t("selfservice.allAdded") : undefined}
+                onClick={() => {
+                  setNotice(null);
+                  setBulk(true);
+                }}
+              >
+                {t("selfservice.bulk.button")}
+              </Button>
+            </div>
           )
         }
       >
         {items.length === 0 ? (
-          <Empty
-            icon={<Store className="size-6" />}
-            title={t("selfservice.emptyCatalog")}
-            text={packages.length === 0 ? t("selfservice.emptyLibrary") : t("selfservice.emptyCatalogText")}
-          />
+          <Empty icon={<Store className="size-6" />} title={t("selfservice.emptyCatalog")} text={packages.length === 0 ? t("selfservice.emptyLibrary") : t("selfservice.emptyCatalogText")} />
         ) : (
           <div className="-mx-5 -my-5 overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
@@ -534,6 +564,7 @@ function Catalog() {
                     <td className="px-5 py-3">
                       <div className="flex flex-wrap items-center gap-2 font-medium">
                         {i.displayName || i.packageName}
+                        {i.featured && <FeaturedStar />}
                         {!i.enabled && <Badge>{t("selfservice.hidden")}</Badge>}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -542,11 +573,9 @@ function Catalog() {
                         {[i.publisher, i.version, i.displayName ? i.packageName : ""].filter(Boolean).join(" · ")}
                       </div>
                     </td>
-                    <td className="px-3 py-3">{i.category || <span className="text-muted">–</span>}</td>
+                    <td className="px-3 py-3">{i.category ? categoryLabel(i.category, i18n.language) : <span className="text-muted">–</span>}</td>
                     <td className="px-3 py-3">{i.groups.length === 0 ? t("selfservice.allGroups") : i.groups.map((g) => g.name).join(", ")}</td>
-                    <td className="px-3 py-3">
-                      {i.approval ? <Badge tone="warning">{t("selfservice.needsApproval")}</Badge> : <Badge tone="success">{t("selfservice.direct")}</Badge>}
-                    </td>
+                    <td className="px-3 py-3">{i.approval ? <Badge tone="warning">{t("selfservice.needsApproval")}</Badge> : <Badge tone="success">{t("selfservice.direct")}</Badge>}</td>
                     <td className="px-3 py-3 text-right tabular-nums" title={t("selfservice.requestsHint")}>
                       {i.requests} / {i.installs}
                     </td>
@@ -567,6 +596,7 @@ function Catalog() {
                               groupIds: i.groupIds,
                               approval: i.approval,
                               enabled: i.enabled,
+                              featured: i.featured,
                             })
                           }
                         />
@@ -580,6 +610,18 @@ function Catalog() {
           </div>
         )}
       </Card>
+      {bulk && (
+        <BulkAddDialog
+          packages={available}
+          categories={[...new Set(items.map((i) => i.category).filter(Boolean))]}
+          onClose={() => setBulk(false)}
+          onSaved={(added, skipped) => {
+            setBulk(false);
+            setNotice(t("selfservice.bulk.done", { count: added }) + (skipped.length ? " " + t("selfservice.bulk.skipped", { names: skipped.join(", ") }) : ""));
+            load();
+          }}
+        />
+      )}
       {draft && (
         <ItemDialog
           draft={draft}
@@ -695,6 +737,7 @@ function ItemDialog({ draft, packages, categories, onClose, onSaved }: { draft: 
       </Field>
       <Switch checked={d.approval} onChange={(v) => setD({ ...d, approval: v })} label={t("selfservice.approvalSwitch")} description={t("selfservice.approvalHint")} />
       <Switch checked={d.enabled} onChange={(v) => setD({ ...d, enabled: v })} label={t("selfservice.enabledSwitch")} description={t("selfservice.enabledHint")} />
+      <Switch checked={d.featured} onChange={(v) => setD({ ...d, featured: v })} label={t("selfservice.featuredSwitch")} description={t("selfservice.featuredHint")} />
       <div className="space-y-2">
         <p className="text-sm font-medium">{t("selfservice.visibleTo")}</p>
         <p className="text-xs text-muted">{t("selfservice.visibleToHint")}</p>

@@ -29,6 +29,35 @@ pakket uit de softwarebibliotheek (*Software*). Per programma stel je in:
 Installaties lopen als gewone uitrollen, dus je ziet ze onder *Uitrollen* met
 "Door de gebruiker (selfservice)" als bron.
 
+**Programma's toevoegen** zet meerdere pakketten uit de bibliotheek tegelijk in
+de catalogus, met één categorie, groepen en goedkeuring voor allemaal; een lege
+categorie neemt de eigen categorie van elk pakket, in de taal van de gebruiker.
+**Aanbevelen** zet een programma bovenaan in de tray, onder "Aanbevolen door je
+IT-afdeling".
+
+## Uiterlijk
+
+Selfservice > Uiterlijk richt het tray-venster in voor je organisatie, met een
+live voorbeeld naast het formulier (pagina's, Engels/Nederlands, licht/donker):
+
+- **Taal**: Windows volgen (Engels of Nederlands), of altijd Engels of altijd
+  Nederlands. Dat geldt voor alle teksten van de tray, ook meldingen en het
+  traymenu, en voor de teksten die de server voor de tray schrijft.
+- **Thema**: Windows volgen, altijd licht of altijd donker; **opent op**:
+  Software, Updates of Hulp.
+- **Kleuren**: accentkleur en menukleur; leeg is de huisstijl. De tekst op het
+  menu wordt vanzelf licht of donker.
+- **Logo**: PNG of JPEG, maximaal 64 KB en 1024 pixels, bovenaan het menu. Een
+  tray haalt het één keer op en bewaart het.
+- **Teksten** in het Engels en Nederlands: de naam in het venster, de regel
+  eronder, "Beheerd door je IT-afdeling", een contactregel met een optionele
+  link (https://, mailto: of tel:; niets dat een programma start) en de tekst
+  boven de catalogus.
+
+Een tray kent het uiterlijk binnen een minuut na het verbinden en bewaart het in
+`%LOCALAPPDATA%\FleetWarden\look.json`, zodat de taal meteen klopt. Oudere
+agents negeren het uiterlijk.
+
 ## Aanvragen en hulp
 
 - **Installatieaanvragen** toont de aanvragen die op goedkeuring wachten.

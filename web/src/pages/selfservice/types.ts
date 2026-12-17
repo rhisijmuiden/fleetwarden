@@ -23,6 +23,7 @@ export type SelfServiceItem = {
   version: string;
   requests: number;
   installs: number;
+  featured: boolean;
 };
 
 export type RequestState = "pending" | "approved" | "rejected" | "cancelled";
@@ -114,3 +115,25 @@ export type SelfServiceSettings = {
 };
 
 export type SelfServiceCounts = { pendingRequests: number; openHelp: number };
+
+export type TrayLang = "en" | "nl";
+
+export type TextPair = { en: string; nl: string };
+
+/** The look of the tray's self-service window (internal/server/selfservice_look.go). */
+export type SelfServiceLook = {
+  language: "auto" | TrayLang;
+  theme: "system" | "light" | "dark";
+  accentColor: string;
+  sidebarColor: string;
+  title: string;
+  subtitle: TextPair;
+  managedBy: TextPair;
+  welcome: TextPair;
+  contact: string;
+  contactUrl: string;
+  startTab: "software" | "updates" | "help";
+  logo: string;
+  logoRev: string;
+  featured: number[];
+};
