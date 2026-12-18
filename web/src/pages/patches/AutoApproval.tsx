@@ -1,15 +1,15 @@
-// Updates > Auto-approval: test devices install the automatically approved
-// updates first; the rest follows once they installed them without errors.
-// Also holds "catch up" for devices that missed their maintenance window.
+// Updates > Auto-approval: what every patch group (policy) approves and
+// installs by itself, the optional test devices that patch groups can wait
+// for, and "catch up" for devices that missed their maintenance window.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Check, CircleCheck, CircleX, FlaskConical, Hourglass, Plus, Search, Trash2, Users, X } from "lucide-react";
-import { get, put, type AutoApproval, type AutoApprovalSettings, type DeviceGroup, type DeviceList, type PatchCategory, type PilotState } from "../../api";
+import { CalendarClock, Check, CircleCheck, CircleX, FlaskConical, Hourglass, Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
+import { get, put, type AutoApproval, type AutoApprovalSettings, type DeviceGroup, type DeviceList, type PatchCategory, type PatchPolicies, type PilotState } from "../../api";
 import { useAuth } from "../../auth";
 import { Alert, Badge, Button, Card, Field, Input, Spinner, Switch, formatDate, useErrorText } from "../../components/ui";
 import { StatusDot, timeAgo } from "../devices/util";
-import { CategoryBadge } from "./util";
+import { CategoryBadge, windowText } from "./util";
 
 const gateable: PatchCategory[] = ["security", "critical", "cumulative", "definition", "feature", "other"];
 
@@ -30,6 +30,7 @@ export function AutoApprovalTab() {
   const [data, setData] = useState<AutoApproval | null>(null);
   const [form, setForm] = useState<AutoApprovalSettings | null>(null);
   const [groups, setGroups] = useState<DeviceGroup[]>([]);
+  const [policies, setPolicies] = useState<PatchPolicies | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,6 +44,11 @@ export function AutoApprovalTab() {
       })
       .catch((e) => setError(errorText(e)));
   }, [n]);
+  useEffect(() => {
+    get<PatchPolicies>("/patches/policies")
+      .then(setPolicies)
+      .catch(() => setPolicies(null));
+  }, []);
   useEffect(() => {
     get<DeviceGroup[]>("/groups")
       .then(setGroups)
@@ -78,7 +84,7 @@ export function AutoApprovalTab() {
     released: data.updates.filter((u) => u.released).length,
     failed: data.updates.filter((u) => u.state === "failed").length,
   };
-  const noTestDevices = form.testDevices.length === 0 && form.testGroups.length === 0;
+  const usingTests = (policies?.policies ?? []).filter((p) => p.rules.useTestDevices);
 
   return (
     <div className="space-y-6">
@@ -87,23 +93,108 @@ export function AutoApprovalTab() {
 
       <section className="grid gap-4 rounded-lg border border-line bg-surface p-5 shadow-card md:grid-cols-3">
         {[
-          { icon: FlaskConical, key: "step1" },
-          { icon: CircleCheck, key: "step2" },
-          { icon: Users, key: "step3" },
-        ].map(({ icon: Icon, key }, i) => (
+          { icon: ShieldCheck, key: "step1" },
+          { icon: CalendarClock, key: "step2" },
+          { icon: FlaskConical, key: "step3" },
+        ].map(({ icon: Icon, key }) => (
           <div key={key} className="flex gap-3">
             <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Icon className="size-4.5" />
             </span>
             <div>
-              <p className="text-sm font-semibold">
-                {i + 1}. {t(`autoApproval.how.${key}.title`)}
-              </p>
+              <p className="text-sm font-semibold">{t(`autoApproval.how.${key}.title`)}</p>
               <p className="mt-0.5 text-sm text-muted">{t(`autoApproval.how.${key}.text`)}</p>
             </div>
           </div>
         ))}
       </section>
+
+      <Card
+        title={t("autoApproval.groupsTitle")}
+        description={t("autoApproval.groupsHint")}
+        actions={
+          <Link to="/patches?tab=policies" className="text-sm font-medium text-primary hover:underline">
+            {t("autoApproval.editPolicies")}
+          </Link>
+        }
+      >
+        {!policies ? (
+          <Spinner />
+        ) : policies.policies.length === 0 ? (
+          <p className="rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{t("autoApproval.noPolicies")}</p>
+        ) : (
+          <div className="-mx-5 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="px-5 py-2 font-medium">{t("autoApproval.group")}</th>
+                  <th className="px-3 py-2 font-medium">{t("autoApproval.autoApproved")}</th>
+                  <th className="px-3 py-2 font-medium">{t("autoApproval.continuous")}</th>
+                  <th className="px-3 py-2 font-medium">{t("autoApproval.schedule")}</th>
+                  <th className="px-3 py-2 font-medium">{t("autoApproval.extra")}</th>
+                  <th className="px-5 py-2">
+                    <span className="sr-only">{t("common.actions")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {policies.policies.map((p) => {
+                  const auto = (Object.entries(p.approvals) as [PatchCategory, { mode: string; delayDays: number }][]).filter(([c, a]) => a.mode === "auto" && c !== "driver");
+                  return (
+                    <tr key={p.id} className="align-top">
+                      <td className="px-5 py-3">
+                        <div className="font-medium">{p.name}</div>
+                        <div className="text-xs text-muted">{p.groups.length ? p.groups.map((g) => g.name).join(", ") : t("autoApproval.noGroups")}</div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {auto.length === 0 && <span className="text-muted">–</span>}
+                          {auto.map(([c, a]) => (
+                            <span key={c} className="inline-flex items-center gap-1">
+                              <CategoryBadge category={c} />
+                              {a.delayDays > 0 && <span className="text-xs text-muted">+{t("autoApproval.days", { count: a.delayDays })}</span>}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        {p.rules.continuous && p.rules.continuousCategories.length > 0 ? (
+                          <>
+                            <div>{p.rules.continuousCategories.map((c) => t(`patches.categories.${c}`)).join(", ")}</div>
+                            <div className="text-xs text-muted">{t(`patches.rules.rebootUpdatesModes.${p.rules.rebootUpdates}`)}</div>
+                          </>
+                        ) : (
+                          <span className="text-muted">{t("autoApproval.onlyWindow")}</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        <div>{windowText(p, i18n.language, t)}</div>
+                        {p.rules.scheduledReboot && (
+                          <div className="text-xs text-muted">
+                            {t("autoApproval.weeklyRestart", { day: new Intl.DateTimeFormat(i18n.language === "nl" ? "nl-NL" : "en-GB", { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 10, 1 + p.rules.rebootDay))), time: `${String(Math.floor(p.rules.rebootTime / 60)).padStart(2, "0")}:${String(p.rules.rebootTime % 60).padStart(2, "0")}` })}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {p.rules.useTestDevices && <Badge tone="primary">{t("autoApproval.waitsForTests")}</Badge>}
+                          {p.rules.exclusions.length > 0 && <Badge>{t("autoApproval.exclusions", { count: p.rules.exclusions.length })}</Badge>}
+                          {!p.enabled && <Badge>{t("patches.disabled")}</Badge>}
+                        </div>
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        <Link to="/patches?tab=policies" className="inline-flex items-center gap-1 text-sm text-primary hover:underline" aria-label={t("common.edit")}>
+                          <Pencil className="size-3.5" />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card
@@ -111,15 +202,16 @@ export function AutoApprovalTab() {
           description={t("autoApproval.hint")}
           actions={
             manage && (
-              <Button onClick={save} loading={busy} disabled={!dirty || (form.enabled && noTestDevices)}>
+              <Button onClick={save} loading={busy} disabled={!dirty}>
                 {t("common.save")}
               </Button>
             )
           }
         >
           <fieldset disabled={!manage} className="space-y-5">
-            <Switch checked={form.enabled} onChange={(v) => set({ enabled: v })} label={t("autoApproval.enabled")} description={t("autoApproval.enabledHint")} />
-            {form.enabled && noTestDevices && <Alert tone="warning">{t("autoApproval.needTestDevices")}</Alert>}
+            <Alert tone={usingTests.length ? "info" : "warning"}>
+              {usingTests.length ? t("autoApproval.usedBy", { names: usingTests.map((p) => p.name).join(", ") }) : t("autoApproval.notUsed")}
+            </Alert>
             <div>
               <p className="text-sm font-medium">{t("autoApproval.categories")}</p>
               <p className="mb-2 text-xs text-muted">{t("autoApproval.categoriesHint")}</p>
@@ -238,7 +330,7 @@ export function AutoApprovalTab() {
 
       <Card
         title={t("autoApproval.pilot")}
-        description={data.settings.enabled ? t("autoApproval.pilotHint") : t("autoApproval.pilotOff")}
+        description={usingTests.length ? t("autoApproval.pilotHint") : t("autoApproval.pilotOff")}
         actions={
           <div className="flex flex-wrap gap-2 text-xs">
             <Badge tone="primary">{t("autoApproval.countTesting", { count: counts.testing })}</Badge>

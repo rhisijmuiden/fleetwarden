@@ -47,17 +47,40 @@ altijd voor de categorieregel; **Volg beleid** haalt het besluit weg. Op het
 tabblad **Updates** van een apparaat kun je ook updates selecteren en direct
 installeren (buiten het venster), bijvoorbeeld een fix voor één machine.
 
-### Automatisch goedkeuren met testapparaten
+### Patchgroepen: continu installeren, schema's en uitsluitingen
 
-Onder **Patchbeheer > Updates > Automatisch goedkeuren** kies je testapparaten (losse
-apparaten of hele groepen) en de categorieën die via hen lopen. Testapparaten
-krijgen die updates zodra de categorieregel ze goedkeurt. De andere apparaten
+Elk patchbeleid is een patchgroep: de apparaatgroepen waaraan het is
+gekoppeld volgen zijn regels. Naast de goedkeuring per categorie heeft een
+beleid:
+
+- **Schema**: het venster op gekozen weekdagen, of één keer per maand een
+  aantal dagen na Patch Tuesday (de tweede dinsdag), bijvoorbeeld servers
+  twee dagen na Patch Tuesday.
+- **Continu installeren**: goedgekeurde updates van de soorten die je kiest
+  (bijvoorbeeld definities en security-updates) installeren zodra een scan
+  ze vindt, ook buiten het venster, op de achtergrond. **Updates die een
+  herstart nodig hebben** wachten dan op het venster, installeren nu en
+  herstarten bij de wekelijkse herstart (of in het volgende venster), of
+  installeren en herstarten direct volgens de herstartregel van het beleid.
+- **Wekelijkse herstart**: apparaten die op een herstart wachten, herstarten
+  één keer per week op een vaste dag en tijd.
+- **Uitsluitingen**: een deel van een titel, een KB-nummer of een pakketnaam
+  (`*` en `?` zijn jokers). Een update die past wordt nooit automatisch
+  goedgekeurd; hij installeert pas als je hem zelf goedkeurt.
+
+### Testapparaten (optioneel)
+
+Onder **Patchbeheer > Updates > Automatisch goedkeuren** zie je per
+patchgroep wat die zelf goedkeurt, en kies je testapparaten (losse apparaten
+of hele groepen). Ze zijn geen verplichting: alleen beleid met **Wachten op
+testapparaten** aan gebruikt ze. Testapparaten krijgen de gekozen categorieën
+zodra de categorieregel ze goedkeurt. De apparaten van een wachtend beleid
 volgen pas als de update zonder fouten is geïnstalleerd op het ingestelde
 aantal testapparaten, plus een wachttijd (standaard 24 uur). Mislukt een
-update op een testapparaat, dan wordt hij voor iedereen tegengehouden, tenzij
-je *stoppen bij fout* uitzet. Een update die geen testapparaat nodig heeft,
-wordt na de terugvalperiode (standaard 7 dagen) goedgekeurd. Het tabblad
-**Updates** van een apparaat toont een badge bij testapparaten.
+update op een testapparaat, dan wordt hij tegengehouden, tenzij je *stoppen
+bij fout* uitzet. Een update die geen testapparaat nodig heeft, wordt na de
+terugvalperiode (standaard 7 dagen) goedgekeurd. Het tabblad **Updates** van
+een apparaat toont een badge bij testapparaten.
 
 ### Scannen en gemiste vensters
 

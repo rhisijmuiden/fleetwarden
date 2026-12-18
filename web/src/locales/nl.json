@@ -654,7 +654,10 @@
     "invalid_language": "Kies Engels, Nederlands of Windows volgen.",
     "invalid_start_tab": "Kies Software, Updates of Hulp.",
     "invalid_contact_url": "Gebruik een link die begint met https://, mailto: of tel:.",
-    "no_packages": "Kies minstens één programma."
+    "no_packages": "Kies minstens één programma.",
+    "invalid_patch_schedule": "Kies een weekvenster of 0 tot 27 dagen na Patch Tuesday.",
+    "invalid_patch_rules": "Controleer de regels voor installeren buiten het venster en de wekelijkse herstart.",
+    "invalid_patch_exclusions": "Gebruik maximaal 100 uitsluitingen, elk een geldig patroon."
   },
   "login": {
     "title": "Inloggen",
@@ -1727,7 +1730,9 @@
       "window": "Onderhoudsvenster",
       "manual": "Handmatig",
       "selfservice": "Door de gebruiker (selfservice)",
-      "catchUp": "Gemist venster, ingehaald"
+      "catchUp": "Gemist venster, ingehaald",
+      "continuous": "Continu (geen herstart nodig)",
+      "reboot": "Geplande herstart"
     },
     "status": "Status",
     "result": "Resultaat",
@@ -1899,7 +1904,45 @@
     "restartPlanned": "herstart om {{time}}",
     "restartLatest": "Uiterlijk {{time}}",
     "deadlineSummary": "herstart binnen {{hours}} uur",
-    "lockedSummary": "scherm op slot"
+    "lockedSummary": "scherm op slot",
+    "rules": {
+      "schedule": "Schema",
+      "schedules": {
+        "weekly": "Elke week op gekozen dagen",
+        "patchTuesday": "Maandelijks, na Patch Tuesday"
+      },
+      "patchTuesdayOffset": "Dagen na Patch Tuesday",
+      "patchTuesdayHint": "Patch Tuesday is de tweede dinsdag van de maand. 2 = de donderdag erna.",
+      "patchTuesdayText_one": "{{count}} dag na Patch Tuesday",
+      "patchTuesdayText_other": "{{count}} dagen na Patch Tuesday",
+      "useTestDevices": "Wachten op testapparaten (optioneel)",
+      "useTestDevicesHint": "Apparaten in deze groep krijgen een update pas als hij goed is geïnstalleerd op de testapparaten. Uit: de regels hierboven beslissen zelf.",
+      "testDevicesLink": "Testapparaten kiezen onder Automatisch goedkeuren",
+      "continuousSection": "Buiten het onderhoudsvenster",
+      "continuous": "Continu installeren",
+      "continuousHint": "Goedgekeurde updates van de gekozen soorten installeren zodra een scan ze vindt, ook buiten het venster, op de achtergrond en zonder herstart.",
+      "continuousCategories": "Soorten updates",
+      "rebootUpdates": "Updates die een herstart nodig hebben",
+      "rebootUpdatesModes": {
+        "window": "Wachten op het onderhoudsvenster",
+        "install": "Nu installeren, herstarten bij de geplande herstart",
+        "immediate": "Nu installeren en direct herstarten"
+      },
+      "rebootUpdatesHints": {
+        "window": "Alleen updates zonder herstart installeren continu; de rest wacht op het venster.",
+        "install": "Kritieke updates installeren direct; de herstart volgt bij de wekelijkse herstart of in het volgende venster.",
+        "immediate": "Updates die een herstart nodig hebben installeren direct en het apparaat herstart volgens de herstartregel hieronder."
+      },
+      "scheduledReboot": "Wekelijkse herstart",
+      "scheduledRebootHint": "Apparaten die op een herstart wachten, herstarten één keer per week op dit tijdstip (binnen een uur).",
+      "rebootDay": "Dag",
+      "rebootTime": "Tijd",
+      "exclusions": "Uitsluitingen",
+      "exclusionsLabel": "Nooit automatisch goedkeuren",
+      "exclusionsHint": "Eén per regel: een deel van de titel, een KB-nummer of een pakketnaam; * en ? zijn jokers. Een update die past, installeert pas als je hem zelf goedkeurt.",
+      "nextReboot": "herstart {{when}}",
+      "continuousSummary": "continu: {{kinds}}"
+    }
   },
   "software": {
     "title": "Software",
@@ -8907,25 +8950,22 @@
     "skippedFilters": "Niet overgenomen, want een regel kan ze niet gebruiken: {{names}}."
   },
   "autoApproval": {
-    "title": "Automatisch goedkeuren met test-pc's",
-    "hint": "Test-pc's krijgen nieuwe updates als eerste. Zodra ze een update zonder fouten hebben geïnstalleerd, volgen alle andere apparaten automatisch.",
+    "title": "Testapparaten (optioneel)",
+    "hint": "Patchgroepen met \"Wachten op testapparaten\" aan krijgen een update pas als deze apparaten hem zonder fouten hebben geïnstalleerd. Andere patchgroepen negeren ze.",
     "how": {
       "step1": {
-        "title": "Test-pc's gaan voor",
-        "text": "Ze installeren de automatisch goedgekeurde updates in hun eerstvolgende onderhoudsvenster, zonder de wachtdagen van het beleid."
+        "title": "Goedkeuring per patchgroep",
+        "text": "Elk patchbeleid zegt welke soorten updates (security, definities, cumulatief…) automatisch worden goedgekeurd, na hoeveel dagen, en welke updates nooit automatisch gaan."
       },
       "step2": {
-        "title": "FleetWarden controleert het resultaat",
-        "text": "Een update telt als getest zodra genoeg test-pc's hem zonder fouten hebben geïnstalleerd. Een fout houdt hem tegen."
+        "title": "Continu of volgens schema installeren",
+        "text": "Updates zonder herstart mogen de hele dag installeren; de rest wacht op het venster: wekelijks, of een aantal dagen na Patch Tuesday. Een wekelijkse herstart pakt op wat daarop wacht."
       },
       "step3": {
-        "title": "De rest volgt",
-        "text": "Na de wachttijd krijgen alle andere apparaten de update in hun eigen onderhoudsvenster. Je kunt altijd met de hand goedkeuren of afwijzen."
+        "title": "Testapparaten als je dat wilt",
+        "text": "Geen verplichting. Een patchgroep kan wachten tot testapparaten een update zonder fouten hebben geïnstalleerd, bijvoorbeeld servers na de werkplekken."
       }
     },
-    "enabled": "Test-pc's gebruiken",
-    "enabledHint": "Uit: de goedkeuringsregels van elk patchbeleid beslissen zelf (categorie plus wachtdagen).",
-    "needTestDevices": "Kies minstens één test-pc of testgroep voordat je dit aanzet.",
     "categories": "Categorieën die via de test-pc's gaan",
     "categoriesHint": "Alleen categorieën die het beleid automatisch goedkeurt. Definitie-updates (Defender) laat je beter buiten: die veranderen meerdere keren per dag.",
     "minSuccess": "Geslaagde testinstallaties",
@@ -8955,7 +8995,7 @@
     "saved": "Automatisch goedkeuren opgeslagen. Het geldt vanaf de volgende minuut.",
     "pilot": "Updates in de test",
     "pilotHint": "Ontbrekende updates van de gekozen categorieën zonder handmatige beslissing, en waar ze staan.",
-    "pilotOff": "Automatisch goedkeuren staat uit: dit laat zien wat er zou gebeuren als je het aanzet.",
+    "pilotOff": "Geen patchgroep wacht op testapparaten: dit toont wat er zou gebeuren als dat wel zo was.",
     "countTesting_one": "{{count}} in test",
     "countTesting_other": "{{count}} in test",
     "countReleased_one": "{{count}} vrijgegeven",
@@ -8979,7 +9019,26 @@
       "notNeeded": "Niet op test-pc's, met de hand"
     },
     "testDeviceBadge": "Test-pc",
-    "testDeviceHint": "Krijgt nieuwe updates vóór de andere apparaten"
+    "testDeviceHint": "Krijgt nieuwe updates vóór de andere apparaten",
+    "groupsTitle": "Patchgroepen",
+    "groupsHint": "Wat elk patchbeleid zelf goedkeurt en installeert. Wijzigen doe je onder Beleid.",
+    "editPolicies": "Beleid bewerken",
+    "noPolicies": "Nog geen patchbeleid. Maak er een onder Beleid en koppel het aan apparaatgroepen.",
+    "group": "Patchgroep",
+    "autoApproved": "Automatisch goedgekeurd",
+    "continuous": "Buiten het venster",
+    "schedule": "Venster",
+    "extra": "Extra",
+    "noGroups": "Geen apparaatgroepen",
+    "days_one": "{{count}} dag",
+    "days_other": "{{count}} dagen",
+    "onlyWindow": "Alleen in het venster",
+    "weeklyRestart": "herstart {{day}} {{time}}",
+    "waitsForTests": "Wacht op testapparaten",
+    "exclusions_one": "{{count}} uitsluiting",
+    "exclusions_other": "{{count}} uitsluitingen",
+    "usedBy": "Gebruikt door: {{names}}.",
+    "notUsed": "Nog geen patchgroep wacht op testapparaten. Zet \"Wachten op testapparaten\" aan in een patchbeleid om ze te gebruiken."
   },
   "fewUpdates": {
     "title": "Weinig updates te zien? Controleer dit",
@@ -9016,7 +9075,7 @@
       "items": [
         "Elk apparaat wordt gescand op ontbrekende updates, ook zonder patchbeleid. Installeren gebeurt alleen voor apparaten waarvan de groep een beleid heeft.",
         "Weinig updates te zien? Kijk op het overzicht: apparaten zonder scan, scanfouten, WSUS- of uitstelbeleid en de wachtdagen van de goedkeuringsregels.",
-        "Gebruik test-pc's onder Automatisch goedkeuren: die installeren eerst en de rest volgt automatisch zodra het gelukt is.",
+        "Laat definities en security-updates zonder herstart continu installeren in het patchbeleid, en plan een wekelijkse herstart voor de rest. Testapparaten zijn optioneel.",
         "Pc's die 's nachts uit staan slaan hun onderhoudsvenster over. Zet inhalen aan onder Automatisch goedkeuren, of kies een venster tijdens werktijd.",
         "Klik op het aantal ontbrekende updates van een apparaat om precies te zien welke het zijn, en installeer ze meteen."
       ]

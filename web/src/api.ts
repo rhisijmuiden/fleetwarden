@@ -548,11 +548,30 @@ export type PatchPolicy = {
   shutdownAfter: boolean;
   scanHours: number;
   userScreen: UserScreen;
+  rules: PatchRules;
   createdAt: string;
   updatedAt: string;
   groups: { id: number; name: string }[];
   nextWindow: string | null;
   windowOpen: boolean;
+  nextReboot: string | null;
+};
+
+export type PatchSchedule = "weekly" | "patchTuesday";
+export type RebootUpdates = "window" | "install" | "immediate";
+
+// Extra rules of a policy (patch group).
+export type PatchRules = {
+  schedule: PatchSchedule;
+  patchTuesdayOffset: number;
+  continuous: boolean;
+  continuousCategories: PatchCategory[];
+  rebootUpdates: RebootUpdates;
+  scheduledReboot: boolean;
+  rebootDay: number; // 0 = Sunday
+  rebootTime: number; // minutes after midnight
+  exclusions: string[];
+  useTestDevices: boolean;
 };
 
 export type PatchPolicies = {

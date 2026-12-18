@@ -7,6 +7,16 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Patchregels per beleid (patchgroep): goedgekeurde updates van gekozen
+  soorten (bijvoorbeeld definities en security-updates) continu installeren,
+  ook buiten het venster; kiezen wat er gebeurt met updates die een herstart
+  nodig hebben (wachten op het venster, nu installeren en later herstarten,
+  of direct herstarten); een wekelijkse herstart voor apparaten die daarop
+  wachten; een maandelijks venster een aantal dagen na Patch Tuesday; en
+  uitsluitingen (titel, KB of pakket, met jokers) die nooit automatisch
+  worden goedgekeurd. Testapparaten zijn nu optioneel: een beleid wacht
+  alleen op ze met "Wachten op testapparaten" aan. Updates > Automatisch
+  goedkeuren toont per patchgroep wat die zelf goedkeurt.
 - Automatisch goedkeuren met test-pc's (Updates > Automatisch goedkeuren):
   test-pc's (met de hand of hele groepen) installeren de automatisch
   goedgekeurde updates als eerste, zonder de wachtdagen van het beleid;

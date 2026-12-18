@@ -17,8 +17,9 @@ func TestPilotGate(t *testing.T) {
 	hour := time.Hour
 	at := func(d time.Duration) *time.Time { v := now.Add(d); return &v }
 	p := defaultPatchPolicy()
+	p.Rules.UseTestDevices = true
 	set := defaultAutoApproval()
-	set.Enabled, set.MinSuccess, set.WaitHours = true, 2, 24
+	set.MinSuccess, set.WaitHours = 2, 24
 	g := &pilotGate{set: set, test: map[string]bool{"t1": true, "t2": true},
 		results: map[string]store.PilotResult{
 			"passed":  {OK: 2, NthOK: at(-30 * hour), LastOK: at(-30 * hour)},
@@ -54,6 +55,20 @@ func TestPilotGate(t *testing.T) {
 		if got, _ := g.approval(p, c.device, c.row, now); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
 		}
+	}
+	// Test devices are optional: a policy without them follows its own rules.
+	own := p
+	own.Rules.UseTestDevices = false
+	if got, _ := g.approval(own, "x", row("testing", "security", 0), now); !got {
+		t.Error("policy without test devices: security is approved at once")
+	}
+	if got, _ := g.approval(own, "t1", row("testing", "cumulative", 0), now); !got {
+		t.Error("a test device still goes first")
+	}
+	excl := p
+	excl.Rules.Exclusions = []string{"Cumulative"}
+	if got, _ := g.approval(excl, "t1", store.PatchRow{UpdateID: "testing", Title: "2026-12 Cumulative Update", Category: "cumulative", FirstSeenAt: now}, now); got {
+		t.Error("an excluded update is never approved automatically")
 	}
 	var none *pilotGate
 	if got, _ := none.approval(p, "x", row("a", "cumulative", 0), now); got {
@@ -105,10 +120,6 @@ func TestValidAutoApproval(t *testing.T) {
 	if f := validAutoApproval(a); f != "" {
 		t.Fatalf("defaults: %s", f)
 	}
-	a.Enabled = true
-	if f := validAutoApproval(a); f != "no_test_devices" {
-		t.Errorf("enabled without test devices: %q", f)
-	}
 	a.TestGroups = []int64{1}
 	a.Categories = []string{"driver"}
 	if f := validAutoApproval(a); f != "categories" {
@@ -121,6 +132,7 @@ func TestAutoApprovalWithTestDevices(t *testing.T) {
 	admin, _ := e.signedInAdmin()
 	pol := allDayPolicy("All day")
 	pol["reboot"], pol["notifyUsers"] = "never", false
+	pol["rules"] = map[string]any{"useTestDevices": true}
 	var pv policyView
 	if code := admin.do("POST", "/api/v1/patches/policies", pol, &pv); code != 201 {
 		t.Fatalf("create policy: %d", code)
@@ -155,10 +167,7 @@ func TestAutoApprovalWithTestDevices(t *testing.T) {
 	}
 
 	set := defaultAutoApproval()
-	set.Enabled, set.WaitHours = true, 0
-	if code := admin.do("PUT", "/api/v1/patches/auto-approval", set, nil); code != 400 {
-		t.Errorf("enabled without test devices: %d", code)
-	}
+	set.WaitHours = 0
 	set.TestDevices = []string{test.ID}
 	if code := admin.do("PUT", "/api/v1/patches/auto-approval", set, nil); code != 200 {
 		t.Fatalf("save auto-approval: %d", code)

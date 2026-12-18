@@ -654,7 +654,10 @@
     "invalid_language": "Choose English, Dutch or follow Windows.",
     "invalid_start_tab": "Choose Software, Updates or Help.",
     "invalid_contact_url": "Use a link that starts with https://, mailto: or tel:.",
-    "no_packages": "Choose at least one program."
+    "no_packages": "Choose at least one program.",
+    "invalid_patch_schedule": "Choose a weekly window or 0 to 27 days after Patch Tuesday.",
+    "invalid_patch_rules": "Check the rules for installing outside the window and the weekly restart.",
+    "invalid_patch_exclusions": "Use at most 100 exclusions, each a valid pattern."
   },
   "login": {
     "title": "Sign in",
@@ -1727,7 +1730,9 @@
       "window": "Maintenance window",
       "manual": "By hand",
       "selfservice": "By the user (self-service)",
-      "catchUp": "Missed window, caught up"
+      "catchUp": "Missed window, caught up",
+      "continuous": "Continuous (no restart needed)",
+      "reboot": "Scheduled restart"
     },
     "status": "Status",
     "result": "Result",
@@ -1899,7 +1904,45 @@
     "restartPlanned": "restart at {{time}}",
     "restartLatest": "At the latest {{time}}",
     "deadlineSummary": "restart within {{hours}} h",
-    "lockedSummary": "locked screen"
+    "lockedSummary": "locked screen",
+    "rules": {
+      "schedule": "Schedule",
+      "schedules": {
+        "weekly": "Every week on chosen days",
+        "patchTuesday": "Monthly, after Patch Tuesday"
+      },
+      "patchTuesdayOffset": "Days after Patch Tuesday",
+      "patchTuesdayHint": "Patch Tuesday is the second Tuesday of the month. 2 = the Thursday after.",
+      "patchTuesdayText_one": "{{count}} day after Patch Tuesday",
+      "patchTuesdayText_other": "{{count}} days after Patch Tuesday",
+      "useTestDevices": "Wait for test devices (optional)",
+      "useTestDevicesHint": "Devices in this group get an update only after it installed well on the test devices. Off: the rules above decide on their own.",
+      "testDevicesLink": "Choose test devices under Auto-approval",
+      "continuousSection": "Outside the maintenance window",
+      "continuous": "Install continuously",
+      "continuousHint": "Approved updates of the chosen kinds install as soon as a scan finds them, also outside the window, in the background and without a restart.",
+      "continuousCategories": "Kinds of updates",
+      "rebootUpdates": "Updates that need a restart",
+      "rebootUpdatesModes": {
+        "window": "Wait for the maintenance window",
+        "install": "Install now, restart at the scheduled restart",
+        "immediate": "Install now and restart right away"
+      },
+      "rebootUpdatesHints": {
+        "window": "Only updates without a restart install continuously; the rest waits for the window.",
+        "install": "Critical updates install right away; the restart follows at the weekly restart or in the next window.",
+        "immediate": "Updates that need a restart install right away and the device restarts under the restart rule below."
+      },
+      "scheduledReboot": "Weekly restart",
+      "scheduledRebootHint": "Devices that wait for a restart restart once a week at this time (within one hour).",
+      "rebootDay": "Day",
+      "rebootTime": "Time",
+      "exclusions": "Exclusions",
+      "exclusionsLabel": "Never approve automatically",
+      "exclusionsHint": "One per line: part of the title, a KB number or a package name; * and ? are wildcards. A matching update only installs once you approve it by hand.",
+      "nextReboot": "restart {{when}}",
+      "continuousSummary": "continuous: {{kinds}}"
+    }
   },
   "software": {
     "title": "Software",
@@ -8907,25 +8950,22 @@
     "skippedFilters": "Not taken over, because a rule cannot use them: {{names}}."
   },
   "autoApproval": {
-    "title": "Auto-approval with test devices",
-    "hint": "Test devices get new updates first. Once they installed an update without errors, every other device follows automatically.",
+    "title": "Test devices (optional)",
+    "hint": "Patch groups with \"Wait for test devices\" on get an update only after these devices installed it without errors. Other patch groups ignore them.",
     "how": {
       "step1": {
-        "title": "Test devices go first",
-        "text": "They install the automatically approved updates in their next maintenance window, without the waiting days of the policy."
+        "title": "Approval per patch group",
+        "text": "Each patch policy says which kinds of updates (security, definitions, cumulative…) are approved automatically, after how many days, and which updates never go automatically."
       },
       "step2": {
-        "title": "FleetWarden checks the result",
-        "text": "An update counts as tested once enough test devices installed it without errors. A failure holds it back."
+        "title": "Install continuously or on a schedule",
+        "text": "Updates without a restart can install all day; the rest waits for the window: weekly, or a number of days after Patch Tuesday. A weekly restart picks up what waits for one."
       },
       "step3": {
-        "title": "The rest follows",
-        "text": "After the wait time every other device gets the update in its own maintenance window. You can always approve or decline by hand."
+        "title": "Test devices if you want them",
+        "text": "Not required. A patch group can wait until test devices installed an update without errors, for example servers after the workstations."
       }
     },
-    "enabled": "Use test devices",
-    "enabledHint": "Off: the approval rules of each patch policy decide on their own (category plus waiting days).",
-    "needTestDevices": "Pick at least one test device or test group before you switch this on.",
     "categories": "Categories that go through the test devices",
     "categoriesHint": "Only categories the policy approves automatically. Definition updates (Defender) are best left out: they change several times a day.",
     "minSuccess": "Successful test installs",
@@ -8955,7 +8995,7 @@
     "saved": "Auto-approval saved. It applies from the next minute.",
     "pilot": "Updates in the test",
     "pilotHint": "Missing updates of the chosen categories without a decision by hand, and where they stand.",
-    "pilotOff": "Auto-approval is off: this shows what would happen when you switch it on.",
+    "pilotOff": "No patch group waits for test devices: this shows what would happen if one did.",
     "countTesting_one": "{{count}} in test",
     "countTesting_other": "{{count}} in test",
     "countReleased_one": "{{count}} released",
@@ -8979,7 +9019,26 @@
       "notNeeded": "Not on test devices, by hand"
     },
     "testDeviceBadge": "Test device",
-    "testDeviceHint": "Gets new updates before the other devices"
+    "testDeviceHint": "Gets new updates before the other devices",
+    "groupsTitle": "Patch groups",
+    "groupsHint": "What each patch policy approves and installs by itself. Change it under Policies.",
+    "editPolicies": "Edit policies",
+    "noPolicies": "No patch policies yet. Create one under Policies and assign it to device groups.",
+    "group": "Patch group",
+    "autoApproved": "Approved automatically",
+    "continuous": "Outside the window",
+    "schedule": "Window",
+    "extra": "Extra",
+    "noGroups": "No device groups",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "onlyWindow": "Only in the window",
+    "weeklyRestart": "restart {{day}} {{time}}",
+    "waitsForTests": "Waits for test devices",
+    "exclusions_one": "{{count}} exclusion",
+    "exclusions_other": "{{count}} exclusions",
+    "usedBy": "Used by: {{names}}.",
+    "notUsed": "No patch group waits for test devices yet. Switch on \"Wait for test devices\" in a patch policy to use them."
   },
   "fewUpdates": {
     "title": "Seeing few updates? Check this",
@@ -9016,7 +9075,7 @@
       "items": [
         "Every device is scanned for missing updates, also without a patch policy. Installing only happens for devices whose group has a policy.",
         "Seeing few updates? Check the overview: devices without a scan, scan errors, WSUS or deferral policies and the waiting days of the approval rules.",
-        "Use test devices under Auto-approval: they install first and the rest follows automatically once they succeeded.",
+        "Let definitions and security updates without a restart install continuously in the patch policy, and plan a weekly restart for the rest. Test devices are optional.",
         "PCs that are off at night skip their maintenance window. Switch on catching up under Auto-approval, or pick a window during working hours.",
         "Click the number of missing updates of a device to see exactly which ones, and install them right away."
       ]
