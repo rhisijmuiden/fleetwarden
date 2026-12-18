@@ -297,6 +297,7 @@ export function areaPaths(a: Area): string[] {
     software: ["/software", "/deployments"],
     remote: ["/remote"],
     configurations: ["/configurations"],
+    browsers: ["/browsers"],
     endpoint: ["/endpoint-management"],
     drivers: ["/drivers"],
     devicemgmt: ["/device-management"],
@@ -308,4 +309,28 @@ export function areaPaths(a: Area): string[] {
     selfservice: ["/selfservice"],
   };
   return [`/start/${a.id}`, ...(own[a.id] ?? [])];
+}
+
+/** Whether a path (without query) belongs to an area: its start page or one of its pages. */
+export function inArea(a: Area, path: string): boolean {
+  return areaPaths(a).some((p) => path === p || path.startsWith(p + "/"));
+}
+
+/**
+ * The link of a menu that matches the current page best: the link with the same path and query,
+ * otherwise the longest link without a query whose path holds the page (for detail pages).
+ */
+export function bestMatch(links: string[], pathname: string, search: string): string | undefined {
+  const here = pathname + search;
+  if (links.includes(here)) return here;
+  const tab = new URLSearchParams(search).get("tab");
+  let best: string | undefined;
+  for (const to of links) {
+    if (to.includes("?")) continue;
+    const hit = to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(to + "/");
+    // A page with a tab that has no link of its own still lights up its page, but an exact
+    // link for the same page without a tab only wins when no tab is open.
+    if (hit && (!best || to.length > best.length) && !(tab && pathname === to && links.some((l) => l.startsWith(to + "?")))) best = to;
+  }
+  return best;
 }
