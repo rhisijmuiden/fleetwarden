@@ -97,8 +97,8 @@ staat de poging in het auditlog). Op de serverconsole maak je ook een token aan 
 
 ## Apparaatgroepen en rollen
 
-Groepen bepalen de update-ring van de agent, het releasekanaal en een
-updatevenster. Technici en alleen-lezen-gebruikers kun je beperken tot
+Groepen bepalen een
+updatevenster voor agent-updates. Technici en alleen-lezen-gebruikers kun je beperken tot
 apparaatgroepen (**Gebruikers & rollen**, of per Entra-rolkoppeling);
 beheerders zien altijd alle groepen.
 
@@ -114,41 +114,29 @@ start de server zelf, dus een nieuw updatescaninterval geldt meteen.
 
 ## Agent-updates
 
-**Administratie > Agent-updates** toont de agentversies op de server en rolt ze uit:
+De agentversie hoort bij de serverversie: er valt niets goed te keuren.
+**Administratie > Agent-updates** laat zien hoe ver de agents zijn.
 
-- Elk uur kijkt de server in de GitHub-releases voor de kanalen die je groepen
-  gebruiken (productiegroepen krijgen alleen releases, testgroepen ook
-  testbuilds), downloadt de agentpakketten en controleert ze tegen de
-  `SHA256SUMS` van de release. **Nu op GitHub kijken** doet dat meteen. Je kunt
-  ook een `.msi` of `.deb` met de oorspronkelijke bestandsnaam **uploaden**.
-- **Een versie goedkeuren (standaard).** De pagina toont de 5 nieuwste
-  agentversies voor de kanalen die in gebruik zijn. Kies er één en klik op
-  **… goedkeuren en alle agents bijwerken**: elke agent met een oudere versie
-  werkt bij naar die versie, binnen het updatevenster van zijn groep; offline
-  apparaten volgen zodra ze weer online zijn. Een versie die nog niet is
-  gedownload, wordt eerst van GitHub gehaald. Keur je later een andere versie
-  goed, dan vervangt die de vorige goedkeuring. Mislukken meer apparaten dan
-  **Pauzeren na mislukte** toestaat, dan pauzeert de update. Update-ringen
-  van groepen worden in deze modus niet gebruikt, en nieuwe releases starten
-  nooit vanzelf.
-- **Ring voor ring (optioneel).** Onder **Instellingen > Hoe nieuwe versies de
-  agents bereiken** kun je naar ringen overschakelen. Een **uitrol** stuurt een
-  versie dan ring voor ring naar de groepen: eerst ring 0
-  (pilot), dan ring 1, 2 en 3. Een ring loopt de wachttijd (standaard 24 uur)
-  voordat de volgende begint; ringen zonder apparaten worden overgeslagen. Mislukken
-  er in een ring meer apparaten dan toegestaan (standaard 2), dan pauzeert de
-  uitrol. Je kunt pauzeren, hervatten, direct naar de volgende ring gaan,
-  mislukte apparaten opnieuw proberen of annuleren. Met **Voor elke nieuwe
-  release een uitrol starten** aan start een nieuwe release vanzelf een uitrol.
-- Agents werken alleen bij binnen het updatevenster van hun groep en gaan nooit
-  terug naar een oudere versie.
+- Kort nadat de server start (dus na een serverupdate) en daarna elk uur
+  zorgt de server dat de agentpakketten van zijn eigen versie er zijn:
+  meegeleverd met de server, of gedownload van de GitHub-release van die
+  versie en gecontroleerd tegen de `SHA256SUMS`. **Nu controleren** doet
+  hetzelfde direct.
+- Elke agent met een oudere versie werkt zich daarna bij naar de
+  serverversie, binnen het updatevenster van zijn groep; offline apparaten
+  volgen zodra ze weer online zijn. Mislukken meer apparaten dan **Pauzeren na
+  mislukte** toestaat (standaard 2), dan pauzeert de update; **Hervatten** en
+  **Mislukte opnieuw** starten hem weer.
+- Agents gaan nooit terug naar een oudere versie.
 - De agent downloadt het pakket met een ondertekend verzoek, controleert de
-  SHA-256 en geeft het door aan een hulpproces (een kopie van zichzelf) dat
-  `msiexec` of `dpkg` uitvoert. Mislukt de installatie of maakt de nieuwe versie
-  binnen 5 minuten geen verbinding met de server, dan zet het hulpproces de vorige
-  versie terug en staat het apparaat onder **Apparaten die niet konden bijwerken**.
-- Gedownloade releases zitten niet in de back-up; de server haalt ze opnieuw op.
-  De nieuwste 5 blijven bewaard, plus elke versie die een apparaat nog draait.
+  SHA-256 en geeft het over aan een hulpproces (een kopie van zichzelf) dat
+  `msiexec` of `dpkg` uitvoert. Mislukt de installatie of maakt de nieuwe
+  versie binnen 5 minuten geen verbinding met de server, dan zet het
+  hulpproces de vorige versie terug en staat het apparaat onder **Apparaten
+  die niet konden bijwerken**.
+- Oudere agentversies worden niet bewaard, behalve de versie die een apparaat
+  nog draait (dat pakket is de weg terug als een update mislukt). Nieuwe
+  installaties krijgen altijd de serverversie.
 
 ## Opdrachtregel
 

@@ -222,6 +222,10 @@ published as `X.Y.Z-test.N` before a release.
   with warnings for too little memory or disk.
 
 ### Changed
+- Agents follow the server version: after a server update every agent
+  updates itself to the same version (in its group's update window, never
+  downgraded). Approving agent versions, update rings and the agent release
+  channel per group are gone; older agent versions are no longer kept.
 - Every device is now scanned for missing updates, also without a patch
   policy, so the update lists and reports cover the whole fleet. Installing
   still needs a policy.

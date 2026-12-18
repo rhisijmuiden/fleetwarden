@@ -51,7 +51,7 @@ Proxmox VE nodes through a lightweight agent.
 
 - AI assistants through the built-in MCP server (tokens, OAuth for claude.ai, audit log)
 - One-line installer for Debian 13 and a Proxmox LXC template
-- Agent updates by approving one of the five latest versions
+- Agents follow the server version automatically
 - Chat with the signed-on user and unattended takeover
 - Tickets from the tray app and service desk integrations
 - Sites with subnets and satellite servers for branch offices (relay, cache, roaming)
@@ -65,8 +65,8 @@ Proxmox VE nodes through a lightweight agent.
 | Remote terminal | Manage without taking over | Vulnerabilities (CVEs) |
 | <img src="site/assets/img/drivers.webp" alt="Drivers and firmware" width="400"> | <img src="site/assets/img/power.webp" alt="Power schedules" width="400"> | <img src="site/assets/img/assets.webp" alt="Asset management" width="400"> |
 | Drivers and firmware | Power schedules | Asset management |
-| <img src="site/assets/img/integrations.webp" alt="Service desk integrations" width="400"> | <img src="site/assets/img/mcp.webp" alt="AI assistants (MCP)" width="400"> | <img src="site/assets/img/agent-updates.webp" alt="Agent updates by approval" width="400"> |
-| Service desk integrations | AI assistants (MCP) | Agent updates by approval |
+| <img src="site/assets/img/integrations.webp" alt="Service desk integrations" width="400"> | <img src="site/assets/img/mcp.webp" alt="AI assistants (MCP)" width="400"> | <img src="site/assets/img/agent-updates.webp" alt="Agents follow the server version" width="400"> |
+| Service desk integrations | AI assistants (MCP) | Agents follow the server version |
 
 ## Roadmap
 

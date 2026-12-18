@@ -243,6 +243,11 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   container draait, met waarschuwingen bij te weinig geheugen of schijfruimte.
 
 ### Gewijzigd
+- Agents volgen de serverversie: na een serverupdate werkt elke agent zich
+  bij naar dezelfde versie (binnen het updatevenster van zijn groep, nooit
+  terug naar een oudere). Agentversies goedkeuren, update-ringen en het
+  agentkanaal per groep zijn weg; oudere agentversies worden niet meer
+  bewaard.
 - Elk apparaat wordt nu gescand op ontbrekende updates, ook zonder
   patchbeleid, zodat de updatelijsten en rapporten de hele vloot tonen.
   Installeren vraagt nog steeds een beleid.

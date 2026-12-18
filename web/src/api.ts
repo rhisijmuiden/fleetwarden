@@ -419,9 +419,27 @@ export type RolloutStatus =
   | "cancelled"
   | "superseded";
 
-export type RingStats = {
-  ring: number;
-  groups: string[];
+export type Rollout = {
+  id: number;
+  version: string;
+  channel: Channel;
+  status: RolloutStatus;
+  maxFailures: number;
+  automatic: boolean;
+  allGroups: boolean;
+  message: string;
+  createdBy: string;
+  createdAt: string;
+};
+
+export type AgentUpdateSettings = {
+  mode: "server";
+  maxFailures: number;
+  lastCheck: string;
+  lastError: string;
+};
+
+export type AgentStats = {
   devices: number;
   updated: number;
   inProgress: number;
@@ -429,56 +447,13 @@ export type RingStats = {
   pending: number;
 };
 
-export type Rollout = {
-  id: number;
-  version: string;
-  channel: Channel;
-  status: RolloutStatus;
-  ring: number;
-  ringStartedAt: string;
-  soakHours: number;
-  maxFailures: number;
-  automatic: boolean;
-  allGroups: boolean;
-  message: string;
-  createdBy: string;
-  createdAt: string;
-  rings: RingStats[];
-  soakEndsAt: string | null;
-};
-
-export type AgentUpdateMode = "approve" | "rings";
-
-export type AgentUpdateSettings = {
-  mode: AgentUpdateMode;
-  autoDownload: boolean;
-  autoRollout: boolean;
-  soakHours: number;
-  maxFailures: number;
-  keepReleases: number;
-  lastCheck: string;
-  lastError: string;
-};
-
-export type AgentCandidate = {
-  version: string;
-  prerelease: boolean;
-  publishedAt: string;
-  downloaded: boolean;
-  devices: number;
-  approved: boolean;
-  status: RolloutStatus | "";
-  wouldUpdate: number;
-  newerDevices: number;
-  otherChannel: number;
-};
-
 export type AgentUpdates = {
   settings: AgentUpdateSettings;
-  channel: Channel;
-  candidates: AgentCandidate[];
-  releases: AgentRelease[];
-  rollouts: Rollout[];
+  serverVersion: string;
+  supported: boolean;
+  rollout: Rollout | null;
+  stats: AgentStats;
+  release: AgentRelease | null;
   problems: {
     deviceId: string;
     hostname: string;

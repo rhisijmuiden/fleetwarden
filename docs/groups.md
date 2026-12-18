@@ -3,7 +3,7 @@
 *Nederlands: [groups.nl.md](groups.nl.md)*
 
 Every device is in exactly one **static group**. That group decides who may
-see the device (role scope), its update ring, agent channel, maintenance
+see the device (role scope), its update window, maintenance
 window, remote-control consent and scan intervals, and new devices enroll
 into it. On top of that a device is a member of every **dynamic group**
 whose rules it matches. Everything that targets device groups
@@ -51,7 +51,7 @@ Rules of dynamic groups:
   point at one: the static group always stays the home of a device.
 - A static group can only become dynamic when it has no devices and no
   enrollment tokens that can still be used.
-- Update ring, channel, window, consent and scan intervals belong to the
+- Update window, consent and scan intervals belong to the
   static group; a dynamic group ignores them. A dynamic group may have a
   **patch policy**: when a device matches several dynamic groups with a patch
   policy, the one with the lowest **rule priority** wins (then the oldest
