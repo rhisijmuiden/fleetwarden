@@ -153,6 +153,23 @@ export function useRuleText() {
 export const platformName = (p: string) => ({ windows: "Windows", linux: "Linux", macos: "macOS" })[p] ?? p;
 
 // ---- the builder ----
+/** Ready-made starting points for the most asked groups. */
+const rulePresets: { key: string; conditions: RuleCondition[] }[] = [
+  { key: "win11", conditions: [{ field: "osName", op: "contains", value: "Windows 11" }] },
+  { key: "win10", conditions: [{ field: "osName", op: "contains", value: "Windows 10" }] },
+  {
+    key: "win11Version",
+    conditions: [
+      { field: "osName", op: "contains", value: "Windows 11" },
+      { field: "osVersion", op: "eq", value: "24H2" },
+    ],
+  },
+  { key: "server2025", conditions: [{ field: "osName", op: "contains", value: "Windows Server 2025" }] },
+  { key: "server", conditions: [{ field: "kind", op: "eq", value: "server" }] },
+  { key: "subnet", conditions: [{ field: "subnet", op: "in", value: "10.10.1.0/24" }] },
+  { key: "hostname", conditions: [{ field: "hostname", op: "startsWith", value: "ADM-" }] },
+];
+
 export function RuleBuilder({ rules, onChange, showErrors }: { rules: GroupRules; onChange: (r: GroupRules) => void; showErrors: boolean }) {
   const { t } = useTranslation();
   const facets = useFacets();
@@ -163,6 +180,23 @@ export function RuleBuilder({ rules, onChange, showErrors }: { rules: GroupRules
   return (
     <fieldset className="space-y-3">
       <legend className="sr-only">{t("rules.title")}</legend>
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-muted">{t("rules.presets.label")}</span>
+        {rulePresets.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            onClick={() => {
+              // An untouched single empty row is replaced; otherwise the preset is added.
+              const blank = rules.conditions.length === 1 && !rules.conditions[0].value;
+              onChange({ ...rules, conditions: [...(blank ? [] : rules.conditions), ...p.conditions].slice(0, 20) });
+            }}
+            className="rounded-full border border-line bg-surface px-2.5 py-1 font-medium text-muted transition-colors outline-none hover:border-primary/40 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            {t(`rules.presets.${p.key}`)}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>{t("rules.matchPrefix")}</span>
         <div role="radiogroup" aria-label={t("rules.matchLabel")} className="inline-flex rounded-md border border-line bg-surface-muted p-0.5">

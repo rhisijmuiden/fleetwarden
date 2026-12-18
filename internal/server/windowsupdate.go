@@ -278,6 +278,10 @@ func (s *Server) handleDeletePatchPause(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleListPatchDevices(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	group, ok := patchGroupFilter(w, r)
+	if !ok {
+		return
+	}
 	var plats []string
 	if p := q.Get("platform"); validPlatform(p) {
 		plats = []string{p}
@@ -294,7 +298,7 @@ func (s *Server) handleListPatchDevices(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	list, err := s.st.ListPatchDevices(r.Context(), store.PatchDeviceQuery{Scope: s.scope(r), Platforms: plats,
-		Search: cleanText(q.Get("search"), 100)})
+		Search: cleanText(q.Get("search"), 100), GroupID: group})
 	if err != nil {
 		s.internalError(w, r, err)
 		return

@@ -198,7 +198,7 @@ function Count({ n, tone, label, to }: { n: number; tone: string; label: string;
   );
 }
 
-export function PatchDevicesTab() {
+export function PatchDevicesTab({ group = "" }: { group?: string }) {
   const { t, i18n } = useTranslation();
   const { on } = useModules();
   const errorText = useErrorText();
@@ -214,13 +214,14 @@ export function PatchDevicesTab() {
     const q = new URLSearchParams();
     if (search) q.set("search", search);
     if (platform) q.set("platform", platform);
+    if (group) q.set("group", group);
     get<PatchDeviceRow[]>(`/patches/devices?${q}`)
       .then((r) => {
         setRows(r);
         setError(null);
       })
       .catch((e) => setError(errorText(e)));
-  }, [search, platform]);
+  }, [search, platform, group]);
   useEffect(() => {
     const id = setTimeout(load, 250);
     const iv = setInterval(load, 30000);

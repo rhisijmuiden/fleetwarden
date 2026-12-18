@@ -1899,7 +1899,8 @@
     "restartPlanned": "restart at {{time}}",
     "restartLatest": "At the latest {{time}}",
     "deadlineSummary": "restart within {{hours}} h",
-    "lockedSummary": "locked screen"
+    "lockedSummary": "locked screen",
+    "groupFilter": "Group"
   },
   "software": {
     "title": "Software",
@@ -8904,7 +8905,17 @@
       "none": "No device matches these rules yet.",
       "sampleOf": "First {{shown}} of {{count}}."
     },
-    "skippedFilters": "Not taken over, because a rule cannot use them: {{names}}."
+    "skippedFilters": "Not taken over, because a rule cannot use them: {{names}}.",
+    "presets": {
+      "label": "Start from:",
+      "win11": "Windows 11",
+      "win10": "Windows 10",
+      "win11Version": "Windows 11 version 24H2",
+      "server2025": "Windows Server 2025",
+      "server": "All servers",
+      "subnet": "IP range",
+      "hostname": "Name starts with"
+    }
   },
   "autoApproval": {
     "title": "Auto-approval with test devices",

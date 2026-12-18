@@ -679,14 +679,33 @@ type patchSummary struct {
 	Policies int              `json:"policies"`
 }
 
+// patchGroupFilter reads the optional ?group= filter (a static or dynamic
+// group); it answers 400 for a value that is not a group id.
+func patchGroupFilter(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	v := r.URL.Query().Get("group")
+	if v == "" {
+		return 0, true
+	}
+	id, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || id <= 0 {
+		apiError(w, http.StatusBadRequest, "invalid_group")
+		return 0, false
+	}
+	return id, true
+}
+
 func (s *Server) handlePatchSummary(w http.ResponseWriter, r *http.Request) {
 	sc := s.scope(r)
-	st, err := s.st.PatchStats(r.Context(), sc)
+	group, ok := patchGroupFilter(w, r)
+	if !ok {
+		return
+	}
+	st, err := s.st.PatchStats(r.Context(), sc, group)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
 	}
-	runs, err := s.st.ListPatchRuns(r.Context(), store.RunQuery{Scope: sc, Limit: 15})
+	runs, err := s.st.ListPatchRuns(r.Context(), store.RunQuery{Scope: sc, GroupID: group, Limit: 15})
 	if err != nil {
 		s.internalError(w, r, err)
 		return
