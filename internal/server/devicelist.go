@@ -241,7 +241,7 @@ func (s *Server) handleBulkDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Action {
-	case "inventory", "move":
+	case "inventory", "move", "fullScan":
 	case "patchScan":
 		if !s.mods.On(modules.WindowsUpdate) && !s.mods.On(modules.LinuxUpdates) {
 			apiError(w, http.StatusNotFound, "module_disabled")
@@ -273,6 +273,14 @@ func (s *Server) handleBulkDevices(w http.ResponseWriter, r *http.Request) {
 	case "inventory":
 		for _, d := range devs {
 			if s.hub.send(d.ID, agentproto.TypeInventoryRequest, nil) {
+				res.Done++
+			} else {
+				res.Offline++
+			}
+		}
+	case "fullScan":
+		for _, d := range devs {
+			if s.fullScan(r.Context(), d, true) {
 				res.Done++
 			} else {
 				res.Offline++

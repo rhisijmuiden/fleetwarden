@@ -298,7 +298,7 @@ export function BrowserProfileEditor() {
 
       {manage && (dirty || !id) && (
         <div className="fixed right-0 bottom-0 left-0 z-30 border-t border-line bg-surface/90 backdrop-blur lg:left-64">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-3">
+          <div className="mx-auto flex w-full max-w-[160rem] flex-wrap items-center justify-between gap-3 px-6 py-3">
             <p className="flex items-center gap-2 text-sm text-muted">
               {problems.length > 0 ? (
                 <span className="flex items-center gap-1.5 text-danger">

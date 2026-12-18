@@ -1378,7 +1378,14 @@
     "columnsTitle": "Show columns",
     "columnsButton": "Columns",
     "columnsReset": "Restore default columns",
-    "moveDynamicHint": "Dynamic groups are not listed: their members follow from the rules."
+    "moveDynamicHint": "Dynamic groups are not listed: their members follow from the rules.",
+    "fullScan": "Full scan",
+    "fullScanRequested": "The agent is running a full scan: hardware, installed software, missing updates and drivers, security status. Results appear within a few minutes.",
+    "missingUpdates": "Missing updates",
+    "missingUpdatesCount_one": "{{count}} update, show",
+    "missingUpdatesCount_other": "{{count}} updates, show",
+    "notScannedYet": "Not scanned yet",
+    "showMissing": "Show the missing updates of this device"
   },
   "addClient": {
     "button": "Add client",
@@ -1636,7 +1643,8 @@
       "policies": "Policies",
       "devices": "Devices",
       "settings": "Takeover settings",
-      "cache": "Server cache"
+      "cache": "Server cache",
+      "autoApproval": "Auto-approval"
     },
     "noPolicyTitle": "No patch policy yet",
     "noPolicyText": "Devices are only patched when their group has a patch policy.",
@@ -1661,7 +1669,8 @@
     "triggers": {
       "window": "Maintenance window",
       "manual": "By hand",
-      "selfservice": "By the user (self-service)"
+      "selfservice": "By the user (self-service)",
+      "catchUp": "Missed window, caught up"
     },
     "status": "Status",
     "result": "Result",
@@ -8585,7 +8594,9 @@
       "patchScan_one": "Update scan started on {{count}} device",
       "patchScan_other": "Update scan started on {{count}} devices",
       "configApply_one": "Configurations sent to {{count}} device",
-      "configApply_other": "Configurations sent to {{count}} devices"
+      "configApply_other": "Configurations sent to {{count}} devices",
+      "fullScan_one": "Full scan started on {{count}} device",
+      "fullScan_other": "Full scan started on {{count}} devices"
     },
     "commandFailed": "The command was not sent",
     "exportFailed": "The export failed",
@@ -8597,12 +8608,14 @@
     "commands": {
       "inventory": "Refresh inventory",
       "patchScan": "Scan for updates",
-      "configApply": "Apply configurations"
+      "configApply": "Apply configurations",
+      "fullScan": "Full scan"
     },
     "commandHints": {
       "inventory": "Collect hardware and software again",
       "patchScan": "Look for missing updates now",
-      "configApply": "Push the assigned configurations again"
+      "configApply": "Push the assigned configurations again",
+      "fullScan": "Software, updates, drivers and security, now"
     },
     "commandRun": {
       "inventory_one": "Refresh {{count}} device",
@@ -8610,7 +8623,9 @@
       "patchScan_one": "Scan {{count}} device",
       "patchScan_other": "Scan {{count}} devices",
       "configApply_one": "Apply on {{count}} device",
-      "configApply_other": "Apply on {{count}} devices"
+      "configApply_other": "Apply on {{count}} devices",
+      "fullScan_one": "Scan {{count}} device",
+      "fullScan_other": "Scan {{count}} devices"
     },
     "commandConfirm": {
       "inventory_one": "The agent on {{count}} device collects its hardware and software again.",
@@ -8618,7 +8633,9 @@
       "patchScan_one": "{{count}} device looks for missing updates now. Nothing is installed.",
       "patchScan_other": "{{count}} devices look for missing updates now. Nothing is installed.",
       "configApply_one": "{{count}} device receives its assigned configurations again.",
-      "configApply_other": "{{count}} devices receive their assigned configurations again."
+      "configApply_other": "{{count}} devices receive their assigned configurations again.",
+      "fullScan_one": "{{count}} device sends its inventory, installed software, missing updates and drivers and security status now. Nothing is installed.",
+      "fullScan_other": "{{count}} devices send their inventory, installed software, missing updates and drivers and security status now. Nothing is installed."
     },
     "offlineNote": "Offline devices are skipped; you see how many in the result.",
     "moved_one": "{{count}} device moved",
@@ -8758,5 +8775,274 @@
       "sampleOf": "First {{shown}} of {{count}}."
     },
     "skippedFilters": "Not taken over, because a rule cannot use them: {{names}}."
+  },
+  "autoApproval": {
+    "title": "Auto-approval with test devices",
+    "hint": "Test devices get new updates first. Once they installed an update without errors, every other device follows automatically.",
+    "how": {
+      "step1": {
+        "title": "Test devices go first",
+        "text": "They install the automatically approved updates in their next maintenance window, without the waiting days of the policy."
+      },
+      "step2": {
+        "title": "FleetWarden checks the result",
+        "text": "An update counts as tested once enough test devices installed it without errors. A failure holds it back."
+      },
+      "step3": {
+        "title": "The rest follows",
+        "text": "After the wait time every other device gets the update in its own maintenance window. You can always approve or decline by hand."
+      }
+    },
+    "enabled": "Use test devices",
+    "enabledHint": "Off: the approval rules of each patch policy decide on their own (category plus waiting days).",
+    "needTestDevices": "Pick at least one test device or test group before you switch this on.",
+    "categories": "Categories that go through the test devices",
+    "categoriesHint": "Only categories the policy approves automatically. Definition updates (Defender) are best left out: they change several times a day.",
+    "minSuccess": "Successful test installs",
+    "minSuccessHint": "How many test devices must install it without errors. If fewer need it, all of those are enough.",
+    "waitHours": "Wait time (hours)",
+    "waitHoursHint": "After the test, before the rest follows. Time to notice problems.",
+    "fallbackDays": "Not needed by test devices (days)",
+    "fallbackDaysHint": "An update no test device needs follows after this many days. 0 = only by hand.",
+    "stopOnFailure": "A failed test install stops the update",
+    "stopOnFailureHint": "It then waits until you approve or decline it by hand.",
+    "catchUp": "Catch up on missed maintenance windows",
+    "catchUpHint": "A device that was off during its window installs its approved updates as soon as it is online again, with the restart rules of its policy.",
+    "catchUpHours": "Catch up within (hours)",
+    "catchUpHoursHint": "After the end of the missed window. Later, the device waits for its next window.",
+    "testDevices": "Test devices",
+    "testDevicesHint": "Pick a few devices that are used every day and represent the rest (models, software).",
+    "testGroups": "Or whole groups",
+    "testGroupsHint": "Every device in these groups is a test device, dynamic groups included.",
+    "addDevice": "Add a test device by name…",
+    "alreadyAdded": "added",
+    "remove": "Remove",
+    "saveToSeeDevices": "Save to update the list below.",
+    "noTestDevices": "No test devices yet.",
+    "addedByHand": "Added by hand",
+    "viaGroup": "Via group {{group}}",
+    "scanned": "scanned {{when}}",
+    "saved": "Auto-approval saved. It applies from the next minute.",
+    "pilot": "Updates in the test",
+    "pilotHint": "Missing updates of the chosen categories without a decision by hand, and where they stand.",
+    "pilotOff": "Auto-approval is off: this shows what would happen when you switch it on.",
+    "countTesting_one": "{{count}} in test",
+    "countTesting_other": "{{count}} in test",
+    "countReleased_one": "{{count}} released",
+    "countReleased_other": "{{count}} released",
+    "countFailed_one": "{{count}} failed",
+    "countFailed_other": "{{count}} failed",
+    "noUpdates": "No missing updates in these categories.",
+    "devicesMissing": "Devices",
+    "testResult": "Test",
+    "rest": "Other devices",
+    "firstSeen": "first seen {{when}}",
+    "released": "Released",
+    "waiting": "Waits for the test",
+    "approveAll": "Approve for every device now",
+    "approveAllShort": "Approve all",
+    "state": {
+      "testing": "Testing",
+      "failed": "Failed on a test device",
+      "passed": "Passed",
+      "fallback": "Not on test devices",
+      "notNeeded": "Not on test devices, by hand"
+    },
+    "testDeviceBadge": "Test device",
+    "testDeviceHint": "Gets new updates before the other devices"
+  },
+  "fewUpdates": {
+    "title": "Seeing few updates? Check this",
+    "problems_one": "{{count}} point needs attention.",
+    "problems_other": "{{count}} points need attention.",
+    "allGood": "Everything looks right. Few updates then simply means your devices are up to date.",
+    "notScanned_one": "{{count}} device has not reported a scan yet (offline, or the agent is still busy). Start a full scan from the device list.",
+    "notScanned_other": "{{count}} devices have not reported a scan yet (offline, or the agent is still busy). Start a full scan from the device list.",
+    "allScanned": "Every device has reported a scan.",
+    "openDevices": "Open devices",
+    "scanErrors_one": "{{count}} device could not scan; the error is on the device.",
+    "scanErrors_other": "{{count}} devices could not scan; the error is on each device.",
+    "noScanErrors": "No scan errors.",
+    "openUpdateDevices": "Show devices",
+    "noPolicy_one": "{{count}} device has no patch policy: it is scanned, but nothing is installed automatically.",
+    "noPolicy_other": "{{count}} devices have no patch policy: they are scanned, but nothing is installed automatically.",
+    "allPolicy": "Every device has a patch policy.",
+    "openPolicies": "Open policies",
+    "conflicts_one": "{{count}} device gets its updates from WSUS or holds them back with a deferral or Intune policy, so it sees fewer updates.",
+    "conflicts_other": "{{count}} devices get their updates from WSUS or hold them back with a deferral or Intune policy, so they see fewer updates.",
+    "noConflicts": "No WSUS server or deferral policy in the way.",
+    "openTakeover": "Takeover settings",
+    "catchUpOn": "Devices that are off during their window catch up when they are back online.",
+    "catchUpOff": "Devices that are off during their maintenance window skip it. Switch on catching up.",
+    "openAutoApproval": "Auto-approval",
+    "approvalDelay": "Approval rules hold some updates back on purpose: cumulative updates wait 7 days and drivers need approval by default. They show as \"awaiting approval\".",
+    "openUpdates": "Open updates"
+  },
+  "tips": {
+    "count_one": "{{count}} tip",
+    "count_other": "{{count}} tips",
+    "updates": {
+      "title": "Tips for updates",
+      "items": [
+        "Every device is scanned for missing updates, also without a patch policy. Installing only happens for devices whose group has a policy.",
+        "Seeing few updates? Check the overview: devices without a scan, scan errors, WSUS or deferral policies and the waiting days of the approval rules.",
+        "Use test devices under Auto-approval: they install first and the rest follows automatically once they succeeded.",
+        "PCs that are off at night skip their maintenance window. Switch on catching up under Auto-approval, or pick a window during working hours.",
+        "Click the number of missing updates of a device to see exactly which ones, and install them right away."
+      ]
+    },
+    "software": {
+      "title": "Tips for software",
+      "items": [
+        "Installed software comes from the inventory. A full scan on a device refreshes it right away.",
+        "Start from a template: the detection rules and silent install switches are already filled in.",
+        "Test a package on one device first, then deploy it to a group.",
+        "With auto-fix on, known vulnerable versions are updated automatically."
+      ]
+    },
+    "remote": {
+      "title": "Tips for remote control",
+      "items": [
+        "Without a logged-on user you can still use the terminal, processes, services and files.",
+        "Whether the user has to give permission is set per group.",
+        "A direct connection (WebRTC) is faster; when it fails, the session goes through the server."
+      ]
+    },
+    "configurations": {
+      "title": "Tips for configurations",
+      "items": [
+        "A configuration is one setting; a profile bundles several and is assigned to groups.",
+        "Agents check their configuration regularly and put back what was changed.",
+        "The Configurations tab of a device shows what applies and whether it succeeded."
+      ]
+    },
+    "browsers": {
+      "title": "Tips for browsers",
+      "items": [
+        "Start with quick setup: the recommended policies for Edge and Chrome in one go.",
+        "Search the full policy catalog by name or description; every policy has an explanation.",
+        "Profiles apply per group; the browser shows them under edge://policy or chrome://policy."
+      ]
+    },
+    "endpoint": {
+      "title": "Tips for endpoint management",
+      "items": [
+        "The wizard only offers the steps of modules that are on.",
+        "A policy builds configurations for you; change them through the policy, not one by one.",
+        "Blocking USB storage leaves mice and keyboards working."
+      ]
+    },
+    "drivers": {
+      "title": "Tips for drivers",
+      "items": [
+        "Drivers and BIOS updates come from the manufacturer catalogs (Dell, HP, Lenovo) and your own packages.",
+        "They are installed in the maintenance window when the patch policy allows drivers or firmware.",
+        "Test a BIOS update on one device of each model first."
+      ]
+    },
+    "devicemgmt": {
+      "title": "Tips for device management",
+      "items": [
+        "A BIOS password per group can be none, unique per device or shared.",
+        "Passwords are stored encrypted; every look is written to the audit log.",
+        "Not every model supports every setting: the device page shows what the manufacturer allows."
+      ]
+    },
+    "osdeploy": {
+      "title": "Tips for OS deployment",
+      "items": [
+        "Build the boot media once and boot a device from USB or the network.",
+        "Add the drivers of your models, or the installation may miss network or disk drivers.",
+        "Profile migration keeps the user's files and settings across a reinstall."
+      ]
+    },
+    "servers": {
+      "title": "Tips for servers",
+      "items": [
+        "Roles, features and services are read from Windows Server itself.",
+        "Give servers their own patch policy with a quiet window and restarts at a fixed time."
+      ]
+    },
+    "security": {
+      "title": "Tips for security",
+      "items": [
+        "Vulnerabilities are matched against installed software and missing updates; a full scan refreshes both.",
+        "Start with the known exploited (KEV) vulnerabilities: those are actively abused.",
+        "BitLocker recovery keys are kept encrypted; every look is in the audit log."
+      ]
+    },
+    "power": {
+      "title": "Tips for power",
+      "items": [
+        "Wake-on-LAN goes through another agent in the same network, so that device must be on.",
+        "A patch policy can wake devices for the window and shut them down afterwards."
+      ]
+    },
+    "assets": {
+      "title": "Tips for assets",
+      "items": [
+        "Hardware details come from the inventory; add purchase and warranty data yourself or by CSV import.",
+        "Alert rules warn before a warranty or licence ends."
+      ]
+    },
+    "selfservice": {
+      "title": "Tips for self-service",
+      "items": [
+        "Users find the catalog in the tray icon of the agent.",
+        "Only software you put in the catalog can be installed by users."
+      ]
+    },
+    "devices": {
+      "title": "Tips for devices",
+      "items": [
+        "A new device is scanned completely right after enrollment: software, updates, drivers and security.",
+        "Select devices and use Commands > Full scan to refresh everything at once.",
+        "Click the number of missing updates to go straight to the updates of that device.",
+        "Choose your own columns and save filters as a dynamic group."
+      ]
+    },
+    "groups": {
+      "title": "Tips for groups",
+      "items": [
+        "A device is in one fixed group and can also be in dynamic groups.",
+        "The patch policy, scan intervals and remote control rules are set per group."
+      ]
+    },
+    "reports": {
+      "title": "Tips for reports",
+      "items": [
+        "Click a device or a number to open the details.",
+        "Schedule a report to receive it by mail every week."
+      ]
+    },
+    "alerts": {
+      "title": "Tips for alerts",
+      "items": [
+        "Alerts go by mail; set up the mail server under Admin > Mail first.",
+        "Start with a few rules (offline, disk full, failed updates) and add more when needed."
+      ]
+    },
+    "backup": {
+      "title": "Tips for backups",
+      "items": [
+        "Keep at least one remote location (FTP, FTPS or SCP) next to the local backups.",
+        "Incremental backups are small; make a full backup regularly as well.",
+        "Test a restore once in a while, so you know it works when it counts."
+      ]
+    },
+    "mail": {
+      "title": "Tips for mail",
+      "items": [
+        "Send a test mail after every change.",
+        "Use port 587 with STARTTLS or 465 with TLS; plain port 25 is often blocked."
+      ]
+    },
+    "agentUpdates": {
+      "title": "Tips for agent updates",
+      "items": [
+        "Approve one of the latest versions; every agent then updates itself.",
+        "Agents never go back to an older version."
+      ]
+    }
   }
 }

@@ -234,10 +234,13 @@ func (s *Server) patchTick(ctx context.Context) {
 	now := s.now()
 	env := s.patchEnv(ctx)
 	defaults := s.loadScanSettings(ctx)
+	gate := s.loadPilotGate(ctx)
+	auto := s.loadAutoApproval(ctx)
 	scans, started := 0, 0
 	for _, d := range devs {
 		pol := devicePolicy(d, policies)
-		if !s.patchModuleOn(d.Platform) {
+		moduleOn := s.patchModuleOn(d.Platform)
+		if !moduleOn {
 			pol = nil
 		}
 		intervals := defaults.effective(d.InventoryMinutes, d.PatchScanMinutes)
@@ -249,9 +252,11 @@ func (s *Server) patchTick(ctx context.Context) {
 			}
 			continue
 		}
-		if pol == nil {
+		if !moduleOn {
 			continue
 		}
+		// Every device is scanned, also without a patch policy: the update
+		// lists and reports then show the whole fleet.
 		stale := d.ScanAt == nil || now.Sub(*d.ScanAt) > time.Duration(intervals.PatchScanMinutes)*time.Minute
 		if stale && (d.ScanRequestedAt == nil || now.Sub(*d.ScanRequestedAt) > patchScanRetry) && scans < patchScansPerTick {
 			if s.hub.send(d.ID, agentproto.TypePatchScan, nil) {
@@ -259,11 +264,18 @@ func (s *Server) patchTick(ctx context.Context) {
 				scans++
 			}
 		}
-		if d.ScanAt == nil || started >= patchRunsPerTick || env.pause.active(now) {
+		if pol == nil || d.ScanAt == nil || started >= patchRunsPerTick || env.pause.active(now) {
 			continue
 		}
 		start, open := windowOpen(*pol, now)
-		if !open || (d.LastWindowRunAt != nil && !d.LastWindowRunAt.Before(start)) {
+		requestedBy, approvedAt := "", now
+		switch {
+		case open && (d.LastWindowRunAt == nil || d.LastWindowRunAt.Before(start)):
+		case !open && auto.CatchUp && missedWindow(*pol, d.LastWindowRunAt, now, auto.CatchUpHours):
+			// The device was off (or offline) during its window: it gets what
+			// that window would have installed, nothing approved since.
+			requestedBy, approvedAt = catchUpBy, *lastWindowStart(*pol, now)
+		default:
 			continue
 		}
 		rows, err := s.st.DevicePatches(ctx, d.ID)
@@ -272,13 +284,13 @@ func (s *Server) patchTick(ctx context.Context) {
 		}
 		var approved []string
 		for _, r := range rows {
-			if ok, _ := approval(*pol, r, now); ok {
+			if ok, _ := gate.approval(*pol, d.ID, r, approvedAt); ok {
 				approved = append(approved, r.UpdateID)
 			}
 		}
 		sort.Strings(approved)
 		var drivers []agentproto.DriverInstall
-		if s.mods.On(modules.Drivers) {
+		if s.mods.On(modules.Drivers) && requestedBy != catchUpBy {
 			if drivers, err = s.deviceDriverJobs(ctx, d.ID, pol, nil); err != nil {
 				continue
 			}
@@ -291,11 +303,17 @@ func (s *Server) patchTick(ctx context.Context) {
 				continue // the next node waits until this one is done
 			}
 		}
-		if _, err := s.startPatchRun(ctx, d.ID, pol, approved, drivers, "window", ""); err == nil {
+		if requestedBy == catchUpBy && len(approved) == 0 {
+			continue // a pending restart waits for the next window
+		}
+		if _, err := s.startPatchRun(ctx, d.ID, pol, approved, drivers, "window", requestedBy); err == nil {
 			started++
 		}
 	}
 }
+
+// catchUpBy marks a window job that catches up on a missed window.
+const catchUpBy = "catch-up"
 
 // patchEnv is what every device's patch settings share.
 type patchEnv struct {
@@ -359,6 +377,10 @@ func (s *Server) patchOnConnect(ctx context.Context, dev store.Device) {
 	}
 	// dev comes from the agent's connect (DeviceByID): GroupIDs is loaded.
 	s.pushPatchConfig(dev.ID, dev.Platform, deviceGroups(dev.GroupID, dev.GroupIDs), pol, s.patchEnv(ctx))
+	// A new device (never scanned) gets a full scan right away.
+	if dev.PatchScanAt == nil && s.patchModuleOn(dev.Platform) {
+		s.fullScan(ctx, dev, false)
+	}
 }
 
 // startPatchRun sends a patch job with Windows or apt updates and
@@ -540,6 +562,7 @@ func (s *Server) patchRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/devices/{id}/patches/scan", manage(s.handlePatchScanNow))
 	mux.Handle("POST /api/v1/devices/{id}/patches/install", manage(s.handlePatchInstallNow))
 	s.windowsUpdateRoutes(mux)
+	s.autoApprovalRoutes(mux)
 }
 
 type policyView struct {
@@ -771,6 +794,7 @@ type devicePatchesView struct {
 	RebootPending bool             `json:"rebootPending"`
 	Updates       []store.PatchRow `json:"updates"`
 	Runs          []store.PatchRun `json:"runs"`
+	TestDevice    bool             `json:"testDevice"` // a test device of the auto-approval
 }
 
 func (s *Server) handleDevicePatches(w http.ResponseWriter, r *http.Request) {
@@ -794,9 +818,11 @@ func (s *Server) handleDevicePatches(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	now := s.now()
+	gate := s.loadPilotGate(r.Context())
 	for i := range out.Updates {
-		out.Updates[i].Approved, out.Updates[i].ApprovedFrom = approval(pol, out.Updates[i], now)
+		out.Updates[i].Approved, out.Updates[i].ApprovedFrom = gate.approval(pol, d.ID, out.Updates[i], now)
 	}
+	out.TestDevice = gate != nil && gate.test[d.ID]
 	if out.Runs, err = s.st.ListPatchRuns(r.Context(), store.RunQuery{Scope: store.Scope{All: true}, DeviceID: d.ID, Limit: 20}); err != nil {
 		s.internalError(w, r, err)
 		return
@@ -870,8 +896,9 @@ func (s *Server) handlePatchInstallNow(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	} else {
+		gate := s.loadPilotGate(r.Context())
 		for _, row := range rows {
-			if ok, _ := approval(effective, row, s.now()); ok {
+			if ok, _ := gate.approval(effective, d.ID, row, s.now()); ok {
 				ids = append(ids, row.UpdateID)
 			}
 		}

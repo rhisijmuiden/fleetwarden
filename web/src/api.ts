@@ -328,7 +328,7 @@ export type DeviceFacets = {
   models: Facet[];
   subnets: Facet[];
 };
-export type BulkAction = "inventory" | "patchScan" | "configApply" | "move";
+export type BulkAction = "inventory" | "fullScan" | "patchScan" | "configApply" | "move";
 export type BulkResult = { done: number; skipped: number; offline: number };
 export type AssignPolicyKind = "endpoint" | "configProfile" | "browserProfile" | "softwareSet";
 export type AssignPolicyRequest = {
@@ -622,6 +622,56 @@ export type DevicePatches = {
   rebootPending: boolean;
   updates: PatchRow[];
   runs: PatchRun[];
+  testDevice: boolean;
+};
+
+export type AutoApprovalSettings = {
+  enabled: boolean;
+  testDevices: string[];
+  testGroups: number[];
+  categories: PatchCategory[];
+  minSuccess: number;
+  waitHours: number;
+  stopOnFailure: boolean;
+  fallbackDays: number;
+  catchUp: boolean;
+  catchUpHours: number;
+};
+
+export type TestDevice = {
+  id: string;
+  hostname: string;
+  platform: string;
+  groupId: number;
+  groupName: string;
+  lastSeenAt: string | null;
+  patchScanAt: string | null;
+  missing: number;
+  direct: boolean;
+};
+
+export type PilotState = "testing" | "failed" | "passed" | "fallback" | "notNeeded";
+
+export type PilotUpdate = {
+  updateId: string;
+  title: string;
+  kb: string;
+  category: PatchCategory;
+  platform: string;
+  devices: number;
+  firstSeenAt: string;
+  state: PilotState;
+  ok: number;
+  failed: number;
+  releaseAt: string | null;
+  released: boolean;
+  testNeeded: boolean;
+};
+
+export type AutoApproval = {
+  settings: AutoApprovalSettings;
+  testDevices: TestDevice[];
+  updates: PilotUpdate[];
 };
 
 export type UpdateSummary = {

@@ -399,12 +399,20 @@ function Patches({ query }: { query: string }) {
                 {r.rows.map((d) => (
                   <tr key={d.id}>
                     <td className="px-5 py-2">
-                      <Link to={`/devices/${d.id}?tab=patches`} className="font-medium hover:text-primary">
+                      <Link to={`/devices/${d.id}?tab=updates`} className="font-medium hover:text-primary">
                         {d.hostname}
                       </Link>
                       <div className="text-xs text-muted">{d.groupName}</div>
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{d.missing}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {d.missing > 0 ? (
+                        <Link to={`/devices/${d.id}?tab=updates`} className="font-medium text-primary hover:underline">
+                          {d.missing}
+                        </Link>
+                      ) : (
+                        d.missing
+                      )}
+                    </td>
                     <td className={`px-3 py-2 text-right tabular-nums ${d.security ? "font-medium text-danger" : "text-muted"}`}>{d.security}</td>
                     <td className="px-3 py-2">{d.rebootPending && <Badge tone="warning">{t("reports.patches.rebootBadge")}</Badge>}</td>
                     <td className="px-5 py-2 whitespace-nowrap text-muted">{timeAgo(d.patchScanAt, i18n.language)}</td>

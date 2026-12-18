@@ -324,6 +324,13 @@ export function Devices() {
       icon: <RefreshCw className="size-4" />,
       onSelect: () => setConfirmCmd("inventory"),
     });
+    commandItems.push({
+      key: "fullScan",
+      label: t("bulk.commands.fullScan"),
+      hint: t("bulk.commandHints.fullScan"),
+      icon: <ScanSearch className="size-4" />,
+      onSelect: () => setConfirmCmd("fullScan"),
+    });
     if (on(patchModules))
       commandItems.push({
         key: "patchScan",
@@ -1108,11 +1115,13 @@ function Cell({ col, d, lang, onGroup }: { col: ColKey; d: Device; lang: string;
     case "patchMissing":
       if (d.patchScanAt == null && !d.patchMissing) return dash;
       return d.patchMissing > 0 ? (
-        <span
-          className={`inline-flex min-w-7 justify-center rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${d.patchMissing >= 10 ? "bg-danger/10 text-danger" : "bg-warning/10 text-warning"}`}
+        <Link
+          to={`/devices/${d.id}?tab=updates`}
+          title={t("devices.showMissing")}
+          className={`inline-flex min-w-7 justify-center rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums hover:ring-1 hover:ring-current ${d.patchMissing >= 10 ? "bg-danger/10 text-danger" : "bg-warning/10 text-warning"}`}
         >
           {d.patchMissing}
-        </span>
+        </Link>
       ) : (
         <span className="text-xs text-success">{t("devices.upToDate")}</span>
       );

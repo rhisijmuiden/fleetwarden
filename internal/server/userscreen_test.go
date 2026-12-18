@@ -99,7 +99,7 @@ func TestUserScreenPolicyAndDeadlineRestart(t *testing.T) {
 		defer fp.mu.Unlock()
 		return fp.cfg.Managed && fp.cfg.NotifyActivity
 	})
-	e.srv.patchTick(ctx)
+	admin.do("POST", "/api/v1/devices/"+d.ID+"/patches/scan", nil, nil) // a scan with the new settings
 	waitFor(t, "scan", func() bool {
 		var dp devicePatchesView
 		admin.do("GET", "/api/v1/devices/"+d.ID+"/patches", nil, &dp)

@@ -41,6 +41,7 @@ export const areas: Area[] = [
       { to: "/patches", label: "patches.tabs.overview" },
       { to: "/patches?tab=devices", label: "patches.tabs.devices" },
       { to: "/patches?tab=updates", label: "patches.tabs.updates" },
+      { to: "/patches?tab=autoApproval", label: "patches.tabs.autoApproval" },
       { to: "/patches?tab=policies", label: "patches.tabs.policies" },
       { to: "/patches?tab=cache", label: "patches.tabs.cache", module: "windows-update" },
       { to: "/patches?tab=settings", label: "patches.tabs.settings", module: "windows-update" },
