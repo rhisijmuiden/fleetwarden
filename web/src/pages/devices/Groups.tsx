@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Ban, FolderTree, KeyRound, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
-import { del, get, post, put, type Channel, type DeviceGroup, type GroupRules, type EnrollmentToken, type PatchPolicies, type RemoteConsentSetting, type ScanSettings } from "../../api";
+import { del, get, post, put, type DeviceGroup, type GroupRules, type EnrollmentToken, type PatchPolicies, type RemoteConsentSetting, type ScanSettings } from "../../api";
 import { useAuth } from "../../auth";
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Spinner, formatDate, useErrorText, Switch } from "../../components/ui";
 import { IntervalInput, formatInterval } from "../../components/IntervalInput";
@@ -69,8 +69,6 @@ export function Groups() {
                 <tr>
                   <th className="px-5 py-3 font-medium">{t("groups.name")}</th>
                   <th className="px-3 py-3 font-medium">{t("groups.devices")}</th>
-                  <th className="px-3 py-3 font-medium">{t("groups.ring")}</th>
-                  <th className="px-3 py-3 font-medium">{t("groups.channel")}</th>
                   <th className="px-3 py-3 font-medium">{t("groups.window")}</th>
                   {patchOn && <th className="px-3 py-3 font-medium">{t("groups.patchPolicy")}</th>}
                   {remoteOn && <th className="px-3 py-3 font-medium">{t("groups.remoteConsent")}</th>}
@@ -99,8 +97,6 @@ export function Groups() {
                     <td className="px-3 py-3 whitespace-nowrap">
                       {g.dynamic ? t("groups.members", { count: g.deviceCount }) : g.deviceCount} <span className="text-xs text-muted">({t("groups.onlineCount", { count: g.onlineCount })})</span>
                     </td>
-                    <td className="px-3 py-3">{g.dynamic ? na : <Badge tone={g.updateRing === 0 ? "warning" : "neutral"}>{t(`groups.rings.${g.updateRing}`)}</Badge>}</td>
-                    <td className="px-3 py-3">{g.dynamic ? na : g.agentChannel ? t(`info.channels.${g.agentChannel}`) : t("groups.followServer")}</td>
                     <td className="px-3 py-3 text-muted">
                       {g.dynamic ? na : g.windowStart != null && g.windowEnd != null ? `${pad(g.windowStart)}:00 – ${pad(g.windowEnd)}:00` : t("groups.anyTime")}
                     </td>
@@ -238,8 +234,6 @@ export function GroupForm({
   const [tried, setTried] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [ring, setRing] = useState(1);
-  const [channel, setChannel] = useState<"" | Channel>("");
   const [windowOn, setWindowOn] = useState(false);
   const [start, setStart] = useState(22);
   const [end, setEnd] = useState(6);
@@ -255,8 +249,6 @@ export function GroupForm({
   useEffect(() => {
     setName(group?.name ?? "");
     setDescription(group?.description ?? "");
-    setRing(group?.updateRing ?? 1);
-    setChannel(group?.agentChannel ?? "");
     setWindowOn(group?.windowStart != null);
     setStart(group?.windowStart ?? 22);
     setEnd(group?.windowEnd ?? 6);
@@ -293,8 +285,6 @@ export function GroupForm({
       rulePriority: dynamic ? priority : 100,
       name,
       description,
-      updateRing: ring,
-      agentChannel: channel || null,
       windowStart: windowOn ? start : null,
       windowEnd: windowOn ? end : null,
       patchPolicyId: policy || null,
@@ -399,28 +389,6 @@ export function GroupForm({
           </div>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t("groups.ring")} hint={t("groups.ringHint")}>
-                {(id) => (
-                  <Select id={id} value={ring} onChange={(e) => setRing(Number(e.target.value))}>
-                    {[0, 1, 2, 3].map((r) => (
-                      <option key={r} value={r}>
-                        {t(`groups.rings.${r}`)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label={t("groups.channel")} hint={t("groups.channelHint")}>
-                {(id) => (
-                  <Select id={id} value={channel} onChange={(e) => setChannel(e.target.value as "" | Channel)}>
-                    <option value="">{t("groups.followServer")}</option>
-                    <option value="production">{t("info.channels.production")}</option>
-                    <option value="test">{t("info.channels.test")}</option>
-                  </Select>
-                )}
-              </Field>
-            </div>
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" className="size-4 accent-primary" checked={windowOn} onChange={(e) => setWindowOn(e.target.checked)} />

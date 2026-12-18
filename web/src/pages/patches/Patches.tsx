@@ -427,6 +427,16 @@ function Policies() {
                         {p.timeZone || t("patches.serverTime")}
                         {p.enabled && p.nextWindow && !p.windowOpen && ` · ${t("patches.nextWindow", { when: formatInZone(p.nextWindow, i18n.language, p.timeZone || data.serverTimeZone) })}`}
                       </div>
+                      {p.enabled && (p.rules.continuous || p.nextReboot) && (
+                        <div className="text-xs text-muted">
+                          {[
+                            p.rules.continuous && p.rules.continuousCategories.length > 0 && t("patches.rules.continuousSummary", { kinds: p.rules.continuousCategories.map((c) => t(`patches.categories.${c}`)).join(", ") }),
+                            p.nextReboot && t("patches.rules.nextReboot", { when: formatInZone(p.nextReboot, i18n.language, p.timeZone || data.serverTimeZone) }),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       {t(`patches.reboot.${p.reboot}`)}

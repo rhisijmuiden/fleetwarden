@@ -201,9 +201,16 @@ func channelAllows(channel, v string) bool {
 	return channel == updates.ChannelTest || !strings.Contains(v, "-")
 }
 
-// latest returns the newest package for a target on a channel. A production
-// server without any release package falls back to the newest package.
+// latest returns the package for a target that new installs get: the one of
+// the server version (the agent belongs to it), otherwise the newest package
+// on a channel. A production server without any release package falls back
+// to the newest package.
 func (ps agentPackages) latest(target, channel string) (agentPackage, bool) {
+	if v, ok := serverAgentVersion(); ok {
+		if p, ok := ps.version(target, v); ok {
+			return p, true
+		}
+	}
 	var fallback *agentPackage
 	for i, p := range ps { // sorted newest first
 		if p.target() != target {

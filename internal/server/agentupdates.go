@@ -1,15 +1,12 @@
 package server
 
-// Agent updates: the server downloads agent releases from GitHub (or an admin
-// uploads them). By default (mode "approve") an administrator picks one of the
-// latest versions and approves it; every agent then updates itself, in its
-// group's update window. In mode "rings" a version is rolled out ring by ring
-// instead: each device group has an update ring (0 = pilot ... 3 = last), a
-// ring advances after the soak time. In both modes too many failed devices
-// pause the rollout, and agents roll back on failure.
+// Agent updates: the agent version belongs to the server version. After the
+// server is updated, every agent updates itself to the same version, in its
+// group's update window. The packages come with the server (bundled) or are
+// downloaded from the GitHub release of that version. Too many failed devices
+// pause the update; agents roll back on failure and are never downgraded.
 
 import (
-	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -33,6 +30,7 @@ import (
 	"github.com/rhisijmuiden/fleetwarden/internal/auth"
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
 	"github.com/rhisijmuiden/fleetwarden/internal/updates"
+	"github.com/rhisijmuiden/fleetwarden/internal/version"
 )
 
 const (
@@ -45,8 +43,10 @@ const (
 	agentReleaseCheck   = time.Hour
 	approveCandidates   = 5 // versions offered for approval
 
-	agentModeApprove = "approve" // approve one version, every agent updates
-	agentModeRings   = "rings"   // roll out ring by ring
+	agentReleaseFirstCheck = 30 * time.Second
+	// agentModeServer is the only mode: agents follow the server version.
+	// Settings stored as "approve" or "rings" by older versions are read as it.
+	agentModeServer = "server"
 )
 
 var agentVersionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z]+\.[0-9]+)?$`)
@@ -58,29 +58,24 @@ func validAgentVersion(v string) bool { return agentVersionRE.MatchString(v) }
 func comparableVersion(v string) bool { return v != "0.0.0-dev" && semver.IsValid("v"+v) }
 
 type agentUpdateSettings struct {
-	Mode         string    `json:"mode"`         // agentModeApprove or agentModeRings
-	AutoDownload bool      `json:"autoDownload"` // fetch new agent releases from GitHub
-	AutoRollout  bool      `json:"autoRollout"`  // rings mode: start a rollout for each new release
-	SoakHours    int       `json:"soakHours"`    // per ring
-	MaxFailures  int       `json:"maxFailures"`  // per ring (all devices when approved), before the rollout pauses
-	KeepReleases int       `json:"keepReleases"` // downloaded releases kept on disk
-	LastCheck    time.Time `json:"lastCheck"`
-	LastError    string    `json:"lastError"`
+	Mode        string    `json:"mode"`        // always agentModeServer
+	MaxFailures int       `json:"maxFailures"` // failed devices before the update pauses
+	LastCheck   time.Time `json:"lastCheck"`
+	LastError   string    `json:"lastError"`
 }
 
 func defaultAgentUpdateSettings() agentUpdateSettings {
-	return agentUpdateSettings{Mode: agentModeApprove, AutoDownload: true, AutoRollout: true, SoakHours: 24, MaxFailures: 2, KeepReleases: 5}
+	return agentUpdateSettings{Mode: agentModeServer, MaxFailures: 2}
 }
 
 func (s *Server) loadAgentUpdateSettings(ctx context.Context) agentUpdateSettings {
 	v := defaultAgentUpdateSettings()
 	_ = s.st.GetSetting(ctx, keyAgentUpdates, &v)
+	v.Mode = agentModeServer
 	return v
 }
 
-func (v *agentUpdateSettings) valid() bool {
-	return (v.Mode == agentModeApprove || v.Mode == agentModeRings) && v.SoakHours >= 0 && v.SoakHours <= 720 && v.MaxFailures >= 0 && v.MaxFailures <= 1000 && v.KeepReleases >= 1 && v.KeepReleases <= 50
-}
+func (v *agentUpdateSettings) valid() bool { return v.MaxFailures >= 0 && v.MaxFailures <= 1000 }
 
 func channelOfVersion(v string) string {
 	if strings.Contains(v, "-") {
@@ -89,43 +84,127 @@ func channelOfVersion(v string) string {
 	return updates.ChannelProduction
 }
 
-// ---- rollout planning (pure functions) ----
-
-type groupInfo struct {
-	store.DeviceGroup
-	channel string
+// serverAgentVersion is the agent version that belongs to this server; false
+// for a hand-made build without a version.
+func serverAgentVersion() (string, bool) {
+	v := currentServerVersion()
+	return v, comparableVersion(v)
 }
 
-func effectiveChannel(g store.DeviceGroup, serverChannel string) string {
-	if g.AgentChannel != nil && updates.ValidChannel(*g.AgentChannel) {
-		return *g.AgentChannel
-	}
-	return serverChannel
-}
+// currentServerVersion is version.Version; tests replace it, since their
+// agents run in the same process and report version.Version too.
+var currentServerVersion = func() string { return version.Version }
 
-// targetRollout picks the rollout a group follows now: the highest version
-// among rollouts that reached the group's ring and fit its channel.
-func targetRollout(rollouts []store.Rollout, g groupInfo) *store.Rollout {
-	var best *store.Rollout
+// followRollout is the rollout of v that devices follow now.
+func followRollout(rollouts []store.Rollout, v string) *store.Rollout {
 	for i, r := range rollouts {
-		switch r.Status {
-		case store.RolloutActive, store.RolloutPaused:
-			if g.UpdateRing > r.Ring {
-				continue
-			}
-		case store.RolloutCompleted:
-		default:
-			continue
-		}
-		if !channelAllows(g.channel, r.Version) {
-			continue
-		}
-		if best == nil || updates.Compare(r.Version, best.Version) > 0 {
-			best = &rollouts[i]
+		if r.Version == v && (r.Status == store.RolloutActive || r.Status == store.RolloutPaused || r.Status == store.RolloutCompleted) {
+			return &rollouts[i]
 		}
 	}
-	return best
+	return nil
 }
+
+// agentStats counts the devices for the rollout of version v.
+type agentStats struct {
+	Devices    int `json:"devices"`    // agents that take part (a version, not a hand-made build)
+	Updated    int `json:"updated"`    // on the version (or newer)
+	InProgress int `json:"inProgress"` // update sent, not finished
+	Failed     int `json:"failed"`
+	Pending    int `json:"pending"` // still to update (offline, outside the update window, queued)
+}
+
+func rolloutStats(r store.Rollout, devs []store.DeviceUpdate) agentStats {
+	var st agentStats
+	for _, d := range devs {
+		if !comparableVersion(d.AgentVersion) {
+			continue
+		}
+		st.Devices++
+		mine := d.Rollout != nil && *d.Rollout == r.ID && d.Version == r.Version
+		switch {
+		case !needsVersion(d, r.Version):
+			st.Updated++
+		case mine && updateFailed(d.State):
+			st.Failed++
+		case mine && updateBusy(d.State):
+			st.InProgress++
+		default:
+			st.Pending++
+		}
+	}
+	return st
+}
+
+// advance pauses an active rollout when too many devices failed and
+// completes it once no device is left to update. Devices that come online
+// later still receive the version. It reports whether r changed.
+func advance(r *store.Rollout, st agentStats) bool {
+	if r.Status != store.RolloutActive {
+		return false
+	}
+	switch {
+	case st.Failed > r.MaxFailures:
+		r.Status = store.RolloutPaused
+		r.Message = fmt.Sprintf("paused: %d devices failed to update", st.Failed)
+	case st.Pending+st.InProgress == 0:
+		r.Status, r.Message = store.RolloutCompleted, ""
+	default:
+		return false
+	}
+	return true
+}
+
+// syncAgentsToServer makes sure the agent packages of the server version are
+// here and that every agent is asked to update to it. Rollouts of other
+// versions are superseded; older downloads are removed.
+func (s *Server) syncAgentsToServer(ctx context.Context) error {
+	v, ok := serverAgentVersion()
+	if !ok {
+		return nil
+	}
+	err := s.syncAgents(ctx, v)
+	set := s.loadAgentUpdateSettings(ctx)
+	set.LastCheck, set.LastError = s.now(), ""
+	if err != nil {
+		set.LastError = err.Error()
+	}
+	if perr := s.st.PutSetting(ctx, keyAgentUpdates, set); perr != nil && err == nil {
+		err = perr
+	}
+	return err
+}
+
+func (s *Server) syncAgents(ctx context.Context, v string) error {
+	if err := s.ensureAgentRelease(ctx, v); err != nil {
+		return fmt.Errorf("agent %s: %w", v, err)
+	}
+	rs, err := s.st.ListRollouts(ctx, 50)
+	if err != nil {
+		return err
+	}
+	for _, r := range rs {
+		if r.Version != v && r.Open() {
+			r.Status, r.Message = store.RolloutSuperseded, "the server runs "+v
+			if err := s.st.SaveRolloutState(ctx, r); err != nil {
+				return err
+			}
+		}
+	}
+	if followRollout(rs, v) == nil {
+		set := s.loadAgentUpdateSettings(ctx)
+		r, err := s.st.CreateRollout(ctx, store.Rollout{Version: v, Channel: channelOfVersion(v), Ring: 3, MaxFailures: set.MaxFailures,
+			AllGroups: true, Automatic: true, CreatedBy: "system"})
+		if err != nil {
+			return err
+		}
+		s.log.Info("agents follow the server", "rollout", r.ID, "version", v)
+		_ = s.st.Audit(ctx, auditSystem("agent.rollout_start", v, true, map[string]any{"rollout": r.ID, "automatic": true}))
+	}
+	return s.pruneAgentReleases(ctx, v)
+}
+
+// ---- rollout planning (pure functions) ----
 
 // needsVersion reports whether a device runs an older agent than v.
 func needsVersion(d store.DeviceUpdate, v string) bool {
@@ -152,123 +231,16 @@ func inUpdateWindow(g store.DeviceGroup, now time.Time) bool {
 	return h >= a || h < b
 }
 
-type ringStats struct {
-	Ring       int      `json:"ring"`
-	Groups     []string `json:"groups"`
-	Devices    int      `json:"devices"`    // devices of the channel in this ring
-	Updated    int      `json:"updated"`    // already on the version (or newer)
-	InProgress int      `json:"inProgress"` // update sent, not finished
-	Failed     int      `json:"failed"`
-	Pending    int      `json:"pending"` // still to update
-}
-
-// rolloutRings counts the devices per ring for a rollout.
-func rolloutRings(r store.Rollout, groups map[int64]groupInfo, devs []store.DeviceUpdate) []ringStats {
-	rings := make([]ringStats, 4)
-	for i := range rings {
-		rings[i].Ring = i
-		rings[i].Groups = []string{}
-	}
-	for _, g := range sortedGroups(groups) {
-		if channelAllows(g.channel, r.Version) {
-			rings[g.UpdateRing].Groups = append(rings[g.UpdateRing].Groups, g.Name)
-		}
-	}
-	for _, d := range devs {
-		g, ok := groups[d.GroupID]
-		if !ok || !channelAllows(g.channel, r.Version) || !comparableVersion(d.AgentVersion) {
-			continue
-		}
-		rs := &rings[g.UpdateRing]
-		rs.Devices++
-		mine := d.Rollout != nil && *d.Rollout == r.ID && d.Version == r.Version
-		switch {
-		case !needsVersion(d, r.Version):
-			rs.Updated++
-		case mine && updateFailed(d.State):
-			rs.Failed++
-		case mine && updateBusy(d.State):
-			rs.InProgress++
-		default:
-			rs.Pending++
-		}
-	}
-	return rings
-}
-
-func sortedGroups(groups map[int64]groupInfo) []groupInfo {
-	out := make([]groupInfo, 0, len(groups))
-	for _, g := range groups {
-		out = append(out, g)
-	}
-	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
-	return out
-}
-
-// advance moves an active rollout on: pause when a ring has too many
-// failures, otherwise the next ring once the soak time has passed. Rings
-// without devices are skipped at once. It reports whether r changed.
-func advance(r *store.Rollout, rings []ringStats, now time.Time) bool {
-	if r.Status != store.RolloutActive {
-		return false
-	}
-	if r.AllGroups {
-		return advanceAll(r, rings)
-	}
-	changed := false
-	for {
-		cur := rings[r.Ring]
-		if cur.Failed > r.MaxFailures {
-			r.Status = store.RolloutPaused
-			r.Message = fmt.Sprintf("paused: %d devices in ring %d failed to update", cur.Failed, r.Ring)
-			return true
-		}
-		soaked := now.Sub(r.RingStartedAt) >= time.Duration(r.SoakHours)*time.Hour
-		if cur.Devices > 0 && !soaked {
-			return changed
-		}
-		changed = true
-		if r.Ring == 3 {
-			r.Status, r.Message = store.RolloutCompleted, ""
-			return true
-		}
-		r.Ring++
-		r.RingStartedAt, r.Message = now, ""
-	}
-}
-
-// advanceAll handles an approved version that goes to every group at once: it
-// pauses when too many devices failed and completes once no device is left
-// to update. Devices that come online later still receive the version.
-func advanceAll(r *store.Rollout, rings []ringStats) bool {
-	var failed, open int
-	for _, x := range rings {
-		failed += x.Failed
-		open += x.Pending + x.InProgress
-	}
-	switch {
-	case failed > r.MaxFailures:
-		r.Status = store.RolloutPaused
-		r.Message = fmt.Sprintf("paused: %d devices failed to update", failed)
-	case open == 0:
-		r.Status, r.Message = store.RolloutCompleted, ""
-	default:
-		return false
-	}
-	return true
-}
-
 // ---- worker ----
 
-func (s *Server) groupInfos(ctx context.Context) (map[int64]groupInfo, error) {
+func (s *Server) groupMap(ctx context.Context) (map[int64]store.DeviceGroup, error) {
 	gs, err := s.st.ListGroups(ctx, store.Scope{All: true})
 	if err != nil {
 		return nil, err
 	}
-	ch := s.loadUpdateSettings(ctx).Channel
-	out := make(map[int64]groupInfo, len(gs))
+	out := make(map[int64]store.DeviceGroup, len(gs))
 	for _, g := range gs {
-		out[g.ID] = groupInfo{DeviceGroup: g, channel: effectiveChannel(g, ch)}
+		out[g.ID] = g
 	}
 	return out, nil
 }
@@ -286,7 +258,7 @@ func (s *Server) agentUpdateTick(ctx context.Context) {
 		s.log.Warn("agent updates", "err", err)
 		return
 	}
-	groups, err := s.groupInfos(ctx)
+	groups, err := s.groupMap(ctx)
 	if err != nil {
 		s.log.Warn("agent updates", "err", err)
 		return
@@ -296,16 +268,21 @@ func (s *Server) agentUpdateTick(ctx context.Context) {
 		s.log.Warn("agent updates", "err", err)
 		return
 	}
-	for i := range rollouts {
-		r := &rollouts[i]
-		if advance(r, rolloutRings(*r, groups, devs), now) {
-			if err := s.st.SaveRolloutState(ctx, *r); err != nil {
-				s.log.Warn("agent rollout", "id", r.ID, "err", err)
-				continue
-			}
-			s.log.Info("agent rollout", "id", r.ID, "version", r.Version, "status", r.Status, "ring", r.Ring, "message", r.Message)
+	v, ok := serverAgentVersion()
+	if !ok {
+		return
+	}
+	t := followRollout(rollouts, v)
+	if t == nil {
+		return
+	}
+	if r := t; advance(r, rolloutStats(*r, devs)) {
+		if err := s.st.SaveRolloutState(ctx, *r); err != nil {
+			s.log.Warn("agent rollout", "id", r.ID, "err", err)
+		} else {
+			s.log.Info("agent rollout", "id", r.ID, "version", r.Version, "status", r.Status, "message", r.Message)
 			if r.Status == store.RolloutPaused {
-				_ = s.st.Audit(ctx, auditSystem("agent.rollout_paused", r.Version, false, map[string]any{"rollout": r.ID, "ring": r.Ring, "message": r.Message}))
+				_ = s.st.Audit(ctx, auditSystem("agent.rollout_paused", r.Version, false, map[string]any{"rollout": r.ID, "message": r.Message}))
 			}
 		}
 	}
@@ -322,8 +299,7 @@ func (s *Server) agentUpdateTick(ctx context.Context) {
 		if !ok {
 			continue
 		}
-		t := targetRollout(rollouts, g)
-		if t == nil || t.Status == store.RolloutPaused || !needsVersion(d, t.Version) || !inUpdateWindow(g.DeviceGroup, now.Local()) {
+		if t.Status == store.RolloutPaused || !needsVersion(d, t.Version) || !inUpdateWindow(g, now.Local()) {
 			continue
 		}
 		if t.Status != store.RolloutActive && t.Status != store.RolloutCompleted {
@@ -465,71 +441,6 @@ func (f *releaseFetcher) knownReleases() []updates.AgentRelease {
 	return f.known
 }
 
-// fetchAgentReleases downloads the newest agent release of every channel in
-// use, starts automatic rollouts and prunes old downloads.
-func (s *Server) fetchAgentReleases(ctx context.Context, force bool) error {
-	if !s.fetcher.mu.TryLock() {
-		return errors.New("a release check is already running")
-	}
-	defer s.fetcher.mu.Unlock()
-	set := s.loadAgentUpdateSettings(ctx)
-	err := s.fetchAgentReleasesLocked(ctx, force, set)
-	set = s.loadAgentUpdateSettings(ctx) // settings may have changed meanwhile
-	set.LastCheck, set.LastError = s.now(), ""
-	if err != nil {
-		set.LastError = err.Error()
-	}
-	if perr := s.st.PutSetting(ctx, keyAgentUpdates, set); perr != nil && err == nil {
-		err = perr
-	}
-	return err
-}
-
-func (s *Server) fetchAgentReleasesLocked(ctx context.Context, force bool, set agentUpdateSettings) error {
-	rels, err := s.updates.AgentReleases(ctx, force)
-	if err != nil {
-		return err
-	}
-	s.fetcher.setKnown(rels)
-	groups, err := s.groupInfos(ctx)
-	if err != nil {
-		return err
-	}
-	channels := map[string]bool{s.loadUpdateSettings(ctx).Channel: true}
-	for _, g := range groups {
-		channels[g.channel] = true
-	}
-	var errs []error
-	for _, ch := range []string{updates.ChannelProduction, updates.ChannelTest} {
-		if !channels[ch] {
-			continue
-		}
-		var rel *updates.AgentRelease
-		for i, r := range rels { // newest first
-			if channelAllows(ch, r.Version) {
-				rel = &rels[i]
-				break
-			}
-		}
-		if rel == nil {
-			continue
-		}
-		if err := s.downloadAgentRelease(ctx, *rel); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", rel.Version, err))
-			continue
-		}
-		if set.Mode == agentModeRings && set.AutoRollout {
-			if err := s.autoRollout(ctx, rel.Version, set); err != nil {
-				errs = append(errs, err)
-			}
-		}
-	}
-	if err := s.pruneAgentReleases(ctx, set.KeepReleases); err != nil {
-		errs = append(errs, err)
-	}
-	return errors.Join(errs...)
-}
-
 func (s *Server) releaseDir(v string) string { return filepath.Join(s.cfg.AgentReleasesDir(), v) }
 
 func (s *Server) downloadAgentRelease(ctx context.Context, rel updates.AgentRelease) error {
@@ -645,31 +556,10 @@ func writeHashed(dst string, r io.Reader, limit int64) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// autoRollout starts a rollout for v unless one exists for it or a newer version.
-func (s *Server) autoRollout(ctx context.Context, v string, set agentUpdateSettings) error {
-	rs, err := s.st.ListRollouts(ctx, 50)
-	if err != nil {
-		return err
-	}
-	ch := channelOfVersion(v)
-	for _, r := range rs {
-		if r.Version == v || (r.Channel == ch && r.Status != store.RolloutCancelled && updates.Compare(r.Version, v) > 0) {
-			return nil
-		}
-	}
-	r, err := s.st.CreateRollout(ctx, store.Rollout{Version: v, Channel: ch, SoakHours: set.SoakHours, MaxFailures: set.MaxFailures,
-		Automatic: true, CreatedBy: "system"})
-	if err != nil {
-		return err
-	}
-	s.log.Info("started agent rollout", "id", r.ID, "version", v)
-	_ = s.st.Audit(ctx, auditSystem("agent.rollout_start", v, true, map[string]any{"rollout": r.ID, "automatic": true}))
-	return nil
-}
-
-// pruneAgentReleases removes downloaded releases beyond keep, except versions
-// devices still run (rollback packages) and versions of open rollouts.
-func (s *Server) pruneAgentReleases(ctx context.Context, keep int) error {
+// pruneAgentReleases removes downloaded releases other than keep (the server
+// version), except versions devices still run: their package is the rollback
+// of an update.
+func (s *Server) pruneAgentReleases(ctx context.Context, keep string) error {
 	dirs, err := os.ReadDir(s.cfg.AgentReleasesDir())
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -677,48 +567,31 @@ func (s *Server) pruneAgentReleases(ctx context.Context, keep int) error {
 		}
 		return err
 	}
-	inUse := map[string]bool{}
-	if devs, err := s.st.DeviceUpdates(ctx); err == nil {
-		for _, d := range devs {
-			inUse[d.AgentVersion] = true
-		}
-	} else {
+	devs, err := s.st.DeviceUpdates(ctx)
+	if err != nil {
 		return err
 	}
-	if rs, err := s.st.ListRollouts(ctx, 50); err == nil {
-		for _, r := range rs {
-			if r.Open() {
-				inUse[r.Version] = true
-			}
-		}
-	} else {
-		return err
+	inUse := map[string]bool{keep: true}
+	for _, d := range devs {
+		inUse[d.AgentVersion] = true
 	}
-	var versions []string
 	for _, d := range dirs {
-		if d.IsDir() && validAgentVersion(d.Name()) {
-			var m releaseMeta
-			if raw, err := os.ReadFile(filepath.Join(s.cfg.AgentReleasesDir(), d.Name(), "release.json")); err == nil && json.Unmarshal(raw, &m) == nil && m.Source == "github" {
-				versions = append(versions, d.Name())
-			}
-		}
-	}
-	sort.Slice(versions, func(i, j int) bool { return updates.Compare(versions[i], versions[j]) > 0 })
-	for i, v := range versions {
-		if i < keep || inUse[v] {
+		if !d.IsDir() || !validAgentVersion(d.Name()) || inUse[d.Name()] {
 			continue
 		}
-		if err := os.RemoveAll(s.releaseDir(v)); err != nil {
+		if err := os.RemoveAll(s.releaseDir(d.Name())); err != nil {
 			return err
 		}
-		s.log.Info("removed old agent release", "version", v)
+		s.log.Info("removed old agent release", "version", d.Name())
 	}
 	return nil
 }
 
+// agentReleaseLoop keeps the agents on the server version: shortly after the
+// start (a server update) and then every hour.
 func (s *Server) agentReleaseLoop(ctx context.Context) {
 	defer s.bgWG.Done()
-	t := time.NewTimer(2 * time.Minute)
+	t := time.NewTimer(agentReleaseFirstCheck)
 	defer t.Stop()
 	for {
 		select {
@@ -726,10 +599,8 @@ func (s *Server) agentReleaseLoop(ctx context.Context) {
 			return
 		case <-t.C:
 		}
-		if s.loadAgentUpdateSettings(ctx).AutoDownload {
-			if err := s.fetchAgentReleases(ctx, false); err != nil {
-				s.log.Warn("agent releases", "err", err)
-			}
+		if err := s.syncAgentsToServer(ctx); err != nil {
+			s.log.Warn("agent updates", "err", err)
 		}
 		t.Reset(agentReleaseCheck)
 	}
@@ -743,10 +614,6 @@ func (s *Server) agentUpdateRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/agent/updates", adm(s.handleGetAgentUpdates))
 	mux.Handle("PUT /api/v1/agent/updates/settings", adm(s.handlePutAgentUpdateSettings))
 	mux.Handle("POST /api/v1/agent/updates/check", adm(s.handleCheckAgentReleases))
-	mux.Handle("POST /api/v1/agent/releases", adm(s.handleUploadAgentPackage))
-	mux.Handle("DELETE /api/v1/agent/releases/{version}", adm(s.handleDeleteAgentRelease))
-	mux.Handle("POST /api/v1/agent/rollouts", adm(s.handleCreateRollout))
-	mux.Handle("POST /api/v1/agent/approve", adm(s.handleApproveAgentVersion))
 	mux.Handle("POST /api/v1/agent/rollouts/{id}/{action}", adm(s.handleRolloutAction))
 }
 
@@ -760,12 +627,6 @@ type releaseView struct {
 	Devices    int            `json:"devices"` // devices running it
 }
 
-type rolloutView struct {
-	store.Rollout
-	Rings      []ringStats `json:"rings"`
-	SoakEndsAt *time.Time  `json:"soakEndsAt"`
-}
-
 type deviceProblem struct {
 	DeviceID string     `json:"deviceId"`
 	Hostname string     `json:"hostname"`
@@ -776,30 +637,15 @@ type deviceProblem struct {
 	At       *time.Time `json:"at"`
 }
 
-// candidateView is one of the latest versions offered for approval.
-type candidateView struct {
-	Version     string    `json:"version"`
-	Prerelease  bool      `json:"prerelease"`
-	PublishedAt time.Time `json:"publishedAt"`
-	Downloaded  bool      `json:"downloaded"` // packages are on the server
-	Devices     int       `json:"devices"`    // devices running it
-	Approved    bool      `json:"approved"`   // the version its channel follows now
-	Status      string    `json:"status"`     // status of that rollout, when approved
-	// Devices approving it would update; devices on a newer version (never
-	// downgraded) and devices in groups whose channel skips it are counted apart.
-	WouldUpdate  int `json:"wouldUpdate"`
-	NewerDevices int `json:"newerDevices"`
-	OtherChannel int `json:"otherChannel"`
-}
-
 type agentUpdatesView struct {
-	Settings   agentUpdateSettings `json:"settings"`
-	Channel    string              `json:"channel"` // the server's channel (groups without their own)
-	Candidates []candidateView     `json:"candidates"`
-	Releases   []releaseView       `json:"releases"`
-	Rollouts   []rolloutView       `json:"rollouts"`
-	Problems   []deviceProblem     `json:"problems"`
-	Versions   map[string]int      `json:"versions"` // devices per agent version
+	Settings      agentUpdateSettings `json:"settings"`
+	ServerVersion string              `json:"serverVersion"` // the version every agent follows
+	Supported     bool                `json:"supported"`     // false for a hand-made server build
+	Rollout       *store.Rollout      `json:"rollout"`       // the update to the server version
+	Stats         agentStats          `json:"stats"`
+	Release       *releaseView        `json:"release"` // packages of the server version
+	Problems      []deviceProblem     `json:"problems"`
+	Versions      map[string]int      `json:"versions"` // devices per agent version
 }
 
 func (s *Server) handleGetAgentUpdates(w http.ResponseWriter, r *http.Request) {
@@ -812,12 +658,8 @@ func (s *Server) handleGetAgentUpdates(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) agentUpdatesView(ctx context.Context) (agentUpdatesView, error) {
-	v := agentUpdatesView{Settings: s.loadAgentUpdateSettings(ctx), Channel: s.loadUpdateSettings(ctx).Channel,
-		Candidates: []candidateView{}, Releases: []releaseView{}, Rollouts: []rolloutView{}, Problems: []deviceProblem{}, Versions: map[string]int{}}
-	groups, err := s.groupInfos(ctx)
-	if err != nil {
-		return v, err
-	}
+	ver, ok := serverAgentVersion()
+	v := agentUpdatesView{Settings: s.loadAgentUpdateSettings(ctx), ServerVersion: ver, Supported: ok, Problems: []deviceProblem{}, Versions: map[string]int{}}
 	devs, err := s.st.DeviceUpdates(ctx)
 	if err != nil {
 		return v, err
@@ -829,40 +671,26 @@ func (s *Server) agentUpdatesView(ctx context.Context) (agentUpdatesView, error)
 	for _, d := range devs {
 		v.Versions[d.AgentVersion]++
 	}
-	open := map[string]bool{}
-	for _, ro := range rollouts {
-		rv := rolloutView{Rollout: ro, Rings: rolloutRings(ro, groups, devs)}
-		if ro.Status == store.RolloutActive {
-			end := ro.RingStartedAt.Add(time.Duration(ro.SoakHours) * time.Hour)
-			rv.SoakEndsAt = &end
-		}
-		if ro.Open() {
-			open[ro.Version] = true
-		}
-		v.Rollouts = append(v.Rollouts, rv)
+	if r := followRollout(rollouts, ver); r != nil {
+		v.Rollout = r
+		v.Stats = rolloutStats(*r, devs)
+	} else {
+		v.Stats = rolloutStats(store.Rollout{Version: ver}, devs)
 	}
-	byVersion := map[string]*releaseView{}
-	var order []string
 	for _, p := range s.agentPackages() {
-		rv := byVersion[p.Version]
-		if rv == nil {
-			rv = &releaseView{Version: p.Version, Prerelease: p.prerelease(), Source: p.Source, Added: p.Added, Devices: v.Versions[p.Version]}
-			byVersion[p.Version] = rv
-			order = append(order, p.Version)
+		if p.Version != ver {
+			continue
 		}
-		if p.Source != "bundled" && rv.Source == "bundled" {
-			rv.Source = p.Source
+		if v.Release == nil {
+			v.Release = &releaseView{Version: p.Version, Prerelease: p.prerelease(), Source: p.Source, Added: p.Added, Devices: v.Versions[p.Version]}
 		}
-		rv.Packages = append(rv.Packages, p)
-	}
-	for _, ver := range order {
-		rv := byVersion[ver]
-		_, err := os.Stat(s.releaseDir(ver))
-		rv.Deletable = err == nil && !open[ver]
-		v.Releases = append(v.Releases, *rv)
+		if p.Source != "bundled" && v.Release.Source == "bundled" {
+			v.Release.Source = p.Source
+		}
+		v.Release.Packages = append(v.Release.Packages, p)
 	}
 	for _, d := range devs {
-		if d.Rollout != nil && updateFailed(d.State) && needsVersion(d, d.Version) {
+		if v.Rollout != nil && d.Rollout != nil && *d.Rollout == v.Rollout.ID && updateFailed(d.State) && needsVersion(d, d.Version) {
 			v.Problems = append(v.Problems, deviceProblem{DeviceID: d.DeviceID, Hostname: d.Hostname, From: d.AgentVersion,
 				Version: d.Version, State: d.State, Message: d.Message, At: d.At})
 		}
@@ -870,101 +698,7 @@ func (s *Server) agentUpdatesView(ctx context.Context) (agentUpdatesView, error)
 	sort.Slice(v.Problems, func(i, j int) bool {
 		return strings.ToLower(v.Problems[i].Hostname) < strings.ToLower(v.Problems[j].Hostname)
 	})
-	v.Candidates = s.approveCandidates(groups, v.Channel, rollouts, devs)
 	return v, nil
-}
-
-// approveCandidates lists the latest versions for the channels in use, from
-// GitHub and from the server's own packages, newest first.
-func (s *Server) approveCandidates(groups map[int64]groupInfo, serverChannel string, rollouts []store.Rollout, devs []store.DeviceUpdate) []candidateView {
-	versions := map[string]int{}
-	for _, d := range devs {
-		versions[d.AgentVersion]++
-	}
-	channels := map[string]bool{serverChannel: true}
-	for _, g := range groups {
-		channels[g.channel] = true
-	}
-	allowed := func(v string) bool {
-		for ch := range channels {
-			if channelAllows(ch, v) {
-				return true
-			}
-		}
-		return false
-	}
-	byVersion := map[string]*candidateView{}
-	for _, p := range s.agentPackages() {
-		if !allowed(p.Version) {
-			continue
-		}
-		c := byVersion[p.Version]
-		if c == nil {
-			c = &candidateView{Version: p.Version, Prerelease: p.prerelease(), PublishedAt: p.Added}
-			byVersion[p.Version] = c
-		}
-		if p.SHA256 != "" {
-			c.Downloaded = true
-		}
-	}
-	for _, r := range s.fetcher.knownReleases() {
-		if !allowed(r.Version) {
-			continue
-		}
-		if c := byVersion[r.Version]; c != nil {
-			c.PublishedAt = r.PublishedAt
-			continue
-		}
-		byVersion[r.Version] = &candidateView{Version: r.Version, Prerelease: r.Prerelease, PublishedAt: r.PublishedAt}
-	}
-	// The version each channel follows now: its newest running or completed rollout.
-	approved := map[string]store.Rollout{}
-	for _, ro := range rollouts { // newest first
-		switch ro.Status {
-		case store.RolloutActive, store.RolloutPaused, store.RolloutCompleted:
-		default:
-			continue
-		}
-		if _, ok := approved[ro.Channel]; !ok {
-			approved[ro.Channel] = ro
-		}
-	}
-	out := make([]candidateView, 0, len(byVersion))
-	for _, c := range byVersion {
-		c.Devices = versions[c.Version]
-		c.WouldUpdate, c.NewerDevices, c.OtherChannel = candidateReach(c.Version, groups, devs)
-		if ro, ok := approved[channelOfVersion(c.Version)]; ok && ro.Version == c.Version {
-			c.Approved, c.Status = true, ro.Status
-		}
-		out = append(out, *c)
-	}
-	sort.Slice(out, func(i, j int) bool { return updates.Compare(out[i].Version, out[j].Version) > 0 })
-	if len(out) > approveCandidates {
-		out = out[:approveCandidates]
-	}
-	return out
-}
-
-// candidateReach counts what approving v does: devices that would update to
-// it, devices already on a newer version (left alone, no downgrades) and
-// older devices whose group's channel does not take v.
-func candidateReach(v string, groups map[int64]groupInfo, devs []store.DeviceUpdate) (update, newer, otherChannel int) {
-	for _, d := range devs {
-		if !comparableVersion(d.AgentVersion) {
-			continue
-		}
-		g, ok := groups[d.GroupID]
-		switch {
-		case updates.Compare(d.AgentVersion, v) > 0:
-			newer++
-		case !needsVersion(d, v):
-		case !ok || !channelAllows(g.channel, v):
-			otherChannel++
-		default:
-			update++
-		}
-	}
-	return update, newer, otherChannel
 }
 
 func (s *Server) handlePutAgentUpdateSettings(w http.ResponseWriter, r *http.Request) {
@@ -973,9 +707,7 @@ func (s *Server) handlePutAgentUpdateSettings(w http.ResponseWriter, r *http.Req
 		return
 	}
 	cur := s.loadAgentUpdateSettings(r.Context())
-	if req.Mode == "" { // clients from before the approve mode
-		req.Mode = cur.Mode
-	}
+	req.Mode = agentModeServer
 	if !req.valid() {
 		apiError(w, http.StatusBadRequest, "invalid_settings")
 		return
@@ -985,172 +717,15 @@ func (s *Server) handlePutAgentUpdateSettings(w http.ResponseWriter, r *http.Req
 		s.internalError(w, r, err)
 		return
 	}
-	s.audit(r, "agent.update_settings", "", true, map[string]any{"mode": req.Mode, "autoDownload": req.AutoDownload, "autoRollout": req.AutoRollout,
-		"soakHours": req.SoakHours, "maxFailures": req.MaxFailures})
+	s.audit(r, "agent.update_settings", "", true, map[string]any{"maxFailures": req.MaxFailures})
 	s.handleGetAgentUpdates(w, r)
 }
 
 func (s *Server) handleCheckAgentReleases(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
 	defer cancel()
-	err := s.fetchAgentReleases(ctx, true)
+	err := s.syncAgentsToServer(ctx)
 	s.audit(r, "agent.release_check", "", err == nil, nil)
-	s.handleGetAgentUpdates(w, r)
-}
-
-// handleUploadAgentPackage stores an uploaded .msi or .deb (multipart field "file").
-func (s *Server) handleUploadAgentPackage(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxAgentPackageSize+1<<20)
-	mr, err := r.MultipartReader()
-	if err != nil {
-		apiError(w, http.StatusBadRequest, "bad_request")
-		return
-	}
-	for {
-		part, err := mr.NextPart()
-		if err != nil {
-			apiError(w, http.StatusBadRequest, "no_file")
-			return
-		}
-		if part.FormName() != "file" {
-			continue
-		}
-		name := filepath.Base(part.FileName())
-		pkg, ok := parseAgentFile(name)
-		if !ok {
-			apiError(w, http.StatusBadRequest, "invalid_package_name")
-			return
-		}
-		dir := s.releaseDir(pkg.Version)
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			s.internalError(w, r, err)
-			return
-		}
-		tmp := filepath.Join(dir, "."+name+".upload")
-		br := bufio.NewReader(part)
-		head, _ := br.Peek(8)
-		if !validPackageMagic(pkg.Kind, head) {
-			apiError(w, http.StatusBadRequest, "invalid_package")
-			return
-		}
-		sum, err := writeHashed(tmp, br, maxAgentPackageSize)
-		if err != nil {
-			apiError(w, http.StatusRequestEntityTooLarge, "too_large")
-			return
-		}
-		if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
-			s.internalError(w, r, err)
-			return
-		}
-		if err := updateSums(dir, name, sum); err != nil {
-			s.internalError(w, r, err)
-			return
-		}
-		if _, err := os.Stat(filepath.Join(dir, "release.json")); err != nil {
-			_ = writeReleaseMeta(dir, releaseMeta{Source: "upload", Added: s.now().UTC()})
-		}
-		s.audit(r, "agent.package_upload", name, true, map[string]any{"sha256": sum})
-		s.handleGetAgentUpdates(w, r)
-		return
-	}
-}
-
-func validPackageMagic(kind string, head []byte) bool {
-	switch kind {
-	case "deb":
-		return string(head) == "!<arch>\n"
-	case "msi":
-		return len(head) == 8 && string(head) == "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
-	}
-	return false
-}
-
-// updateSums sets the line for name in the folder's SHA256SUMS.
-func updateSums(dir, name, sum string) error {
-	sums := readSums(dir)
-	sums[name] = sum
-	names := make([]string, 0, len(sums))
-	for n := range sums {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	var b strings.Builder
-	for _, n := range names {
-		fmt.Fprintf(&b, "%s  %s\n", sums[n], n)
-	}
-	return os.WriteFile(filepath.Join(dir, "SHA256SUMS"), []byte(b.String()), 0o640)
-}
-
-func (s *Server) handleDeleteAgentRelease(w http.ResponseWriter, r *http.Request) {
-	v := r.PathValue("version")
-	if !validAgentVersion(v) {
-		apiError(w, http.StatusNotFound, "not_found")
-		return
-	}
-	if _, err := os.Stat(s.releaseDir(v)); err != nil {
-		apiError(w, http.StatusNotFound, "not_found")
-		return
-	}
-	rs, err := s.st.ListRollouts(r.Context(), 50)
-	if err != nil {
-		s.internalError(w, r, err)
-		return
-	}
-	for _, ro := range rs {
-		if ro.Open() && ro.Version == v {
-			apiError(w, http.StatusConflict, "release_in_use")
-			return
-		}
-	}
-	if err := os.RemoveAll(s.releaseDir(v)); err != nil {
-		s.internalError(w, r, err)
-		return
-	}
-	s.audit(r, "agent.release_delete", v, true, nil)
-	s.handleGetAgentUpdates(w, r)
-}
-
-func (s *Server) handleCreateRollout(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Version     string `json:"version"`
-		SoakHours   *int   `json:"soakHours"`
-		MaxFailures *int   `json:"maxFailures"`
-	}
-	if !decode(w, r, &req) {
-		return
-	}
-	found := false
-	for _, p := range s.agentPackages() {
-		if p.Version == req.Version {
-			found = true
-			break
-		}
-	}
-	if !validAgentVersion(req.Version) || !found {
-		apiError(w, http.StatusBadRequest, "unknown_version")
-		return
-	}
-	set := s.loadAgentUpdateSettings(r.Context())
-	ro := store.Rollout{Version: req.Version, Channel: channelOfVersion(req.Version), SoakHours: set.SoakHours, MaxFailures: set.MaxFailures}
-	if req.SoakHours != nil {
-		ro.SoakHours = *req.SoakHours
-	}
-	if req.MaxFailures != nil {
-		ro.MaxFailures = *req.MaxFailures
-	}
-	if ro.SoakHours < 0 || ro.SoakHours > 720 || ro.MaxFailures < 0 {
-		apiError(w, http.StatusBadRequest, "invalid_settings")
-		return
-	}
-	if u, ok := currentUser(r); ok {
-		ro.CreatedBy = u.Username
-	}
-	created, err := s.st.CreateRollout(r.Context(), ro)
-	if err != nil {
-		s.internalError(w, r, err)
-		return
-	}
-	s.audit(r, "agent.rollout_start", req.Version, true, map[string]any{"rollout": created.ID})
 	s.handleGetAgentUpdates(w, r)
 }
 
@@ -1170,7 +745,6 @@ func (s *Server) handleRolloutAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := r.PathValue("action")
-	now := s.now()
 	switch {
 	case action == "pause" && ro.Status == store.RolloutActive:
 		ro.Status, ro.Message = store.RolloutPaused, "paused by an administrator"
@@ -1181,16 +755,6 @@ func (s *Server) handleRolloutAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ro.Status, ro.Message = store.RolloutActive, ""
-	case action == "advance" && ro.Status == store.RolloutActive && !ro.AllGroups:
-		if ro.Ring == 3 {
-			ro.Status = store.RolloutCompleted
-		} else {
-			ro.Ring++
-			ro.RingStartedAt = now
-		}
-		ro.Message = ""
-	case action == "cancel" && ro.Open():
-		ro.Status, ro.Message = store.RolloutCancelled, "cancelled by an administrator"
 	case action == "retry" && ro.Open():
 		if _, err := s.st.ResetFailedUpdates(r.Context(), ro.ID); err != nil {
 			s.internalError(w, r, err)
@@ -1204,47 +768,7 @@ func (s *Server) handleRolloutAction(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	s.audit(r, "agent.rollout_"+action, ro.Version, true, map[string]any{"rollout": ro.ID, "ring": ro.Ring})
-	s.handleGetAgentUpdates(w, r)
-}
-
-// handleApproveAgentVersion approves one version: it is downloaded from
-// GitHub when needed, and every group of its channel then updates to it at
-// once (each in its own update window). Agents are never downgraded.
-func (s *Server) handleApproveAgentVersion(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Version string `json:"version"`
-	}
-	if !decode(w, r, &req) {
-		return
-	}
-	if !validAgentVersion(req.Version) {
-		apiError(w, http.StatusBadRequest, "unknown_version")
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Minute)
-	defer cancel()
-	if err := s.ensureAgentRelease(ctx, req.Version); err != nil {
-		if errors.Is(err, errUnknownVersion) {
-			apiError(w, http.StatusBadRequest, "unknown_version")
-			return
-		}
-		s.log.Warn("agent release download", "version", req.Version, "err", err)
-		apiError(w, http.StatusBadGateway, "download_failed")
-		return
-	}
-	set := s.loadAgentUpdateSettings(r.Context())
-	ro := store.Rollout{Version: req.Version, Channel: channelOfVersion(req.Version), Ring: 3, SoakHours: 0,
-		MaxFailures: set.MaxFailures, AllGroups: true}
-	if u, ok := currentUser(r); ok {
-		ro.CreatedBy = u.Username
-	}
-	created, err := s.st.CreateRollout(r.Context(), ro)
-	if err != nil {
-		s.internalError(w, r, err)
-		return
-	}
-	s.audit(r, "agent.version_approve", req.Version, true, map[string]any{"rollout": created.ID})
+	s.audit(r, "agent.rollout_"+action, ro.Version, true, map[string]any{"rollout": ro.ID})
 	s.handleGetAgentUpdates(w, r)
 }
 

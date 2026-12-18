@@ -654,7 +654,10 @@
     "invalid_language": "Kies Engels, Nederlands of Windows volgen.",
     "invalid_start_tab": "Kies Software, Updates of Hulp.",
     "invalid_contact_url": "Gebruik een link die begint met https://, mailto: of tel:.",
-    "no_packages": "Kies minstens één programma."
+    "no_packages": "Kies minstens één programma.",
+    "invalid_patch_schedule": "Kies een weekvenster of 0 tot 27 dagen na Patch Tuesday.",
+    "invalid_patch_rules": "Controleer de regels voor installeren buiten het venster en de wekelijkse herstart.",
+    "invalid_patch_exclusions": "Gebruik maximaal 100 uitsluitingen, elk een geldig patroon."
   },
   "login": {
     "title": "Inloggen",
@@ -1507,7 +1510,7 @@
   },
   "groups": {
     "title": "Groepen",
-    "subtitle": "Apparaatgroepen bepalen beleid, update-ringen en welke apparaten een rol mag beheren.",
+    "subtitle": "Apparaatgroepen bepalen beleid, updatevensters en welke apparaten een rol mag beheren.",
     "add": "Groep toevoegen",
     "name": "Naam",
     "devices": "Apparaten",
@@ -1566,7 +1569,7 @@
     "members_other": "{{count}} leden",
     "notForDynamic": "Niet van toepassing op dynamische groepen",
     "type": "Soort groep",
-    "staticHint": "Je plaatst apparaten hier zelf in. Bepaalt update-ring, agentkanaal en overnemen op afstand.",
+    "staticHint": "Je plaatst hier zelf apparaten. Bepaalt het updatevenster en overnemen op afstand.",
     "dynamicHint": "Apparaten komen er vanzelf in als ze aan de regels voldoen, naast hun eigen groep.",
     "dynamicLocked": "Verplaats eerst de apparaten uit deze groep.",
     "addDynamic": "Opslaan als dynamische groep",
@@ -1574,69 +1577,11 @@
     "rulePriorityHint": "Stellen meerdere dynamische groepen een patchbeleid in, dan wint het laagste getal.",
     "patchPolicyDynamicHint": "Gaat vóór het patchbeleid van de eigen groep van het apparaat.",
     "noPatchPolicyDynamic": "Beleid eigen groep",
-    "dynamicIgnores": "Update-ring, agentkanaal, updatevenster, overnemen op afstand en scanintervallen komen altijd uit de eigen groep van het apparaat.",
+    "dynamicIgnores": "Updatevenster, overnemen op afstand en scanintervallen komen altijd van de eigen groep van het apparaat.",
     "dynamicSaved": "Dynamische groep opgeslagen. De leden worden binnen een minuut toegevoegd."
   },
   "agentUpdates": {
     "title": "Agent-updates",
-    "subtitle": "Keur een nieuwe agentversie één keer goed en alle agents werken zichzelf bij. Versies komen van GitHub of een upload.",
-    "upload": "Pakket uploaden",
-    "uploaded": "{{name}} is toegevoegd.",
-    "checkNow": "Nu op GitHub kijken",
-    "checked": "GitHub is gecontroleerd op nieuwe agentreleases.",
-    "checkFailed": "Controleren op GitHub is mislukt: {{error}}",
-    "rollouts": "Uitrol",
-    "rolloutsHint": "Een uitrol begint bij ring 0 (pilot). Na de wachttijd volgt de volgende ring; bij te veel mislukte apparaten pauzeert hij.",
-    "noOpenRollout": "Er loopt geen uitrol. Elke agent draait de versie die zijn groep hoort te hebben.",
-    "history": "Eerdere uitrol",
-    "automatic": "automatisch",
-    "soakSummary": "{{hours}} u per ring, pauze na {{failures}} mislukte",
-    "nextRing": "volgende ring {{date}}",
-    "noGroups": "Geen groepen in deze ring",
-    "updatedOf": "{{updated}} van {{total}} bijgewerkt",
-    "inProgress": "{{count}} bezig",
-    "failed": "{{count}} mislukt",
-    "problems": "Apparaten die niet konden bijwerken",
-    "problemsHint": "De agent heeft waar mogelijk zijn vorige versie teruggezet. Gebruik Opnieuw proberen bij de uitrol als de oorzaak is opgelost.",
-    "releases": "Beschikbare versies",
-    "releasesHint": "Groepen zonder eigen agentkanaal volgen het kanaal van de server ({{channel}}). Productiegroepen krijgen alleen releases.",
-    "noReleases": "Nog geen agentpakketten. Kijk op GitHub of upload een pakket.",
-    "version": "Versie",
-    "source": "Bron",
-    "packages": "Pakketten",
-    "devices": "Apparaten",
-    "sources": {
-      "bundled": "Meegeleverd met de server",
-      "github": "GitHub",
-      "upload": "Geüpload",
-      "release": "Gedownload"
-    },
-    "startRollout": "Uitrol starten",
-    "startTitle": "{{version}} uitrollen",
-    "startHint": "Apparaten met een oudere agent krijgen deze versie, ring 0 eerst. Een lopende uitrol op hetzelfde kanaal wordt vervangen.",
-    "started": "De uitrol is gestart.",
-    "deleteTitle": "Versie verwijderen",
-    "deleteConfirm": "De pakketten van versie {{version}} van de server verwijderen? Agents op deze versie kunnen er dan niet meer naar terug.",
-    "settings": "Instellingen",
-    "autoDownload": "Nieuwe releases van GitHub downloaden",
-    "autoDownloadHint": "Kijkt elk uur voor de kanalen die je groepen gebruiken.",
-    "autoRollout": "Voor elke nieuwe release een uitrol starten",
-    "autoRolloutHint": "Uit: nieuwe versies worden alleen gedownload en je start de uitrol zelf.",
-    "soakHours": "Wachttijd (uren)",
-    "soakHint": "Hoe lang elke ring loopt voor de volgende ring.",
-    "maxFailures": "Pauzeren na mislukte",
-    "maxFailuresHint": "Mislukte apparaten per ring voordat de uitrol pauzeert.",
-    "keepReleases": "Versies bewaren",
-    "keepReleasesHint": "Oudere downloads worden verwijderd, tenzij apparaten ze nog draaien.",
-    "lastCheck": "Laatst gecontroleerd: {{date}}",
-    "never": "nooit",
-    "status": {
-      "active": "Bezig",
-      "paused": "Gepauzeerd",
-      "completed": "Klaar",
-      "cancelled": "Geannuleerd",
-      "superseded": "Vervangen"
-    },
     "state": {
       "sent": "Verstuurd",
       "downloading": "Downloaden",
@@ -1645,51 +1590,60 @@
       "failed": "Mislukt",
       "rolled-back": "Teruggezet"
     },
+    "status": {
+      "active": "Bezig",
+      "paused": "Gepauzeerd",
+      "completed": "Klaar",
+      "cancelled": "Geannuleerd",
+      "superseded": "Vervangen"
+    },
+    "sources": {
+      "bundled": "Meegeleverd met de server",
+      "github": "GitHub",
+      "upload": "Geüpload",
+      "release": "Gedownload"
+    },
     "actions": {
       "pause": "Pauzeren",
       "resume": "Hervatten",
-      "advance": "Nu volgende ring",
-      "retry": "Mislukte opnieuw",
-      "cancel": "Annuleren"
+      "retry": "Mislukte opnieuw"
     },
-    "approved": "Versie {{version}} is goedgekeurd. Agents met een oudere versie werken nu bij.",
-    "approveTitle": "Kies de agentversie",
-    "approveHint": "Hieronder staan de nieuwste versies. Kies de versie die je agents moeten draaien en keur die goed: elke agent met een oudere versie werkt zichzelf dan bij, binnen het updatevenster van zijn groep.",
-    "noCandidates": "Nog geen agentversies gevonden. Controleer GitHub of upload een pakket.",
-    "currentApproved": "Agents volgen nu versie {{version}}.",
-    "newest": "Nieuwste",
-    "approvedBadge": "Goedgekeurd",
-    "notDownloaded": "Wordt gedownload bij goedkeuren",
-    "onDevices_one": "op {{count}} apparaat",
-    "onDevices_other": "op {{count}} apparaten",
-    "approveButton": "{{version}} goedkeuren en alle agents bijwerken",
-    "noDowngrade": "Agents gaan nooit terug naar een oudere versie.",
-    "reachUpdate_one": "{{count}} agent werkt bij naar deze versie.",
-    "reachUpdate_other": "{{count}} agents werken bij naar deze versie.",
-    "reachNone": "Geen enkele agent werkt bij naar {{version}}: elke agent draait deze of een nieuwere versie al, of de groep staat op een ander kanaal.",
-    "reachNewer_one": "{{count}} agent draait een nieuwere versie dan {{version}} en blijft daarop. Een testversie zoals 1.0.0-test.5 telt als ouder dan de release 1.0.0.",
-    "reachNewer_other": "{{count}} agents draaien een nieuwere versie dan {{version}} en blijven daarop. Een testversie zoals 1.0.0-test.5 telt als ouder dan de release 1.0.0.",
-    "reachChannel_one": "{{count}} agent zit in een groep op het productiekanaal, dat testversies overslaat. Zet het agentkanaal van de groep op test om hem mee te nemen.",
-    "reachChannel_other": "{{count}} agents zitten in groepen op het productiekanaal, dat testversies overslaat. Zet het agentkanaal van de groep op test om ze mee te nemen.",
-    "approveConfirmTitle": "{{version}} goedkeuren?",
-    "approveConfirmText": "Elke agent met een oudere versie dan {{version}} werkt zichzelf bij naar deze versie, binnen het updatevenster van zijn groep. Offline apparaten werken bij zodra ze weer online zijn. Mislukken er te veel apparaten, dan pauzeert de update.",
-    "approveConfirm": "Goedkeuren en bijwerken",
-    "progress": "Voortgang van de update",
-    "progressHint": "Hoeveel agents de goedgekeurde versie al draaien.",
-    "approvedBy": "goedgekeurd door {{user}} · {{date}}",
-    "waiting_one": "{{count}} wachtend",
-    "waiting_other": "{{count}} wachtend",
-    "waitingHint": "Wachtende apparaten zijn offline of buiten het updatevenster van hun groep; ze werken later vanzelf bij.",
-    "mode": "Hoe nieuwe versies de agents bereiken",
-    "modes": {
-      "approve": "Versie goedkeuren, alle agents werken bij (aanbevolen)",
-      "rings": "Ring voor ring uitrollen (pilot eerst)"
+    "problems": "Apparaten die niet konden bijwerken",
+    "maxFailures": "Pauzeren na mislukte",
+    "packages": "Pakketten",
+    "settings": "Instellingen",
+    "version": "Versie",
+    "lastCheck": "Laatst gecontroleerd: {{date}}",
+    "never": "nooit",
+    "checkFailed": "Controleren op GitHub is mislukt: {{error}}",
+    "subtitle": "Agents draaien altijd dezelfde versie als de server. Na een serverupdate werkt elke agent zichzelf bij, binnen het updatevenster van zijn groep.",
+    "checkNow": "Nu controleren",
+    "checked": "De agents volgen de serverversie.",
+    "devBuild": "Deze server is een build zonder versie ({{version}}): agents worden niet bijgewerkt.",
+    "followTitle": "Agents volgen serverversie {{version}}",
+    "followHint": "Niets om goed te keuren: de update start vanzelf na een serverupdate. Agents gaan nooit terug naar een oudere versie en zetten bij een fout de vorige terug.",
+    "updatedOf": "{{updated}} van {{total}} agents bijgewerkt",
+    "tiles": {
+      "updated": "Bijgewerkt",
+      "inProgress": "Bezig",
+      "pending": "Wachtend",
+      "failedCount": "Mislukt"
     },
-    "modeHint": {
-      "approve": "Je kiest een van de nieuwste versies en keurt die goed. Update-ringen van groepen worden niet gebruikt.",
-      "rings": "Een uitrol begint bij ring 0 (pilot); de volgende ring volgt na de wachttijd."
-    },
-    "maxFailuresAllHint": "Mislukte apparaten voordat de update pauzeert."
+    "pendingHint": "Wachtende agents zijn offline of buiten het updatevenster van hun groep.",
+    "problemsHint": "De agent heeft waar mogelijk zijn vorige versie teruggezet. Gebruik Mislukte opnieuw na het oplossen van de oorzaak.",
+    "device": "Apparaat",
+    "stateLabel": "Status",
+    "message": "Melding",
+    "versionsTitle": "Versies in gebruik",
+    "versionsHint": "Agents per versie.",
+    "noDevices": "Nog geen agents.",
+    "current": "serverversie",
+    "devicesCount_one": "{{count}} agent",
+    "devicesCount_other": "{{count}} agents",
+    "packagesHint": "Installers van de serverversie, voor updates en nieuwe installaties. Oudere versies worden niet bewaard.",
+    "noPackages": "Nog geen pakketten van deze versie: ze worden van GitHub gedownload.",
+    "maxFailuresAllHint": "Mislukte agents voordat de update pauzeert.",
+    "saved": "Opgeslagen."
   },
   "patches": {
     "title": "Patchbeheer",
@@ -1727,7 +1681,9 @@
       "window": "Onderhoudsvenster",
       "manual": "Handmatig",
       "selfservice": "Door de gebruiker (selfservice)",
-      "catchUp": "Gemist venster, ingehaald"
+      "catchUp": "Gemist venster, ingehaald",
+      "continuous": "Continu (geen herstart nodig)",
+      "reboot": "Geplande herstart"
     },
     "status": "Status",
     "result": "Resultaat",
@@ -1900,7 +1856,45 @@
     "restartLatest": "Uiterlijk {{time}}",
     "deadlineSummary": "herstart binnen {{hours}} uur",
     "lockedSummary": "scherm op slot",
-    "groupFilter": "Groep"
+    "groupFilter": "Groep",
+    "rules": {
+      "schedule": "Schema",
+      "schedules": {
+        "weekly": "Elke week op gekozen dagen",
+        "patchTuesday": "Maandelijks, na Patch Tuesday"
+      },
+      "patchTuesdayOffset": "Dagen na Patch Tuesday",
+      "patchTuesdayHint": "Patch Tuesday is de tweede dinsdag van de maand. 2 = de donderdag erna.",
+      "patchTuesdayText_one": "{{count}} dag na Patch Tuesday",
+      "patchTuesdayText_other": "{{count}} dagen na Patch Tuesday",
+      "useTestDevices": "Wachten op testapparaten (optioneel)",
+      "useTestDevicesHint": "Apparaten in deze groep krijgen een update pas als hij goed is geïnstalleerd op de testapparaten. Uit: de regels hierboven beslissen zelf.",
+      "testDevicesLink": "Testapparaten kiezen onder Automatisch goedkeuren",
+      "continuousSection": "Buiten het onderhoudsvenster",
+      "continuous": "Continu installeren",
+      "continuousHint": "Goedgekeurde updates van de gekozen soorten installeren zodra een scan ze vindt, ook buiten het venster, op de achtergrond en zonder herstart.",
+      "continuousCategories": "Soorten updates",
+      "rebootUpdates": "Updates die een herstart nodig hebben",
+      "rebootUpdatesModes": {
+        "window": "Wachten op het onderhoudsvenster",
+        "install": "Nu installeren, herstarten bij de geplande herstart",
+        "immediate": "Nu installeren en direct herstarten"
+      },
+      "rebootUpdatesHints": {
+        "window": "Alleen updates zonder herstart installeren continu; de rest wacht op het venster.",
+        "install": "Kritieke updates installeren direct; de herstart volgt bij de wekelijkse herstart of in het volgende venster.",
+        "immediate": "Updates die een herstart nodig hebben installeren direct en het apparaat herstart volgens de herstartregel hieronder."
+      },
+      "scheduledReboot": "Wekelijkse herstart",
+      "scheduledRebootHint": "Apparaten die op een herstart wachten, herstarten één keer per week op dit tijdstip (binnen een uur).",
+      "rebootDay": "Dag",
+      "rebootTime": "Tijd",
+      "exclusions": "Uitsluitingen",
+      "exclusionsLabel": "Nooit automatisch goedkeuren",
+      "exclusionsHint": "Eén per regel: een deel van de titel, een KB-nummer of een pakketnaam; * en ? zijn jokers. Een update die past, installeert pas als je hem zelf goedkeurt.",
+      "nextReboot": "herstart {{when}}",
+      "continuousSummary": "continu: {{kinds}}"
+    }
   },
   "software": {
     "title": "Software",
@@ -8918,20 +8912,20 @@
     }
   },
   "autoApproval": {
-    "title": "Automatisch goedkeuren met test-pc's",
-    "hint": "Test-pc's krijgen nieuwe updates als eerste. Zodra ze een update zonder fouten hebben geïnstalleerd, volgen alle andere apparaten automatisch.",
+    "title": "Testapparaten (optioneel)",
+    "hint": "Patchgroepen met \"Wachten op testapparaten\" aan krijgen een update pas als deze apparaten hem zonder fouten hebben geïnstalleerd. Andere patchgroepen negeren ze.",
     "how": {
       "step1": {
-        "title": "Test-pc's gaan voor",
-        "text": "Ze installeren de automatisch goedgekeurde updates in hun eerstvolgende onderhoudsvenster, zonder de wachtdagen van het beleid."
+        "title": "Goedkeuring per patchgroep",
+        "text": "Elk patchbeleid zegt welke soorten updates (security, definities, cumulatief…) automatisch worden goedgekeurd, na hoeveel dagen, en welke updates nooit automatisch gaan."
       },
       "step2": {
-        "title": "FleetWarden controleert het resultaat",
-        "text": "Een update telt als getest zodra genoeg test-pc's hem zonder fouten hebben geïnstalleerd. Een fout houdt hem tegen."
+        "title": "Continu of volgens schema installeren",
+        "text": "Updates zonder herstart mogen de hele dag installeren; de rest wacht op het venster: wekelijks, of een aantal dagen na Patch Tuesday. Een wekelijkse herstart pakt op wat daarop wacht."
       },
       "step3": {
-        "title": "De rest volgt",
-        "text": "Na de wachttijd krijgen alle andere apparaten de update in hun eigen onderhoudsvenster. Je kunt altijd met de hand goedkeuren of afwijzen."
+        "title": "Testapparaten als je dat wilt",
+        "text": "Geen verplichting. Een patchgroep kan wachten tot testapparaten een update zonder fouten hebben geïnstalleerd, bijvoorbeeld servers na de werkplekken."
       }
     },
     "enabled": "Test-pc's gebruiken",
@@ -8966,7 +8960,7 @@
     "saved": "Automatisch goedkeuren opgeslagen. Het geldt vanaf de volgende minuut.",
     "pilot": "Updates in de test",
     "pilotHint": "Ontbrekende updates van de gekozen categorieën zonder handmatige beslissing, en waar ze staan.",
-    "pilotOff": "Automatisch goedkeuren staat uit: dit laat zien wat er zou gebeuren als je het aanzet.",
+    "pilotOff": "Geen patchgroep wacht op testapparaten: dit toont wat er zou gebeuren als dat wel zo was.",
     "countTesting_one": "{{count}} in test",
     "countTesting_other": "{{count}} in test",
     "countReleased_one": "{{count}} vrijgegeven",
@@ -8990,7 +8984,26 @@
       "notNeeded": "Niet op test-pc's, met de hand"
     },
     "testDeviceBadge": "Test-pc",
-    "testDeviceHint": "Krijgt nieuwe updates vóór de andere apparaten"
+    "testDeviceHint": "Krijgt nieuwe updates vóór de andere apparaten",
+    "groupsTitle": "Patchgroepen",
+    "groupsHint": "Wat elk patchbeleid zelf goedkeurt en installeert. Wijzigen doe je onder Beleid.",
+    "editPolicies": "Beleid bewerken",
+    "noPolicies": "Nog geen patchbeleid. Maak er een onder Beleid en koppel het aan apparaatgroepen.",
+    "group": "Patchgroep",
+    "autoApproved": "Automatisch goedgekeurd",
+    "continuous": "Buiten het venster",
+    "schedule": "Venster",
+    "extra": "Extra",
+    "noGroups": "Geen apparaatgroepen",
+    "days_one": "{{count}} dag",
+    "days_other": "{{count}} dagen",
+    "onlyWindow": "Alleen in het venster",
+    "weeklyRestart": "herstart {{day}} {{time}}",
+    "waitsForTests": "Wacht op testapparaten",
+    "exclusions_one": "{{count}} uitsluiting",
+    "exclusions_other": "{{count}} uitsluitingen",
+    "usedBy": "Gebruikt door: {{names}}.",
+    "notUsed": "Nog geen patchgroep wacht op testapparaten. Zet \"Wachten op testapparaten\" aan in een patchbeleid om ze te gebruiken."
   },
   "fewUpdates": {
     "title": "Weinig updates te zien? Controleer dit",
@@ -9027,7 +9040,7 @@
       "items": [
         "Elk apparaat wordt gescand op ontbrekende updates, ook zonder patchbeleid. Installeren gebeurt alleen voor apparaten waarvan de groep een beleid heeft.",
         "Weinig updates te zien? Kijk op het overzicht: apparaten zonder scan, scanfouten, WSUS- of uitstelbeleid en de wachtdagen van de goedkeuringsregels.",
-        "Gebruik test-pc's onder Automatisch goedkeuren: die installeren eerst en de rest volgt automatisch zodra het gelukt is.",
+        "Laat definities en security-updates zonder herstart continu installeren in het patchbeleid, en plan een wekelijkse herstart voor de rest. Testapparaten zijn optioneel.",
         "Pc's die 's nachts uit staan slaan hun onderhoudsvenster over. Zet inhalen aan onder Automatisch goedkeuren, of kies een venster tijdens werktijd.",
         "Klik op het aantal ontbrekende updates van een apparaat om precies te zien welke het zijn, en installeer ze meteen."
       ]
@@ -9181,8 +9194,8 @@
     "agentUpdates": {
       "title": "Tips voor agentupdates",
       "items": [
-        "Keur een van de nieuwste versies goed; elke agent werkt zichzelf dan bij.",
-        "Agents gaan nooit terug naar een oudere versie."
+        "Agents draaien altijd de serverversie: werk de server bij en elke agent volgt vanzelf.",
+        "Agents werken bij binnen het updatevenster van hun groep en gaan nooit terug naar een oudere versie."
       ]
     }
   }

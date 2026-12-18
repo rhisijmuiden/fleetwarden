@@ -51,7 +51,7 @@ func defaultPatchPolicy() store.PatchPolicy {
 	return store.PatchPolicy{
 		Enabled: true, WindowDays: 127, WindowStart: 20 * 60, WindowMinutes: 240, Approvals: defaultApprovals(),
 		Reboot: agentproto.RebootDeadline, NotifyUsers: true, MaxPostpones: 3, PostponeMinutes: 60, CountdownSeconds: 300,
-		TakeOver: true, ScanHours: 6, Drivers: true, UserScreen: defaultUserScreen(),
+		TakeOver: true, ScanHours: 6, Drivers: true, UserScreen: defaultUserScreen(), Rules: defaultRules(),
 	}
 }
 
@@ -78,6 +78,9 @@ func approval(p store.PatchPolicy, row store.PatchRow, now time.Time) (bool, *ti
 	case "approved":
 		return true, nil
 	case "declined":
+		return false, nil
+	}
+	if patchExcluded(p.Rules, row) {
 		return false, nil
 	}
 	a := approvalRule(p, row.Category)
@@ -124,7 +127,7 @@ func windowOpen(p store.PatchPolicy, now time.Time) (time.Time, bool) {
 	t := now.In(loc)
 	for back := 0; back <= 1; back++ {
 		start := time.Date(t.Year(), t.Month(), t.Day()-back, p.WindowStart/60, p.WindowStart%60, 0, 0, loc)
-		if p.WindowDays&(1<<int(start.Weekday())) == 0 {
+		if !windowDay(p, start) {
 			continue
 		}
 		end := start.Add(time.Duration(p.WindowMinutes) * time.Minute)
@@ -142,9 +145,9 @@ func nextWindow(p store.PatchPolicy, now time.Time) *time.Time {
 	}
 	loc := policyLocation(p)
 	t := now.In(loc)
-	for d := 0; d <= 7; d++ {
+	for d := 0; d <= scheduleLookDays; d++ {
 		start := time.Date(t.Year(), t.Month(), t.Day()+d, p.WindowStart/60, p.WindowStart%60, 0, 0, loc)
-		if p.WindowDays&(1<<int(start.Weekday())) != 0 && start.After(t) {
+		if windowDay(p, start) && start.After(t) {
 			return &start
 		}
 	}
@@ -177,6 +180,9 @@ func validPolicy(p *store.PatchPolicy) string {
 		if _, err := time.LoadLocation(p.TimeZone); err != nil {
 			return "invalid_time_zone"
 		}
+	}
+	if f := validPatchRules(&p.Rules); f != "" {
+		return f
 	}
 	approvals := defaultApprovals()
 	for k, a := range p.Approvals {
@@ -276,6 +282,10 @@ func (s *Server) patchTick(ctx context.Context) {
 			// that window would have installed, nothing approved since.
 			requestedBy, approvedAt = catchUpBy, *lastWindowStart(*pol, now)
 		default:
+			// Outside the window: continuous installs and the weekly restart.
+			if s.patchOutsideWindow(ctx, d, pol, gate, now) {
+				started++
+			}
 			continue
 		}
 		rows, err := s.st.DevicePatches(ctx, d.ID)
@@ -569,11 +579,12 @@ type policyView struct {
 	store.PatchPolicy
 	NextWindow *time.Time `json:"nextWindow"`
 	WindowOpen bool       `json:"windowOpen"`
+	NextReboot *time.Time `json:"nextReboot"`
 }
 
 func (s *Server) policyView(p store.PatchPolicy) policyView {
 	_, open := windowOpen(p, s.now())
-	return policyView{PatchPolicy: p, NextWindow: nextWindow(p, s.now()), WindowOpen: open}
+	return policyView{PatchPolicy: p, NextWindow: nextWindow(p, s.now()), WindowOpen: open, NextReboot: nextReboot(p, s.now())}
 }
 
 type policiesView struct {

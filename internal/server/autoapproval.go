@@ -1,8 +1,8 @@
 package server
 
-// Update auto-approval with test devices. Test devices (named directly or
+// Optional test devices for auto-approval. Test devices (named directly or
 // through a group) get the automatically approved updates right away; the
-// other devices get an update once enough test devices installed it without
+// devices whose policy has "wait for test devices" on get an update once enough test devices installed it without
 // errors and the wait time passed. An update no test device needs follows
 // after a fallback period. The same settings hold "catch up": a device that
 // was off during its maintenance window installs once it is online again.
@@ -23,7 +23,7 @@ const keyAutoApproval = "auto-approval"
 const maxTestDevices = 500
 
 type autoApprovalSettings struct {
-	Enabled       bool     `json:"enabled"`
+	Enabled       bool     `json:"enabled"` // no longer used: each policy chooses (rules.useTestDevices)
 	TestDevices   []string `json:"testDevices"`
 	TestGroups    []int64  `json:"testGroups"`
 	Categories    []string `json:"categories"`    // the categories the test devices gate
@@ -67,8 +67,6 @@ func validAutoApproval(a autoApprovalSettings) string {
 	switch {
 	case len(a.TestDevices) > maxTestDevices || len(a.TestGroups) > 200:
 		return "test_devices"
-	case a.Enabled && len(a.TestDevices) == 0 && len(a.TestGroups) == 0:
-		return "no_test_devices"
 	case a.MinSuccess < 1 || a.MinSuccess > 100:
 		return "min_success"
 	case a.WaitHours < 0 || a.WaitHours > 30*24:
@@ -107,10 +105,11 @@ type pilotGate struct {
 	needed  map[string]bool // missing on a test device now
 }
 
-// loadPilotGate returns nil when auto-approval with test devices is off.
+// loadPilotGate returns nil when there are no test devices. Test devices are
+// optional: only policies with "wait for test devices" use them.
 func (s *Server) loadPilotGate(ctx context.Context) *pilotGate {
 	set := s.loadAutoApproval(ctx)
-	if !set.Enabled {
+	if len(set.TestDevices) == 0 && len(set.TestGroups) == 0 {
 		return nil
 	}
 	devs, err := s.st.TestDevices(ctx, set.TestDevices, set.TestGroups)
@@ -138,7 +137,7 @@ func (s *Server) loadPilotGate(ctx context.Context) *pilotGate {
 // gates reports whether the test devices decide about this update.
 func (g *pilotGate) gates(p store.PatchPolicy, row store.PatchRow) bool {
 	return g != nil && row.Decision == "" && slices.Contains(g.set.Categories, row.Category) &&
-		approvalRule(p, row.Category).Mode == store.ApproveAuto
+		approvalRule(p, row.Category).Mode == store.ApproveAuto && !patchExcluded(p.Rules, row)
 }
 
 // Pilot states of an update.
@@ -184,6 +183,9 @@ func (g *pilotGate) approval(p store.PatchPolicy, deviceID string, row store.Pat
 	if g.test[deviceID] {
 		return true, nil
 	}
+	if !p.Rules.UseTestDevices {
+		return approval(p, row, now)
+	}
 	_, at := g.status(row.UpdateID, row.FirstSeenAt)
 	if at == nil {
 		return false, nil
@@ -198,9 +200,9 @@ func (g *pilotGate) approval(p store.PatchPolicy, deviceID string, row store.Pat
 func lastWindowStart(p store.PatchPolicy, now time.Time) *time.Time {
 	loc := policyLocation(p)
 	t := now.In(loc)
-	for back := 0; back <= 7; back++ {
+	for back := 0; back <= scheduleLookDays; back++ {
 		start := time.Date(t.Year(), t.Month(), t.Day()-back, p.WindowStart/60, p.WindowStart%60, 0, 0, loc)
-		if p.WindowDays&(1<<int(start.Weekday())) != 0 && !start.After(t) {
+		if windowDay(p, start) && !start.After(t) {
 			return &start
 		}
 	}

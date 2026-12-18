@@ -3,7 +3,7 @@
 *English: [groups.md](groups.md)*
 
 Elk apparaat zit in precies één **vaste groep**. Die groep bepaalt wie het
-apparaat mag zien (rolbereik), de updatering, het agentkanaal, het
+apparaat mag zien (rolbereik), het
 onderhoudsvenster, de toestemming voor overname en de scanintervallen, en
 nieuwe apparaten melden zich erin aan. Daarnaast is een apparaat lid van elke
 **dynamische groep** waarvan het aan de regels voldoet. Alles wat zich op
@@ -53,7 +53,7 @@ Regels voor dynamische groepen:
   thuisgroep van een apparaat.
 - Een vaste groep kan alleen dynamisch worden als er geen apparaten in zitten
   en geen aanmeldtokens die nog bruikbaar zijn.
-- Updatering, kanaal, venster, toestemming en scanintervallen horen bij de
+- Venster, toestemming en scanintervallen horen bij de
   vaste groep; een dynamische groep negeert ze. Een dynamische groep mag wel
   een **patchbeleid** hebben: voldoet een apparaat aan meerdere dynamische
   groepen met een patchbeleid, dan wint die met de laagste

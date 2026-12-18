@@ -51,11 +51,14 @@ export function weekdayNames(lang: string): string[] {
 // Monday-first order for display.
 export const weekOrder = [1, 2, 3, 4, 5, 6, 0];
 
-export function windowText(p: Pick<PatchPolicy, "windowDays" | "windowStart" | "windowMinutes">, lang: string, t: TFunction) {
+export function windowText(p: Pick<PatchPolicy, "windowDays" | "windowStart" | "windowMinutes"> & { rules?: PatchPolicy["rules"] }, lang: string, t: TFunction) {
+  const end = (p.windowStart + p.windowMinutes) % 1440;
+  if (p.rules?.schedule === "patchTuesday") {
+    return `${t("patches.rules.patchTuesdayText", { count: p.rules.patchTuesdayOffset })} · ${minutesToTime(p.windowStart)}–${minutesToTime(end)}`;
+  }
   const names = weekdayNames(lang);
   const days = weekOrder.filter((d) => p.windowDays & (1 << d));
   const dayText = days.length === 7 ? t("patches.everyDay") : days.length === 0 ? t("patches.noDays") : days.map((d) => names[d]).join(", ");
-  const end = (p.windowStart + p.windowMinutes) % 1440;
   return `${dayText} · ${minutesToTime(p.windowStart)}–${minutesToTime(end)}`;
 }
 

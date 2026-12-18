@@ -105,8 +105,12 @@ func nextPowerSlot(days, at int, tz string, now time.Time) *time.Time {
 // or that ended at most grace ago.
 func currentWindow(p store.PatchPolicy, now time.Time, grace time.Duration) (time.Time, time.Time, bool) {
 	length := time.Duration(p.WindowMinutes) * time.Minute
-	start, ok := lastSlot(p.WindowDays, p.WindowStart, p.TimeZone, now)
-	if !ok || now.After(start.Add(length+grace)) {
+	last := lastWindowStart(p, now)
+	if last == nil {
+		return time.Time{}, time.Time{}, false
+	}
+	start := *last
+	if now.After(start.Add(length + grace)) {
 		return time.Time{}, time.Time{}, false
 	}
 	return start, start.Add(length), true

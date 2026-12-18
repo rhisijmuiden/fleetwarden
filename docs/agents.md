@@ -94,8 +94,8 @@ Administrators can also create a token on the server console:
 
 ## Device groups and roles
 
-Groups set the agent update ring, the agent release channel and an update
-window. Technicians and read-only users can be limited to device groups
+Groups set an update
+window for agent updates. Technicians and read-only users can be limited to device groups
 (**Users & roles**, or per Entra role mapping); administrators always see
 every group.
 
@@ -111,40 +111,27 @@ server, so a new update scan interval applies right away.
 
 ## Agent updates
 
-**Administration > Agent updates** shows the agent versions on the server and
-rolls them out:
+The agent version belongs to the server version: there is nothing to
+approve. **Administration > Agent updates** shows how far the agents are.
 
-- Every hour the server checks the GitHub releases for the channels your
-  groups use (production groups only take releases, test groups also take
-  test builds), downloads the agent packages and checks them against the
-  release's `SHA256SUMS`. **Check GitHub now** does the same at once. You can
-  also **upload** an `.msi` or `.deb` with its original file name.
-- **Approve a version (default).** The page lists the 5 latest agent versions
-  for the channels in use. Pick one and click **Approve … and update all
-  agents**: every agent with an older version updates to it, each in its
-  group's update window; offline devices follow when they come back online.
-  A version that is not downloaded yet is fetched from GitHub first. Approving
-  another version later replaces the earlier approval. When more devices fail
-  than **Pause after failures** allows, the update pauses. Update rings of
-  groups are not used in this mode, and new releases never start by
-  themselves.
-- **Ring by ring (optional).** Under **Settings > How new versions reach the
-  agents** you can switch to rings. A **rollout** then sends a version to the
-  groups ring by ring: ring 0 (pilot)
-  first, then rings 1, 2 and 3. A ring runs for the soak time (24 hours by
-  default) before the next one starts; rings without devices are skipped. When
-  more devices in a ring fail than allowed (2 by default), the rollout pauses.
-  You can pause, resume, skip to the next ring, retry failed devices or cancel.
-  With **Start a rollout for each new release** on, new releases start a
-  rollout by themselves.
-- Agents only update inside their group's update window and never downgrade.
+- Shortly after the server starts (so after a server update) and then every
+  hour, the server makes sure the agent packages of its own version are
+  there: included with the server, or downloaded from the GitHub release of
+  that version and checked against its `SHA256SUMS`. **Check now** does the
+  same at once.
+- Every agent with an older version then updates to the server version, in
+  its group's update window; offline devices follow when they come back
+  online. When more devices fail than **Pause after failures** allows (2 by
+  default), the update pauses; **Resume** and **Retry failed** start it again.
+- Agents never downgrade.
 - The agent downloads the package with a signed request, checks its SHA-256
   and hands over to a helper process (a copy of itself) that runs `msiexec` or
   `dpkg`. If the install fails or the new version does not connect to the
   server within 5 minutes, the helper reinstalls the previous version and the
   device shows up under **Devices that could not update**.
-- Downloaded releases are not part of backups; the server downloads them again.
-  The newest 5 are kept, plus every version a device still runs.
+- Older agent versions are not kept, except the version a device still runs
+  (its package is the way back when an update fails). New installs always get
+  the server version.
 
 ## Command line
 

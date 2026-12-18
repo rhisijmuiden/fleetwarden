@@ -14,7 +14,6 @@ import (
 	"github.com/rhisijmuiden/fleetwarden/internal/modules"
 	"github.com/rhisijmuiden/fleetwarden/internal/secrets"
 	"github.com/rhisijmuiden/fleetwarden/internal/store"
-	"github.com/rhisijmuiden/fleetwarden/internal/updates"
 )
 
 func (s *Server) deviceRoutes(mux *http.ServeMux) {
@@ -338,20 +337,14 @@ func (req groupReq) toGroup() (store.DeviceGroup, string) {
 	if g.Name == "" {
 		return g, "invalid_name"
 	}
-	if g.UpdateRing < 0 || g.UpdateRing > 3 {
-		return g, "invalid_ring"
-	}
+	// Update rings and agent channels are gone: agents follow the server
+	// version. Older clients may still send them; they are ignored.
+	g.UpdateRing = 0
 	if !validConsentSetting(g.RemoteConsent) {
 		return g, "invalid_consent"
 	}
 	if (g.InventoryMinutes != nil && !validInventoryMinutes(*g.InventoryMinutes)) || (g.PatchScanMinutes != nil && !validPatchScanMinutes(*g.PatchScanMinutes)) {
 		return g, "invalid_scan_interval"
-	}
-	if req.AgentChannel != nil && *req.AgentChannel != "" {
-		if !updates.ValidChannel(*req.AgentChannel) {
-			return g, "invalid_channel"
-		}
-		g.AgentChannel = req.AgentChannel
 	}
 	validHour := func(h *int) bool { return h == nil || (*h >= 0 && *h <= 23) }
 	if !validHour(g.WindowStart) || !validHour(g.WindowEnd) || (g.WindowStart == nil) != (g.WindowEnd == nil) {

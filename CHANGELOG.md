@@ -7,6 +7,15 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Patch rules per policy (patch group): install approved updates of chosen
+  kinds (for example definitions and security updates) continuously, also
+  outside the window; choose what happens with updates that need a restart
+  (wait for the window, install now and restart later, or restart at once);
+  a weekly restart for devices that wait for one; a monthly window a number
+  of days after Patch Tuesday; and exclusions (title, KB or package, with
+  wildcards) that are never approved automatically. Test devices are now
+  optional: a policy only waits for them with "Wait for test devices" on.
+  Updates > Auto-approval shows per patch group what it approves by itself.
 - Update auto-approval with test devices (Updates > Auto-approval): test
   devices (by hand or whole groups) install the automatically approved
   updates first, without the waiting days of the policy; every other device
@@ -213,6 +222,10 @@ published as `X.Y.Z-test.N` before a release.
   with warnings for too little memory or disk.
 
 ### Changed
+- Agents follow the server version: after a server update every agent
+  updates itself to the same version (in its group's update window, never
+  downgraded). Approving agent versions, update rings and the agent release
+  channel per group are gone; older agent versions are no longer kept.
 - Every device is now scanned for missing updates, also without a patch
   policy, so the update lists and reports cover the whole fleet. Installing
   still needs a policy.

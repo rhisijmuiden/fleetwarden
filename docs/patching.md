@@ -47,17 +47,38 @@ over the category rule; **Follow policy** removes the decision. On a device's
 **Updates** tab you can also select updates and install them right away
 (outside the window), for example a fix for one machine.
 
-### Auto-approval with test devices
+### Patch groups: continuous installs, schedules and exclusions
 
-Under **Patch management > Updates > Auto-approval** you pick test devices
-(single devices or whole groups) and the categories that go through them.
-Test devices get those updates as soon as the category rule approves them.
-The other devices follow only after the update installed without errors on
-the number of test devices you set, plus a waiting time (default 24 hours).
-When an update fails on a test device it is held for everyone, unless you
-turn off *stop on failure*. An update no test device needs is approved after
-the fallback period (default 7 days). The device **Updates** tab marks test
-devices with a badge.
+Every patch policy is a patch group: the device groups it is assigned to
+follow its rules. Besides the approval per category a policy has:
+
+- **Schedule**: the window on chosen week days, or once a month a number of
+  days after Patch Tuesday (the second Tuesday), for example servers two
+  days after Patch Tuesday.
+- **Install continuously**: approved updates of the kinds you pick (for
+  example definitions and security updates) install as soon as a scan
+  finds them, also outside the window, in the background. **Updates that
+  need a restart** then wait for the window, install now and restart at
+  the weekly restart (or in the next window), or install and restart at
+  once under the restart rule of the policy.
+- **Weekly restart**: devices that wait for a restart restart once a week
+  at a fixed day and time.
+- **Exclusions**: part of a title, a KB number or a package name (`*` and
+  `?` are wildcards). A matching update is never approved automatically;
+  it installs only once you approve it by hand.
+
+### Test devices (optional)
+
+Under **Patch management > Updates > Auto-approval** you see per patch group
+what it approves by itself, and you can pick test devices (single devices or
+whole groups). They are not required: only policies with **Wait for test
+devices** on use them. Test devices get the chosen categories as soon as the
+category rule approves them. The devices of a waiting policy follow only
+after the update installed without errors on the number of test devices you
+set, plus a waiting time (default 24 hours). When an update fails on a test
+device it is held, unless you turn off *stop on failure*. An update no test
+device needs is approved after the fallback period (default 7 days). The
+device **Updates** tab marks test devices with a badge.
 
 ### Scanning and missed windows
 

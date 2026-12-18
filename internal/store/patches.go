@@ -48,6 +48,7 @@ type PatchPolicy struct {
 	ShutdownAfter    bool                `json:"shutdownAfter"` // shut down the devices that were woken once they are done
 	ScanHours        int                 `json:"scanHours"`
 	UserScreen       UserScreen          `json:"userScreen"`
+	Rules            PatchRules          `json:"rules"`
 	CreatedAt        time.Time           `json:"createdAt"`
 	UpdatedAt        time.Time           `json:"updatedAt"`
 	Groups           []GroupRef          `json:"groups"`
@@ -67,6 +68,39 @@ type UserScreen struct {
 	RestartFinalMinutes int `json:"restartFinalMinutes"`
 }
 
+// Patch schedules.
+const (
+	ScheduleWeekly       = "weekly"       // the window on the chosen week days
+	SchedulePatchTuesday = "patchTuesday" // once a month, days after Patch Tuesday
+)
+
+// What happens with continuous updates that need a restart.
+const (
+	RebootUpdatesWindow    = "window"    // they wait for the maintenance window
+	RebootUpdatesInstall   = "install"   // install now, restart at the scheduled restart (or the window)
+	RebootUpdatesImmediate = "immediate" // install now and restart under the policy's restart rule
+)
+
+// PatchRules are the extra rules of a policy (patch group).
+type PatchRules struct {
+	Schedule           string `json:"schedule"`           // weekly or patchTuesday
+	PatchTuesdayOffset int    `json:"patchTuesdayOffset"` // days after the second Tuesday (0-27)
+	// Continuous installs approved updates of these categories outside the
+	// window, as soon as a scan finds them.
+	Continuous           bool     `json:"continuous"`
+	ContinuousCategories []string `json:"continuousCategories"`
+	RebootUpdates        string   `json:"rebootUpdates"` // window, install or immediate
+	// ScheduledReboot restarts devices with a pending restart once a week.
+	ScheduledReboot bool `json:"scheduledReboot"`
+	RebootDay       int  `json:"rebootDay"`  // 0 = Sunday
+	RebootTime      int  `json:"rebootTime"` // minutes after midnight
+	// Exclusions are title, KB or package patterns (* as wildcard) that are
+	// never approved automatically.
+	Exclusions []string `json:"exclusions"`
+	// UseTestDevices lets the test devices go first (Updates > Auto-approval).
+	UseTestDevices bool `json:"useTestDevices"`
+}
+
 // GroupRef names a device group.
 type GroupRef struct {
 	ID   int64  `json:"id"`
@@ -75,16 +109,16 @@ type GroupRef struct {
 
 const policyCols = `p.id, p.name, p.description, p.enabled, p.window_days, p.window_start, p.window_minutes, p.time_zone,
 	p.approvals, p.reboot, p.notify_users, p.max_postpones, p.postpone_minutes, p.countdown_seconds, p.take_over,
-	p.scan_hours, p.drivers, p.firmware, p.wake_for_window, p.shutdown_after, p.user_screen, p.created_at, p.updated_at,
+	p.scan_hours, p.drivers, p.firmware, p.wake_for_window, p.shutdown_after, p.user_screen, p.rules, p.created_at, p.updated_at,
 	COALESCE((SELECT json_agg(json_build_object('id', g.id, 'name', g.name) ORDER BY lower(g.name))
 		FROM device_groups g WHERE g.patch_policy_id = p.id), '[]')`
 
 func scanPolicy(row pgx.Row) (PatchPolicy, error) {
 	var p PatchPolicy
 	var days, start, mins, postpones, postponeMins, countdown, scan int16
-	var approvals, groups, screen []byte
+	var approvals, groups, screen, rules []byte
 	err := row.Scan(&p.ID, &p.Name, &p.Description, &p.Enabled, &days, &start, &mins, &p.TimeZone, &approvals, &p.Reboot,
-		&p.NotifyUsers, &postpones, &postponeMins, &countdown, &p.TakeOver, &scan, &p.Drivers, &p.Firmware, &p.WakeForWindow, &p.ShutdownAfter, &screen,
+		&p.NotifyUsers, &postpones, &postponeMins, &countdown, &p.TakeOver, &scan, &p.Drivers, &p.Firmware, &p.WakeForWindow, &p.ShutdownAfter, &screen, &rules,
 		&p.CreatedAt, &p.UpdatedAt, &groups)
 	if err != nil {
 		return p, mapErr(err)
@@ -96,6 +130,19 @@ func scanPolicy(row pgx.Row) (PatchPolicy, error) {
 	p.Groups = []GroupRef{}
 	_ = json.Unmarshal(groups, &p.Groups)
 	_ = json.Unmarshal(screen, &p.UserScreen)
+	_ = json.Unmarshal(rules, &p.Rules)
+	if p.Rules.Schedule == "" {
+		p.Rules.Schedule = ScheduleWeekly
+	}
+	if p.Rules.RebootUpdates == "" {
+		p.Rules.RebootUpdates = RebootUpdatesWindow
+	}
+	if p.Rules.ContinuousCategories == nil {
+		p.Rules.ContinuousCategories = []string{}
+	}
+	if p.Rules.Exclusions == nil {
+		p.Rules.Exclusions = []string{}
+	}
 	return p, nil
 }
 
@@ -125,9 +172,10 @@ func (s *Store) PatchPolicyByID(ctx context.Context, id int64) (PatchPolicy, err
 func policyArgs(p PatchPolicy) []any {
 	approvals, _ := json.Marshal(p.Approvals)
 	screen, _ := json.Marshal(p.UserScreen)
+	rules, _ := json.Marshal(p.Rules)
 	return []any{p.Name, p.Description, p.Enabled, int16(p.WindowDays), int16(p.WindowStart), int16(p.WindowMinutes), p.TimeZone,
 		approvals, p.Reboot, p.NotifyUsers, int16(p.MaxPostpones), int16(p.PostponeMinutes), int16(p.CountdownSeconds), p.TakeOver,
-		int16(p.ScanHours), p.Drivers, p.Firmware, p.WakeForWindow, p.ShutdownAfter, screen}
+		int16(p.ScanHours), p.Drivers, p.Firmware, p.WakeForWindow, p.ShutdownAfter, screen, rules}
 }
 
 // CreatePatchPolicy inserts a policy.
@@ -135,8 +183,8 @@ func (s *Store) CreatePatchPolicy(ctx context.Context, p PatchPolicy) (PatchPoli
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO patch_policies (name, description, enabled, window_days, window_start, window_minutes,
 		time_zone, approvals, reboot, notify_users, max_postpones, postpone_minutes, countdown_seconds, take_over, scan_hours,
-		drivers, firmware, wake_for_window, shutdown_after, user_screen) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-		$18, $19, $20) RETURNING id`, policyArgs(p)...).Scan(&id)
+		drivers, firmware, wake_for_window, shutdown_after, user_screen, rules) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+		$18, $19, $20, $21) RETURNING id`, policyArgs(p)...).Scan(&id)
 	if err != nil {
 		return p, mapErr(err)
 	}
@@ -148,7 +196,7 @@ func (s *Store) UpdatePatchPolicy(ctx context.Context, p PatchPolicy) error {
 	tag, err := s.pool.Exec(ctx, `UPDATE patch_policies SET name = $2, description = $3, enabled = $4, window_days = $5,
 		window_start = $6, window_minutes = $7, time_zone = $8, approvals = $9, reboot = $10, notify_users = $11,
 		max_postpones = $12, postpone_minutes = $13, countdown_seconds = $14, take_over = $15, scan_hours = $16,
-		drivers = $17, firmware = $18, wake_for_window = $19, shutdown_after = $20, user_screen = $21, updated_at = now() WHERE id = $1`, append([]any{p.ID}, policyArgs(p)...)...)
+		drivers = $17, firmware = $18, wake_for_window = $19, shutdown_after = $20, user_screen = $21, rules = $22, updated_at = now() WHERE id = $1`, append([]any{p.ID}, policyArgs(p)...)...)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
@@ -181,6 +229,8 @@ type PatchDevice struct {
 	Cluster          string
 	RebootPending    bool
 	LastWindowRunAt  *time.Time
+	LastContinuousAt *time.Time // last continuous job
+	LastRebootRunAt  *time.Time // last scheduled restart job
 	OpenRun          *int64
 	OpenRunUpdatedAt *time.Time
 }
@@ -190,6 +240,8 @@ func (s *Store) PatchDevices(ctx context.Context, ids []string) ([]PatchDevice, 
 	rows, err := s.pool.Query(ctx, `SELECT d.id::text, d.hostname, d.platform, d.group_id, d.group_ids, COALESCE(d.patch_policy_override, g.patch_policy_id),
 		g.inventory_minutes, g.patch_scan_minutes, d.patch_scan_at, d.patch_scan_requested_at, d.patch_cluster, d.patch_reboot_pending,
 		(SELECT max(r.started_at) FROM patch_runs r WHERE r.device_id = d.id AND r.trigger = 'window'),
+		(SELECT max(r.started_at) FROM patch_runs r WHERE r.device_id = d.id AND r.trigger = 'continuous'),
+		(SELECT max(r.started_at) FROM patch_runs r WHERE r.device_id = d.id AND r.trigger = 'reboot'),
 		o.id, o.updated_at
 		FROM devices d JOIN device_groups g ON g.id = d.group_id
 		LEFT JOIN LATERAL (SELECT r.id, r.updated_at FROM patch_runs r WHERE r.device_id = d.id AND r.finished_at IS NULL
@@ -203,7 +255,7 @@ func (s *Store) PatchDevices(ctx context.Context, ids []string) ([]PatchDevice, 
 	for rows.Next() {
 		var d PatchDevice
 		if err := rows.Scan(&d.ID, &d.Hostname, &d.Platform, &d.GroupID, &d.GroupIDs, &d.PolicyID, &d.InventoryMinutes, &d.PatchScanMinutes, &d.ScanAt, &d.ScanRequestedAt, &d.Cluster,
-			&d.RebootPending, &d.LastWindowRunAt, &d.OpenRun, &d.OpenRunUpdatedAt); err != nil {
+			&d.RebootPending, &d.LastWindowRunAt, &d.LastContinuousAt, &d.LastRebootRunAt, &d.OpenRun, &d.OpenRunUpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
