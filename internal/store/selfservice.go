@@ -35,6 +35,8 @@ type SelfServiceItem struct {
 	// completed installs among them.
 	Requests int `json:"requests"`
 	Installs int `json:"installs"`
+	// Featured is set by the server from the self-service look.
+	Featured bool `json:"featured"`
 }
 
 // Name is what the user sees.

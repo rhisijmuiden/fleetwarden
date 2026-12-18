@@ -23,25 +23,27 @@ namespace FleetWarden.Tray
         //                                     shows an example pop-up, or saves it as an image
         // FleetWardenTray.exe --demo progress|progress-full|progress-lock|progress-done|activity|activity-done|restart-ask|restart-warn|restart-final ...
         //                                     the progress screen, activity notifications and restart plan with example data
-        // FleetWardenTray.exe --demo selfservice [--page software|updates|help] ...
-        //                                     the self-service window with example data
+        // FleetWardenTray.exe --demo selfservice [--page software|updates|help] [--look acme] ...
+        //                                     the self-service window with example data, in the house style
+        //                                     or as an IT department set it up (own colours, texts and logo)
         // FleetWardenTray.exe --pipe name     uses another pipe (tests); its server need not be a service
         [STAThread]
         public static int Main(string[] args)
         {
-            string demo = null, screenshot = null, pipe = null, ssPage = null;
+            string demo = null, screenshot = null, pipe = null, ssPage = null, look = null;
             for (var i = 0; i < args.Length; i++)
             {
                 var next = i + 1 < args.Length && !args[i + 1].StartsWith("--") ? args[i + 1] : null;
                 switch (args[i])
                 {
                     case "--demo": demo = next ?? Prompt.Install; if (next != null) i++; break;
-                    case "--lang": Strings.Dutch = next == "nl"; if (next != null) i++; break;
+                    case "--lang": Strings.Dutch = Strings.WindowsDutch = next == "nl"; if (next != null) i++; break;
                     case "--dark": Theme.ForceDark = true; break;
                     case "--light": Theme.ForceDark = false; break;
                     case "--pipe": pipe = next; if (next != null) i++; break;
                     case "--screenshot": screenshot = next; if (next != null) i++; break;
                     case "--page": ssPage = next; if (next != null) i++; break;
+                    case "--look": look = next; if (next != null) i++; break;
                 }
             }
 
@@ -53,7 +55,7 @@ namespace FleetWarden.Tray
                 app.DispatcherUnhandledException += (s, e) => { Crash.Report(e.Exception, false); e.Handled = true; };
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash.Report(e.ExceptionObject as Exception, true);
             }
-            if (demo == "selfservice") return SelfServiceDemo.Run(app, ssPage, screenshot);
+            if (demo == "selfservice") return SelfServiceDemo.Run(app, ssPage, look, screenshot);
             if (demo == "chat") return ChatDemo(app, screenshot);
             if (demo != null && (demo.StartsWith("progress") || demo.StartsWith("activity") || demo.StartsWith("restart-"))) return UserScreenDemo.Run(app, demo, screenshot);
             if (demo != null) return Demo(app, demo, screenshot);
@@ -193,6 +195,7 @@ namespace FleetWarden.Tray
         public TrayController(Dispatcher dispatcher, string pipe)
         {
             ui = dispatcher;
+            Looks.Load(); // the language and colours the IT department chose, before anything shows
             pipeName = string.IsNullOrEmpty(pipe) ? DefaultPipe : pipe;
             anyServer = pipeName != DefaultPipe;
             status = new Forms.ToolStripMenuItem(Strings.TrayDisconnected) { Enabled = false };
@@ -249,6 +252,7 @@ namespace FleetWarden.Tray
                         lock (writeLock) writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
                         Send(new TrayMessage { Type = "hello", Lang = CultureInfo.CurrentUICulture.Name });
                         ui.BeginInvoke(new Action(() => { connected = true; UpdateStatus(); }));
+                        LearnLook();
                         string line;
                         while ((line = reader.ReadLine()) != null) Handle(line);
                     }
@@ -560,15 +564,41 @@ namespace FleetWarden.Tray
         // OpenSelfService shows the self-service window (one per tray).
         void OpenSelfService()
         {
+            var start = StartTab();
             if (ssWindow != null)
             {
-                ssWindow.Activate(SelfServiceWindow.Tab.Software);
+                ssWindow.Activate(start);
                 return;
             }
-            ssWindow = new SelfServiceWindow(SelfServiceRequest, accent);
+            ShowSelfService(start);
+        }
+
+        static SelfServiceWindow.Tab StartTab()
+        {
+            switch (Looks.Current?.StartTab)
+            {
+                case "updates": return SelfServiceWindow.Tab.Updates;
+                case "help": return SelfServiceWindow.Tab.Help;
+                default: return SelfServiceWindow.Tab.Software;
+            }
+        }
+
+        // ShowSelfService opens the window; when the IT department changed
+        // the language it opens again in the new one, on the same page.
+        void ShowSelfService(SelfServiceWindow.Tab start)
+        {
+            ssWindow = new SelfServiceWindow(SelfServiceRequest, accent, start);
+            ssWindow.LanguageChanged += t => ui.BeginInvoke(new Action(() =>
+            {
+                Relabel();
+                var old = ssWindow;
+                ssWindow = null;
+                old?.Close();
+                ShowSelfService(t);
+            }));
             try { ssWindow.Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(icon.Icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); }
             catch (Exception) { }
-            ssWindow.Closed += (s, e) => ssWindow = null;
+            ssWindow.Closed += (s, e) => { if (ReferenceEquals(ssWindow, s)) ssWindow = null; };
             ssWindow.Show();
             ssWindow.Activate();
         }
@@ -617,6 +647,36 @@ namespace FleetWarden.Tray
                 catch (IOException) { }
                 catch (ObjectDisposedException) { }
             }
+        }
+
+        // LearnLook asks the catalog once a connection is up, a little later
+        // and at a random moment so not every tray asks at once, to learn the
+        // look (language, colours) before the user opens the window.
+        void LearnLook()
+        {
+            var wait = TimeSpan.FromSeconds(5 + new Random().Next(55));
+            _ = Task.Delay(wait).ContinueWith(async t =>
+            {
+                var r = await SelfServiceRequest(new TrayMessage { Type = "ss", Op = "catalog", LogoRev = Looks.LogoRev });
+                if (r?.Catalog == null) return;
+                _ = ui.BeginInvoke(new Action(() =>
+                {
+                    if (ssWindow != null) return; // the window applies it itself
+                    if (Looks.Update(r.Catalog)) Relabel();
+                }));
+            });
+        }
+
+        // Relabel puts the tray menu in the language the look chose.
+        void Relabel()
+        {
+            selfService.Text = SsText.MenuOpen;
+            chatItem.Text = SsText.MenuChat;
+            progressItem.Text = UText.ShowProgress;
+            show.Text = Strings.ShowPrompt;
+            restartNow.Text = UText.TrayRestartNow;
+            restartChange.Text = UText.TrayChange;
+            UpdateStatus();
         }
 
         void UpdateStatus()

@@ -11,7 +11,7 @@ namespace FleetWarden.Tray
     // (--demo selfservice), or saves it as an image for the CI artifact.
     static class SelfServiceDemo
     {
-        public static int Run(Application app, string page, string screenshot)
+        public static int Run(Application app, string page, string look, string screenshot)
         {
             var now = DateTime.UtcNow;
             string Iso(TimeSpan ago) => (now - ago).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
@@ -23,9 +23,9 @@ namespace FleetWarden.Tray
                 Items = new[]
                 {
                     new SelfServiceItem { Id = 1, Name = "Google Chrome", Publisher = "Google LLC", Version = "131.0", Category = nl ? "Browsers" : "Browsers",
-                        Description = nl ? "Snelle webbrowser van Google." : "Fast web browser from Google.", State = SelfServiceItem.Available },
+                        Description = nl ? "Snelle webbrowser van Google." : "Fast web browser from Google.", State = SelfServiceItem.Available, Featured = true },
                     new SelfServiceItem { Id = 2, Name = "Adobe Acrobat Reader", Publisher = "Adobe", Category = "Office",
-                        Description = nl ? "PDF-bestanden bekijken, ondertekenen en afdrukken." : "View, sign and print PDF files.", State = SelfServiceItem.Installing },
+                        Description = nl ? "PDF-bestanden bekijken, ondertekenen en afdrukken." : "View, sign and print PDF files.", State = SelfServiceItem.Installing, Featured = true },
                     new SelfServiceItem { Id = 3, Name = "7-Zip", Publisher = "Igor Pavlov", Version = "24.08", Category = nl ? "Hulpmiddelen" : "Utilities",
                         Description = nl ? "Bestanden in- en uitpakken (zip, 7z, rar)." : "Pack and unpack archives (zip, 7z, rar).", State = SelfServiceItem.Installed },
                     new SelfServiceItem { Id = 4, Name = "Visual Studio Code", Publisher = "Microsoft", Category = nl ? "Ontwikkeling" : "Development", Approval = true,
@@ -60,8 +60,25 @@ namespace FleetWarden.Tray
                         CreatedAt = Iso(TimeSpan.FromDays(6)), UpdatedAt = Iso(TimeSpan.FromDays(5)) },
                 },
             };
+            if (look == "acme")
+            {
+                // As an IT department could set it up under Self-service > Appearance.
+                catalog.ProductName = "FleetWarden";
+                catalog.AccentColor = "#0E9F6E";
+                catalog.Look = new SelfServiceLook
+                {
+                    Title = "ACME Werkplek", Subtitle = nl ? "IT-portaal" : "IT portal",
+                    ManagedBy = nl ? "Beheerd door ACME ICT" : "Managed by ACME ICT",
+                    Contact = nl ? "Servicedesk 020 123 4567" : "Service desk 020 123 4567", ContactUrl = "tel:+31201234567",
+                    Welcome = nl ? "Alles wat je nodig hebt voor je werk. Kies een programma en het staat binnen een paar minuten klaar."
+                                 : "Everything you need for your work. Pick a program and it is ready in a few minutes.",
+                    SidebarColor = "#10241F", LogoRev = "demo", Logo = DemoLogo(),
+                };
+            }
+            else catalog.Look = new SelfServiceLook();
             var tab = page == "updates" ? SelfServiceWindow.Tab.Updates : page == "help" ? SelfServiceWindow.Tab.Help : SelfServiceWindow.Tab.Software;
-            var w = new SelfServiceWindow(m => Task.FromResult(new SelfServiceReply { Catalog = catalog }), null, tab);
+            Looks.Update(catalog, save: false); // before the window, so it starts in this look
+            var w = new SelfServiceWindow(m => Task.FromResult(new SelfServiceReply { Catalog = catalog }), null, tab) { Demo = true };
             w.Closed += (s, e) => app.Shutdown();
             var code = 0;
             if (screenshot != null)
@@ -77,6 +94,30 @@ namespace FleetWarden.Tray
             w.Apply(catalog);
             app.Run();
             return code;
+        }
+
+        // DemoLogo draws an example company logo (a PNG in base64).
+        static string DemoLogo()
+        {
+            var v = new DrawingVisual();
+            using (var dc = v.RenderOpen())
+            {
+                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(0x10, 0x24, 0x1F)), null, new Rect(0, 0, 240, 80), 20, 20);
+                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(0x2E, 0xE6, 0xA8)), null, new Rect(12, 12, 56, 56), 15, 15);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0x10, 0x24, 0x1F)), null, new Point(40, 40), 12, 12);
+                var text = new FormattedText("ACME", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                    new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 44, Brushes.White, 1.0);
+                dc.DrawText(text, new Point(80, 10));
+            }
+            var bmp = new RenderTargetBitmap(240, 80, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(v);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using (var ms = new System.IO.MemoryStream())
+            {
+                enc.Save(ms);
+                return Convert.ToBase64String(ms.ToArray());
+            }
         }
 
         static void Save(Window w, string path)

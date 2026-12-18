@@ -4,10 +4,12 @@ using System.Globalization;
 namespace FleetWarden.Tray
 {
     // English and Dutch texts. The language follows the user's Windows
-    // display language; --lang en|nl overrides it.
+    // display language (WindowsDutch; --lang en|nl overrides it), unless the
+    // IT department chose one in the self-service look.
     public static class Strings
     {
-        public static bool Dutch = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "nl";
+        public static bool WindowsDutch = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "nl";
+        public static bool Dutch = WindowsDutch;
 
         static string T(string en, string nl) => Dutch ? nl : en;
 

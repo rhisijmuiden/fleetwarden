@@ -105,27 +105,36 @@ namespace FleetWarden.Tray
     <ColumnDefinition Width='232'/>
     <ColumnDefinition Width='*'/>
   </Grid.ColumnDefinitions>
-  <Border Background='{DynamicResource Sidebar}'>
+  <Border Background='{DynamicResource Sidebar}' BorderBrush='{DynamicResource SidebarLine}' BorderThickness='0,0,1,0'>
     <DockPanel Margin='16,20,16,16' LastChildFill='False'>
-      <StackPanel DockPanel.Dock='Top' Orientation='Horizontal' Margin='4,0,0,24'>
-        <Viewbox Width='30' Height='30'>
-          <Canvas Width='64' Height='64'>
-            <Path Fill='{DynamicResource Accent}' Data='M32,4 L8,13 L8,30 C8,45.5 18.2,56.6 32,60 C45.8,56.6 56,45.5 56,30 L56,13 Z'/>
-            <Path Fill='{DynamicResource Inner}' Data='M32,10.5 L14,17.3 L14,30 C14,42 21.6,50.9 32,53.9 C42.4,50.9 50,42 50,30 L50,17.3 Z'/>
-            <Path Stroke='{DynamicResource Dots}' StrokeThickness='2.2' StrokeStartLineCap='Round' StrokeEndLineCap='Round'
-                  Data='M32,28.5 L32,33.5 M29,27 L24,34.5 M35,27 L40,34.5'/>
-            <Ellipse Canvas.Left='27.5' Canvas.Top='19.5' Width='9' Height='9' Fill='#FFFFFF'/>
-            <Ellipse Canvas.Left='18' Canvas.Top='34' Width='8' Height='8' Fill='{DynamicResource Dots}'/>
-            <Ellipse Canvas.Left='38' Canvas.Top='34' Width='8' Height='8' Fill='{DynamicResource Dots}'/>
-          </Canvas>
-        </Viewbox>
-        <StackPanel Margin='10,0,0,0' VerticalAlignment='Center'>
-          <TextBlock x:Name='Product' FontSize='15' FontWeight='SemiBold' Foreground='#FFFFFF'/>
-          <TextBlock x:Name='SelfService' FontSize='12' Foreground='{DynamicResource SidebarFg}'/>
+      <StackPanel DockPanel.Dock='Top' Margin='4,0,0,24'>
+        <Image x:Name='LogoImg' Height='40' MaxWidth='192' HorizontalAlignment='Left' Stretch='Uniform' Visibility='Collapsed' Margin='0,0,0,14'
+               RenderOptions.BitmapScalingMode='HighQuality'/>
+        <StackPanel Orientation='Horizontal'>
+          <Viewbox x:Name='Mark' Width='32' Height='32' Margin='0,0,10,0'>
+            <Canvas Width='32' Height='32'>
+              <Rectangle Width='32' Height='32' RadiusX='9' RadiusY='9' Fill='{DynamicResource Accent}'/>
+              <Ellipse Canvas.Left='7.4' Canvas.Top='8.4' Width='5.2' Height='5.2' Fill='{DynamicResource AccentFg}'/>
+              <Ellipse Canvas.Left='13.4' Canvas.Top='8.4' Width='5.2' Height='5.2' Fill='{DynamicResource AccentFg}'/>
+              <Ellipse Canvas.Left='19.4' Canvas.Top='8.4' Width='5.2' Height='5.2' Fill='{DynamicResource AccentFg}' Opacity='0.55'/>
+              <Ellipse Canvas.Left='7.4' Canvas.Top='14.4' Width='5.2' Height='5.2' Fill='{DynamicResource AccentFg}'/>
+              <Ellipse Canvas.Left='13.4' Canvas.Top='14.4' Width='5.2' Height='5.2' Fill='{DynamicResource AccentFg}'/>
+              <Ellipse Canvas.Left='19.4' Canvas.Top='14.4' Width='5.2' Height='5.2' Fill='{DynamicResource AccentFg}'/>
+              <Ellipse Canvas.Left='10.4' Canvas.Top='20.4' Width='5.2' Height='5.2' Fill='{DynamicResource AccentFg}'/>
+              <Ellipse Canvas.Left='16.4' Canvas.Top='20.4' Width='5.2' Height='5.2' Fill='{DynamicResource Dots}'/>
+            </Canvas>
+          </Viewbox>
+          <StackPanel VerticalAlignment='Center'>
+            <TextBlock x:Name='Product' FontSize='15' FontWeight='SemiBold' Foreground='{DynamicResource SidebarStrong}'/>
+            <TextBlock x:Name='SelfService' FontSize='12' Foreground='{DynamicResource SidebarFg}'/>
+          </StackPanel>
         </StackPanel>
       </StackPanel>
       <StackPanel x:Name='Nav' DockPanel.Dock='Top'/>
-      <TextBlock x:Name='ManagedBy' DockPanel.Dock='Bottom' Margin='4,0,0,0' FontSize='11' TextWrapping='Wrap' Foreground='{DynamicResource SidebarFg}'/>
+      <StackPanel DockPanel.Dock='Bottom' Margin='4,0,0,0'>
+        <TextBlock x:Name='ManagedBy' FontSize='11' TextWrapping='Wrap' Foreground='{DynamicResource SidebarFg}'/>
+        <TextBlock x:Name='Contact' FontSize='11' FontWeight='SemiBold' Margin='0,4,0,0' TextWrapping='Wrap' Visibility='Collapsed' Foreground='{DynamicResource SidebarStrong}'/>
+      </StackPanel>
     </DockPanel>
   </Border>
   <Grid Grid.Column='1'>
@@ -199,9 +208,7 @@ namespace FleetWarden.Tray
             statusText = T("StatusText");
             product = T("Product");
             status = (Border)root.FindName("Status");
-            T("SelfService").Text = SsText.SelfService;
-            T("ManagedBy").Text = SsText.ManagedBy;
-            SetProduct("FleetWarden");
+            ApplyLook();
 
             AddNav(Tab.Software, SsText.NavSoftware, "M4,4 h7 v7 h-7 z M13,4 h7 v7 h-7 z M4,13 h7 v7 h-7 z M13,13 h7 v7 h-7 z");
             AddNav(Tab.Updates, SsText.NavUpdates, "M12,4 a8,8 0 1 1 -7.4,5 M4,4 v5 h5");
@@ -247,10 +254,47 @@ namespace FleetWarden.Tray
 
         TextBlock T(string name) => (TextBlock)root.FindName(name);
 
+        string productName = "FleetWarden";
+
         void SetProduct(string name)
         {
             product.Text = name;
             Title = SsText.WindowTitle(name);
+        }
+
+        // ApplyLook shows the title, texts, contact line and logo the IT
+        // department set up.
+        void ApplyLook()
+        {
+            var l = Looks.Current;
+            SetProduct(string.IsNullOrWhiteSpace(l?.Title) ? productName : l.Title.Trim());
+            T("SelfService").Text = string.IsNullOrWhiteSpace(l?.Subtitle) ? SsText.SelfService : l.Subtitle.Trim();
+            T("ManagedBy").Text = string.IsNullOrWhiteSpace(l?.ManagedBy) ? SsText.ManagedBy : l.ManagedBy.Trim();
+            var contact = T("Contact");
+            contact.Inlines.Clear();
+            if (!string.IsNullOrWhiteSpace(l?.Contact))
+            {
+                var link = Looks.SafeLink(l.ContactUrl);
+                if (link == null) contact.Inlines.Add(new System.Windows.Documents.Run(l.Contact.Trim()));
+                else
+                {
+                    var h = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(l.Contact.Trim())) { NavigateUri = link, TextDecorations = null };
+                    h.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "SidebarStrong");
+                    h.RequestNavigate += (s, e) =>
+                    {
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); }
+                        catch (Exception) { }
+                        e.Handled = true;
+                    };
+                    contact.Inlines.Add(h);
+                }
+                contact.Visibility = Visibility.Visible;
+            }
+            else contact.Visibility = Visibility.Collapsed;
+            var img = (System.Windows.Controls.Image)root.FindName("LogoImg");
+            img.Source = Looks.Logo;
+            img.Visibility = Looks.Logo != null ? Visibility.Visible : Visibility.Collapsed;
+            ((FrameworkElement)root.FindName("Mark")).Visibility = Looks.Logo != null ? Visibility.Collapsed : Visibility.Visible;
         }
 
         void AddNav(Tab t, string label, string icon)
@@ -298,7 +342,7 @@ namespace FleetWarden.Tray
                 if (sel)
                 {
                     kv.Value.SetResourceReference(BackgroundProperty, "SidebarActive");
-                    kv.Value.Foreground = Brushes.White;
+                    kv.Value.SetResourceReference(ForegroundProperty, "SidebarStrong");
                 }
                 else
                 {
@@ -311,7 +355,7 @@ namespace FleetWarden.Tray
             {
                 case Tab.Software:
                     heading.Text = SsText.SoftwareTitle;
-                    subheading.Text = SsText.SoftwareSubtitle;
+                    subheading.Text = string.IsNullOrWhiteSpace(Looks.Current?.Welcome) ? SsText.SoftwareSubtitle : Looks.Current.Welcome.Trim();
                     page.Content = softwarePage;
                     RenderSoftware();
                     break;
@@ -338,6 +382,7 @@ namespace FleetWarden.Tray
             if (busy && !quiet) return false;
             if (!quiet) busy = true;
             m.Type = "ss";
+            m.LogoRev = Looks.LogoRev;
             SelfServiceReply r;
             try { r = await request(m); }
             catch (Exception) { r = new SelfServiceReply { Error = "offline" }; }
@@ -351,11 +396,24 @@ namespace FleetWarden.Tray
             return string.IsNullOrEmpty(r.Error);
         }
 
+        // LanguageChanged asks the tray to open the window again: the IT
+        // department chose another language than the one it was built in.
+        public event Action<Tab> LanguageChanged;
+
+        // Demo windows do not save the look.
+        public bool Demo;
+
         public void Apply(SelfServiceCatalog c)
         {
             catalog = c;
             loaded = true;
-            if (!string.IsNullOrWhiteSpace(c.ProductName)) SetProduct(c.ProductName.Trim());
+            if (Looks.Update(c, save: !Demo) && LanguageChanged != null)
+            {
+                LanguageChanged(tab);
+                return;
+            }
+            if (!string.IsNullOrWhiteSpace(c.ProductName)) productName = c.ProductName.Trim();
+            ApplyLook();
             Theme.Apply(Resources, c.AccentColor);
             if (status.Visibility == Visibility.Visible && statusIsError && statusText.Text == SsText.Error("offline")) status.Visibility = Visibility.Collapsed;
             Render();
@@ -415,7 +473,24 @@ namespace FleetWarden.Tray
                 softwareList.Children.Add(Muted(SsText.NoMatch));
                 return;
             }
+            // Recommended programs first, while the user is not searching.
+            var featured = category == null && q == "" ? shown.Where(i => i.Featured).ToList() : new List<SelfServiceItem>();
+            if (featured.Count > 0 && featured.Count < shown.Count)
+            {
+                softwareList.Children.Add(SectionTitle(SsText.Recommended, 0));
+                foreach (var i in featured) softwareList.Children.Add(ItemCard(i, star: false));
+                softwareList.Children.Add(SectionTitle(SsText.AllPrograms, 14));
+                foreach (var i in shown.Where(i => !i.Featured)) softwareList.Children.Add(ItemCard(i));
+                return;
+            }
             foreach (var i in shown) softwareList.Children.Add(ItemCard(i));
+        }
+
+        static TextBlock SectionTitle(string text, double top)
+        {
+            var t = new TextBlock { Text = text.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, top, 0, 10) };
+            t.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            return t;
         }
 
         static string Cat(SelfServiceItem i) => string.IsNullOrWhiteSpace(i.Category) ? SsText.Other : i.Category.Trim();
@@ -431,7 +506,7 @@ namespace FleetWarden.Tray
             return b;
         }
 
-        FrameworkElement ItemCard(SelfServiceItem i)
+        FrameworkElement ItemCard(SelfServiceItem i, bool star = true)
         {
             var card = Card();
             var g = new Grid();
@@ -447,7 +522,15 @@ namespace FleetWarden.Tray
             g.Children.Add(tile);
 
             var text = new StackPanel { Margin = new Thickness(14, 0, 16, 0) };
-            text.Children.Add(new TextBlock { Text = i.Name, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            var title = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+            title.Inlines.Add(new System.Windows.Documents.Run(i.Name));
+            if (i.Featured && star)
+            {
+                var mark = new System.Windows.Documents.Run("  ★ " + SsText.RecommendedShort) { FontSize = 11 };
+                mark.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Accent");
+                title.Inlines.Add(mark);
+            }
+            text.Children.Add(title);
             var meta = string.Join(" · ", new[] { i.Publisher, i.Version, i.Approval ? SsText.NeedsApproval : null }.Where(x => !string.IsNullOrWhiteSpace(x)));
             if (meta != "") text.Children.Add(Muted(meta, 12, new Thickness(0, 2, 0, 0)));
             if (!string.IsNullOrWhiteSpace(i.Description)) text.Children.Add(new TextBlock { Text = i.Description.Trim(), Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, LineHeight = 19 });
