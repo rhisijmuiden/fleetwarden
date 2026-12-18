@@ -1856,6 +1856,7 @@
     "restartLatest": "At the latest {{time}}",
     "deadlineSummary": "restart within {{hours}} h",
     "lockedSummary": "locked screen",
+    "groupFilter": "Group",
     "rules": {
       "schedule": "Schedule",
       "schedules": {
@@ -8898,7 +8899,17 @@
       "none": "No device matches these rules yet.",
       "sampleOf": "First {{shown}} of {{count}}."
     },
-    "skippedFilters": "Not taken over, because a rule cannot use them: {{names}}."
+    "skippedFilters": "Not taken over, because a rule cannot use them: {{names}}.",
+    "presets": {
+      "label": "Start from:",
+      "win11": "Windows 11",
+      "win10": "Windows 10",
+      "win11Version": "Windows 11 version 24H2",
+      "server2025": "Windows Server 2025",
+      "server": "All servers",
+      "subnet": "IP range",
+      "hostname": "Name starts with"
+    }
   },
   "autoApproval": {
     "title": "Test devices (optional)",
@@ -8917,6 +8928,9 @@
         "text": "Not required. A patch group can wait until test devices installed an update without errors, for example servers after the workstations."
       }
     },
+    "enabled": "Use test devices",
+    "enabledHint": "Off: the approval rules of each patch policy decide on their own (category plus waiting days).",
+    "needTestDevices": "Pick at least one test device or test group before you switch this on.",
     "categories": "Categories that go through the test devices",
     "categoriesHint": "Only categories the policy approves automatically. Definition updates (Defender) are best left out: they change several times a day.",
     "minSuccess": "Successful test installs",

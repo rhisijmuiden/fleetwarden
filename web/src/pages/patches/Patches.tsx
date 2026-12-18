@@ -12,6 +12,8 @@ import { PatchDevicesTab, PauseBanner, TakeoverSettingsTab, WUCacheTab, usePatch
 import { useModules } from "../../modules";
 import { AutoApprovalTab } from "./AutoApproval";
 import { FewUpdatesCheck } from "./FewUpdatesCheck";
+import { GroupSelect } from "../devices/bulk";
+import { useGroups } from "../../components/GroupScope";
 
 type Tab = "overview" | "devices" | "updates" | "autoApproval" | "policies" | "cache" | "settings";
 
@@ -23,6 +25,15 @@ export function Patches() {
   // Takeover settings only exist for Windows Update.
   const tabs: Tab[] = on("windows-update") ? ["overview", "devices", "updates", "autoApproval", "policies", "cache", "settings"] : ["overview", "devices", "updates", "autoApproval", "policies"];
   const tab = (tabs.includes(params.get("tab") as Tab) ? params.get("tab") : "overview") as Tab;
+  // The group filter (static or dynamic group) applies to the overview and devices tabs.
+  const group = params.get("group") ?? "";
+  const groups = useGroups();
+  const go = (k: Tab, g: string) => {
+    const next: Record<string, string> = {};
+    if (k !== "overview") next.tab = k;
+    if (g && (k === "overview" || k === "devices")) next.group = g;
+    setParams(next);
+  };
   return (
     <div className="space-y-6">
       <PageHeader title={t("patches.title")} description={t("patches.subtitle")} actions={<PauseBanner pause={pause} reload={reloadPause} button />} />
@@ -33,15 +44,25 @@ export function Patches() {
             key={k}
             role="tab"
             aria-selected={tab === k}
-            onClick={() => setParams(k === "overview" ? {} : { tab: k })}
+            onClick={() => go(k, group)}
             className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap ${tab === k ? "border-primary text-fg" : "border-transparent text-muted hover:text-fg"}`}
           >
             {t(`patches.tabs.${k}`)}
           </button>
         ))}
       </div>
-      {tab === "overview" && <Overview />}
-      {tab === "devices" && <PatchDevicesTab />}
+      {(tab === "overview" || tab === "devices") && groups && groups.length > 0 && (
+        <div className="flex items-center gap-2">
+          <label htmlFor="patch-group" className="text-sm text-muted">
+            {t("patches.groupFilter")}
+          </label>
+          <div className="w-full sm:w-64">
+            <GroupSelect id="patch-group" groups={groups} value={group} onChange={(g) => go(tab, g)} allowDynamic placeholder={t("devices.allGroups")} />
+          </div>
+        </div>
+      )}
+      {tab === "overview" && <Overview group={group} />}
+      {tab === "devices" && <PatchDevicesTab group={group} />}
       {tab === "updates" && <Updates />}
       {tab === "autoApproval" && <AutoApprovalTab />}
       {tab === "policies" && <Policies />}
@@ -63,16 +84,19 @@ function Stat({ label, value, tone, icon }: { label: string; value: number | str
   );
 }
 
-function Overview() {
+function Overview({ group }: { group: string }) {
   const { t, i18n } = useTranslation();
   const errorText = useErrorText();
   const [sum, setSum] = useState<PatchSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
-    get<PatchSummary>("/patches/summary")
-      .then(setSum)
+    get<PatchSummary>(group ? `/patches/summary?group=${encodeURIComponent(group)}` : "/patches/summary")
+      .then((v) => {
+        setSum(v);
+        setError(null);
+      })
       .catch((e) => setError(errorText(e)));
-  }, []);
+  }, [group]);
   useEffect(() => {
     load();
     const id = setInterval(load, 15000);

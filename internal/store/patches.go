@@ -525,6 +525,7 @@ func (s *Store) FailPatchRun(ctx context.Context, id int64, message string) erro
 type RunQuery struct {
 	Scope    Scope
 	DeviceID string
+	GroupID  int64 // not 0: only devices that are members (static or dynamic) of this group
 	Limit    int
 }
 
@@ -535,8 +536,9 @@ func (s *Store) ListPatchRuns(ctx context.Context, q RunQuery) ([]PatchRun, erro
 		limit = 100
 	}
 	rows, err := s.pool.Query(ctx, "SELECT "+patchRunCols+` FROM patch_runs r JOIN devices d ON d.id = r.device_id
-		WHERE ($1 OR d.group_id = ANY($2)) AND ($3 = '' OR d.id::text = $3) ORDER BY r.id DESC LIMIT $4`,
-		q.Scope.All, q.Scope.groups(), q.DeviceID, limit)
+		WHERE ($1 OR d.group_id = ANY($2)) AND ($3 = '' OR d.id::text = $3) AND ($5 = 0 OR d.group_ids @> ARRAY[$5::bigint])
+		ORDER BY r.id DESC LIMIT $4`,
+		q.Scope.All, q.Scope.groups(), q.DeviceID, limit, q.GroupID)
 	if err != nil {
 		return nil, err
 	}
@@ -642,7 +644,8 @@ type PatchStats struct {
 }
 
 // PatchStats counts patch status within a scope.
-func (s *Store) PatchStats(ctx context.Context, sc Scope) (PatchStats, error) {
+// groupID, when not 0, limits the stats to members (static or dynamic) of that group.
+func (s *Store) PatchStats(ctx context.Context, sc Scope, groupID int64) (PatchStats, error) {
 	var st PatchStats
 	err := s.pool.QueryRow(ctx, `SELECT count(*)::int,
 		count(*) FILTER (WHERE pp.enabled)::int,
@@ -652,11 +655,11 @@ func (s *Store) PatchStats(ctx context.Context, sc Scope) (PatchStats, error) {
 		count(*) FILTER (WHERE EXISTS (SELECT 1 FROM device_patches p WHERE p.device_id = d.id AND p.category = 'security'))::int,
 		count(*) FILTER (WHERE d.patch_reboot_pending)::int,
 		count(*) FILTER (WHERE d.patch_scan_error <> '')::int,
-		(SELECT count(*) FROM patch_runs r JOIN devices e ON e.id = r.device_id WHERE r.finished_at IS NULL AND ($1 OR e.group_id = ANY($2)))::int,
+		(SELECT count(*) FROM patch_runs r JOIN devices e ON e.id = r.device_id WHERE r.finished_at IS NULL AND ($1 OR e.group_id = ANY($2)) AND ($3 = 0 OR e.group_ids @> ARRAY[$3::bigint]))::int,
 		(SELECT count(*) FROM patch_runs r JOIN devices e ON e.id = r.device_id WHERE r.state = 'failed'
-			AND r.finished_at > now() - interval '7 days' AND ($1 OR e.group_id = ANY($2)))::int
+			AND r.finished_at > now() - interval '7 days' AND ($1 OR e.group_id = ANY($2)) AND ($3 = 0 OR e.group_ids @> ARRAY[$3::bigint]))::int
 		FROM devices d JOIN device_groups g ON g.id = d.group_id LEFT JOIN patch_policies pp ON pp.id = COALESCE(d.patch_policy_override, g.patch_policy_id)
-		WHERE $1 OR d.group_id = ANY($2)`, sc.All, sc.groups()).Scan(&st.Devices, &st.Managed, &st.Scanned, &st.UpToDate, &st.Missing,
+		WHERE ($1 OR d.group_id = ANY($2)) AND ($3 = 0 OR d.group_ids @> ARRAY[$3::bigint])`, sc.All, sc.groups(), groupID).Scan(&st.Devices, &st.Managed, &st.Scanned, &st.UpToDate, &st.Missing,
 		&st.Security, &st.RebootPending, &st.ScanErrors, &st.RunsOpen, &st.RunsFailed)
 	return st, err
 }
@@ -709,6 +712,7 @@ type PatchDeviceQuery struct {
 	Scope     Scope
 	Platforms []string // empty: every platform
 	Search    string
+	GroupID   int64 // not 0: only members (static or dynamic) of this group
 }
 
 // ListPatchDevices returns the update status per device within a scope.
@@ -730,9 +734,9 @@ func (s *Store) ListPatchDevices(ctx context.Context, q PatchDeviceQuery) ([]Pat
 		LEFT JOIN LATERAL (SELECT r.state, r.finished_at FROM patch_runs r WHERE r.device_id = d.id AND r.finished_at IS NOT NULL
 			ORDER BY r.finished_at DESC LIMIT 1) l ON true
 		WHERE ($1 OR d.group_id = ANY($2)) AND (cardinality($3::text[]) = 0 OR d.platform = ANY($3))
-			AND ($4 = '' OR d.hostname ILIKE $4)
+			AND ($4 = '' OR d.hostname ILIKE $4) AND ($5 = 0 OR d.group_ids @> ARRAY[$5::bigint])
 		GROUP BY d.id, g.id, pp.id, o.state, l.state, l.finished_at
-		ORDER BY lower(d.hostname) LIMIT 5000`, q.Scope.All, q.Scope.groups(), q.Platforms, likePattern(q.Search))
+		ORDER BY lower(d.hostname) LIMIT 5000`, q.Scope.All, q.Scope.groups(), q.Platforms, likePattern(q.Search), q.GroupID)
 	if err != nil {
 		return nil, err
 	}

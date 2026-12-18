@@ -201,3 +201,32 @@ func TestParsePrefix(t *testing.T) {
 		t.Error("zone not stripped")
 	}
 }
+
+// The presets offered in the group editor: a device can match several at once.
+func TestWindowsPresets(t *testing.T) {
+	win11 := DeviceFacts{Platform: "windows", OSName: "Microsoft Windows 11 Pro", OSVersion: "24H2", OSBuild: "26100.2605"}
+	win10 := DeviceFacts{Platform: "windows", OSName: "Microsoft Windows 10 Enterprise", OSVersion: "22H2", OSBuild: "19045.5247"}
+	srv := DeviceFacts{Platform: "windows", Kind: "server", OSName: "Microsoft Windows Server 2025 Standard", OSVersion: "24H2", OSBuild: "26100.2605"}
+	cases := []struct {
+		name  string
+		rules Rules
+		want  []bool // win11, win10, srv
+	}{
+		{"win11", Rules{Match: "all", Conditions: []Condition{{Field: "osName", Op: "contains", Value: "Windows 11"}}}, []bool{true, false, false}},
+		{"win10", Rules{Match: "all", Conditions: []Condition{{Field: "osName", Op: "contains", Value: "Windows 10"}}}, []bool{false, true, false}},
+		{"win11 24H2", Rules{Match: "all", Conditions: []Condition{{Field: "osName", Op: "contains", Value: "Windows 11"}, {Field: "osVersion", Op: "eq", Value: "24h2"}}}, []bool{true, false, false}},
+		{"server 2025", Rules{Match: "all", Conditions: []Condition{{Field: "osName", Op: "contains", Value: "Windows Server 2025"}}}, []bool{false, false, true}},
+		{"24H2 any edition", Rules{Match: "all", Conditions: []Condition{{Field: "osVersion", Op: "eq", Value: "24H2"}}}, []bool{true, false, true}},
+	}
+	for _, c := range cases {
+		comp, err := Compile(c.rules)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		for i, f := range []DeviceFacts{win11, win10, srv} {
+			if got := comp.Match(f); got != c.want[i] {
+				t.Errorf("%s: device %d match = %v, want %v", c.name, i, got, c.want[i])
+			}
+		}
+	}
+}
