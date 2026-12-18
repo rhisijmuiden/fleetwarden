@@ -526,9 +526,9 @@ namespace FleetWarden.Tray
             title.Inlines.Add(new System.Windows.Documents.Run(i.Name));
             if (i.Featured && star)
             {
-                var star = new System.Windows.Documents.Run("  ★ " + SsText.RecommendedShort) { FontSize = 11 };
-                star.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Accent");
-                title.Inlines.Add(star);
+                var mark = new System.Windows.Documents.Run("  ★ " + SsText.RecommendedShort) { FontSize = 11 };
+                mark.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Accent");
+                title.Inlines.Add(mark);
             }
             text.Children.Add(title);
             var meta = string.Join(" · ", new[] { i.Publisher, i.Version, i.Approval ? SsText.NeedsApproval : null }.Where(x => !string.IsNullOrWhiteSpace(x)));

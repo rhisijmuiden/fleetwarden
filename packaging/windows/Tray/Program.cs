@@ -655,7 +655,7 @@ namespace FleetWarden.Tray
         void LearnLook()
         {
             var wait = TimeSpan.FromSeconds(5 + new Random().Next(55));
-            _ = Task.Delay(wait).ContinueWith(async _ =>
+            _ = Task.Delay(wait).ContinueWith(async t =>
             {
                 var r = await SelfServiceRequest(new TrayMessage { Type = "ss", Op = "catalog", LogoRev = Looks.LogoRev });
                 if (r?.Catalog == null) return;
