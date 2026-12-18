@@ -49,7 +49,7 @@ installeren (buiten het venster), bijvoorbeeld een fix voor één machine.
 
 ### Automatisch goedkeuren met testapparaten
 
-Onder **Patchbeheer > Updates > Auto-approval** kies je testapparaten (losse
+Onder **Patchbeheer > Updates > Automatisch goedkeuren** kies je testapparaten (losse
 apparaten of hele groepen) en de categorieën die via hen lopen. Testapparaten
 krijgen die updates zodra de categorieregel ze goedkeurt. De andere apparaten
 volgen pas als de update zonder fouten is geïnstalleerd op het ingestelde
@@ -66,7 +66,7 @@ vraagt nog steeds een beleid. Een nieuw ingeschreven apparaat krijgt direct
 een volledige scan (software, updates, beveiligingsstatus en BIOS), en
 **Volledige scan** op een apparaat of in het bulkmenu doet hetzelfde later.
 Was een apparaat offline tijdens zijn onderhoudsvenster, dan haalt FleetWarden
-dat binnen 72 uur in (instelling op de auto-approval-pagina) met de updates
+dat binnen 72 uur in (instelling op de pagina Automatisch goedkeuren) met de updates
 die bij de start van het gemiste venster waren goedgekeurd. Drivers wachten
 op het volgende gewone venster.
 
