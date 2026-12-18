@@ -7,7 +7,13 @@
     "themeLight": "Switch to light theme",
     "themeDark": "Switch to dark theme",
     "profile": "Profile",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "search": "Search devices",
+    "searchPlaceholder": "Search devices…",
+    "account": "Account of {{name}}"
   },
   "nav": {
     "overview": "Overview",
@@ -52,7 +58,10 @@
     "servers": "Servers",
     "browsers": "Browsers",
     "sites": "Sites",
-    "intune": "Intune"
+    "intune": "Intune",
+    "fleet": "Fleet",
+    "alertsOpen_one": "{{count}} open alert",
+    "alertsOpen_other": "{{count}} open alerts"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -126,7 +135,48 @@
     "needAlerts_one": "{{count}} open alert",
     "needAlerts_other": "{{count}} open alerts",
     "needOffline_one": "{{count}} device is offline",
-    "needOffline_other": "{{count}} devices are offline"
+    "needOffline_other": "{{count}} devices are offline",
+    "herd": {
+      "title": "Your herd, live",
+      "devices_one": "{{formatted}} device",
+      "devices_other": "{{formatted}} devices",
+      "inGroups_one": "in {{count}} group",
+      "inGroups_other": "in {{count}} groups",
+      "inSites_one": "at {{count}} site",
+      "inSites_other": "at {{count}} sites",
+      "viewBy": "Show the herd by",
+      "byGroup": "Groups",
+      "bySite": "Sites",
+      "legend": "Legend",
+      "healthy": "Healthy",
+      "update": "Needs update",
+      "vulnerable": "Vulnerable",
+      "offline": "Offline",
+      "moreTitle_one": "{{count}} more device: open the group to see every device",
+      "moreTitle_other": "{{count}} more devices: open the group to see every device",
+      "open_one": "Open {{name}}: {{count}} device, {{healthy}} healthy, {{update}} need an update, {{vulnerable}} vulnerable, {{offline}} offline",
+      "open_other": "Open {{name}}: {{count}} devices, {{healthy}} healthy, {{update}} need an update, {{vulnerable}} vulnerable, {{offline}} offline",
+      "noSite": "No site",
+      "loading": "Counting the herd…",
+      "empty": "Your herd is still empty. Add your first client and it shows up here within a minute.",
+      "partial": "Showing the first {{shown}} of {{total}} devices. Open Devices for the full list.",
+      "noAccess": "You can't view devices with your role. Ask an administrator for access."
+    },
+    "kpi": {
+      "noDevices": "No devices yet",
+      "kev": "Actively exploited CVEs",
+      "kevDevices_one": "on {{count}} device",
+      "kevDevices_other": "on {{count}} devices",
+      "kevNone": "Nothing actively exploited",
+      "fixNow": "Fix now",
+      "patch": "Next patch round",
+      "patchOpen": "Window open now",
+      "patchNone": "Not scheduled",
+      "patchSet": "Set up a patch policy",
+      "patchGroups_one": "{{count}} group",
+      "patchGroups_other": "{{count}} groups",
+      "alertsSub": "Open the alerts to handle them"
+    }
   },
   "placeholder": {
     "comingIn": "Coming in phase {{phase}}",
@@ -848,7 +898,8 @@
     "styleApply": "Use this style",
     "styles": {
       "pulse": "Fresh and energetic: electric blue, a lime signal colour and one colour per module.",
-      "classic": "The original FleetWarden look: calm greys and one blue accent."
+      "classic": "The original FleetWarden look: calm greys and one blue accent.",
+      "kudde": "Light and calm: one violet for action, mint for a healthy herd, a light menu and a module dock."
     }
   },
   "updates": {
