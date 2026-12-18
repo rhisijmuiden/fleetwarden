@@ -157,7 +157,7 @@ function Herd({ vulnerable }: { vulnerable: Set<string> | null }) {
   const { t, i18n } = useTranslation();
   const { me } = useAuth();
   const nf = new Intl.NumberFormat(i18n.resolvedLanguage);
-  const herd = usePoll(true, loadHerd, 60_000);
+  const herd = usePoll(true, loadHerd, 300_000);
   const [by, setBy] = useState<"group" | "site">("group");
   const [updated, setUpdated] = useState<Date | null>(null);
   useEffect(() => {
