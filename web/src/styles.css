@@ -1,8 +1,12 @@
 @import "tailwindcss";
-/* House styles, each in its own folder under branding/. Pulse is the default;
- * the others apply when <html data-style="..."> names them (Administration > House style). */
+/* House styles, each in its own folder under branding/. Kudde is the default;
+ * the others apply when <html data-style="..."> names them (Administration > House style).
+ * Kudde comes first: the scoped styles fall back to it. */
+@import "../../branding/kudde/theme.css";
 @import "../../branding/pulse/theme.css";
 @import "../../branding/classic/theme.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource-variable/jetbrains-mono";
 
@@ -21,6 +25,20 @@
   --color-primary: var(--fw-primary);
   --color-primary-hover: var(--fw-primary-hover);
   --color-primary-contrast: var(--fw-primary-contrast);
+  --color-primary-text: var(--fw-primary-text);
+  --color-primary-soft: var(--fw-primary-soft);
+  --color-primary-soft-border: var(--fw-primary-soft-border);
+  --color-ink: var(--fw-ink);
+  --color-ink-fg: var(--fw-ink-text);
+  --color-ink-accent: var(--fw-ink-accent);
+  --color-dock: var(--fw-dock);
+  --color-dock-active: var(--fw-dock-active);
+  --color-dock-active-fg: var(--fw-dock-active-text);
+  --color-sidebar-active-fg: var(--fw-sidebar-active-text);
+  --color-herd-healthy: var(--fw-herd-healthy);
+  --color-herd-update: var(--fw-herd-update);
+  --color-herd-vulnerable: var(--fw-herd-vulnerable);
+  --color-herd-offline: var(--fw-herd-offline);
   --color-accent: var(--fw-accent);
   --color-sidebar: var(--fw-sidebar);
   --color-sidebar-fg: var(--fw-sidebar-text);
@@ -40,6 +58,7 @@
   --radius-xl: var(--fw-radius-xl);
   --shadow-card: var(--fw-shadow-card);
   --shadow-pop: var(--fw-shadow-pop);
+  --shadow-dock: var(--fw-shadow-dock);
 }
 
 html,
@@ -67,6 +86,15 @@ body {
   }
 }
 
+/* Small-caps label in the mono face: menu headings, KPI labels, legends. */
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* Brand gradient of the active house style (logo tiles, avatars, hero banners). */
 @utility bg-gradient-brand {
   background-image: var(--fw-gradient-brand);
@@ -92,5 +120,18 @@ body {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Mobile menu drawer (respects reduced motion via motion-safe:). */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
   }
 }

@@ -1,6 +1,6 @@
 # Pulse
 
-The default FleetWarden house style (December 2026). Fresh and energetic, built
+An optional house style (the default is Kudde, see `../kudde/BRAND.md`). Fresh and energetic, built
 to feel like a control panel: you see the state of the fleet and what you can
 do at a glance.
 

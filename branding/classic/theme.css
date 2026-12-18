@@ -1,11 +1,23 @@
 /*
  * FleetWarden default theme. Generated from tokens.json; keep both in sync.
  * Optional style: applies when <html data-style="classic"> (Administration > House style).
- * Tokens it does not set fall back to the default style (branding/pulse/theme.css).
+ * Tokens it does not set fall back to the default style (branding/kudde/theme.css).
  * Every colour is a CSS custom property so the white-label settings can
  * override them at runtime without rebuilding the UI.
  */
 :root[data-style="classic"] {
+  --fw-font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  --fw-font-display: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  --fw-font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --fw-primary-text: #2449c4;
+  --fw-primary-soft: #eef2fd;
+  --fw-primary-soft-border: #d3ddfa;
+  --fw-ink: #0e1525;
+  --fw-ink-accent: #7ea0ff;
+  --fw-sidebar-active-text: #ffffff;
+  --fw-dock-active: #2f5bea;
+  --fw-dock-active-text: #ffffff;
+  --fw-herd-update: #2f5bea;
   --fw-radius-xl: 16px;
   --fw-accent: #2f5bea;
   --fw-accent-contrast: #ffffff;
@@ -42,6 +54,14 @@
 }
 
 :root[data-style="classic"][data-theme="dark"] {
+  --fw-primary-text: #7a97ff;
+  --fw-primary-soft: #16203a;
+  --fw-primary-soft-border: #26365f;
+  --fw-ink: #070a11;
+  --fw-dock: #111827;
+  --fw-dock-active: #5b7fff;
+  --fw-dock-active-text: #ffffff;
+  --fw-herd-update: #5b7fff;
   --fw-accent: #5b7fff;
   --fw-accent-contrast: #ffffff;
   --fw-info: #38bdf8;

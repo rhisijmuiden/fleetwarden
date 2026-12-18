@@ -21,18 +21,19 @@ type brandingSettings struct {
 	PrimaryColor     string `json:"primaryColor"`
 	PrimaryColorDark string `json:"primaryColorDark"`
 	SidebarColor     string `json:"sidebarColor"`
-	// Style is the house style (a folder in branding/): pulse (default) or classic.
+	// Style is the house style (a folder in branding/): kudde (default), pulse or classic.
 	Style string `json:"style"`
 }
 
 // houseStyles holds the primary colour of each house style in branding/<name>/tokens.json,
 // used for e-mails, PDF reports and agents when no white-label colour is set.
 var houseStyles = map[string]string{
+	"kudde":   "#6d4aff",
 	"pulse":   "#2e5bff",
 	"classic": "#2f5bea",
 }
 
-const defaultStyle = "pulse"
+const defaultStyle = "kudde"
 
 // Accent is the colour for e-mails, PDF reports and agent pop-ups: the white-label
 // primary colour, otherwise the primary colour of the house style.

@@ -59,7 +59,10 @@ function applyBranding(b: Branding) {
     css += `:root[data-style][data-theme="dark"]{--fw-primary:${dark};--fw-primary-hover:${shade(dark, -0.15)};--fw-primary-contrast:${contrastText(dark)}}`;
   }
   if (b.sidebarColor) {
-    css += `:root[data-style],:root[data-style][data-theme="dark"]{--fw-sidebar:${b.sidebarColor};--fw-sidebar-active:${shade(b.sidebarColor, -0.12)}}`;
+    // The menu text follows the colour: light text on a dark menu, ink on a light one.
+    const fg = contrastText(b.sidebarColor);
+    const darkMenu = fg === "#ffffff";
+    css += `:root[data-style],:root[data-style][data-theme="dark"]{--fw-sidebar:${b.sidebarColor};--fw-sidebar-active:${shade(b.sidebarColor, darkMenu ? -0.12 : 0.06)};--fw-sidebar-text:${darkMenu ? "#d5d9e3" : "#3d4459"};--fw-sidebar-active-text:${fg}}`;
   }
   let style = document.getElementById("fw-branding") as HTMLStyleElement | null;
   if (!style) {
@@ -69,11 +72,7 @@ function applyBranding(b: Branding) {
   }
   style.textContent = css;
   document.title = b.productName;
-  const icon = b.hasFavicon
-    ? `/api/v1/branding/favicon?v=${b.revision}`
-    : b.hasLogo
-      ? `/api/v1/branding/logo?v=${b.revision}`
-      : hs.logo;
+  const icon = b.hasFavicon ? `/api/v1/branding/favicon?v=${b.revision}` : b.hasLogo ? `/api/v1/branding/logo?v=${b.revision}` : hs.favicon;
   document.querySelector<HTMLLinkElement>("#favicon")?.setAttribute("href", icon);
 }
 
@@ -88,10 +87,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       .catch(() => applyBranding(fallback));
   }, []);
   useEffect(reload, [reload]);
-  const value = useMemo(
-    () => ({ branding, reload, logoUrl: branding.hasLogo ? `/api/v1/branding/logo?v=${branding.revision}` : houseStyle(branding.style).logo }),
-    [branding, reload],
-  );
+  const value = useMemo(() => ({ branding, reload, logoUrl: branding.hasLogo ? `/api/v1/branding/logo?v=${branding.revision}` : houseStyle(branding.style).logo }), [branding, reload]);
   return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>;
 }
 

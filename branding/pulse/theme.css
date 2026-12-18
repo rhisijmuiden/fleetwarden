@@ -1,11 +1,12 @@
 /*
- * FleetWarden "Pulse": the default FleetWarden house style.
+ * FleetWarden "Pulse": an optional house style (the default is Kudde, branding/kudde).
  * Generated from tokens.json; keep both in sync.
  * Every colour is a CSS custom property so the white-label settings can
  * override them at runtime without rebuilding the UI.
  */
-/* Default style: applies without data-style and with data-style="pulse". */
-:root {
+/* Optional style: applies when <html data-style="pulse"> (Administration > House style).
+ * Tokens it does not set fall back to the default style (branding/kudde/theme.css). */
+:root[data-style="pulse"] {
   --fw-radius-sm: 6px;
   --fw-radius-md: 10px;
   --fw-radius-lg: 14px;
@@ -29,6 +30,21 @@
   --fw-primary: #2e5bff;
   --fw-primary-hover: #1e45e6;
   --fw-primary-contrast: #ffffff;
+  --fw-primary-text: #1e45e6;
+  --fw-primary-soft: #eef2ff;
+  --fw-primary-soft-border: #d5defe;
+  --fw-ink: #0a1122;
+  --fw-ink-text: #ffffff;
+  --fw-ink-accent: #b6f23a;
+  --fw-sidebar-active-text: #ffffff;
+  --fw-dock: #ffffff;
+  --fw-dock-active: #0a1122;
+  --fw-dock-active-text: #ffffff;
+  --fw-herd-healthy: #0f9f6e;
+  --fw-herd-update: #2e5bff;
+  --fw-herd-vulnerable: #e5364b;
+  --fw-herd-offline: #8b95a9;
+  --fw-shadow-dock: 0 1px 2px rgb(11 19 36 / 0.05), 0 6px 20px -8px rgb(11 19 36 / 0.16);
   /* "Volt": energetic signal colour for live state and the active indicator. Always on dark or with dark text. */
   --fw-accent: #b6f23a;
   --fw-accent-contrast: #0b1324;
@@ -68,7 +84,7 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+:root[data-style="pulse"][data-theme="dark"] {
   --fw-background: #070b14;
   --fw-surface: #0e1424;
   --fw-surface-muted: #151d30;
@@ -78,6 +94,21 @@
   --fw-primary: #5b82ff;
   --fw-primary-hover: #7c9bff;
   --fw-primary-contrast: #ffffff;
+  --fw-primary-text: #7c9bff;
+  --fw-primary-soft: #141d36;
+  --fw-primary-soft-border: #243466;
+  --fw-ink: #050811;
+  --fw-ink-text: #ffffff;
+  --fw-ink-accent: #c4f54a;
+  --fw-sidebar-active-text: #ffffff;
+  --fw-dock: #0e1424;
+  --fw-dock-active: #5b82ff;
+  --fw-dock-active-text: #ffffff;
+  --fw-herd-healthy: #2bd492;
+  --fw-herd-update: #5b82ff;
+  --fw-herd-vulnerable: #ff5a6e;
+  --fw-herd-offline: #5b6579;
+  --fw-shadow-dock: 0 8px 24px -10px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
   --fw-accent: #c4f54a;
   --fw-accent-contrast: #0b1324;
   --fw-sidebar: #050811;

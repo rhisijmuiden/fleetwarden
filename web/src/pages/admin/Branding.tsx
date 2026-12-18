@@ -12,22 +12,33 @@ const defaultsOf = (hs: HouseStyle) => ({
   sidebarColor: hs.light.sidebar,
 });
 
-// StylePreview draws a small sketch of a house style: sidebar, top bar and a card.
+// StylePreview draws a small sketch of a house style: top bar with the area dock, left menu and a card.
 function StylePreview({ hs }: { hs: HouseStyle }) {
-  const c = hs.light;
+  const c = hs.light as HouseStyle["light"] & Record<string, string | undefined>;
+  const dockActive = c["dock-active"] ?? c.ink ?? c.sidebar;
+  const sidebarDark = c.sidebar.toLowerCase() !== c.background.toLowerCase();
+  const line = sidebarDark ? "rgb(255 255 255 / 0.25)" : (c.border ?? "#e4e7ef");
   return (
-    <div className="flex h-20 overflow-hidden rounded-md border border-line" style={{ background: c.background }} aria-hidden>
-      <div className="flex w-1/4 flex-col gap-1.5 p-2" style={{ background: c.sidebar }}>
-        <img src={hs.logo} alt="" className="size-4 rounded-sm" />
-        <span className="h-1 w-3/4 rounded-full" style={{ background: c.accent ?? c.primary }} />
-        <span className="h-1 w-2/3 rounded-full bg-white/25" />
-        <span className="h-1 w-1/2 rounded-full bg-white/25" />
+    <div className="flex h-20 flex-col overflow-hidden rounded-md border border-line" style={{ background: c.background }} aria-hidden>
+      <div className="flex h-5 shrink-0 items-center gap-1.5 px-2" style={{ borderBottom: `1px solid ${c.border ?? "transparent"}` }}>
+        <img src={hs.logo} alt="" className="size-3 rounded-[3px]" />
+        <span className="flex h-3 items-center gap-0.5 rounded-full px-0.5" style={{ background: c.surface, boxShadow: `0 0 0 1px ${c.border ?? "transparent"}` }}>
+          <span className="h-2 w-4 rounded-full" style={{ background: dockActive }} />
+          <span className="h-1 w-3 rounded-full" style={{ background: c.border ?? "#e4e7ef" }} />
+          <span className="h-1 w-3 rounded-full" style={{ background: c.border ?? "#e4e7ef" }} />
+        </span>
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-2">
-        <span className="h-2 w-1/2 rounded-full" style={{ background: c.surface }} />
-        <div className="flex flex-1 items-end gap-1.5 rounded-sm p-1.5" style={{ background: c.surface }}>
-          <span className="h-3 w-8 rounded-sm" style={{ background: c.primary }} />
-          {c.accent && <span className="size-3 rounded-full" style={{ background: c.accent }} />}
+      <div className="flex flex-1">
+        <div className="flex w-1/4 flex-col gap-1.5 p-2" style={{ background: c.sidebar }}>
+          <span className="h-1.5 w-full rounded-sm" style={{ background: sidebarDark ? (c.accent ?? c.primary) : c.surface, boxShadow: sidebarDark ? undefined : `0 0 0 1px ${line}` }} />
+          <span className="h-1 w-2/3 rounded-full" style={{ background: line }} />
+          <span className="h-1 w-1/2 rounded-full" style={{ background: line }} />
+        </div>
+        <div className="flex flex-1 flex-col p-2">
+          <div className="flex flex-1 items-end gap-1.5 rounded-sm p-1.5" style={{ background: c.surface }}>
+            <span className="h-3 w-8 rounded-sm" style={{ background: c.primary }} />
+            {c.accent && <span className="size-3 rounded-full" style={{ background: c.accent }} />}
+          </div>
         </div>
       </div>
     </div>

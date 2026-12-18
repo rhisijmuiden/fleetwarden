@@ -49,7 +49,7 @@ export function BulkBar({
       <div
         role="toolbar"
         aria-label={t("bulk.toolbar")}
-        className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl bg-sidebar p-1.5 text-white shadow-pop ring-1 ring-white/10 dark:bg-surface-muted dark:ring-white/15 motion-safe:animate-[bulk-in_180ms_ease-out]"
+        className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl bg-ink p-1.5 text-ink-fg shadow-pop ring-1 ring-white/10 dark:bg-surface-muted dark:ring-white/15 motion-safe:animate-[bulk-in_180ms_ease-out]"
       >
         <div className="flex items-center gap-2 pr-2 pl-1.5">
           <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-accent px-2 text-sm font-bold text-accent-contrast tabular-nums">{count}</span>
