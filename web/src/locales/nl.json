@@ -7,7 +7,13 @@
     "themeLight": "Licht thema",
     "themeDark": "Donker thema",
     "profile": "Profiel",
-    "signOut": "Afmelden"
+    "signOut": "Afmelden",
+    "menu": "Menu",
+    "openMenu": "Menu openen",
+    "closeMenu": "Menu sluiten",
+    "search": "Apparaten zoeken",
+    "searchPlaceholder": "Zoek apparaten…",
+    "account": "Account van {{name}}"
   },
   "nav": {
     "overview": "Overzicht",
@@ -52,7 +58,10 @@
     "servers": "Servers",
     "browsers": "Browsers",
     "sites": "Locaties",
-    "intune": "Intune"
+    "intune": "Intune",
+    "fleet": "Vloot",
+    "alertsOpen_one": "{{count}} open melding",
+    "alertsOpen_other": "{{count}} open meldingen"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -126,7 +135,48 @@
     "needAlerts_one": "{{count}} open melding",
     "needAlerts_other": "{{count}} open meldingen",
     "needOffline_one": "{{count}} apparaat is offline",
-    "needOffline_other": "{{count}} apparaten zijn offline"
+    "needOffline_other": "{{count}} apparaten zijn offline",
+    "herd": {
+      "title": "Je kudde, live",
+      "devices_one": "{{formatted}} apparaat",
+      "devices_other": "{{formatted}} apparaten",
+      "inGroups_one": "in {{count}} groep",
+      "inGroups_other": "in {{count}} groepen",
+      "inSites_one": "op {{count}} locatie",
+      "inSites_other": "op {{count}} locaties",
+      "viewBy": "Toon de kudde per",
+      "byGroup": "Groepen",
+      "bySite": "Locaties",
+      "legend": "Legenda",
+      "healthy": "Gezond",
+      "update": "Update nodig",
+      "vulnerable": "Kwetsbaar",
+      "offline": "Offline",
+      "moreTitle_one": "Nog {{count}} apparaat: open de groep om elk apparaat te zien",
+      "moreTitle_other": "Nog {{count}} apparaten: open de groep om elk apparaat te zien",
+      "open_one": "{{name}} openen: {{count}} apparaat, {{healthy}} gezond, {{update}} update nodig, {{vulnerable}} kwetsbaar, {{offline}} offline",
+      "open_other": "{{name}} openen: {{count}} apparaten, {{healthy}} gezond, {{update}} update nodig, {{vulnerable}} kwetsbaar, {{offline}} offline",
+      "noSite": "Geen locatie",
+      "loading": "De kudde wordt geteld…",
+      "empty": "Je kudde is nog leeg. Voeg je eerste client toe; binnen een minuut staat hij hier.",
+      "partial": "De eerste {{shown}} van {{total}} apparaten staan hier. Open Apparaten voor de volledige lijst.",
+      "noAccess": "Met je rol kun je geen apparaten bekijken. Vraag een beheerder om toegang."
+    },
+    "kpi": {
+      "noDevices": "Nog geen apparaten",
+      "kev": "Actief misbruikte CVE's",
+      "kevDevices_one": "op {{count}} apparaat",
+      "kevDevices_other": "op {{count}} apparaten",
+      "kevNone": "Niets actief misbruikt",
+      "fixNow": "Nu oplossen",
+      "patch": "Volgende patchronde",
+      "patchOpen": "Venster nu open",
+      "patchNone": "Niet gepland",
+      "patchSet": "Stel een patchbeleid in",
+      "patchGroups_one": "{{count}} groep",
+      "patchGroups_other": "{{count}} groepen",
+      "alertsSub": "Open de meldingen om ze af te handelen"
+    }
   },
   "placeholder": {
     "comingIn": "Komt in fase {{phase}}",
@@ -854,7 +904,8 @@
     "styleApply": "Deze stijl gebruiken",
     "styles": {
       "pulse": "Fris en energiek: elektrisch blauw, een limegroene signaalkleur en een eigen kleur per module.",
-      "classic": "De oorspronkelijke FleetWarden-look: rustig grijs met één blauw accent."
+      "classic": "De oorspronkelijke FleetWarden-look: rustig grijs met één blauw accent.",
+      "kudde": "Licht en rustig: één violet voor actie, mint voor een gezonde kudde, een licht menu en een moduledock."
     }
   },
   "updates": {

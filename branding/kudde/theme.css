@@ -1,0 +1,134 @@
+/*
+ * "Kudde": the default house style. Light, alive and technical: a calm
+ * neutral canvas, one violet for action and a mint signal for a healthy herd.
+ * Generated from tokens.json; keep both in sync.
+ * Every colour is a CSS custom property so the white-label settings can
+ * override them at runtime without rebuilding the UI.
+ */
+/* Default style: applies without data-style and with data-style="kudde". */
+:root {
+  --fw-radius-sm: 6px;
+  --fw-radius-md: 10px;
+  --fw-radius-lg: 14px;
+  --fw-radius-xl: 20px;
+
+  --fw-font-sans: "Geist Variable", Geist, ui-sans-serif, system-ui, sans-serif;
+  --fw-font-display: "Geist Variable", Geist, ui-sans-serif, system-ui, sans-serif;
+  --fw-font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+
+  /* Brand: violet tile of the logo, avatars. */
+  --fw-brand-from: #6d4aff;
+  --fw-brand-to: #8a6dff;
+  --fw-gradient-brand: linear-gradient(135deg, var(--fw-brand-from), var(--fw-brand-to));
+
+  --fw-background: #f7f8fb;
+  --fw-surface: #ffffff;
+  --fw-surface-muted: #f0f2f7;
+  --fw-border: #e4e7ef;
+  --fw-text: #0b1020;
+  --fw-text-muted: #5a6178;
+  --fw-primary: #6d4aff;
+  --fw-primary-hover: #5a36f0;
+  --fw-primary-contrast: #ffffff;
+  /* Violet for links and active text on white (AA for small text). */
+  --fw-primary-text: #4b32e0;
+  --fw-primary-soft: #f0eeff;
+  --fw-primary-soft-border: #dcd5ff;
+  /* Mint: live state and the health signal. Always with dark text. */
+  --fw-accent: #12b886;
+  --fw-accent-contrast: #0b1020;
+  /* Ink: the one dark surface (health tile, bulk bar, active dock pill). */
+  --fw-ink: #0b1020;
+  --fw-ink-text: #ffffff;
+  --fw-ink-accent: #2ee6a8;
+  /* Left menu: light, on the page background; the active item is a white card. */
+  --fw-sidebar: #f7f8fb;
+  --fw-sidebar-text: #3d4459;
+  --fw-sidebar-active: #ffffff;
+  --fw-sidebar-active-text: #0b1020;
+  /* Top bar with the module dock. */
+  --fw-topbar: rgb(247 248 251 / 0.86);
+  --fw-topbar-text: #3d4459;
+  --fw-topbar-active: #eef0f5;
+  --fw-topbar-indicator: var(--fw-primary);
+  --fw-dock: #ffffff;
+  --fw-dock-active: #0b1020;
+  --fw-dock-active-text: #ffffff;
+  /* Status: text-safe tones (AA on white). The vivid tones below are for marks only. */
+  --fw-success: #08805c;
+  --fw-warning: #a15a00;
+  --fw-danger: #c93a14;
+  --fw-info: #2563c9;
+  /* The herd: one mark per device on the dashboard. */
+  --fw-herd-healthy: #12b886;
+  --fw-herd-update: #6d4aff;
+  --fw-herd-vulnerable: #f2542d;
+  --fw-herd-offline: #8e95ab;
+  --fw-shadow-card: 0 1px 2px rgb(11 16 32 / 0.05);
+  --fw-shadow-pop: 0 14px 36px -10px rgb(11 16 32 / 0.2), 0 2px 6px rgb(11 16 32 / 0.06);
+  --fw-shadow-dock: 0 1px 2px rgb(11 16 32 / 0.05), 0 6px 20px -8px rgb(11 16 32 / 0.14);
+
+  /* One quiet tint per module (start pages only). Dark enough for white text. */
+  --fw-module-windows-update: #4e5bc4;
+  --fw-module-software: #7656c9;
+  --fw-module-remote: #1f7a8c;
+  --fw-module-security: #b8475a;
+  --fw-module-configurations: #5b5fb5;
+  --fw-module-assets: #94650f;
+  --fw-module-manage: #1f7a70;
+  --fw-module-browsers: #2f6e9e;
+  --fw-module-power: #8a6a12;
+  --fw-module-selfservice: #a04c7e;
+  --fw-module-osdeploy: #5b6478;
+  --fw-module-mcp: #7f4fb3;
+  --fw-module-linux-updates: #a85a28;
+  --fw-module-drivers: #6b655e;
+  --fw-module-devicemgmt: #2a7487;
+  --fw-module-endpoint-management: #4f51b0;
+  --fw-module-macos: #5f6473;
+  --fw-module-windows-server: #2e5f8a;
+  color-scheme: light;
+}
+
+/* Dark: neutral graphite, not navy; violet and mint carry the colour. */
+:root[data-theme="dark"] {
+  --fw-background: #101115;
+  --fw-surface: #17181d;
+  --fw-surface-muted: #1e1f26;
+  --fw-border: #2a2b34;
+  --fw-text: #ecedf3;
+  --fw-text-muted: #9a9fb2;
+  --fw-primary: #a28fff;
+  --fw-primary-hover: #b5a6ff;
+  --fw-primary-contrast: #0b1020;
+  --fw-primary-text: #b5a6ff;
+  --fw-primary-soft: #221d3d;
+  --fw-primary-soft-border: #3a3168;
+  --fw-accent: #2ee6a8;
+  --fw-accent-contrast: #0b1020;
+  --fw-ink: #1f1b33;
+  --fw-ink-text: #ffffff;
+  --fw-sidebar: #101115;
+  --fw-sidebar-text: #b4b8c7;
+  --fw-sidebar-active: #1e1f26;
+  --fw-sidebar-active-text: #ffffff;
+  --fw-topbar: rgb(16 17 21 / 0.82);
+  --fw-topbar-text: #b4b8c7;
+  --fw-topbar-active: #1e1f26;
+  --fw-topbar-indicator: var(--fw-accent);
+  --fw-dock: #17181d;
+  --fw-dock-active: #ecedf3;
+  --fw-dock-active-text: #0b1020;
+  --fw-success: #2ee6a8;
+  --fw-warning: #f5b14c;
+  --fw-danger: #ff7a57;
+  --fw-info: #6ca8ff;
+  --fw-herd-healthy: #2ee6a8;
+  --fw-herd-update: #a28fff;
+  --fw-herd-vulnerable: #ff7a57;
+  --fw-herd-offline: #6b7186;
+  --fw-shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.4);
+  --fw-shadow-pop: 0 16px 44px -10px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --fw-shadow-dock: 0 0 0 1px rgb(255 255 255 / 0.02), 0 8px 24px -10px rgb(0 0 0 / 0.7);
+  color-scheme: dark;
+}

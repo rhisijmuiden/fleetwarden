@@ -10,6 +10,8 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "./auth";
 import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
+import { useDockItems } from "./components/ModuleBar";
+import { useShellCounts } from "./components/shellCounts";
 import { InfoDialog } from "./components/InfoDialog";
 import { Spinner } from "./components/ui";
 import { Dashboard } from "./pages/Dashboard";
@@ -247,11 +249,20 @@ export function App() {
   const location = useLocation();
   const { t } = useTranslation();
   const { theme, toggle } = useTheme();
-  // Start with the narrow menu on phones so the page keeps its width.
-  const [collapsed, setCollapsed] = useState(
-    () => window.matchMedia("(max-width: 767px)").matches,
-  );
+  // The left menu can be hidden on wide screens (remembered); on phones it is a drawer.
+  const [collapsed, setCollapsed] = useState(() => readCollapsed());
+  const [drawer, setDrawer] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const counts = useShellCounts();
+  const dock = useDockItems(counts);
+  const collapse = (v: boolean) => {
+    setCollapsed(v);
+    try {
+      localStorage.setItem(collapsedKey, v ? "1" : "0");
+    } catch {
+      // no storage: the choice lasts for this visit
+    }
+  };
   const navigate = useNavigate();
   // A link that needs a sign-in (such as the device link in a ticket) opens
   // after the sign-in, also after SSO, which always returns to "/".
@@ -316,21 +327,32 @@ export function App() {
       (i) => i.phase !== undefined && (!i.perm || can(i.perm)) && on(i.module),
     );
   return (
-    <div className="flex h-full">
+    <div className="flex h-full flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
       >
         {t("app.skipToContent")}
       </a>
-      <Sidebar
-        collapsed={collapsed}
-        onToggle={() => setCollapsed((c) => !c)}
+      <Topbar
+        theme={theme}
+        onToggleTheme={toggle}
         onInfo={() => setInfoOpen(true)}
+        menuCollapsed={collapsed}
+        onExpandMenu={() => collapse(false)}
+        onOpenDrawer={() => setDrawer(true)}
+        counts={counts}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar theme={theme} onToggleTheme={toggle} />
-        <main id="main" className="flex-1 overflow-y-auto px-6 py-8 lg:px-10">
+      <div className="flex min-h-0 flex-1">
+        <Sidebar
+          collapsed={collapsed}
+          onCollapse={() => collapse(true)}
+          mobileOpen={drawer}
+          onMobileClose={() => setDrawer(false)}
+          counts={counts}
+          dock={dock}
+        />
+        <main id="main" className="min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
           <div className="mx-auto w-full max-w-[160rem]">
             <TotpBanner />
             <PageTips />
@@ -365,6 +387,15 @@ export function App() {
       <InfoDialog open={infoOpen} onClose={() => setInfoOpen(false)} />
     </div>
   );
+}
+
+const collapsedKey = "fw:menuCollapsed";
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(collapsedKey) === "1";
+  } catch {
+    return false;
+  }
 }
 
 const returnKey = "fw:returnTo";

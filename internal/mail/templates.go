@@ -93,17 +93,17 @@ func tr(lang, key string, vars map[string]string) string {
 }
 
 var layout = template.Must(template.New("mail").Parse(`<!doctype html>
-<html lang="{{.Lang}}"><body style="margin:0;background:#f3f5fa;font-family:Inter,Segoe UI,Arial,sans-serif;color:#0b1324">
+<html lang="{{.Lang}}"><body style="margin:0;background:#f7f8fb;font-family:Geist,Segoe UI,Arial,sans-serif;color:#0b1020">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:14px;border:1px solid #e2e7f0">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:14px;border:1px solid #e4e7ef">
 <tr><td style="padding:20px 28px;border-bottom:3px solid {{.Color}};font-size:18px;font-weight:600">{{.Product}}</td></tr>
 <tr><td style="padding:28px;font-size:15px;line-height:1.6">{{.Body}}
 {{if .Facts}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 0;border-collapse:collapse;font-size:14px">
-{{range .Facts}}<tr><td style="padding:8px 0;border-bottom:1px solid #e2e7f0;color:#5b6579">{{.Label}}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #e2e7f0;font-weight:600;{{if .Color}}color:{{.Color}}{{end}}">{{.Value}}</td></tr>
+{{range .Facts}}<tr><td style="padding:8px 0;border-bottom:1px solid #e4e7ef;color:#5a6178">{{.Label}}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #e4e7ef;font-weight:600;{{if .Color}}color:{{.Color}}{{end}}">{{.Value}}</td></tr>
 {{end}}</table>{{end}}
 {{if .URL}}<p style="margin:24px 0 0"><a href="{{.URL}}" style="display:inline-block;background:{{.Color}};color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:600">{{.Open}}</a></p>{{end}}
 </td></tr>
-<tr><td style="padding:16px 28px;border-top:1px solid #e2e7f0;font-size:12px;color:#5b6579">{{.Footer}}</td></tr>
+<tr><td style="padding:16px 28px;border-top:1px solid #e4e7ef;font-size:12px;color:#5a6178">{{.Footer}}</td></tr>
 </table></td></tr></table></body></html>`))
 
 // Fact is one key figure shown as a row under the text of a message.
@@ -113,7 +113,7 @@ type Fact struct {
 	Tone  string // "", "success", "warning" or "danger"
 }
 
-var toneColors = map[string]string{"success": "#15803d", "warning": "#b45309", "danger": "#b91c1c"}
+var toneColors = map[string]string{"success": "#08805c", "warning": "#a15a00", "danger": "#c93a14"}
 
 // Render builds a branded message of the given kind in lang ("en" or "nl").
 func Render(kind, lang, to string, brand Brand, vars map[string]string) Message {
@@ -126,7 +126,7 @@ func RenderFacts(kind, lang, to string, brand Brand, vars map[string]string, fac
 		brand.Product = "FleetWarden"
 	}
 	if !hexColor.MatchString(brand.Color) {
-		brand.Color = "#2e5bff" // Pulse blue, branding/pulse
+		brand.Color = "#6d4aff" // Kudde violet, branding/kudde
 	}
 	v := map[string]string{"product": brand.Product}
 	for k, val := range vars {

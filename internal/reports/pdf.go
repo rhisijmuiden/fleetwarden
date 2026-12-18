@@ -32,12 +32,12 @@ func hexRGB(s string, fallback rgb) rgb {
 }
 
 var (
-	colFg      = rgb{11, 19, 36}
-	colMuted   = rgb{91, 101, 121}
-	colLine    = rgb{226, 231, 240}
-	colSurface = rgb{243, 245, 250}
-	colPrimary = rgb{46, 91, 255} // Pulse blue, branding/pulse
-	toneRGB    = map[string]rgb{ToneSuccess: {21, 128, 61}, ToneWarning: {180, 83, 9}, ToneDanger: {185, 28, 28}, ToneMuted: colMuted}
+	colFg      = rgb{11, 16, 32} // Kudde neutrals, branding/kudde
+	colMuted   = rgb{90, 97, 120}
+	colLine    = rgb{228, 231, 239}
+	colSurface = rgb{247, 248, 251}
+	colPrimary = rgb{109, 74, 255} // Kudde violet
+	toneRGB    = map[string]rgb{ToneSuccess: {8, 128, 92}, ToneWarning: {161, 90, 0}, ToneDanger: {201, 58, 20}, ToneMuted: colMuted}
 )
 
 const (
