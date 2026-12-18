@@ -134,7 +134,7 @@ func TestWindowsUpdateCache(t *testing.T) {
 	waitFor(t, "cache setting on the agent", func() bool { return fp.config().CacheUpdates })
 
 	// The scan reports the files; the cache fetches those of approved updates.
-	e.srv.patchTick(ctx)
+	admin.do("POST", "/api/v1/devices/"+d.ID+"/patches/scan", nil, nil) // a scan with the new settings
 	waitFor(t, "scan with files", func() bool {
 		ready, complete, _ := e.st.WUReadyFiles(ctx, []string{"aaaa-1"})
 		_ = ready
@@ -282,7 +282,7 @@ func TestCachedUpdateFromPackages(t *testing.T) {
 		t.Fatalf("settings: %d", code)
 	}
 	waitFor(t, "cache setting on the agent", func() bool { return fp.config().CacheUpdates })
-	e.srv.patchTick(ctx)
+	admin.do("POST", "/api/v1/devices/"+d.ID+"/patches/scan", nil, nil) // a scan with the new settings
 	waitFor(t, "scan with files", func() bool {
 		_, complete, _ := e.st.WUReadyFiles(ctx, []string{"net-1"})
 		_, known := complete["net-1"]

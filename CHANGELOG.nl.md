@@ -7,6 +7,22 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Automatisch goedkeuren met test-pc's (Updates > Automatisch goedkeuren):
+  test-pc's (met de hand of hele groepen) installeren de automatisch
+  goedgekeurde updates als eerste, zonder de wachtdagen van het beleid;
+  alle andere apparaten volgen zodra genoeg test-pc's een update zonder
+  fouten hebben geïnstalleerd en de wachttijd voorbij is. Een mislukte
+  testinstallatie houdt de update tegen; een update die geen test-pc nodig
+  heeft volgt na een terugvalperiode.
+- Gemiste onderhoudsvensters inhalen: een apparaat dat uit stond tijdens
+  zijn venster installeert de goedgekeurde updates zodra het weer online is
+  (standaard aan, binnen 72 uur).
+- Een volledige scan (inventaris, geïnstalleerde software, ontbrekende
+  updates en drivers, beveiligingsstatus, BIOS) direct nadat een nieuw
+  apparaat is ingeschreven, als knop op de apparaatpagina en als
+  bulkopdracht in de apparatenlijst.
+- Tips bovenaan elke modulepagina en de hoofdpagina's van het linkermenu, en
+  een controle "Weinig updates te zien?" op het updateoverzicht.
 - Locaties en satellietservers: een locatie heeft eigen subnets (één kan de
   serverlocatie zijn). Distributieservers heten nu satellietservers: naast
   het cachen van software, drivers, Windows Update- en agentbestanden zijn
@@ -217,6 +233,11 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
   container draait, met waarschuwingen bij te weinig geheugen of schijfruimte.
 
 ### Gewijzigd
+- Elk apparaat wordt nu gescand op ontbrekende updates, ook zonder
+  patchbeleid, zodat de updatelijsten en rapporten de hele vloot tonen.
+  Installeren vraagt nog steeds een beleid.
+- Pagina's gebruiken de volle breedte van grote schermen.
+- Het aantal ontbrekende updates linkt naar de updates van dat apparaat.
 - Nieuwe huisstijl: IJmond360 (paars, roze en aubergine, Inter met Epilogue
   voor paginatitels, het IJmond360-logo). Die vervangt de blauwe
   FleetWarden-stijl in de webinterface, e-mails, PDF-rapporten en de

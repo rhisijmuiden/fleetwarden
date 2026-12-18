@@ -68,7 +68,7 @@ func TestWindowsUpdateTakeover(t *testing.T) {
 	})
 
 	// The Devices tab shows build, conflicts and counts after a scan.
-	e.srv.patchTick(ctx)
+	admin.do("POST", "/api/v1/devices/"+d.ID+"/patches/scan", nil, nil) // a scan with the new settings
 	var devs []store.PatchDeviceRow
 	waitFor(t, "device row", func() bool {
 		admin.do("GET", "/api/v1/patches/devices", nil, &devs)

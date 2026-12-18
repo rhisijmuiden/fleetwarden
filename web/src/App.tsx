@@ -20,6 +20,7 @@ import { Login } from "./pages/Login";
 import { ForcePasswordChange } from "./pages/ForcePasswordChange";
 import { ForceTotpSetup } from "./pages/ForceTotpSetup";
 import { TotpBanner } from "./components/TotpBanner";
+import { PageTips } from "./components/PageTips";
 import { Profile } from "./pages/Profile";
 import { ModuleHome } from "./pages/ModuleHome";
 import { AuthorizeAssistant } from "./pages/AuthorizeAssistant";
@@ -352,8 +353,9 @@ export function App() {
           dock={dock}
         />
         <main id="main" className="min-w-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
-          <div className="mx-auto max-w-[1240px]">
+          <div className="mx-auto w-full max-w-[160rem]">
             <TotpBanner />
+            <PageTips />
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/profile" element={<Profile />} />

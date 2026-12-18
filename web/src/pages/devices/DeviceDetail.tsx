@@ -124,6 +124,11 @@ export function DeviceDetail() {
       ? (params.get("tab") as Tab)
       : "overview",
   );
+  // A link to another tab of this device (for example a missing-updates count).
+  const paramTab = params.get("tab") as Tab | null;
+  useEffect(() => {
+    if (paramTab && deviceTabs.includes(paramTab)) setTab(paramTab);
+  }, [paramTab]);
   const [moving, setMoving] = useState(false);
   // The chat panel, linked to the help request when opened from a ticket.
   const [chat, setChat] = useState<{ helpRequestId?: number } | null>(() =>
@@ -226,15 +231,16 @@ export function DeviceDetail() {
                   disabled={!device.online}
                   title={!device.online ? t("devices.offlineHint") : undefined}
                   onClick={() =>
-                    post(`/devices/${device.id}/inventory`)
+                    post(`/devices/${device.id}/full-scan`)
                       .then(() => {
-                        setNotice(t("devices.inventoryRequested"));
+                        setNotice(t("devices.fullScanRequested"));
                         setTimeout(load, 5000);
+                        setTimeout(load, 30000);
                       })
                       .catch((e) => setError(errorText(e)))
                   }
                 >
-                  {t("devices.refreshInventory")}
+                  {t("devices.fullScan")}
                 </Button>
                 <Button
                   variant="secondary"
@@ -366,6 +372,22 @@ export function DeviceDetail() {
                 [
                   t("devices.enrolled"),
                   formatDate(device.enrolledAt, i18n.language),
+                ],
+                [
+                  t("devices.missingUpdates"),
+                  on(patchModules) ? (
+                    device.patchScanAt == null && !device.patchMissing ? (
+                      t("devices.notScannedYet")
+                    ) : device.patchMissing > 0 ? (
+                      <button type="button" onClick={() => setTab("updates")} className="font-medium text-warning hover:underline">
+                        {t("devices.missingUpdatesCount", { count: device.patchMissing })}
+                      </button>
+                    ) : (
+                      <span className="text-success">{t("devices.upToDate")}</span>
+                    )
+                  ) : (
+                    ""
+                  ),
                 ],
                 [
                   t("devices.inventoryAt"),

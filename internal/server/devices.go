@@ -33,6 +33,7 @@ func (s *Server) deviceRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/devices/{id}/software", view(s.handleDeviceSoftware))
 	mux.Handle("PATCH /api/v1/devices/{id}", manage(s.handleUpdateDevice))
 	mux.Handle("POST /api/v1/devices/{id}/inventory", manage(s.handleRequestInventory))
+	mux.Handle("POST /api/v1/devices/{id}/full-scan", manage(s.handleFullScan))
 	mux.Handle("DELETE /api/v1/devices/{id}", manage(s.handleDeleteDevice))
 	mux.Handle("POST /api/v1/devices/move", manage(s.handleMoveDevices))
 

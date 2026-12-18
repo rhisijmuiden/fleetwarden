@@ -159,12 +159,17 @@ func (s *Server) wuNeededUpdates(ctx context.Context, by time.Time) ([]string, e
 	}
 	seen := map[string]bool{}
 	var out []string
+	gate := s.loadPilotGate(ctx)
 	for _, r := range rows {
 		pol, ok := policies[r.PolicyID]
 		if !ok || !pol.Enabled || seen[r.Row.UpdateID] {
 			continue
 		}
 		approved, from := approval(pol, r.Row, by)
+		if gate.gates(pol, r.Row) {
+			// The test devices install it right away.
+			approved = true
+		}
 		if approved || (from != nil && !from.After(by)) {
 			seen[r.Row.UpdateID] = true
 			out = append(out, r.Row.UpdateID)

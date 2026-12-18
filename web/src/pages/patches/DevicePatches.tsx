@@ -74,7 +74,17 @@ export function DevicePatchesTab({ device }: { device: Device }) {
       {error && <Alert tone="danger">{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card title={t("patches.status")} className="lg:col-span-2">
+        <Card
+          title={t("patches.status")}
+          className="lg:col-span-2"
+          actions={
+            data.testDevice && (
+              <Link to="/patches?tab=autoApproval" title={t("autoApproval.testDeviceHint")}>
+                <Badge tone="primary">{t("autoApproval.testDeviceBadge")}</Badge>
+              </Link>
+            )
+          }
+        >
           <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-xs text-muted">{t("patches.lastScan")}</dt>
