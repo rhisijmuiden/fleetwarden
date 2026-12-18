@@ -1899,7 +1899,8 @@
     "restartPlanned": "herstart om {{time}}",
     "restartLatest": "Uiterlijk {{time}}",
     "deadlineSummary": "herstart binnen {{hours}} uur",
-    "lockedSummary": "scherm op slot"
+    "lockedSummary": "scherm op slot",
+    "groupFilter": "Groep"
   },
   "software": {
     "title": "Software",
@@ -8904,7 +8905,17 @@
       "none": "Nog geen apparaat voldoet aan deze regels.",
       "sampleOf": "Eerste {{shown}} van {{count}}."
     },
-    "skippedFilters": "Niet overgenomen, want een regel kan ze niet gebruiken: {{names}}."
+    "skippedFilters": "Niet overgenomen, want een regel kan ze niet gebruiken: {{names}}.",
+    "presets": {
+      "label": "Begin met:",
+      "win11": "Windows 11",
+      "win10": "Windows 10",
+      "win11Version": "Windows 11 versie 24H2",
+      "server2025": "Windows Server 2025",
+      "server": "Alle servers",
+      "subnet": "IP-reeks",
+      "hostname": "Naam begint met"
+    }
   },
   "autoApproval": {
     "title": "Automatisch goedkeuren met test-pc's",

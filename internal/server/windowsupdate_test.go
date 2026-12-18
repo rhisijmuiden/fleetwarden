@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -81,6 +82,23 @@ func TestWindowsUpdateTakeover(t *testing.T) {
 	}
 	if code := admin.do("GET", "/api/v1/patches/devices?platform=linux", nil, &devs); code != 200 || len(devs) != 0 {
 		t.Errorf("linux filter: %d %d", code, len(devs))
+	}
+	// Group filter: the device's group (or a dynamic group it is in) shows it, another group not.
+	if code := admin.do("GET", fmt.Sprintf("/api/v1/patches/devices?group=%d", d.GroupID), nil, &devs); code != 200 || len(devs) != 1 {
+		t.Errorf("group filter: %d %d", code, len(devs))
+	}
+	if code := admin.do("GET", fmt.Sprintf("/api/v1/patches/devices?group=%d", d.GroupID+1000), nil, &devs); code != 200 || len(devs) != 0 {
+		t.Errorf("other group filter: %d %d", code, len(devs))
+	}
+	if code := admin.do("GET", "/api/v1/patches/devices?group=abc", nil, nil); code != 400 {
+		t.Errorf("bad group filter: %d", code)
+	}
+	var gsum patchSummary
+	if code := admin.do("GET", fmt.Sprintf("/api/v1/patches/summary?group=%d", d.GroupID+1000), nil, &gsum); code != 200 || gsum.Stats.Devices != 0 {
+		t.Errorf("summary other group: %d %+v", code, gsum.Stats)
+	}
+	if code := admin.do("GET", fmt.Sprintf("/api/v1/patches/summary?group=%d", d.GroupID), nil, &gsum); code != 200 || gsum.Stats.Devices != 1 {
+		t.Errorf("summary group: %d %+v", code, gsum.Stats)
 	}
 
 	// Emergency stop: no jobs, the agent hears about it, and it ends again.
