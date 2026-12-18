@@ -26,6 +26,9 @@ namespace FleetWarden.Tray
         public static string Search => T("Search programs", "Programma's zoeken");
         public static string AllCategories => T("All", "Alles");
         public static string Other => T("Other", "Overig");
+        public static string Recommended => T("Recommended by your IT department", "Aanbevolen door je IT-afdeling");
+        public static string RecommendedShort => T("Recommended", "Aanbevolen");
+        public static string AllPrograms => T("All programs", "Alle programma's");
         public static string NoItems => T("There are no programs in the catalog yet.", "Er staan nog geen programma's in de catalogus.");
         public static string NoMatch => T("No program matches your search.", "Geen programma gevonden.");
         public static string SoftwareOff => T("The software catalog is turned off by your IT department.", "De softwarecatalogus is uitgezet door je IT-afdeling.");

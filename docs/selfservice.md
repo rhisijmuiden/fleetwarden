@@ -29,6 +29,34 @@ the software library (*Software*). Per program you set:
 Installs run as normal deployments, so they show up under *Deployments* with
 "By the user (self-service)" as the source.
 
+**Add programs** adds several library packages at once, with one category,
+groups and approval for all; an empty category takes each package's own
+category, shown in the user's language. **Recommend** puts a program at the
+top of the tray, under "Recommended by your IT department".
+
+## Appearance
+
+Self-service > Appearance sets up the tray window for your organisation, with a
+live preview next to the form (pages, English/Dutch, light/dark):
+
+- **Language**: follow Windows (English or Dutch), or always English or always
+  Dutch. It applies to every tray text, also pop-ups and the tray menu, and to
+  the texts the server writes for the tray.
+- **Theme**: follow Windows, always light or always dark; **opens on**:
+  Software, Updates or Help.
+- **Colours**: accent colour and menu colour; empty uses the house style. The
+  text on the menu turns light or dark by itself.
+- **Logo**: PNG or JPEG, at most 64 KB and 1024 pixels, at the top of the menu.
+  A tray downloads it once and keeps it.
+- **Texts** in English and Dutch: the name in the window, the line under it,
+  "Managed by your IT department", a contact line with an optional link
+  (https://, mailto: or tel:; nothing that runs a program) and the text above
+  the catalog.
+
+A tray learns the look within a minute after it connects and keeps it in
+`%LOCALAPPDATA%\FleetWarden\look.json`, so the language is right from the start.
+Older agents ignore the look.
+
 ## Requests and help
 
 - **Install requests** lists the requests that wait for approval. Approving

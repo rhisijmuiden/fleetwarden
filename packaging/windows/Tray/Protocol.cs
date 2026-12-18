@@ -34,6 +34,8 @@ namespace FleetWarden.Tray
         [DataMember(Name = "activity", EmitDefaultValue = false)] public ActivityNote Activity;
         [DataMember(Name = "restart", EmitDefaultValue = false)] public RestartPlan Restart;
         [DataMember(Name = "at", EmitDefaultValue = false)] public string At;
+        // The logo revision the tray has (ss).
+        [DataMember(Name = "logoRev", EmitDefaultValue = false)] public string LogoRev;
 
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(TrayMessage));
 
@@ -238,6 +240,30 @@ namespace FleetWarden.Tray
         [DataMember(Name = "activity", EmitDefaultValue = false)] public ActivityNote Activity;
         [DataMember(Name = "restart", EmitDefaultValue = false)] public RestartPlan Restart;
         [DataMember(Name = "at", EmitDefaultValue = false)] public string At;
+        // How the IT department set up the window (internal/agentproto SelfServiceLook).
+        [DataMember(Name = "look", EmitDefaultValue = false)] public SelfServiceLook Look;
+    }
+
+    // SelfServiceLook is the appearance the IT department chose: texts are
+    // already in the user's language; Logo (base64 PNG/JPEG) only comes when
+    // the tray sent another LogoRev.
+    [DataContract]
+    public sealed class SelfServiceLook
+    {
+        [DataMember(Name = "language", EmitDefaultValue = false)] public string Language;
+        [DataMember(Name = "theme", EmitDefaultValue = false)] public string Theme;
+        [DataMember(Name = "sidebarColor", EmitDefaultValue = false)] public string SidebarColor;
+        [DataMember(Name = "title", EmitDefaultValue = false)] public string Title;
+        [DataMember(Name = "subtitle", EmitDefaultValue = false)] public string Subtitle;
+        [DataMember(Name = "managedBy", EmitDefaultValue = false)] public string ManagedBy;
+        [DataMember(Name = "contact", EmitDefaultValue = false)] public string Contact;
+        [DataMember(Name = "contactUrl", EmitDefaultValue = false)] public string ContactUrl;
+        [DataMember(Name = "welcome", EmitDefaultValue = false)] public string Welcome;
+        [DataMember(Name = "startTab", EmitDefaultValue = false)] public string StartTab;
+        [DataMember(Name = "logoRev", EmitDefaultValue = false)] public string LogoRev;
+        [DataMember(Name = "logo", EmitDefaultValue = false)] public string Logo;
+        // Kept by the tray in its cache file, not sent by the server.
+        [DataMember(Name = "accentColor", EmitDefaultValue = false)] public string AccentColor;
     }
 
     // ChatState is a chat with the IT department (internal/agentproto/chat.go).
@@ -277,6 +303,7 @@ namespace FleetWarden.Tray
         [DataMember(Name = "approval")] public bool Approval;
         [DataMember(Name = "state")] public string State;
         [DataMember(Name = "message", EmitDefaultValue = false)] public string Message;
+        [DataMember(Name = "featured", EmitDefaultValue = false)] public bool Featured;
     }
 
     [DataContract]

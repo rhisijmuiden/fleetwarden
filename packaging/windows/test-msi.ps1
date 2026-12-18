@@ -92,6 +92,15 @@ foreach ($demo in @('software', 'en', '--light'), @('software', 'nl', '--dark'),
     if ($p.ExitCode -ne 0 -or -not (Test-Path $png)) { throw "tray app could not render its self-service window ($($demo -join ' '), exit $($p.ExitCode))" }
     Write-Host "rendered $png ($((Get-Item $png).Length) bytes)"
 }
+# The same window as an IT department set it up under Self-service >
+# Appearance: own colours, menu texts, contact line and logo.
+foreach ($demo in @('software', 'en', '--light'), @('software', 'nl', '--light'), @('help', 'nl', '--light'), @('software', 'nl', '--dark')) {
+    $png = Join-Path $shots "selfservice-acme-$($demo[0])-$($demo[1])$($demo[2] -replace '--light', '' -replace '--', '-').png"
+    $p = Start-Process $tray -ArgumentList '--demo', 'selfservice', '--look', 'acme', '--page', $demo[0], '--lang', $demo[1], $demo[2], '--screenshot', "`"$png`"" -PassThru
+    if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "tray app hung rendering self-service acme $($demo -join ' ')" }
+    if ($p.ExitCode -ne 0 -or -not (Test-Path $png)) { throw "tray app could not render its self-service window with a look ($($demo -join ' '), exit $($p.ExitCode))" }
+    Write-Host "rendered $png ($((Get-Item $png).Length) bytes)"
+}
 
 # The remote desktop helper the way a session starts it: the agent runs as
 # SYSTEM and starts the helper in the console session. A warning only, as the
