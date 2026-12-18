@@ -47,6 +47,29 @@ altijd voor de categorieregel; **Volg beleid** haalt het besluit weg. Op het
 tabblad **Updates** van een apparaat kun je ook updates selecteren en direct
 installeren (buiten het venster), bijvoorbeeld een fix voor één machine.
 
+### Automatisch goedkeuren met testapparaten
+
+Onder **Patchbeheer > Updates > Automatisch goedkeuren** kies je testapparaten (losse
+apparaten of hele groepen) en de categorieën die via hen lopen. Testapparaten
+krijgen die updates zodra de categorieregel ze goedkeurt. De andere apparaten
+volgen pas als de update zonder fouten is geïnstalleerd op het ingestelde
+aantal testapparaten, plus een wachttijd (standaard 24 uur). Mislukt een
+update op een testapparaat, dan wordt hij voor iedereen tegengehouden, tenzij
+je *stoppen bij fout* uitzet. Een update die geen testapparaat nodig heeft,
+wordt na de terugvalperiode (standaard 7 dagen) goedgekeurd. Het tabblad
+**Updates** van een apparaat toont een badge bij testapparaten.
+
+### Scannen en gemiste vensters
+
+Elk apparaat wordt gescand op updates, ook zonder patchbeleid; installeren
+vraagt nog steeds een beleid. Een nieuw ingeschreven apparaat krijgt direct
+een volledige scan (software, updates, beveiligingsstatus en BIOS), en
+**Volledige scan** op een apparaat of in het bulkmenu doet hetzelfde later.
+Was een apparaat offline tijdens zijn onderhoudsvenster, dan haalt FleetWarden
+dat binnen 72 uur in (instelling op de pagina Automatisch goedkeuren) met de updates
+die bij de start van het gemiste venster waren goedgekeurd. Drivers wachten
+op het volgende gewone venster.
+
 ## Drivers en firmware
 
 Een beleid zegt ook of apparaten in het venster de drivers en firmware uit de
