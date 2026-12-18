@@ -47,6 +47,28 @@ over the category rule; **Follow policy** removes the decision. On a device's
 **Updates** tab you can also select updates and install them right away
 (outside the window), for example a fix for one machine.
 
+### Auto-approval with test devices
+
+Under **Patch management > Updates > Auto-approval** you pick test devices
+(single devices or whole groups) and the categories that go through them.
+Test devices get those updates as soon as the category rule approves them.
+The other devices follow only after the update installed without errors on
+the number of test devices you set, plus a waiting time (default 24 hours).
+When an update fails on a test device it is held for everyone, unless you
+turn off *stop on failure*. An update no test device needs is approved after
+the fallback period (default 7 days). The device **Updates** tab marks test
+devices with a badge.
+
+### Scanning and missed windows
+
+Every device is scanned for updates, also without a patch policy; installing
+still needs a policy. A newly enrolled device gets a full scan right away
+(software, updates, security status and BIOS), and **Full scan** on a device
+or in the bulk menu does the same later. When a device was offline during its
+maintenance window, FleetWarden catches up within 72 hours (setting on the
+auto-approval page) with the updates that were approved at the start of the
+missed window. Drivers are left for the next regular window.
+
 ## Drivers and firmware
 
 A policy also says whether devices install the drivers and firmware from the
