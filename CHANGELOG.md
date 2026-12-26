@@ -15,6 +15,13 @@ published as `X.Y.Z-test.N` before a release.
   the first start the console shows only the URL and the username. Built
   and installed in a virtual machine by CI; test builds under the fixed
   `appliance-test` release, see docs/install.md.
+- Appliance updates (Administration > Appliance): FleetWarden checks the
+  Debian packages of the server it runs on for updates and known CVEs (from
+  the Debian security tracker, with CVSS and KEV), and installs all updates
+  or only security updates from the web interface, through a new root helper
+  (`fleetwarden-os-update`). Optional daily automatic security updates with
+  an automatic restart when needed; failed runs are mailed to the
+  administrators. See docs/appliance.md.
 - Patch rules per policy (patch group): install approved updates of chosen
   kinds (for example definitions and security updates) continuously, also
   outside the window; choose what happens with updates that need a restart

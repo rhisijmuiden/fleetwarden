@@ -122,6 +122,7 @@ eerste login kies je je eigen wachtwoord. Kwijt? Voer
 - Beveiliging en checklist voor hardening: [docs/hardening.nl.md](docs/hardening.nl.md)
 - Optioneel inloggen met Microsoft Entra ID: [docs/entra-sso.nl.md](docs/entra-sso.nl.md)
 - Updates en kanalen: [docs/updates.nl.md](docs/updates.nl.md)
+- Appliance (OS-updates en CVE's van de server zelf): [docs/appliance.nl.md](docs/appliance.nl.md)
 - Backup en herstel: [docs/backup.nl.md](docs/backup.nl.md)
 - Agents, Add client en inschrijven: [docs/agents.nl.md](docs/agents.nl.md)
 - Apparaatgroepen (vast en dynamisch), filters in de lijst met endpoints en bulkacties: [docs/groups.nl.md](docs/groups.nl.md)

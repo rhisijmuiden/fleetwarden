@@ -1,0 +1,22 @@
+[Unit]
+Description=FleetWarden appliance updater (Debian package updates of this server, requested in the web interface)
+Documentation=https://github.com/rhisijmuiden/fleetwarden/blob/main/docs/appliance.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/fleetwarden/fleetwarden-os-update
+TimeoutStartSec=2h
+# Runs as root: it runs apt. The request file only selects one of a fixed set
+# of actions (check, upgrade all or security, reboot); nothing in it reaches a
+# command line.
+PrivateTmp=true
+# Defence in depth. Package maintainer scripts run here, so no
+# NoNewPrivileges, read-only /proc/sys or module restrictions.
+ProtectHome=true
+ProtectKernelLogs=true
+ProtectClock=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native

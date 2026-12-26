@@ -34,6 +34,17 @@ type Server struct {
 	EnvFile string
 	// AgentDir holds the agent installers shipped with the server package (FW_AGENT_DIR).
 	AgentDir string
+	// OSUpdateStatusDir is where the privileged appliance updater
+	// (fleetwarden-os-update) reports progress, the last check, history and
+	// logs (FW_OS_UPDATE_STATUS_DIR). The server only reads it.
+	OSUpdateStatusDir string
+	// OSUpdateHelper is the privileged appliance updater; the appliance page
+	// is unsupported when it is missing (FW_OS_UPDATE_HELPER).
+	OSUpdateHelper string
+	// DpkgStatusPath is the dpkg database of the server itself (FW_DPKG_STATUS).
+	DpkgStatusPath string
+	// OSReleasePath identifies the server's operating system (FW_OS_RELEASE).
+	OSReleasePath string
 }
 
 // AgentKeyPath is the server's Ed25519 key that agents pin at enrollment.
@@ -54,7 +65,7 @@ func (c Server) TmpDir() string { return filepath.Join(c.DataDir, "tmp") }
 
 // BackupExclude are the top-level entries of DataDir that are not backed up
 // and not replaced by a restore. Agent releases are downloaded again.
-var BackupExclude = []string{"backups", "restore", "tmp", "update", "agent-releases", "catalog", "repository", "wucache", "transfers", "osdeploy", "initial-admin-password", "server.env.from-backup"}
+var BackupExclude = []string{"backups", "restore", "tmp", "update", "agent-releases", "catalog", "repository", "wucache", "transfers", "osdeploy", "os-update", "initial-admin-password", "server.env.from-backup"}
 
 // SecretKeyPath is the AES key that encrypts stored secrets.
 func (c Server) SecretKeyPath() string { return filepath.Join(c.DataDir, "secret.key") }
@@ -68,6 +79,10 @@ func (c Server) InitialPasswordPath() string {
 // UpdateRequestDir is where the server asks the updater to install a version.
 func (c Server) UpdateRequestDir() string { return filepath.Join(c.DataDir, "update") }
 
+// OSUpdateRequestDir is where the server asks the appliance updater to
+// check, upgrade or reboot the server's own operating system.
+func (c Server) OSUpdateRequestDir() string { return filepath.Join(c.DataDir, "os-update") }
+
 // FromEnv reads the configuration from the environment.
 func FromEnv() (Server, error) {
 	c := Server{
@@ -79,6 +94,11 @@ func FromEnv() (Server, error) {
 		UpdateStatusDir: getenv("FW_UPDATE_STATUS_DIR", "/var/lib/fleetwarden-update"),
 		EnvFile:         getenv("FW_ENV_FILE", "/etc/fleetwarden/server.env"),
 		AgentDir:        getenv("FW_AGENT_DIR", "/usr/share/fleetwarden/agent"),
+
+		OSUpdateStatusDir: getenv("FW_OS_UPDATE_STATUS_DIR", "/var/lib/fleetwarden-os-update"),
+		OSUpdateHelper:    getenv("FW_OS_UPDATE_HELPER", "/usr/lib/fleetwarden/fleetwarden-os-update"),
+		DpkgStatusPath:    getenv("FW_DPKG_STATUS", "/var/lib/dpkg/status"),
+		OSReleasePath:     getenv("FW_OS_RELEASE", "/etc/os-release"),
 	}
 	proxies, err := ParsePrefixes(getenv("FW_TRUSTED_PROXIES", "127.0.0.1/32,::1/128"))
 	if err != nil {

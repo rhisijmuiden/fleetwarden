@@ -84,7 +84,7 @@ Good to know:
   HTTPS. The first start installs the Debian updates published since the ISO
   was built, when the internet is reachable. unattended-upgrades is not
   installed, because two apt processes would block each other: keep the
-  system up to date with FleetWarden's appliance updates or with
+  system up to date under **Administration > Appliance** ([appliance.md](appliance.md)) or with
   `apt update && apt full-upgrade`.
 - The installed system is a normal Debian 13: SSH with the personal account
   (`su -` for root), and everything under [First sign-in](#first-sign-in)

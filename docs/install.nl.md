@@ -89,7 +89,7 @@ Goed om te weten:
   HTTPS. De eerste start installeert de Debian-updates die sinds het bouwen
   van de ISO zijn verschenen, als internet bereikbaar is. unattended-upgrades
   is niet geïnstalleerd, omdat twee apt-processen elkaar blokkeren: houd het
-  systeem bij met de appliance-updates van FleetWarden of met
+  systeem bij onder **Beheer > Serversysteem** ([appliance.nl.md](appliance.nl.md)) of met
   `apt update && apt full-upgrade`.
 - Het geïnstalleerde systeem is een gewone Debian 13: SSH met het persoonlijke
   account (`su -` voor root), en alles onder [Eerste aanmelding](#eerste-aanmelding)

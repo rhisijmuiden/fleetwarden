@@ -878,6 +878,81 @@ export type UpdateView = {
   checkedAt: string;
 };
 
+// Admin > Appliance: the Debian system the FleetWarden server itself runs on
+// (not managed endpoints). See docs/appliance-contract.md.
+export type ApplianceAction = "check" | "upgrade" | "reboot";
+export type ApplianceMode = "all" | "security";
+export type ApplianceRunState = "checking" | "upgrading" | "rebooting" | "completed" | "failed";
+
+export type ApplianceStatus = {
+  id: string;
+  action: ApplianceAction;
+  mode: ApplianceMode;
+  state: ApplianceRunState | "";
+  message: string;
+  requestedBy: string;
+  startedAt: string;
+  updatedAt: string;
+  upgraded: number;
+};
+
+export type ApplianceUpgradable = {
+  package: string;
+  installed: string;
+  candidate: string;
+  origin: string;
+  security: boolean;
+};
+
+export type ApplianceState = {
+  checkedAt: string;
+  release: string;
+  virtualization: string;
+  container: boolean;
+  rebootRequired: boolean;
+  rebootPackages: string[];
+  upgradable: ApplianceUpgradable[];
+  error: string;
+};
+
+export type ApplianceSettings = {
+  autoSecurity: boolean;
+  autoTime: string; // HH:MM, server local time
+  autoReboot: boolean;
+  lastAutoRun?: string;
+};
+
+export type ApplianceView = {
+  supported: boolean;
+  unsupportedReason: "" | "not_debian" | "helper_missing";
+  os: { name: string; release: string; kernel: string; virtualization: string; container: boolean };
+  packages: number;
+  state: ApplianceState | null;
+  status: ApplianceStatus;
+  running: boolean;
+  pending: boolean;
+  settings: ApplianceSettings;
+  summary: { upgradable: number; security: number; cves: number; cvesFixable: number; critical: number; high: number; kev: number };
+  cveSourceSyncedAt: string | null;
+  history: ApplianceStatus[];
+};
+
+export type ApplianceCVE = {
+  cve: string;
+  package: string;
+  sourcePackage: string;
+  installed: string;
+  fixedVersion: string;
+  fixAvailable: boolean;
+  urgency: string;
+  severity: "critical" | "high" | "medium" | "low" | "unknown";
+  cvss: number;
+  kev: boolean;
+  summary: string;
+};
+
+export type ApplianceCVEList = { items: ApplianceCVE[]; total: number };
+
 export type LocationType = "local" | "ftp" | "ftps" | "sftp" | "onedrive";
 
 export type BackupRun = {
@@ -1714,6 +1789,17 @@ export const put = <T>(path: string, body?: unknown) =>
 export const patch = <T>(path: string, body?: unknown) =>
   api<T>("PATCH", path, body ?? {});
 export const del = <T>(path: string) => api<T>("DELETE", path);
+
+// Plain-text GET (logs). Errors come back as ApiError like the JSON helpers.
+export async function getText(path: string, signal?: AbortSignal): Promise<string> {
+  const res = await fetch(`/api/v1${path}`, { headers: { "X-Requested-With": "fleetwarden" }, signal, credentials: "same-origin" });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) onUnauthenticated?.();
+    throw new ApiError(res.status, data.error ?? `http_${res.status}`, data.detail);
+  }
+  return res.text();
+}
 
 export async function fetchVersion(signal?: AbortSignal): Promise<VersionInfo> {
   return get<VersionInfo>("/version", signal);

@@ -123,6 +123,7 @@ Every page also exists in Dutch (`.nl.md`).
 - Security and hardening checklist: [docs/hardening.md](docs/hardening.md)
 - Optional Microsoft Entra ID sign-in: [docs/entra-sso.md](docs/entra-sso.md)
 - Updates and channels: [docs/updates.md](docs/updates.md)
+- Appliance (OS updates and CVEs of the server itself): [docs/appliance.md](docs/appliance.md)
 - Backup and restore: [docs/backup.md](docs/backup.md)
 - Agents, Add client and enrollment: [docs/agents.md](docs/agents.md)
 - Device groups (static and dynamic), endpoint list filters and bulk actions: [docs/groups.md](docs/groups.md)

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { fetchVersion, type VersionInfo } from "../api";
+import { ShieldAlert } from "lucide-react";
+import { fetchVersion, get, type ApplianceView, type VersionInfo } from "../api";
 import { useAuth } from "../auth";
 import { useBranding } from "../branding";
 import { Updates } from "./Updates";
@@ -14,6 +16,7 @@ export function InfoDialog({ open, onClose }: Props) {
   const { branding, logoUrl } = useBranding();
   const [info, setInfo] = useState<VersionInfo | null>(null);
   const [error, setError] = useState(false);
+  const [systemSecurity, setSystemSecurity] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -24,6 +27,11 @@ export function InfoDialog({ open, onClose }: Props) {
       .catch((e) => {
         if (e.name !== "AbortError") setError(true);
       });
+    // Pending security updates of the server's own Debian system.
+    if (can("system.update"))
+      get<ApplianceView>("/appliance", ctrl.signal)
+        .then((a) => setSystemSecurity(a.supported ? a.summary.security : 0))
+        .catch(() => setSystemSecurity(0));
     return () => ctrl.abort();
   }, [open]);
 
@@ -59,6 +67,17 @@ export function InfoDialog({ open, onClose }: Props) {
         <div className="border-t border-line pt-4">
           <h3 className="mb-3 text-sm font-semibold">{t("updates.title")}</h3>
           <Updates compact />
+          {systemSecurity > 0 && (
+            <Link
+              to="/admin/appliance"
+              onClick={onClose}
+              className="mt-4 flex items-center gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm outline-none hover:bg-warning/10 focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <ShieldAlert className="size-4 shrink-0 text-warning" aria-hidden />
+              <span className="flex-1">{t("appliance.info.security", { count: systemSecurity })}</span>
+              <span className="font-medium text-primary">{t("appliance.info.open")}</span>
+            </Link>
+          )}
         </div>
       ) : (
         <p className="text-sm text-muted">{t("info.adminsUpdate")}</p>

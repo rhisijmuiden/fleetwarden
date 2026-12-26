@@ -20,3 +20,18 @@ func TestParsePrefixes(t *testing.T) {
 		t.Error("expected error for invalid input")
 	}
 }
+
+func TestApplianceDefaults(t *testing.T) {
+	t.Setenv("FW_DATA_DIR", "/data")
+	t.Setenv("FW_OS_UPDATE_STATUS_DIR", "")
+	t.Setenv("FW_DPKG_STATUS", "/tmp/status")
+	c, err := FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.OSUpdateRequestDir() != "/data/os-update" || c.OSUpdateStatusDir != "/var/lib/fleetwarden-os-update" ||
+		c.DpkgStatusPath != "/tmp/status" || c.OSReleasePath != "/etc/os-release" ||
+		c.OSUpdateHelper != "/usr/lib/fleetwarden/fleetwarden-os-update" {
+		t.Errorf("appliance paths: %+v", c)
+	}
+}
