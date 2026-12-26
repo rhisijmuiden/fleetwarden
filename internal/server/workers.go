@@ -65,6 +65,7 @@ func (s *Server) RunWorkers(ctx context.Context) {
 			s.ProcessMailQueue(ctx)
 		case <-updTick.C:
 			s.reportUpdateOutcome(ctx)
+			s.applianceTick(ctx)
 			s.backupTick(ctx)
 			s.agentUpdateTick(ctx)
 			s.patchTick(ctx)

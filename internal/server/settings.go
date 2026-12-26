@@ -15,12 +15,13 @@ import (
 
 // Setting keys.
 const (
-	keySSO      = "sso"
-	keyAuth     = "auth"
-	keyMail     = "mail"
-	keyBranding = "branding"
-	keyGeneral  = "general"
-	keyUpdates  = "updates"
+	keySSO       = "sso"
+	keyAuth      = "auth"
+	keyMail      = "mail"
+	keyBranding  = "branding"
+	keyGeneral   = "general"
+	keyUpdates   = "updates"
+	keyAppliance = "appliance"
 )
 
 // ssoSettings is stored with the client secret encrypted.

@@ -294,6 +294,15 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.Handle("PUT /api/v1/system/channel", s.authed(auth.PermSystemUpdate, 0, s.handleSetChannel))
 	mux.Handle("POST /api/v1/system/update/apply", s.authed(auth.PermSystemUpdate, 0, s.handleApplyUpdate))
 
+	ap := func(h http.HandlerFunc) http.Handler { return s.authed(auth.PermSystemUpdate, 0, h) }
+	mux.Handle("GET /api/v1/appliance", ap(s.handleGetAppliance))
+	mux.Handle("GET /api/v1/appliance/cves", ap(s.handleApplianceCVEs))
+	mux.Handle("GET /api/v1/appliance/logs/{id}", ap(s.handleApplianceLog))
+	mux.Handle("POST /api/v1/appliance/check", ap(s.handleApplianceCheck))
+	mux.Handle("POST /api/v1/appliance/upgrade", ap(s.handleApplianceUpgrade))
+	mux.Handle("POST /api/v1/appliance/reboot", ap(s.handleApplianceReboot))
+	mux.Handle("PUT /api/v1/appliance/settings", ap(s.handlePutApplianceSettings))
+
 	bk := func(h http.HandlerFunc) http.Handler { return s.authed(auth.PermBackupManage, 0, h) }
 	mux.Handle("GET /api/v1/backup/config", bk(s.handleGetBackupConfig))
 	mux.Handle("PUT /api/v1/backup/schedule", bk(s.handlePutSchedule))

@@ -390,6 +390,37 @@ func (s *Store) DebianVulns(ctx context.Context, release string, packages []stri
 	return out, rows.Err()
 }
 
+// CVEInfo is what the CVE table knows about a CVE.
+type CVEInfo struct {
+	Summary  string
+	Severity string // NVD's, else Microsoft's; "none" when unknown
+	Score    float64
+	KEV      bool
+}
+
+// CVEInfos looks up CVEs; unknown ids are left out.
+func (s *Store) CVEInfos(ctx context.Context, ids []string) (map[string]CVEInfo, error) {
+	out := map[string]CVEInfo{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT v.cve_id, v.summary, `+vulnSeverity+`, `+vulnScore+`::float8, v.kev
+		FROM vulnerabilities v WHERE v.cve_id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var c CVEInfo
+		if err := rows.Scan(&id, &c.Summary, &c.Severity, &c.Score, &c.KEV); err != nil {
+			return nil, err
+		}
+		out[id] = c
+	}
+	return out, rows.Err()
+}
+
 // MSRCRow is one stored Microsoft fix.
 type MSRCRow struct {
 	CVE, Product, KB, FixedBuild, Supersedes string

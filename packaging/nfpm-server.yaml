@@ -49,6 +49,14 @@ contents:
   - src: packaging/updater/fleetwarden-update
     dst: /usr/lib/fleetwarden/fleetwarden-update
     file_info: { mode: 0755 }
+  # Appliance updater: Debian package updates of the server itself.
+  - src: packaging/systemd/fleetwarden-os-update.service
+    dst: /lib/systemd/system/fleetwarden-os-update.service
+  - src: packaging/systemd/fleetwarden-os-update.path
+    dst: /lib/systemd/system/fleetwarden-os-update.path
+  - src: packaging/updater/fleetwarden-os-update
+    dst: /usr/lib/fleetwarden/fleetwarden-os-update
+    file_info: { mode: 0755 }
   # Agent installers of the same version, handed out by the Add client wizard
   # until the server downloads newer agent releases.
   - src: dist/agent/

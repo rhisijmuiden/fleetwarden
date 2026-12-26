@@ -136,7 +136,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck installer/*.sh packaging/scripts/*.sh packaging/updater/fleetwarden-update tests/*.sh packaging/agent/*.sh packaging/agent/config packaging/gateway/*.sh packaging/gateway/fleetwarden-gateway-update packaging/distribution/*.sh packaging/distribution/fleetwarden-distribution-update packaging/lxc/*.sh packaging/lxc/fleetwarden-firstboot packaging/lxc/fleetwarden-issue
+      - run: shellcheck installer/*.sh packaging/scripts/*.sh packaging/updater/fleetwarden-update packaging/updater/fleetwarden-os-update tests/*.sh packaging/agent/*.sh packaging/agent/config packaging/gateway/*.sh packaging/gateway/fleetwarden-gateway-update packaging/distribution/*.sh packaging/distribution/fleetwarden-distribution-update packaging/lxc/*.sh packaging/lxc/fleetwarden-firstboot packaging/lxc/fleetwarden-issue
+      - run: tests/os-update-parse-test.sh
 
   msi:
     name: Windows installer (MSI)

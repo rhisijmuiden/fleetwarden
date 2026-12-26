@@ -47,6 +47,10 @@ No database migration. Settings live in the settings table under key `appliance`
 ```
 
 Running = state in `checking|upgrading|rebooting` and `updatedAt` younger than 60 min.
+The helper cannot report the end of a reboot, so the server shows a `rebooting`
+status as `completed` once the system booted after `updatedAt` (from `/proc/uptime`).
+An invalid request still gets a status (state `failed`, message `invalid request`
+or `invalid mode`); when its `id` is invalid the helper makes up its own.
 
 ## state.json (helper -> server)
 
@@ -63,7 +67,9 @@ Running = state in `checking|upgrading|rebooting` and `updatedAt` younger than 6
 { "autoSecurity": false, "autoTime": "03:30", "autoReboot": false, "lastAutoRun": "RFC3339" }
 ```
 
-`autoTime` is `HH:MM` server local time. When `autoSecurity` is on, the server writes an `upgrade`/`security` request once a day at `autoTime` (if nothing runs). `autoReboot` then also requests a reboot after a successful run when `rebootRequired` (never in a container). The daily CVE-source sync already refreshes the Debian tracker data.
+`autoTime` is `HH:MM` server local time. When `autoSecurity` is on, the server writes an `upgrade`/`security` request (`requestedBy: "system"`) once a day at `autoTime` (if nothing runs; it keeps trying for 60 minutes, after that the day is skipped). `autoReboot` then also requests a reboot after a successful run when `rebootRequired` (never in a container). The daily CVE-source sync already refreshes the Debian tracker data.
+The stored setting also holds `lastReported` and `autoRunId` (server bookkeeping, not part of the API).
+Every finished run except a successful check is audited once as `appliance.result` (system); a failed upgrade is mailed to the administrators (`appliance_failed`).
 
 ## REST API
 
@@ -96,15 +102,15 @@ All under `/api/v1`, permission `system.update` (administrators). Every write is
                "cvss": 9.8, "kev": false, "summary": "..." } ], "total": 37 }
 ```
 
-Sorted: KEV first, then CVSS desc. `severity` from NVD CVSS when known, else from Debian urgency. Max 1000 items.
+Sorted: KEV first, then CVSS desc. `severity` from NVD CVSS when known, else from Debian urgency (`unknown` when neither). Rejected CVEs are left out. `installed` is the installed source version (what the tracker's `fixedVersion` is compared with); `package` is the binary of the same name as the source, else the first binary. `total` counts the matches before the 1000 cap. Max 1000 items.
 
 ### `GET /appliance/logs/{id}`
 
-`text/plain`, the apt log of one run (id validated, max 2 MiB tail).
+`text/plain`, the apt log of one run (id validated, max 2 MiB tail). 400 `invalid_id`, 404 `not_found`.
 
 ### `POST /appliance/check` -> 202 + `GET /appliance` body
 
-### `POST /appliance/upgrade` `{ "mode": "all|security" }` -> 202 + view
+### `POST /appliance/upgrade` `{ "mode": "all|security" }` -> 202 + view; 400 `invalid_mode`
 
 ### `POST /appliance/reboot` -> 202 + view; 409 `container` in a container
 

@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for FleetWarden appliance update requests from the web interface
+
+[Path]
+PathExists=/var/lib/fleetwarden/os-update/request.json
+Unit=fleetwarden-os-update.service
+
+[Install]
+WantedBy=multi-user.target
