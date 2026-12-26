@@ -115,7 +115,19 @@ qpid=""
 loop=$(losetup -fP --show "$disk")
 mnt="$work/mnt"
 mkdir -p "$mnt"
-root=$(lsblk -lnpo NAME,FSTYPE "$loop" | awk '$2 == "ext4" {print $1; exit}')
+# lsblk's FSTYPE comes from udev, which may not have probed the loop
+# partitions yet (it hadn't on the CI runner); ask blkid directly.
+udevadm settle 2>/dev/null || true
+root=""
+for _ in $(seq 1 10); do
+    for part in "$loop"p*; do
+        [[ -b "$part" ]] || continue
+        if [[ "$(blkid -o value -s TYPE "$part" 2>/dev/null)" == ext4 ]]; then root=$part; break; fi
+    done
+    [[ -n "$root" ]] && break
+    sleep 1
+done
+[[ -n "$root" ]] || { echo "no ext4 root partition on $loop" >&2; lsblk -f "$loop" >&2; exit 1; }
 mount -o ro "$root" "$mnt"
 t() { test "$@" || { echo "check failed: test $*" >&2; exit 1; }; }
 t -e "$mnt/var/lib/fleetwarden-template/firstboot-done"
