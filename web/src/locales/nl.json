@@ -39,6 +39,7 @@
     "settings": "Instellingen",
     "info": "Over",
     "audit": "Auditlog",
+    "appliance": "Serversysteem",
     "agentUpdates": "Agent-updates",
     "reverseProxy": "Reverse proxy",
     "gateways": "Secure gateway",
@@ -657,7 +658,11 @@
     "no_packages": "Kies minstens één programma.",
     "invalid_patch_schedule": "Kies een weekvenster of 0 tot 27 dagen na Patch Tuesday.",
     "invalid_patch_rules": "Controleer de regels voor installeren buiten het venster en de wekelijkse herstart.",
-    "invalid_patch_exclusions": "Gebruik maximaal 100 uitsluitingen, elk een geldig patroon."
+    "invalid_patch_exclusions": "Gebruik maximaal 100 uitsluitingen, elk een geldig patroon.",
+    "appliance_busy": "Er staat al een update klaar of er loopt er een. Wacht tot die klaar is.",
+    "container": "Herstarten kan niet in een container. Herstart de container vanaf de host.",
+    "invalid_time": "Vul een tijd in als UU:MM, bijvoorbeeld 03:30.",
+    "invalid_id": "Deze run is niet geldig."
   },
   "login": {
     "title": "Inloggen",
@@ -1644,6 +1649,194 @@
     "noPackages": "Nog geen pakketten van deze versie: ze worden van GitHub gedownload.",
     "maxFailuresAllHint": "Mislukte agents voordat de update pauzeert.",
     "saved": "Opgeslagen."
+  },
+  "appliance": {
+    "title": "Serversysteem",
+    "subtitle": "Het Debian-systeem waarop deze FleetWarden-server draait: pakketupdates, bekende kwetsbaarheden en automatische beveiligingsupdates. Beheerde apparaten vallen hier buiten.",
+    "actions": {
+      "check": "Controleren op updates",
+      "upgradeSecurity": "Beveiligingsupdates installeren",
+      "upgradeAll": "Alles bijwerken",
+      "reboot": "Server herstarten",
+      "rebootNow": "Nu herstarten",
+      "install": "Installeren"
+    },
+    "busyHint": "Er loopt al een taak. Wacht tot die klaar is.",
+    "lastCheck": "Laatst gecontroleerd op {{date}}",
+    "neverChecked": "Nog niet gecontroleerd. Kies Controleren op updates.",
+    "checkError": "De laatste controle is mislukt",
+    "posture": {
+      "ok": "Het systeem is helemaal bijgewerkt",
+      "updates_one": "{{count}} update beschikbaar, geen beveiligingsupdates",
+      "updates_other": "{{count}} updates beschikbaar, geen beveiligingsupdates",
+      "security_one": "{{count}} beveiligingsupdate staat klaar",
+      "security_other": "{{count}} beveiligingsupdates staan klaar",
+      "kev_one": "{{count}} actief misbruikte kwetsbaarheid op deze server",
+      "kev_other": "{{count}} actief misbruikte kwetsbaarheden op deze server"
+    },
+    "os": {
+      "system": "Systeem",
+      "kernel": "Kernel",
+      "platform": "Platform",
+      "packages": "Geïnstalleerde pakketten",
+      "container": "Container",
+      "bareMetal": "Fysieke server"
+    },
+    "tiles": {
+      "upgradable": "Updates",
+      "security": "Beveiligingsupdates",
+      "cves": "Bekende CVE's",
+      "cvesFixable": "Oplossing beschikbaar",
+      "kev": "Actief misbruikt",
+      "cvesSub": "{{critical}} kritiek, {{high}} hoog"
+    },
+    "run": {
+      "check": "Controle op updates",
+      "upgrade_security": "Beveiligingsupdates",
+      "upgrade_all": "Alles bijwerken",
+      "reboot": "Herstart"
+    },
+    "steps": {
+      "checking": "Pakketlijsten ophalen",
+      "upgrading": "Pakketten installeren",
+      "rebooting": "Herstarten"
+    },
+    "states": {
+      "checking": "Controleren",
+      "upgrading": "Installeren",
+      "rebooting": "Herstarten",
+      "completed": "Klaar",
+      "failed": "Mislukt"
+    },
+    "messages": {
+      "container": "Herstarten kan niet in een container. Herstart de container vanaf de host.",
+      "invalid request": "De updateservice heeft het verzoek geweigerd.",
+      "invalid mode": "De updateservice heeft de updatemodus geweigerd."
+    },
+    "progress": {
+      "queued": "Wachten tot de updateservice start",
+      "queuedHint": "Het verzoek staat klaar. De systeemservice pakt het binnen een paar seconden op.",
+      "running": "Bezig: {{run}}",
+      "meta": "Gestart door {{by}} op {{when}}",
+      "seconds_one": "{{count}} seconde",
+      "seconds_other": "{{count}} seconden",
+      "minutes_one": "{{count}} minuut",
+      "minutes_other": "{{count}} minuten",
+      "steps": "Stappen",
+      "done": "klaar",
+      "rebooting": "De server herstart. Deze pagina maakt vanzelf weer verbinding zodra de server terug is.",
+      "lost": "De server reageert even niet. Dat is normaal terwijl PostgreSQL of de server herstart; de pagina blijft het proberen."
+    },
+    "result": {
+      "checked": "Controle afgerond.",
+      "upgraded_one": "Bijwerken klaar: {{count}} pakket bijgewerkt.",
+      "upgraded_other": "Bijwerken klaar: {{count}} pakketten bijgewerkt.",
+      "failed": "{{run}} is mislukt. {{message}}"
+    },
+    "reboot": {
+      "requiredTitle": "Herstart nodig",
+      "requiredBody": "Er zijn updates geïnstalleerd die pas na een herstart actief worden.",
+      "packages": "Pakketten: {{packages}}.",
+      "container": "Er zijn updates geïnstalleerd die een herstart nodig hebben, maar deze server draait in een container. Herstart de container vanaf de host."
+    },
+    "confirm": {
+      "securityTitle_one": "{{count}} beveiligingsupdate installeren?",
+      "securityTitle_other": "{{count}} beveiligingsupdates installeren?",
+      "allTitle_one": "{{count}} update installeren?",
+      "allTitle_other": "{{count}} updates installeren?",
+      "upgradeBody": "De server blijft draaien. PostgreSQL kan tijdens het bijwerken herstarten, waardoor de webinterface en agents een paar seconden onbereikbaar zijn.",
+      "allNote": "Er worden nooit pakketten verwijderd. Configuratiebestanden die je hebt aangepast blijven behouden.",
+      "rebootTitle": "Server herstarten?",
+      "rebootBody": "De server en alle verbindingen ermee liggen een paar minuten stil. Agents maken vanzelf weer verbinding zodra de server terug is."
+    },
+    "cveSource": {
+      "neverTitle": "Kwetsbaarhedendata nog niet gedownload",
+      "neverBody": "CVE's worden vergeleken met de Debian security tracker. Synchroniseer die bron eerst; daarna wordt hij dagelijks bijgewerkt.",
+      "link": "Naar de kwetsbaarhedenbronnen"
+    },
+    "updates": {
+      "title": "Beschikbare updates",
+      "hint": "Beveiligingsupdates komen uit het Debian-beveiligingsarchief en staan bovenaan.",
+      "notChecked": "Er is nog niet gecontroleerd.",
+      "none": "Alle pakketten zijn bijgewerkt.",
+      "security": "Beveiliging"
+    },
+    "cols": {
+      "package": "Pakket",
+      "installed": "Geïnstalleerd",
+      "candidate": "Nieuwe versie",
+      "origin": "Bron",
+      "cve": "CVE",
+      "fixedIn": "Opgelost in",
+      "severity": "Ernst"
+    },
+    "showAll_one": "{{count}} update tonen",
+    "showAll_other": "Alle {{count}} updates tonen",
+    "showLess": "Minder tonen",
+    "settings": {
+      "title": "Automatische beveiligingsupdates",
+      "hint": "Installeert één keer per dag beveiligingsupdates als er niets anders loopt.",
+      "autoSecurity": "Beveiligingsupdates automatisch installeren",
+      "autoSecurityHint": "Alleen pakketten uit het Debian-beveiligingsarchief.",
+      "autoTime": "Tijdstip",
+      "autoTimeHint": "Servertijd (24-uursnotatie).",
+      "autoReboot": "Automatisch herstarten als dat nodig is",
+      "autoRebootHint": "Alleen na een geslaagde run die een herstart vraagt.",
+      "containerNote": "Deze server draait in een container en kan zichzelf niet herstarten. Herstart de container vanaf de host als dat nodig is.",
+      "lastAutoRun": "Laatste automatische run: {{date}}"
+    },
+    "cves": {
+      "title": "Bekende kwetsbaarheden",
+      "hint": "CVE's in de geïnstalleerde pakketten volgens de Debian security tracker (gegevens van {{date}}).",
+      "hintNever": "CVE's in de geïnstalleerde pakketten volgens de Debian security tracker.",
+      "search": "Zoek op CVE of pakket",
+      "fixableOnly": "Alleen met oplossing",
+      "count_one": "{{count}} CVE",
+      "count_other": "{{count}} CVE's",
+      "none": "Geen bekende kwetsbaarheden in de geïnstalleerde pakketten.",
+      "noMatch": "Geen CVE's die aan dit filter voldoen.",
+      "noData": "Nog geen kwetsbaarhedendata.",
+      "noFix": "Nog geen oplossing",
+      "source": "bron: {{name}}",
+      "opensTracker": "(opent de Debian security tracker in een nieuw tabblad)",
+      "more_one": "Nog {{count}} tonen",
+      "more_other": "Nog {{count}} tonen",
+      "shown": "{{shown}} van {{total}} getoond",
+      "capped": "De eerste {{count}} van {{total}} CVE's worden getoond. Zoek om de lijst te verkleinen."
+    },
+    "history": {
+      "title": "Recente runs",
+      "hint": "De laatste 20 controles, updates en herstarts, met de uitvoer van apt.",
+      "none": "Er is nog niets uitgevoerd.",
+      "meta": "{{when}} door {{by}}",
+      "upgraded_one": "{{count}} pakket",
+      "upgraded_other": "{{count}} pakketten"
+    },
+    "log": {
+      "show": "Log tonen",
+      "hide": "Log verbergen",
+      "showLive": "Live uitvoer tonen",
+      "hideLive": "Live uitvoer verbergen",
+      "label": "Uitvoer van apt",
+      "empty": "Nog geen uitvoer."
+    },
+    "unsupported": {
+      "detected": "Gevonden systeem: {{os}}",
+      "not_debian": {
+        "title": "Alleen beschikbaar op Debian",
+        "body": "Deze server draait niet op Debian, dus FleetWarden kan de systeempakketten niet beheren. Houd het besturingssysteem bij met de eigen hulpmiddelen."
+      },
+      "helper_missing": {
+        "title": "Updateservice niet geïnstalleerd",
+        "body": "De systeemservice die apt uitvoert ontbreekt. Die wordt meegeïnstalleerd met het FleetWarden Debian-pakket; installeer of werk dat pakket opnieuw bij om deze pagina te gebruiken."
+      }
+    },
+    "info": {
+      "security_one": "Systeem: {{count}} beveiligingsupdate",
+      "security_other": "Systeem: {{count}} beveiligingsupdates",
+      "open": "Serversysteem bekijken"
+    },
+    "bySystem": "automatische planning"
   },
   "patches": {
     "title": "Patchbeheer",
@@ -9196,6 +9389,15 @@
       "items": [
         "Agents draaien altijd de serverversie: werk de server bij en elke agent volgt vanzelf.",
         "Agents werken bij binnen het updatevenster van hun groep en gaan nooit terug naar een oudere versie."
+      ]
+    },
+    "appliance": {
+      "title": "Tips voor het serversysteem",
+      "items": [
+        "Deze pagina gaat over de server waarop FleetWarden draait. Updates voor beheerde apparaten staan onder Patchbeheer.",
+        "Zet automatische beveiligingsupdates aan, dan blijft de server bijgewerkt zonder dat iemand eraan hoeft te denken.",
+        "Een herstart is alleen nodig na updates van de kernel of kernbibliotheken; de pagina geeft aan wanneer.",
+        "CVE's worden vergeleken met de Debian security tracker, die de kwetsbaarhedenbronnen dagelijks synchroniseren."
       ]
     }
   }

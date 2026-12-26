@@ -1,0 +1,317 @@
+#!/usr/bin/env bash
+# FleetWarden appliance updater. Started by fleetwarden-os-update.path when the
+# server writes /var/lib/fleetwarden/os-update/request.json (Administration >
+# Appliance in the web interface, or the daily automatic security run).
+#
+# Keeps the Debian system the server runs on up to date:
+#   check    apt-get update and a simulated dist-upgrade -> state.json
+#   upgrade  check, then install all upgrades (never removes packages) or only
+#            those from the Debian security archive, then check again
+#   reboot   reboots the machine (refused inside a container)
+#
+# The request file is written by the service user, so it only selects one of
+# the fixed actions and modes below; every other field is ignored. See
+# docs/appliance-contract.md for the file formats.
+#
+#   fleetwarden-os-update --parse-sim < apt-get-s-output
+# prints the upgradable packages of `apt-get -s` output as JSON, and
+#   fleetwarden-os-update --count-changed before after
+# how many packages a run upgraded or installed (tests).
+set -euo pipefail
+
+REQUEST=/var/lib/fleetwarden/os-update/request.json
+STATE_DIR=/var/lib/fleetwarden-os-update
+STATUS=$STATE_DIR/status.json
+STATE=$STATE_DIR/state.json
+HISTORY=$STATE_DIR/history.json
+LOG_DIR=$STATE_DIR/logs
+LOCK=$STATE_DIR/.lock
+KEEP=20
+
+ID=""
+ACTION=""
+MODE=all
+REQUESTED_BY=""
+STARTED=""
+UPGRADED=0
+LOG=/dev/null
+FINISHED=0
+
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# write_atomic file: stdin -> file, via a temporary file in the same directory.
+write_atomic() {
+    local tmp
+    tmp=$(mktemp "$(dirname "$1")/.tmp.XXXXXX")
+    cat >"$tmp"
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "$1"
+}
+
+status() { # state [message]
+    jq -n --arg id "$ID" --arg action "$ACTION" --arg mode "$MODE" --arg state "$1" --arg msg "${2:-}" \
+        --arg by "$REQUESTED_BY" --arg started "$STARTED" --arg now "$(now)" --argjson upgraded "$UPGRADED" \
+        '{id: $id, action: $action, mode: $mode, state: $state, message: $msg, requestedBy: $by,
+          startedAt: $started, updatedAt: $now, upgraded: $upgraded}' | write_atomic "$STATUS"
+    echo "fleetwarden-os-update: $ID $ACTION $1 ${2:-}"
+}
+
+# history_add: prepends the current status to history.json (20 newest).
+history_add() {
+    local old="[]"
+    if [[ -f "$HISTORY" ]] && jq -e 'type == "array"' "$HISTORY" >/dev/null 2>&1; then
+        old=$(cat "$HISTORY")
+    fi
+    jq --slurpfile s "$STATUS" --argjson keep "$KEEP" '($s + .)[:$keep]' <<<"$old" | write_atomic "$HISTORY"
+}
+
+finish() { # state [message]
+    status "$1" "${2:-}"
+    history_add
+    FINISHED=1
+}
+
+# last_error: the last non-empty log line, without control characters, at
+# most 300 characters.
+last_error() {
+    local line
+    line=$(grep -v '^[[:space:]]*$' "$LOG" 2>/dev/null | tail -n 1 || true)
+    line=$(printf '%s' "$line" | tr -d '\000-\037\177' | cut -c1-300)
+    printf '%s' "${line:-apt failed}"
+}
+
+fail() { # [message]
+    finish failed "${1:-$(last_error)}"
+    exit 1
+}
+
+on_exit() {
+    local rc=$?
+    if [[ -n "$ID" && "$FINISHED" == 0 ]]; then
+        finish failed "$(last_error)"
+    fi
+    exit "$rc"
+}
+
+# parse_sim: `apt-get -s` output on stdin -> TSV lines
+#   package  installed  candidate  origin  security(0|1)
+# An Inst line is "Inst <pkg> [<old>] (<new> <origin>[, <origin>...] [<arch>])",
+# without [<old>] for a new package, sometimes followed by " []".
+parse_sim() {
+    local re='^Inst ([^ ]+)( \[([^]]*)\])? \(([^ ]+) (.*) \[([^]]*)\]\)'
+    local line pkg old new origins origin sec o
+    local -a list
+    while IFS= read -r line; do
+        [[ "$line" =~ $re ]] || continue
+        pkg=${BASH_REMATCH[1]}
+        old=${BASH_REMATCH[3]}
+        new=${BASH_REMATCH[4]}
+        origins=${BASH_REMATCH[5]}
+        # The release updater owns the server package.
+        [[ "$pkg" == fleetwarden-server ]] && continue
+        sec=0
+        origin=""
+        IFS=',' read -r -a list <<<"$origins"
+        for o in "${list[@]}"; do
+            o=${o#"${o%%[![:space:]]*}"}
+            o=${o%"${o##*[![:space:]]}"}
+            [[ -z "$origin" ]] && origin=$o
+            if [[ "$o" == Debian-Security:* ]]; then
+                sec=1
+                origin=$o
+            fi
+        done
+        printf '%s\t%s\t%s\t%s\t%s\n' "$pkg" "$old" "$new" "$origin" "$sec"
+    done
+}
+
+sim_json() { # TSV on stdin -> JSON array
+    jq -Rn '[inputs | select(length > 0) | split("\t") |
+        {package: .[0], installed: .[1], candidate: .[2], origin: .[3], security: (.[4] == "1")}]'
+}
+
+APT_OPTS=(-o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+
+# check [update]: refreshes the package lists (unless "noupdate") and writes state.json.
+check() {
+    local sim upgradable virt container=false release="" reboot=false pkgs="[]" err=""
+    if [[ "${1:-}" != noupdate ]]; then
+        if ! apt-get -q -o DPkg::Lock::Timeout=600 update >>"$LOG" 2>&1; then
+            err=$(last_error)
+        fi
+    fi
+    if ! sim=$(apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>>"$LOG"); then
+        fail
+    fi
+    upgradable=$(parse_sim <<<"$sim" | sim_json)
+    virt=$(systemd-detect-virt 2>/dev/null || true)
+    [[ -n "$virt" ]] || virt=none
+    if systemd-detect-virt -c -q 2>/dev/null; then
+        container=true
+    fi
+    if [[ -r /etc/os-release ]]; then
+        # shellcheck disable=SC1091
+        release=$(. /etc/os-release && printf '%s' "${VERSION_CODENAME:-}")
+    fi
+    if [[ -e /run/reboot-required ]]; then
+        reboot=true
+        if [[ -r /run/reboot-required.pkgs ]]; then
+            pkgs=$(sort -u /run/reboot-required.pkgs | jq -Rn '[inputs | select(length > 0)]')
+        fi
+    fi
+    jq -n --arg checked "$(now)" --arg release "$release" --arg virt "$virt" --argjson container "$container" \
+        --argjson reboot "$reboot" --argjson pkgs "$pkgs" --argjson up "$upgradable" --arg err "$err" \
+        '{checkedAt: $checked, release: $release, virtualization: $virt, container: $container,
+          rebootRequired: $reboot, rebootPackages: $pkgs, upgradable: $up, error: $err}' | write_atomic "$STATE"
+    # A failed apt-get update still gives a useful state (cached lists), but the run failed.
+    [[ -z "$err" ]] || fail "$err"
+}
+
+# installed_versions: "package:arch version" of every installed package,
+# sorted. Comparing the lists from before and after a run counts what it
+# upgraded or newly installed, also when it failed halfway, whatever the
+# language of the apt and dpkg output.
+installed_versions() {
+    { dpkg-query -W -f='${db:Status-Status} ${binary:Package} ${Version}\n' 2>/dev/null || true; } |
+        sed -n 's/^installed //p' | LC_ALL=C sort
+}
+
+# count_changed before after: lines of the "after" list missing from "before".
+count_changed() {
+    LC_ALL=C comm -13 "$1" "$2" | wc -l | tr -d ' '
+}
+
+upgrade() {
+    local out before after rc=0
+    status checking
+    check
+    status upgrading
+    before=$(mktemp)
+    after=$(mktemp)
+    installed_versions >"$before"
+    out=$(mktemp)
+    export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+    if [[ "$MODE" == all ]]; then
+        apt-get -y -q "${APT_OPTS[@]}" upgrade --with-new-pkgs >"$out" 2>&1 || rc=$?
+    else
+        local -a pkgs=()
+        mapfile -t pkgs < <(jq -r '.upgradable[] | select(.security and .installed != "") | .package' "$STATE")
+        if ((${#pkgs[@]} > 0)); then
+            apt-get -y -q "${APT_OPTS[@]}" install --only-upgrade -- "${pkgs[@]}" >"$out" 2>&1 || rc=$?
+        else
+            echo "No security updates to install." >"$out"
+        fi
+    fi
+    cat "$out" >>"$LOG"
+    installed_versions >"$after"
+    UPGRADED=$(count_changed "$before" "$after")
+    rm -f "$out" "$before" "$after"
+    ((rc == 0)) || fail
+    status checking
+    check noupdate
+    finish completed
+}
+
+reboot_system() {
+    if systemd-detect-virt -c -q 2>/dev/null; then
+        fail container
+    fi
+    finish rebooting
+    sync
+    if ! systemctl reboot >>"$LOG" 2>&1; then
+        FINISHED=0
+        fail "systemctl reboot failed"
+    fi
+}
+
+prune_logs() {
+    find "$LOG_DIR" -maxdepth 1 -type f -name '*.log' -printf '%T@ %p\n' |
+        sort -rn | tail -n +$((KEEP + 1)) | cut -d' ' -f2- | xargs -r rm -f --
+}
+
+main() {
+    install -d -m 0755 "$STATE_DIR" "$LOG_DIR"
+    exec 9>"$LOCK"
+    if ! flock -n 9; then
+        echo "fleetwarden-os-update: another run is busy" >&2
+        exit 0 # the path unit starts us again once that run ends
+    fi
+    [[ -e "$REQUEST" || -L "$REQUEST" ]] || exit 0
+    # The request directory belongs to the service user. Take the request
+    # into our own directory first (rename does not follow a symlink), so
+    # nothing can be swapped between the checks and the read.
+    local req_dir taken raw=""
+    req_dir=$(dirname -- "$REQUEST")
+    if [[ -L "$req_dir" || ! -d "$req_dir" ]]; then
+        echo "fleetwarden-os-update: $req_dir is not a plain directory" >&2
+        exit 1
+    fi
+    taken="$STATE_DIR/request.$$"
+    if ! mv -fT -- "$REQUEST" "$taken"; then
+        rm -f -- "$REQUEST"
+        exit 1
+    fi
+    if [[ -f "$taken" && ! -L "$taken" ]]; then
+        raw=$(timeout 10 head -c 65536 -- "$taken" || true)
+    fi
+    rm -rf -- "$taken"
+
+    local id action mode by
+    id=$(jq -r '.id // empty | strings' <<<"$raw" 2>/dev/null || true)
+    action=$(jq -r '.action // empty | strings' <<<"$raw" 2>/dev/null || true)
+    mode=$(jq -r '.mode // empty | strings' <<<"$raw" 2>/dev/null || true)
+    by=$(jq -r '.requestedBy // empty | strings' <<<"$raw" 2>/dev/null || true)
+
+    STARTED=$(now)
+    if [[ "$id" =~ ^[0-9A-Za-z-]{1,40}$ ]]; then
+        ID=$id
+    else
+        ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    fi
+    [[ "$by" =~ ^[A-Za-z0-9@._\ -]{1,64}$ ]] && REQUESTED_BY=$by
+    LOG=$LOG_DIR/$ID.log
+    : >"$LOG"
+    chmod 0644 "$LOG"
+    prune_logs
+    trap on_exit EXIT
+
+    case "$action" in
+    check | upgrade | reboot) ACTION=$action ;;
+    *)
+        ACTION=check
+        fail "invalid request"
+        ;;
+    esac
+    case "$mode" in
+    all | security) MODE=$mode ;;
+    *)
+        MODE=all
+        [[ "$ACTION" != upgrade ]] || fail "invalid mode"
+        ;;
+    esac
+    [[ "$ACTION" == upgrade ]] || MODE=all
+
+    {
+        echo "== $ACTION ($MODE) requested by ${REQUESTED_BY:-unknown} at $STARTED"
+    } >>"$LOG"
+
+    case "$ACTION" in
+    check)
+        status checking
+        check
+        finish completed
+        ;;
+    upgrade) upgrade ;;
+    reboot) reboot_system ;;
+    esac
+}
+
+if [[ "${1:-}" == --parse-sim ]]; then
+    parse_sim | sim_json
+    exit 0
+fi
+if [[ "${1:-}" == --count-changed && $# == 3 ]]; then
+    count_changed "$2" "$3"
+    exit 0
+fi
+main "$@"

@@ -1,0 +1,50 @@
+Package: openssl
+Status: install ok installed
+Priority: optional
+Section: utils
+Installed-Size: 2000
+Maintainer: Debian OpenSSL Team <pkg-openssl-devel@alioth-lists.debian.net>
+Architecture: amd64
+Version: 3.5.1-1
+Depends: libc6 (>= 2.34), libssl3t64 (>= 3.5.1)
+Description: Secure Sockets Layer toolkit - cryptographic utility
+ This package is part of the OpenSSL project's implementation of the SSL
+ and TLS cryptographic protocols.
+
+Package: libssl3t64
+Status: install ok installed
+Priority: optional
+Section: libs
+Architecture: amd64
+Multi-Arch: same
+Source: openssl
+Version: 3.5.1-1
+Description: Secure Sockets Layer toolkit - shared libraries
+
+Package: libc6
+Status: install ok installed
+Architecture: amd64
+Source: glibc
+Version: 2.41-12
+Description: GNU C Library: Shared libraries
+
+Package: zlib1g
+Status: install ok installed
+Architecture: amd64
+Source: zlib (1:1.3.dfsg+really1.3.1-1)
+Version: 1:1.3.dfsg+really1.3.1-1+b1
+Description: compression library - runtime
+
+Package: oldpkg
+Status: deinstall ok config-files
+Architecture: amd64
+Version: 1.0-1
+Description: removed, configuration kept
+
+Package: curl
+Status: install ok installed
+Architecture: amd64
+Version: 8.14.1-2
+Conffiles:
+ /etc/foo 0123456789abcdef
+Description: command line tool for transferring data with URL syntax

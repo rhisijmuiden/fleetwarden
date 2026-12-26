@@ -279,6 +279,26 @@ func (s *Store) VulnSources(ctx context.Context) (map[string]VulnSource, error) 
 	return out, rows.Err()
 }
 
+// VulnSyncedAt returns when each vuln source last synced (nil: never),
+// without the sources' state: a cheap key for caches of match results.
+func (s *Store) VulnSyncedAt(ctx context.Context) (map[string]*time.Time, error) {
+	rows, err := s.pool.Query(ctx, "SELECT source, synced_at FROM vuln_sources")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]*time.Time{}
+	for rows.Next() {
+		var src string
+		var at *time.Time
+		if err := rows.Scan(&src, &at); err != nil {
+			return nil, err
+		}
+		out[src] = at
+	}
+	return out, rows.Err()
+}
+
 // SetVulnSourceOK records a successful read; state may be nil to keep it.
 func (s *Store) SetVulnSourceOK(ctx context.Context, source string, items int, state any) error {
 	var raw []byte
@@ -386,6 +406,38 @@ func (s *Store) DebianVulns(ctx context.Context, release string, packages []stri
 			return nil, err
 		}
 		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// CVEInfo is what the CVE table knows about a CVE.
+type CVEInfo struct {
+	Summary  string
+	Severity string // NVD's, else Microsoft's; "none" when unknown
+	Score    float64
+	KEV      bool
+	Rejected bool // rejected by the NVD
+}
+
+// CVEInfos looks up CVEs; unknown ids are left out.
+func (s *Store) CVEInfos(ctx context.Context, ids []string) (map[string]CVEInfo, error) {
+	out := map[string]CVEInfo{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT v.cve_id, v.summary, `+vulnSeverity+`, `+vulnScore+`::float8, v.kev, v.rejected
+		FROM vulnerabilities v WHERE v.cve_id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var c CVEInfo
+		if err := rows.Scan(&id, &c.Summary, &c.Severity, &c.Score, &c.KEV, &c.Rejected); err != nil {
+			return nil, err
+		}
+		out[id] = c
 	}
 	return out, rows.Err()
 }

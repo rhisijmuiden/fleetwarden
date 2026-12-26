@@ -7,6 +7,14 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Appliance-updates (Administratie > Appliance): FleetWarden controleert de
+  Debian-pakketten van de server waarop het draait op updates en bekende
+  CVE's (uit de Debian security tracker, met CVSS en KEV), en installeert
+  vanuit de webinterface alle updates of alleen security-updates, via een
+  nieuwe root-hulpdienst (`fleetwarden-os-update`). Optioneel dagelijks
+  automatisch security-updates, met een automatische herstart als dat nodig
+  is; mislukte runs worden naar de beheerders gemaild. Zie
+  docs/appliance.nl.md.
 - Patchregels per beleid (patchgroep): goedgekeurde updates van gekozen
   soorten (bijvoorbeeld definities en security-updates) continu installeren,
   ook buiten het venster; kiezen wat er gebeurt met updates die een herstart
