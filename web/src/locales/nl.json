@@ -661,7 +661,8 @@
     "invalid_patch_exclusions": "Gebruik maximaal 100 uitsluitingen, elk een geldig patroon.",
     "appliance_busy": "Er staat al een update klaar of er loopt er een. Wacht tot die klaar is.",
     "container": "Herstarten kan niet in een container. Herstart de container vanaf de host.",
-    "invalid_time": "Vul een tijd in als UU:MM, bijvoorbeeld 03:30."
+    "invalid_time": "Vul een tijd in als UU:MM, bijvoorbeeld 03:30.",
+    "invalid_id": "Deze run is niet geldig."
   },
   "login": {
     "title": "Inloggen",
@@ -1708,7 +1709,9 @@
       "failed": "Mislukt"
     },
     "messages": {
-      "container": "Herstarten kan niet in een container. Herstart de container vanaf de host."
+      "container": "Herstarten kan niet in een container. Herstart de container vanaf de host.",
+      "invalid request": "De updateservice heeft het verzoek geweigerd.",
+      "invalid mode": "De updateservice heeft de updatemodus geweigerd."
     },
     "progress": {
       "queued": "Wachten tot de updateservice start",
@@ -1832,7 +1835,8 @@
       "security_one": "Systeem: {{count}} beveiligingsupdate",
       "security_other": "Systeem: {{count}} beveiligingsupdates",
       "open": "Serversysteem bekijken"
-    }
+    },
+    "bySystem": "automatische planning"
   },
   "patches": {
     "title": "Patchbeheer",

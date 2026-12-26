@@ -661,7 +661,8 @@
     "invalid_patch_exclusions": "Use at most 100 exclusions, each a valid pattern.",
     "appliance_busy": "An update run is already queued or in progress. Wait until it has finished.",
     "container": "Restarting is not possible inside a container. Restart the container from its host.",
-    "invalid_time": "Enter a time as HH:MM, for example 03:30."
+    "invalid_time": "Enter a time as HH:MM, for example 03:30.",
+    "invalid_id": "This run is not valid."
   },
   "login": {
     "title": "Sign in",
@@ -1708,7 +1709,9 @@
       "failed": "Failed"
     },
     "messages": {
-      "container": "Restarting is not possible inside a container. Restart the container from its host."
+      "container": "Restarting is not possible inside a container. Restart the container from its host.",
+      "invalid request": "The update service rejected the request.",
+      "invalid mode": "The update service rejected the update mode."
     },
     "progress": {
       "queued": "Waiting for the update service to start",
@@ -1832,7 +1835,8 @@
       "security_one": "System: {{count}} security update",
       "security_other": "System: {{count}} security updates",
       "open": "View appliance"
-    }
+    },
+    "bySystem": "automatic schedule"
   },
   "patches": {
     "title": "Patch management",

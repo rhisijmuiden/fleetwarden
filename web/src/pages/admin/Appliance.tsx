@@ -353,7 +353,7 @@ function RunProgress({ data, lost }: { data: ApplianceView; lost: boolean }) {
           <p className="text-sm text-muted">
             {queued
               ? t("appliance.progress.queuedHint")
-              : t("appliance.progress.meta", { by: s.requestedBy || "–", when: formatDate(s.startedAt, i18n.language) }) + (elapsedText ? ` (${elapsedText})` : "")}
+              : t("appliance.progress.meta", { by: s.requestedBy === "system" ? t("appliance.bySystem") : s.requestedBy || "–", when: formatDate(s.startedAt, i18n.language) }) + (elapsedText ? ` (${elapsedText})` : "")}
           </p>
         </div>
       </div>
@@ -713,7 +713,7 @@ function HistoryRow({ h, label, message, lang }: { h: ApplianceStatus; label: st
             {h.action === "upgrade" && state === "completed" && <span className="text-xs text-muted">{t("appliance.history.upgraded", { count: h.upgraded })}</span>}
           </div>
           <p className="mt-0.5 text-xs text-muted">
-            {t("appliance.history.meta", { when: formatDate(h.startedAt, lang), by: h.requestedBy || "–" })}
+            {t("appliance.history.meta", { when: formatDate(h.startedAt, lang), by: h.requestedBy === "system" ? t("appliance.bySystem") : h.requestedBy || "–" })}
             {message && <span className={state === "failed" ? "text-danger" : ""}> – {message}</span>}
           </p>
         </div>
