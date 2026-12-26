@@ -188,6 +188,16 @@ func (nopDrivers) Install(context.Context, agentproto.DriverInstall, []string) (
 }
 func (nopDrivers) Configure(bool) error { return nil }
 
+// waitReboots waits for the backend to see n restarts: the agent reports
+// "rebooting" before it calls Reboot, so the status can arrive first.
+func waitReboots(b *stepPatches, n int) int {
+	deadline := time.Now().Add(5 * time.Second)
+	for b.rebooted() < n && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	return b.rebooted()
+}
+
 func waitFinal(t *testing.T, sent chan agentproto.PatchStatus) []agentproto.PatchStatus {
 	t.Helper()
 	var all []agentproto.PatchStatus
@@ -223,7 +233,7 @@ func TestPatchJobProgressScreenAndDeadlineRestart(t *testing.T) {
 	a.runPatchJob(context.Background(), job)
 	all := waitFinal(t, sent)
 	last := all[len(all)-1]
-	if last.State != agentproto.PatchRebooting || be.rebooted() != 1 {
+	if last.State != agentproto.PatchRebooting || waitReboots(be, 1) != 1 {
 		t.Fatalf("last status %+v, reboots %d", last, be.rebooted())
 	}
 	if el := time.Since(start); el > 20*a.Minute {
@@ -359,7 +369,7 @@ func TestDeadlineCapsPickedTimeAndResumes(t *testing.T) {
 	}
 	scr2.answers <- RestartAnswer{ID: "44", Now: true}
 	all := waitFinal(t, sent2)
-	if all[len(all)-1].State != agentproto.PatchRebooting || be.rebooted() != 1 {
+	if all[len(all)-1].State != agentproto.PatchRebooting || waitReboots(be, 1) != 1 {
 		t.Fatalf("after resume: %+v, reboots %d", all[len(all)-1], be.rebooted())
 	}
 }
