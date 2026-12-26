@@ -237,12 +237,24 @@ main() {
         exit 0 # the path unit starts us again once that run ends
     fi
     [[ -e "$REQUEST" || -L "$REQUEST" ]] || exit 0
-    local raw=""
-    if [[ -f "$REQUEST" && ! -L "$REQUEST" ]]; then
-        # A timeout in case the file is swapped for a FIFO after the check.
-        raw=$(timeout 10 head -c 65536 -- "$REQUEST" || true)
+    # The request directory belongs to the service user. Take the request
+    # into our own directory first (rename does not follow a symlink), so
+    # nothing can be swapped between the checks and the read.
+    local req_dir taken raw=""
+    req_dir=$(dirname -- "$REQUEST")
+    if [[ -L "$req_dir" || ! -d "$req_dir" ]]; then
+        echo "fleetwarden-os-update: $req_dir is not a plain directory" >&2
+        exit 1
     fi
-    rm -rf -- "$REQUEST"
+    taken="$STATE_DIR/request.$$"
+    if ! mv -fT -- "$REQUEST" "$taken"; then
+        rm -f -- "$REQUEST"
+        exit 1
+    fi
+    if [[ -f "$taken" && ! -L "$taken" ]]; then
+        raw=$(timeout 10 head -c 65536 -- "$taken" || true)
+    fi
+    rm -rf -- "$taken"
 
     local id action mode by
     id=$(jq -r '.id // empty | strings' <<<"$raw" 2>/dev/null || true)

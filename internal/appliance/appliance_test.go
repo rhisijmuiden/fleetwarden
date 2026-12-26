@@ -140,7 +140,7 @@ func TestRequestRun(t *testing.T) {
 	if err := RequestRun(dir, r, busy, now); !errors.Is(err, ErrBusy) {
 		t.Errorf("running: %v", err)
 	}
-	stale := Status{State: StateUpgrading, UpdatedAt: now.Add(-2 * time.Hour)}
+	stale := Status{State: StateUpgrading, UpdatedAt: now.Add(-3 * time.Hour)}
 	if err := RequestRun(dir, r, stale, now); err != nil {
 		t.Fatal(err)
 	}

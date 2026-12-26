@@ -48,7 +48,7 @@ No database migration. Settings live in the settings table under key `appliance`
 
 `upgraded` counts the packages an upgrade run upgraded or newly installed (installed versions from `dpkg-query` before and after the apt run, so also right after a partial failure and independent of the output language).
 
-Running = state in `checking|upgrading|rebooting` and `updatedAt` younger than 60 min.
+Running = state in `checking|upgrading|rebooting` and `updatedAt` younger than 150 min (longer than the 2 h service timeout).
 The helper cannot report the end of a reboot, so the server shows a `rebooting`
 status as `completed` once the system booted after `updatedAt` (from `/proc/uptime`).
 An invalid request still gets a status (state `failed`, message `invalid request`

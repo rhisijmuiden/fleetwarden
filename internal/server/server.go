@@ -124,6 +124,9 @@ type Server struct {
 	groupEval      groupEvalState // dynamic group membership queue
 	// applianceCache keeps the CVE matches of the server's own packages.
 	applianceCache applianceCache
+	// applianceMu serialises read-modify-write of the appliance setting
+	// between the settings handler and the minute tick.
+	applianceMu sync.Mutex
 }
 
 // Session lifetimes.

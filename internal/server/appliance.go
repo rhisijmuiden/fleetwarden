@@ -498,9 +498,12 @@ func (s *Server) handlePutApplianceSettings(w http.ResponseWriter, r *http.Reque
 		apiError(w, http.StatusBadRequest, "invalid_time")
 		return
 	}
+	s.applianceMu.Lock()
 	a := s.loadAppliance(r.Context())
 	a.AutoSecurity, a.AutoTime, a.AutoReboot = req.AutoSecurity, req.AutoTime, req.AutoReboot
-	if err := s.st.PutSetting(r.Context(), keyAppliance, a); err != nil {
+	err := s.st.PutSetting(r.Context(), keyAppliance, a)
+	s.applianceMu.Unlock()
+	if err != nil {
 		s.internalError(w, r, err)
 		return
 	}
@@ -514,6 +517,8 @@ func (s *Server) applianceTick(ctx context.Context) {
 	if s.applianceSupport(s.readOSRelease()) != "" {
 		return
 	}
+	s.applianceMu.Lock()
+	defer s.applianceMu.Unlock()
 	now := s.now()
 	status := s.applianceStatus(now)
 	a := s.reportApplianceOutcome(ctx, now, status, s.loadAppliance(ctx))

@@ -41,7 +41,9 @@ const (
 
 // staleAfter is how long a busy status may go without an update before the
 // helper is assumed dead.
-const staleAfter = 60 * time.Minute
+// It is longer than the service timeout (TimeoutStartSec=2h), because the
+// helper only writes its status between phases.
+const staleAfter = 150 * time.Minute
 
 var idRE = regexp.MustCompile(`^[0-9A-Za-z-]{1,40}$`)
 
@@ -89,7 +91,7 @@ func (s Status) Busy() bool {
 }
 
 // RunningAt reports whether the helper is still busy at now. A busy status
-// that has not changed for 60 minutes is stale (the helper died).
+// that has not changed for 150 minutes is stale (the helper died).
 func (s Status) RunningAt(now time.Time) bool {
 	return s.Busy() && now.Sub(s.UpdatedAt) < staleAfter
 }
@@ -185,7 +187,15 @@ func RequestRun(dir string, r Request, status Status, now time.Time) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	// Link fails when a request already exists, so two admins clicking at
+	// the same moment cannot overwrite each other's request.
+	if err := os.Link(tmp.Name(), path); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return ErrBusy
+		}
+		return err
+	}
+	return nil
 }
 
 // Pending reports whether a request is waiting for the helper.
