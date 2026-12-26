@@ -1,0 +1,11 @@
+title-color: "#ECEDF3"
+title-text: "FleetWarden appliance installer"
+title-font: "Sans Regular 16"
+desktop-color: "#101115"
+desktop-image: "/isolinux/splash.png"
+message-color: "#ECEDF3"
+message-bg-color: "#101115"
+terminal-font: "Sans Regular 12"
++ vbox { top = 150 left = 12.5% width = 75% height = 30
+  + hbox { left = 0 + label {text = "UEFI installer menu" font = "Sans 10" color = "#9A9FB2" align = "left"} } }
++ boot_menu { left = 11% width = 78% top = 185 height = 300 item_font = "Sans Regular 12" item_color = "#ECEDF3" selected_item_color = "#0B1020" selected_item_pixmap_style = "hl_*.png" item_height = 20 item_padding = 12 item_spacing = 10 }

@@ -7,6 +7,15 @@ testversies verschijnen vóór een release als `X.Y.Z-test.N`.
 ## Nog niet uitgebracht
 
 ### Toegevoegd
+- Appliance-installer-ISO: Debian 13 met FleetWarden in één installer
+  (BIOS en UEFI, geen internet nodig tijdens de installatie). Naast de
+  Debian-vragen vraagt hij de FleetWarden-instellingen in het Engels of
+  Nederlands: wachtwoord en e-mail van de beheerder, hoe de webinterface
+  bereikbaar is, reverse proxy, publiek adres, updatekanaal en optioneel
+  SMTP. Na de eerste start toont de console alleen de URL en de
+  gebruikersnaam. CI bouwt hem en installeert hem in een virtuele machine;
+  testbuilds staan onder de vaste release `appliance-test`, zie
+  docs/install.nl.md.
 - Patchregels per beleid (patchgroep): goedgekeurde updates van gekozen
   soorten (bijvoorbeeld definities en security-updates) continu installeren,
   ook buiten het venster; kiezen wat er gebeurt met updates die een herstart

@@ -51,7 +51,7 @@ Proxmox VE-nodes via een lichte agent.
 ### Laatste wijzigingen (testkanaal)
 
 - AI-assistenten via de ingebouwde MCP-server (tokens, OAuth voor claude.ai, auditlog)
-- Installatie in één regel voor Debian 13 en een Proxmox LXC-template
+- Installatie in één regel voor Debian 13, een Proxmox LXC-template en een appliance-installer-ISO (Debian 13 met FleetWarden, instellingen gevraagd tijdens de installatie)
 - Agentupdates door een van de vijf nieuwste versies goed te keuren
 - Chatten met de aangemelde gebruiker en onbeheerde overname
 - Tickets vanuit de tray-app en koppelingen met servicedesks
@@ -116,7 +116,7 @@ eerste login kies je je eigen wachtwoord. Kwijt? Voer
 
 ## Documentatie
 
-- Installatie (install.sh en Proxmox LXC-template): [docs/install.nl.md](docs/install.nl.md)
+- Installatie (appliance-ISO, install.sh en Proxmox LXC-template): [docs/install.nl.md](docs/install.nl.md)
 - Modules (onderdelen van FleetWarden aan of uit zetten): [docs/modules.nl.md](docs/modules.nl.md)
 - Reverse proxy: [docs/reverse-proxy.nl.md](docs/reverse-proxy.nl.md)
 - Beveiliging en checklist voor hardening: [docs/hardening.nl.md](docs/hardening.nl.md)

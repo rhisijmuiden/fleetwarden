@@ -136,7 +136,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck installer/*.sh packaging/scripts/*.sh packaging/updater/fleetwarden-update tests/*.sh packaging/agent/*.sh packaging/agent/config packaging/gateway/*.sh packaging/gateway/fleetwarden-gateway-update packaging/distribution/*.sh packaging/distribution/fleetwarden-distribution-update packaging/lxc/*.sh packaging/lxc/fleetwarden-firstboot packaging/lxc/fleetwarden-issue
+      - run: shellcheck installer/*.sh packaging/scripts/*.sh packaging/updater/fleetwarden-update tests/*.sh packaging/agent/*.sh packaging/agent/config packaging/gateway/*.sh packaging/gateway/fleetwarden-gateway-update packaging/distribution/*.sh packaging/distribution/fleetwarden-distribution-update packaging/lxc/*.sh packaging/lxc/fleetwarden-firstboot packaging/lxc/fleetwarden-issue packaging/appliance/*.sh
 
   msi:
     name: Windows installer (MSI)
@@ -292,10 +292,46 @@ jobs:
           path: dist/lxc/
           retention-days: 7
 
+  appliance-iso:
+    name: Appliance ISO (Debian 13)
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: deb
+          path: dist/
+      - name: Download the Debian 13 netinst ISO once for both builds
+        run: |
+          base=https://cdimage.debian.org/debian-cd/current/amd64/iso-cd
+          mkdir -p netinst
+          curl -fsSL --retry 3 -o netinst/SHA256SUMS "$base/SHA256SUMS"
+          name=$(grep -oE 'debian-13\.[0-9]+\.[0-9]+-amd64-netinst\.iso$' netinst/SHA256SUMS | head -n1)
+          curl -fsSL --retry 3 -o "netinst/$name" "$base/$name"
+          (cd netinst && grep -E "  $name\$" SHA256SUMS | sha256sum -c)
+          echo "NETINST=netinst/$name" >> "$GITHUB_ENV"
+      - name: Build the appliance ISO in a debian:trixie container
+        run: docker run --rm -e NETINST -v "$PWD:/src" -w /src debian:trixie bash -c 'packaging/appliance/build-iso.sh dist/fleetwarden-server_*_amd64.deb dist/appliance/fleetwarden-debian-13-appliance_amd64.iso'
+      - name: Build an unattended variant with test answers
+        run: docker run --rm -e NETINST -e EXTRA_PRESEED=tests/appliance-answers.preseed -e BOOT_TIMEOUT=10 -e "EXTRA_KERNEL_ARGS=auto=true priority=critical" -v "$PWD:/src" -w /src debian:trixie bash -c 'packaging/appliance/build-iso.sh dist/fleetwarden-server_*_amd64.deb test-iso/unattended.iso'
+      - name: Install it in a virtual machine (BIOS) and check the first boot
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils socat >/dev/null
+          sudo chmod 666 /dev/kvm || true
+          sudo tests/appliance-iso-test.sh test-iso/unattended.iso bios
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appliance
+          path: dist/appliance/
+          retention-days: 7
+
   release:
     name: Publish release
     if: github.event_name == 'push'
-    needs: [meta, install-test, install-gateway-test, install-distribution-test, lxc-template]
+    needs: [meta, install-test, install-gateway-test, install-distribution-test, lxc-template, appliance-iso]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -321,6 +357,15 @@ jobs:
           cp installer/install-distribution.sh release/install-distribution.sh
           cp artifacts/lxc/fleetwarden-debian-13-lxc_amd64.tar.zst release/
           (cd release && sha256sum * > SHA256SUMS)
+          # The appliance ISO (~1 GB) is attached to production releases only;
+          # the test channel keeps one copy under the fixed tag appliance-test.
+          mkdir -p appliance
+          cp artifacts/appliance/fleetwarden-debian-13-appliance_amd64.iso appliance/
+          (cd appliance && sha256sum fleetwarden-debian-13-appliance_amd64.iso > fleetwarden-debian-13-appliance_amd64.iso.sha256)
+          if [[ "${{ needs.meta.outputs.channel }}" == production ]]; then
+            mv appliance/* release/
+            (cd release && sha256sum * > SHA256SUMS)
+          fi
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -345,6 +390,13 @@ jobs:
             fi
             gh release upload lxc-test "$lxc" --clobber
             gh release edit lxc-test --notes "$notes"
+            iso=fleetwarden-debian-13-appliance_amd64.iso
+            notes="Appliance installer ISO (Debian 13 with FleetWarden) of the newest test build ($VERSION). Download: https://github.com/$GITHUB_REPOSITORY/releases/download/appliance-test/$iso (SHA256 in $iso.sha256) - see docs/install.md."
+            if ! gh release view appliance-test >/dev/null 2>&1; then
+              gh release create appliance-test --prerelease --target "$GITHUB_SHA" --title "FleetWarden appliance ISO (test channel)" --notes "$notes"
+            fi
+            gh release upload appliance-test "appliance/$iso" "appliance/$iso.sha256" --clobber
+            gh release edit appliance-test --notes "$notes"
           fi
           flags=(--target "$GITHUB_SHA" --title "FleetWarden $VERSION" --generate-notes)
           [[ "$CHANNEL" == "test" ]] && flags+=(--prerelease)

@@ -1,0 +1,215 @@
+Template: fleetwarden/title
+Type: text
+Description: FleetWarden settings
+Description-nl.UTF-8: FleetWarden-instellingen
+
+Template: fleetwarden/admin_password
+Type: password
+Description: Password for the FleetWarden administrator "admin":
+ This is the account you sign in with in the web interface. Use at least
+ 12 characters; the password must not contain the word "admin".
+ .
+ Leave it empty to get a one-time password instead. It is shown on the
+ console after the installation and must be changed at the first sign-in.
+Description-nl.UTF-8: Wachtwoord voor de FleetWarden-beheerder "admin":
+ Met dit account meld je je aan in de webinterface. Gebruik minstens 12
+ tekens; het woord "admin" mag er niet in staan.
+ .
+ Laat het leeg voor een eenmalig wachtwoord. Dat staat na de installatie op
+ de console en moet je bij de eerste aanmelding wijzigen.
+
+Template: fleetwarden/admin_password_again
+Type: password
+Description: Re-enter the administrator password to verify:
+ Enter the same password again to make sure you typed it correctly.
+Description-nl.UTF-8: Herhaal het beheerderswachtwoord ter controle:
+ Typ hetzelfde wachtwoord nog een keer, zodat er geen typfout in zit.
+
+Template: fleetwarden/admin_email
+Type: string
+Description: E-mail address of the administrator (optional):
+ Notifications and password reset mails go to this address. You can change
+ it later under your profile.
+Description-nl.UTF-8: E-mailadres van de beheerder (optioneel):
+ Meldingen en mails om het wachtwoord te herstellen gaan naar dit adres. Je
+ kunt het later wijzigen in je profiel.
+
+Template: fleetwarden/access
+Type: select
+Choices-C: network, local
+Choices: Directly on port 8080 (reverse proxy on another machine), Only on this machine (reverse proxy on this server)
+Choices-nl.UTF-8: Direct op poort 8080 (reverse proxy op een andere machine), Alleen op deze machine (reverse proxy op deze server)
+Default: network
+Description: How is the web interface reached?
+ FleetWarden is meant to run behind a reverse proxy (Zoraxy, Nginx Proxy
+ Manager, Caddy, Traefik, ...) that takes care of HTTPS and certificates.
+ Choose the first option when that proxy runs on another machine.
+Description-nl.UTF-8: Hoe is de webinterface bereikbaar?
+ FleetWarden draait achter een reverse proxy (Zoraxy, Nginx Proxy Manager,
+ Caddy, Traefik, ...) die HTTPS en certificaten regelt. Kies de eerste optie
+ als die proxy op een andere machine draait.
+
+Template: fleetwarden/trusted_proxies
+Type: string
+Description: IP address of the reverse proxy (optional):
+ The address of the reverse proxy whose X-Forwarded-For header may be
+ trusted, so FleetWarden logs the real address of every visitor. Several
+ addresses or networks (CIDR) are separated by commas, for example
+ 10.0.0.5,10.0.1.0/24. You can add them later under Administration.
+Description-nl.UTF-8: IP-adres van de reverse proxy (optioneel):
+ Het adres van de reverse proxy waarvan de X-Forwarded-For-header vertrouwd
+ mag worden, zodat FleetWarden het echte adres van elke bezoeker logt.
+ Meerdere adressen of netwerken (CIDR) scheid je met komma's, bijvoorbeeld
+ 10.0.0.5,10.0.1.0/24. Je kunt ze later toevoegen onder Beheer.
+
+Template: fleetwarden/public_url
+Type: string
+Description: Public address of FleetWarden (optional):
+ The address agents and users use to reach FleetWarden through the reverse
+ proxy, for example https://fleet.example.com. Leave it empty to use the
+ address of every request; you can set it later under Administration.
+Description-nl.UTF-8: Publiek adres van FleetWarden (optioneel):
+ Het adres waarmee agents en gebruikers FleetWarden via de reverse proxy
+ bereiken, bijvoorbeeld https://fleet.example.com. Laat het leeg om het
+ adres van elk verzoek te gebruiken; je kunt het later instellen onder Beheer.
+
+Template: fleetwarden/channel
+Type: select
+Choices-C: production, test
+Choices: Production (stable releases), Test (newest features, may contain bugs)
+Choices-nl.UTF-8: Productie (stabiele versies), Test (nieuwste functies, kan fouten bevatten)
+Default: @CHANNEL@
+Description: Update channel:
+ FleetWarden updates itself from the web interface (Info > Check for
+ updates). You can switch channels there at any time.
+Description-nl.UTF-8: Updatekanaal:
+ FleetWarden werkt zichzelf bij vanuit de webinterface (Info > Controleren
+ op updates). Je kunt daar altijd van kanaal wisselen.
+
+Template: fleetwarden/smtp
+Type: boolean
+Default: false
+Description: Set up the mail server (SMTP) now?
+ FleetWarden sends alerts, reports and password reset mails through your
+ own SMTP server. You can also do this later under Administration > Mail.
+Description-nl.UTF-8: Mailserver (SMTP) nu instellen?
+ FleetWarden verstuurt waarschuwingen, rapporten en herstelmails via je
+ eigen SMTP-server. Dit kan ook later onder Beheer > Mail.
+
+Template: fleetwarden/smtp_host
+Type: string
+Description: SMTP server:
+ Host name of the mail server, for example smtp.office365.com or
+ mail.example.com.
+Description-nl.UTF-8: SMTP-server:
+ Hostnaam van de mailserver, bijvoorbeeld smtp.office365.com of
+ mail.example.com.
+
+Template: fleetwarden/smtp_security
+Type: select
+Choices-C: starttls, tls, none
+Choices: STARTTLS (usually port 587), TLS (usually port 465), None (only for a relay in your own network)
+Choices-nl.UTF-8: STARTTLS (meestal poort 587), TLS (meestal poort 465), Geen (alleen voor een relay in je eigen netwerk)
+Default: starttls
+Description: Connection security:
+ FleetWarden requires at least TLS 1.2 and never sends a password over a
+ connection without encryption.
+Description-nl.UTF-8: Beveiliging van de verbinding:
+ FleetWarden eist minstens TLS 1.2 en verstuurt nooit een wachtwoord over
+ een verbinding zonder versleuteling.
+
+Template: fleetwarden/smtp_port
+Type: string
+Default: 587
+Description: SMTP port:
+ Usually 587 for STARTTLS, 465 for TLS and 25 for a relay without
+ encryption.
+Description-nl.UTF-8: SMTP-poort:
+ Meestal 587 voor STARTTLS, 465 voor TLS en 25 voor een relay zonder
+ versleuteling.
+
+Template: fleetwarden/smtp_username
+Type: string
+Description: SMTP user name (optional):
+ Leave it empty when the server accepts mail without signing in.
+Description-nl.UTF-8: SMTP-gebruikersnaam (optioneel):
+ Laat leeg als de server mail accepteert zonder aanmelden.
+
+Template: fleetwarden/smtp_password
+Type: password
+Description: SMTP password:
+ It is stored encrypted on the server.
+Description-nl.UTF-8: SMTP-wachtwoord:
+ Het wordt versleuteld op de server opgeslagen.
+
+Template: fleetwarden/smtp_from
+Type: string
+Description: Sender address:
+ The address FleetWarden mails come from, for example
+ fleetwarden@example.com.
+Description-nl.UTF-8: Afzenderadres:
+ Het adres waar FleetWarden-mails vandaan komen, bijvoorbeeld
+ fleetwarden@example.com.
+
+Template: fleetwarden/err_password_short
+Type: error
+Description: Invalid value
+ The password must have at least 12 characters and must not contain the word "admin".
+Description-nl.UTF-8: Ongeldige waarde
+ Het wachtwoord moet minstens 12 tekens hebben en mag het woord "admin" niet bevatten.
+
+Template: fleetwarden/err_password_mismatch
+Type: error
+Description: Invalid value
+ The two passwords are not the same. Please try again.
+Description-nl.UTF-8: Ongeldige waarde
+ De twee wachtwoorden zijn niet gelijk. Probeer het opnieuw.
+
+Template: fleetwarden/err_email
+Type: error
+Description: Invalid value
+ Enter an e-mail address such as it@example.com, or leave the field empty.
+Description-nl.UTF-8: Ongeldige waarde
+ Vul een e-mailadres in zoals it@example.com, of laat het veld leeg.
+
+Template: fleetwarden/err_proxies
+Type: error
+Description: Invalid value
+ Enter IP addresses or networks separated by commas, such as 10.0.0.5,10.0.1.0/24.
+Description-nl.UTF-8: Ongeldige waarde
+ Vul IP-adressen of netwerken in, gescheiden door komma's, zoals 10.0.0.5,10.0.1.0/24.
+
+Template: fleetwarden/err_url
+Type: error
+Description: Invalid value
+ Enter an address such as https://fleet.example.com (no path), or leave the field empty.
+Description-nl.UTF-8: Ongeldige waarde
+ Vul een adres in zoals https://fleet.example.com (zonder pad), of laat het veld leeg.
+
+Template: fleetwarden/err_host
+Type: error
+Description: Invalid value
+ Enter a host name such as mail.example.com.
+Description-nl.UTF-8: Ongeldige waarde
+ Vul een hostnaam in zoals mail.example.com.
+
+Template: fleetwarden/err_port
+Type: error
+Description: Invalid value
+ Enter a port number between 1 and 65535.
+Description-nl.UTF-8: Ongeldige waarde
+ Vul een poortnummer in tussen 1 en 65535.
+
+Template: fleetwarden/err_no_tls
+Type: error
+Description: Invalid value
+ A user name and password need an encrypted connection: choose STARTTLS or TLS, or leave the user name empty.
+Description-nl.UTF-8: Ongeldige waarde
+ Voor een gebruikersnaam en wachtwoord is een versleutelde verbinding nodig: kies STARTTLS of TLS, of laat de gebruikersnaam leeg.
+
+Template: fleetwarden/err_from
+Type: error
+Description: Invalid value
+ Enter a sender address such as fleetwarden@example.com.
+Description-nl.UTF-8: Ongeldige waarde
+ Vul een afzenderadres in zoals fleetwarden@example.com.

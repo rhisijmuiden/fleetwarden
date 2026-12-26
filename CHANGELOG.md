@@ -7,6 +7,14 @@ published as `X.Y.Z-test.N` before a release.
 ## Unreleased
 
 ### Added
+- Appliance installer ISO: Debian 13 with FleetWarden in one installer
+  (BIOS and UEFI, no internet needed during the installation). Next to the
+  Debian questions it asks the FleetWarden settings in English or Dutch:
+  administrator password and e-mail, how the web interface is reached,
+  reverse proxy, public address, update channel and optionally SMTP. After
+  the first start the console shows only the URL and the username. Built
+  and installed in a virtual machine by CI; test builds under the fixed
+  `appliance-test` release, see docs/install.md.
 - Patch rules per policy (patch group): install approved updates of chosen
   kinds (for example definitions and security updates) continuously, also
   outside the window; choose what happens with updates that need a restart

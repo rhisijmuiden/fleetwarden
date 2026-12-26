@@ -1,0 +1,26 @@
+# Answers for the unattended appliance ISO test (tests/appliance-iso-test.sh).
+# Never use these passwords for a real installation.
+d-i debian-installer/locale string en_US.UTF-8
+d-i keyboard-configuration/xkb-keymap select us
+d-i netcfg/get_hostname string fwtest
+d-i netcfg/get_hostname seen true
+d-i netcfg/get_domain string example.lan
+d-i passwd/root-password password test-root-pw-123
+d-i passwd/root-password-again password test-root-pw-123
+d-i passwd/make-user boolean false
+d-i time/zone string Europe/Amsterdam
+d-i partman/confirm boolean true
+d-i partman/confirm_nooverwrite boolean true
+fleetwarden fleetwarden/admin_password password appliance-test-pw-1
+fleetwarden fleetwarden/admin_email string it@example.com
+fleetwarden fleetwarden/access select network
+fleetwarden fleetwarden/trusted_proxies string 10.0.2.2
+fleetwarden fleetwarden/public_url string https://fleet.example.com
+fleetwarden fleetwarden/channel select test
+fleetwarden fleetwarden/smtp boolean true
+fleetwarden fleetwarden/smtp_host string smtp.example.com
+fleetwarden fleetwarden/smtp_security select tls
+fleetwarden fleetwarden/smtp_port string 465
+fleetwarden fleetwarden/smtp_username string fleet@example.com
+fleetwarden fleetwarden/smtp_password password smtp-secret-value
+fleetwarden fleetwarden/smtp_from string fleet@example.com
