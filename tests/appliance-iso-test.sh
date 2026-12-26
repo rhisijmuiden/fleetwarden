@@ -44,7 +44,9 @@ fi
 truncate -s 16G "$disk"
 vm=(qemu-system-x86_64 -m 3072 -smp 2 "${accel[@]}" "${firmware[@]}" -drive "file=$disk,format=raw,if=virtio"
     -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$port-:8080" -device virtio-net-pci,netdev=n0
-    -vga std -display none -monitor "unix:$work/mon.sock,server,nowait")
+    -vga std -display none -monitor "unix:$work/mon.sock,server,nowait"
+    -chardev "socket,path=$work/qga.sock,server=on,wait=off,id=qga0" -device virtio-serial
+    -device virtserialport,chardev=qga0,name=org.qemu.guest_agent.0)
 
 echo "== Installing from $(basename "$iso") ($mode, ${accel[1]})"
 start=$(date +%s)
@@ -81,6 +83,19 @@ grep -q 'smtp-secret-value' "$work/mail.json" && { echo "the API shows the SMTP 
 api "http://127.0.0.1:$port/api/v1/system/update" | jq -e '.channel == "test"' >/dev/null ||
     { echo "update channel not set" >&2; exit 1; }
 
+# First boot goes on after the server is up (Debian updates). Ask the QEMU
+# guest agent, which the appliance installs for Proxmox, when it is done.
+qga() { printf '%s\n' "$1" | socat -t5 - "UNIX-CONNECT:$work/qga.sock" 2>/dev/null || true; }
+echo "== Waiting for first boot to finish (guest agent)"
+done=0
+for _ in $(seq 1 360); do
+    if qga '{"execute":"guest-file-open","arguments":{"path":"/var/lib/fleetwarden-template/firstboot-done","mode":"r"}}' | grep -q '"return"'; then
+        done=1; break
+    fi
+    sleep 5
+done
+[[ $done -eq 1 ]] || { echo "first boot did not finish (or the guest agent does not answer)" >&2; exit 1; }
+
 echo "== Shutting down and checking the disk"
 echo system_powerdown | socat - "UNIX-CONNECT:$work/mon.sock" >/dev/null || true
 for _ in $(seq 1 120); do kill -0 "$qpid" 2>/dev/null || break; sleep 1; done
@@ -114,5 +129,6 @@ echo "--- /etc/issue"; echo "$issue"; echo "---"
 grep -q 'URL: *http://\\4:8080' <<<"$issue" || { echo "issue has no URL" >&2; exit 1; }
 grep -q 'Username: *admin' <<<"$issue" || { echo "issue has no username" >&2; exit 1; }
 if grep -q 'Password' <<<"$issue"; then echo "issue mentions a password although one was chosen" >&2; exit 1; fi
+grep -qE 'Debian (is up to date|updates skipped)' "$mnt/var/log/fleetwarden-firstboot.log" || { echo "first boot did not try the Debian updates" >&2; exit 1; }
 [[ "$(grep -c 'starting' "$mnt/var/log/fleetwarden-firstboot.log")" -eq 1 ]] || { echo "first boot did not run exactly once" >&2; exit 1; }
 echo "Appliance ISO test passed ($mode)"

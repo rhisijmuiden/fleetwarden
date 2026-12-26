@@ -11,7 +11,9 @@
 #
 # Environment:
 #   NETINST         Debian 13 netinst ISO to start from (default: download the
-#                   current one from cdimage.debian.org and check its SHA256)
+#                   current one from cdimage.debian.org, check the signature of
+#                   SHA256SUMS with the Debian CD signing key and the SHA256)
+#   NETINST_CACHE   Directory to keep the downloaded ISO in for the next build
 #   NETINST_URL     Directory to download it from
 #   CHANNEL         Default update channel offered by the installer
 #                   (default: test for a -test. version, otherwise production)
@@ -41,14 +43,29 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # ---- Debian 13 netinst ----
+# SHA256SUMS must carry a valid signature of the Debian CD signing key
+# (debian-role-keys), so a tampered mirror or connection cannot slip in
+# another ISO with a matching checksum.
 if [[ -z "${NETINST:-}" ]]; then
-    curl -fsSL --proto '=https' --retry 3 -o "$work/SHA256SUMS" "$NETINST_URL/SHA256SUMS"
-    name=$(grep -oE 'debian-13\.[0-9]+\.[0-9]+-amd64-netinst\.iso$' "$work/SHA256SUMS" | head -n1)
+    cache="${NETINST_CACHE:-$work}"
+    mkdir -p "$cache"
+    if ! command -v gpgv >/dev/null || [[ ! -s /usr/share/keyrings/debian-role-keys.gpg ]]; then
+        apt-get update -qq
+        apt-get install -y -qq gpgv debian-keyring >/dev/null
+    fi
+    for f in SHA256SUMS SHA256SUMS.sign; do
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$cache/$f" "$NETINST_URL/$f"
+    done
+    gpgv --keyring /usr/share/keyrings/debian-role-keys.gpg "$cache/SHA256SUMS.sign" "$cache/SHA256SUMS" ||
+        { echo "SHA256SUMS of $NETINST_URL has no valid Debian CD signature" >&2; exit 1; }
+    name=$(grep -oE 'debian-13\.[0-9]+\.[0-9]+-amd64-netinst\.iso$' "$cache/SHA256SUMS" | head -n1)
     [[ -n "$name" ]] || { echo "no Debian 13 netinst ISO listed in $NETINST_URL/SHA256SUMS" >&2; exit 1; }
-    echo "Downloading $name"
-    curl -fsSL --proto '=https' --retry 3 -o "$work/$name" "$NETINST_URL/$name"
-    (cd "$work" && grep -E "  $name\$" SHA256SUMS | sha256sum -c --status) || { echo "checksum mismatch for $name" >&2; exit 1; }
-    NETINST="$work/$name"
+    if ! (cd "$cache" && grep -E "  $name\$" SHA256SUMS | sha256sum -c --status 2>/dev/null); then
+        echo "Downloading $name"
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$cache/$name" "$NETINST_URL/$name"
+        (cd "$cache" && grep -E "  $name\$" SHA256SUMS | sha256sum -c --status) || { echo "checksum mismatch for $name" >&2; exit 1; }
+    fi
+    NETINST="$cache/$name"
 fi
 NETINST=$(realpath "$NETINST")
 debian=$(xorriso -indev "$NETINST" -pvd_info 2>/dev/null | sed -n "s/^Volume Id *: *'\{0,1\}Debian \([0-9.]*\).*/\1/p")

@@ -81,13 +81,16 @@ De SHA256-controlesom staat in `SHA256SUMS` van de release (productie) of in
 
 Goed om te weten:
 
-- De antwoorden staan tot de eerste start in een bestand dat alleen root kan
-  lezen en worden na het toepassen gewist (shred); wachtwoorden blijven niet
+- De antwoorden staan tot de eerste geslaagde start in een bestand dat alleen
+  root kan lezen en worden na het toepassen gewist (shred); wachtwoorden blijven niet
   achter in de installerlogs. Het SMTP-wachtwoord wordt versleuteld opgeslagen,
   net als via de webinterface.
 - Debian-updates komen van `deb.debian.org` en `security.debian.org` via
-  HTTPS. unattended-upgrades is niet geïnstalleerd: FleetWarden plant de
-  updates van de appliance zelf.
+  HTTPS. De eerste start installeert de Debian-updates die sinds het bouwen
+  van de ISO zijn verschenen, als internet bereikbaar is. unattended-upgrades
+  is niet geïnstalleerd, omdat twee apt-processen elkaar blokkeren: houd het
+  systeem bij met de appliance-updates van FleetWarden of met
+  `apt update && apt full-upgrade`.
 - Het geïnstalleerde systeem is een gewone Debian 13: SSH met het persoonlijke
   account (`su -` voor root), en alles onder [Eerste aanmelding](#eerste-aanmelding)
   geldt ook hier.

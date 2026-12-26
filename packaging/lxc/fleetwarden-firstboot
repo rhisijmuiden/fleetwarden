@@ -92,6 +92,20 @@ fi
 
 rm -f "$deb"
 /usr/lib/fleetwarden-template/fleetwarden-issue
+
+# The appliance ISO installs the package versions it was built with. Bring
+# Debian up to date now when the internet is reachable, so a machine from
+# an older ISO does not start with known security holes; FleetWarden's
+# appliance updates take over from here. Never fatal: the server already runs.
+if [[ -e "$STATE/appliance" ]]; then
+    echo "fleetwarden-firstboot: installing Debian updates (if the internet is reachable)"
+    if timeout 300 apt-get -q update && \
+        DEBIAN_FRONTEND=noninteractive timeout 1200 apt-get -q -y -o Dpkg::Options::=--force-confold upgrade; then
+        echo "fleetwarden-firstboot: Debian is up to date"
+    else
+        echo "fleetwarden-firstboot: Debian updates skipped (no internet?); install them from FleetWarden or with apt" >&2
+    fi
+fi
 systemctl enable --now fleetwarden-issue.path >/dev/null 2>&1 || true
 install -d -m 0755 "$(dirname "$DONE")"
 date -Is >"$DONE"

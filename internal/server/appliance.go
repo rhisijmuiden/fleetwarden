@@ -47,7 +47,12 @@ func ParseApplianceAnswers(r io.Reader) (ApplianceAnswers, error) {
 		if !ok {
 			return ApplianceAnswers{}, errors.New("answers: line without '='")
 		}
-		kv[strings.TrimSpace(k)] = v
+		k = strings.TrimSpace(k)
+		if _, dup := kv[k]; dup {
+			// First boot reads some keys itself; both must see the same value.
+			return ApplianceAnswers{}, fmt.Errorf("answers: %s given twice", k)
+		}
+		kv[k] = v
 	}
 	if err := sc.Err(); err != nil {
 		return ApplianceAnswers{}, err

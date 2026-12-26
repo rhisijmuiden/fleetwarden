@@ -11,7 +11,7 @@ Before=ssh.service getty.target console-getty.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/lib/fleetwarden-template/fleetwarden-firstboot
-TimeoutStartSec=15min
+TimeoutStartSec=45min
 
 [Install]
 WantedBy=multi-user.target

@@ -54,6 +54,7 @@ FW_SMTP_FROM_NAME=FleetWarden
 		"password over none": "FW_SMTP_HOST=smtp.example.com\nFW_SMTP_PORT=25\nFW_SMTP_SECURITY=none\nFW_SMTP_USERNAME=u\nFW_SMTP_FROM=a@example.com",
 		"no from":            "FW_SMTP_HOST=smtp.example.com\nFW_SMTP_PORT=587\nFW_SMTP_SECURITY=starttls",
 		"no equals":          "FW_CHANNEL",
+		"duplicate key":      "FW_PUBLIC_URL=https://a.example\nFW_PUBLIC_URL=https://b.example",
 	} {
 		if _, err := ParseApplianceAnswers(strings.NewReader(in)); err == nil {
 			t.Errorf("%s: accepted", name)

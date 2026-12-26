@@ -78,11 +78,14 @@ The SHA256 checksum is in `SHA256SUMS` of the release (production) or in
 Good to know:
 
 - The installer's answers are kept in a root-only file until the first start
-  and deleted (shred) once applied; passwords are not left in the installer
+  succeeds and are deleted (shred) once applied; passwords are not left in the installer
   logs. The SMTP password is stored encrypted like in the web interface.
 - Debian updates come from `deb.debian.org` and `security.debian.org` over
-  HTTPS. unattended-upgrades is not installed: FleetWarden plans updates of
-  the appliance itself.
+  HTTPS. The first start installs the Debian updates published since the ISO
+  was built, when the internet is reachable. unattended-upgrades is not
+  installed, because two apt processes would block each other: keep the
+  system up to date with FleetWarden's appliance updates or with
+  `apt update && apt full-upgrade`.
 - The installed system is a normal Debian 13: SSH with the personal account
   (`su -` for root), and everything under [First sign-in](#first-sign-in)
   applies.
