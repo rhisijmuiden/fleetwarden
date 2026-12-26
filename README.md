@@ -50,7 +50,7 @@ Proxmox VE nodes through a lightweight agent.
 ### Latest changes (test channel)
 
 - AI assistants through the built-in MCP server (tokens, OAuth for claude.ai, audit log)
-- One-line installer for Debian 13 and a Proxmox LXC template
+- One-line installer for Debian 13, a Proxmox LXC template and an appliance installer ISO (Debian 13 with FleetWarden, settings asked during the installation)
 - Agents follow the server version automatically
 - Chat with the signed-on user and unattended takeover
 - Tickets from the tray app and service desk integrations
@@ -117,7 +117,7 @@ your own password at the first sign-in. Lost it? Run
 
 Every page also exists in Dutch (`.nl.md`).
 
-- Installation (install.sh and Proxmox LXC template): [docs/install.md](docs/install.md)
+- Installation (appliance ISO, install.sh and Proxmox LXC template): [docs/install.md](docs/install.md)
 - Modules (switch parts of FleetWarden on or off): [docs/modules.md](docs/modules.md)
 - Reverse proxy: [docs/reverse-proxy.md](docs/reverse-proxy.md)
 - Security and hardening checklist: [docs/hardening.md](docs/hardening.md)

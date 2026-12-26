@@ -1,19 +1,31 @@
 #!/bin/sh
-# Writes the console login screen (/etc/issue) of a FleetWarden container:
-# only the web address and, until the first sign-in, where to read the
-# one-time admin password. The password itself is not shown: /etc/issue is
-# readable by every local account and by anyone at the Proxmox console.
-# Runs after first boot and whenever the password file changes
-# (fleetwarden-issue.path), so the hint disappears once it is changed.
+# Writes the console login screen (/etc/issue) of a FleetWarden container or
+# appliance: only the web address, the username and, until the first
+# sign-in, where to read the one-time admin password. The password itself is
+# not shown: /etc/issue is readable by every local account and by anyone at
+# the Proxmox console. Runs after first boot and whenever the password file
+# changes (fleetwarden-issue.path), so the hint disappears once it is changed.
 set -eu
 pw=/var/lib/fleetwarden/initial-admin-password
-port=$(sed -n 's/^FW_LISTEN=.*:\([0-9]*\)$/\1/p' /etc/fleetwarden/server.env 2>/dev/null || true)
+state=/var/lib/fleetwarden-template
+listen=$(sed -n 's/^FW_LISTEN=//p' /etc/fleetwarden/server.env 2>/dev/null || true)
+port=${listen##*:}
+public=$(cat "$state/public-url" 2>/dev/null || true)
+case "$listen" in
+    127.0.0.1:* | localhost:* | "[::1]:"*)
+        # Only reachable through a reverse proxy on this machine.
+        url=${public:-"http://127.0.0.1:${port:-8080} (through the reverse proxy)"} ;;
+    *) url="http://\\4:${port:-8080}" ;;
+esac
 {
     echo
-    printf '  URL:       http://\\4:%s\n' "${port:-8080}"
+    printf '  URL:       %s\n' "$url"
     if [ -s "$pw" ]; then
         printf '  Username:  %s\n' "$(sed -n 1p "$pw")"
         printf '  Password:  log in as root and run: cat %s\n' "$pw"
+    elif [ -e "$state/appliance" ]; then
+        # The appliance installer asked for the password.
+        printf '  Username:  admin\n'
     fi
     echo
 } >/etc/issue.new

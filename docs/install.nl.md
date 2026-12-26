@@ -2,16 +2,16 @@
 
 Engelse versie: [install.md](install.md).
 
-FleetWarden draait op Debian 13 (trixie, amd64). Je kunt het op twee manieren
+FleetWarden draait op Debian 13 (trixie, amd64). Je kunt het op drie manieren
 opzetten:
 
-| | `install.sh` | Proxmox LXC-template |
-|---|---|---|
-| Waar | Elke Debian 13: virtuele machine, fysieke server of bestaande container | Proxmox VE |
-| Wat je doet | Eén commando uitvoeren | Template downloaden, container aanmaken |
-| Luistert op | `127.0.0.1:8080` (te kiezen met `--listen`) | `0.0.0.0:8080` |
+| | Appliance-ISO | `install.sh` | Proxmox LXC-template |
+|---|---|---|---|
+| Waar | Lege virtuele machine of fysieke server | Elke Debian 13: virtuele machine, fysieke server of bestaande container | Proxmox VE |
+| Wat je doet | ISO opstarten, vragen beantwoorden | Eén commando uitvoeren | Template downloaden, container aanmaken |
+| Luistert op | `0.0.0.0:8080` of `127.0.0.1:8080` (wordt gevraagd) | `127.0.0.1:8080` (te kiezen met `--listen`) | `0.0.0.0:8080` |
 
-Beide installeren hetzelfde serverpakket, PostgreSQL en de updater, dus
+Alle drie installeren hetzelfde serverpakket, PostgreSQL en de updater, dus
 updates, back-ups en wisselen van kanaal onder **Over** werken hetzelfde.
 
 Afmetingen (uit [load-test.nl.md](load-test.nl.md#dimensionering)): tot 250
@@ -19,6 +19,89 @@ apparaten 2 vCPU, 4 GB geheugen, 40 GB schijf; tot 1.000 apparaten 4 vCPU,
 8 GB geheugen, 80 GB schijf. Schijfruimte gaat vooral naar geüploade software,
 driverpakketten en lokale back-ups. De installer waarschuwt onder 2 GB geheugen
 of 10 GB vrije schijfruimte.
+
+## Appliance-ISO: Debian 13 met FleetWarden
+
+Een opstartbare installer (ongeveer 1 GB) die Debian 13 en FleetWarden in één
+keer installeert. Hij stelt de Debian-vragen en de FleetWarden-instellingen,
+heeft tijdens de installatie geen internet nodig, en na de eerste start is de
+machine een kant-en-klare FleetWarden-server. Start op BIOS en UEFI, vanaf een
+virtuele cd (Proxmox, Hyper-V, VMware) of een USB-stick (schrijf hem met Rufus
+in DD-modus, balenaEtcher of `dd`).
+
+### Downloaden
+
+| Kanaal | ISO |
+|---|---|
+| Productie | `https://github.com/rhisijmuiden/fleetwarden/releases/latest/download/fleetwarden-debian-13-appliance_amd64.iso` (vanaf de volgende productierelease) |
+| Test | `https://github.com/rhisijmuiden/fleetwarden/releases/download/appliance-test/fleetwarden-debian-13-appliance_amd64.iso` |
+
+De SHA256-controlesom staat in `SHA256SUMS` van de release (productie) of in
+`fleetwarden-debian-13-appliance_amd64.iso.sha256` (test). In Proxmox:
+**local > ISO Images > Download from URL**, plak de URL en de controlesom
+(SHA-256).
+
+### Installeren
+
+1. Maak een virtuele machine (2 vCPU, 4 GB geheugen, 40 GB schijf of meer; in
+   Proxmox: OS-type Linux 6.x, VirtIO-schijf en -netwerk, vink **QEMU Agent**
+   aan) en start hem vanaf de ISO.
+2. Kies **Install FleetWarden appliance** (grafisch of tekstmodus), of
+   **... with a static IP address** als het netwerk geen DHCP heeft.
+3. De Debian-installer vraagt: taal, land, toetsenbord, hostnaam, domein,
+   rootwachtwoord, een persoonlijk account, tijdzone en de schijf. Kies je
+   Nederlands als taal, dan zijn ook de FleetWarden-vragen in het Nederlands.
+4. Daarna vraagt het scherm **FleetWarden-instellingen**:
+
+   | Vraag | Standaard |
+   |---|---|
+   | Wachtwoord voor `admin` (twee keer) | leeg: er wordt een eenmalig wachtwoord gemaakt |
+   | E-mailadres van de beheerder | leeg |
+   | Hoe de webinterface bereikbaar is | direct op poort 8080 |
+   | IP-adres van de reverse proxy | leeg |
+   | Publiek adres, bijv. `https://fleet.example.com` | leeg |
+   | Updatekanaal | het kanaal van de ISO |
+   | SMTP nu instellen? (server, beveiliging, poort, gebruiker, wachtwoord, afzender) | nee |
+
+   Ongeldige antwoorden worden opnieuw gevraagd; met **Terug** ga je naar de
+   vorige vraag.
+5. Bevestig **Wijzigingen naar schijf schrijven?**. De gekozen schijf wordt
+   gewist.
+6. De installatie kopieert Debian en alle FleetWarden-pakketten van de ISO en
+   herstart. De eerste start duurt ongeveer een minuut (database, sleutels,
+   beheerdersaccount, jouw instellingen). Daarna staat op de console alleen:
+
+   ```
+     URL:       http://192.168.1.50:8080
+     Username:  admin
+   ```
+
+   Zonder zelf gekozen wachtwoord zegt een derde regel waar het eenmalige
+   wachtwoord staat (`cat /var/lib/fleetwarden/initial-admin-password` als root).
+
+Goed om te weten:
+
+- De antwoorden staan tot de eerste geslaagde start in een bestand dat alleen
+  root kan lezen en worden na het toepassen gewist (shred); wachtwoorden blijven niet
+  achter in de installerlogs. Het SMTP-wachtwoord wordt versleuteld opgeslagen,
+  net als via de webinterface.
+- Debian-updates komen van `deb.debian.org` en `security.debian.org` via
+  HTTPS. De eerste start installeert de Debian-updates die sinds het bouwen
+  van de ISO zijn verschenen, als internet bereikbaar is. unattended-upgrades
+  is niet geïnstalleerd, omdat twee apt-processen elkaar blokkeren: houd het
+  systeem bij onder **Beheer > Serversysteem** ([appliance.nl.md](appliance.nl.md)) of met
+  `apt update && apt full-upgrade`.
+- Het geïnstalleerde systeem is een gewone Debian 13: SSH met het persoonlijke
+  account (`su -` voor root), en alles onder [Eerste aanmelding](#eerste-aanmelding)
+  geldt ook hier.
+- Log van de eerste start: `/var/log/fleetwarden-firstboot.log` (alleen root).
+  Lukt het toepassen van een instelling niet, dan start de server toch, met
+  een eenmalig wachtwoord; stel het dan in via de webinterface.
+- **Expert install** onder **Advanced options** stelt alle Debian-vragen
+  (partitioneren, LVM, mirror, ...). Bij een geautomatiseerde installatie kun
+  je de FleetWarden-vragen in een preseed-bestand beantwoorden
+  (`fleetwarden/admin_password`, `fleetwarden/public_url`, ..., zie
+  `packaging/appliance/fleetwarden.templates`).
 
 ## Debian 13 VM of fysieke server: install.sh
 
@@ -142,9 +225,10 @@ onder **Administratie > Reverse proxy > Vertrouwde proxy's**.
 
 ## Eerste aanmelding
 
-Beide installatiemanieren werken hetzelfde:
+Alle installatiemanieren werken hetzelfde:
 
-1. Log in met `admin` en het eenmalige wachtwoord. Je moet meteen je eigen
+1. Log in met `admin` en het eenmalige wachtwoord (of het wachtwoord dat je in
+   de appliance-installer koos; dan sla je het wijzigen over). Je moet meteen je eigen
    wachtwoord kiezen; het eenmalige wachtwoord werkt daarna niet meer.
 2. Daarna krijg je tweestapsverificatie (een authenticator-app) aangeboden.
    Kies **Tweestapsverificatie instellen** of **Nu niet**. Het staat standaard
@@ -186,3 +270,20 @@ op met systemd en controleert de eerste start. Lokaal, als root op Debian 13:
 packaging/lxc/build-template.sh dist/fleetwarden-server_<versie>_amd64.deb out/fleetwarden-debian-13-lxc_amd64.tar.zst
 sudo tests/lxc-template-test.sh out/fleetwarden-debian-13-lxc_amd64.tar.zst
 ```
+
+## De appliance-ISO zelf bouwen
+
+CI bouwt de ISO bij elke build (job "Appliance ISO"), installeert een
+onbemande variant in een virtuele machine en controleert de eerste start.
+Lokaal, als root op Debian 13 (downloadt de actuele netinst-ISO tenzij
+`NETINST` is gezet; ongeveer 2 minuten):
+
+```sh
+packaging/appliance/build-iso.sh dist/fleetwarden-server_<versie>_amd64.deb out/fleetwarden-debian-13-appliance_amd64.iso
+EXTRA_PRESEED=tests/appliance-answers.preseed BOOT_TIMEOUT=10 EXTRA_KERNEL_ARGS="auto=true priority=critical" \
+  packaging/appliance/build-iso.sh dist/fleetwarden-server_<versie>_amd64.deb out/unattended.iso
+sudo tests/appliance-iso-test.sh out/unattended.iso        # voeg "uefi" toe voor UEFI (vereist ovmf)
+```
+
+Het bootmenu en de installer-artwork komen uit `packaging/appliance/artwork/`
+(gemaakt door `generate.py` uit de huisstijl Kudde).

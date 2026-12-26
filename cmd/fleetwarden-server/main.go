@@ -10,6 +10,8 @@
 //	                                    started by fleetwarden-restore.path)
 //	fleetwarden-server enrollment-token [--group NAME] [--expires-days N]
 //	                                    create an agent enrollment token (scripts, tests)
+//	fleetwarden-server setup < answers  apply the appliance installer's answers (KEY=value
+//	                                    lines on stdin; run once at first boot)
 package main
 
 import (
@@ -62,8 +64,10 @@ func main() {
 		err = restoreApply(flag.Args()[1:])
 	case "enrollment-token":
 		err = enrollmentToken(flag.Args()[1:])
+	case "setup":
+		err = applianceSetup()
 	default:
-		err = fmt.Errorf("unknown command %q (commands: bootstrap, reset-admin, backup, restore-apply, enrollment-token)", cmd)
+		err = fmt.Errorf("unknown command %q (commands: bootstrap, reset-admin, backup, restore-apply, enrollment-token, setup)", cmd)
 	}
 	if err != nil {
 		log.Error("fleetwarden-server", "err", err)
@@ -126,6 +130,42 @@ func admin(cmd string) error {
 		fmt.Printf("Administrator account\n  username: %s\n  password: %s\n(saved in %s until the first login)\n",
 			server.BreakGlassUsername, pw, cfg.InitialPasswordPath())
 	}
+	return nil
+}
+
+// applianceSetup applies the settings the appliance installer asked for. The
+// answers come on stdin, so the file holding them can stay readable for root
+// only while this command runs as the service user.
+func applianceSetup() error {
+	if done, err := dropToServiceUser(); done || err != nil {
+		return err
+	}
+	answers, err := server.ParseApplianceAnswers(os.Stdin)
+	if err != nil {
+		return err
+	}
+	cfg, err := loadCLI()
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	box, err := secrets.LoadOrCreate(cfg.SecretKeyPath())
+	if err != nil {
+		return err
+	}
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	st := store.New(pool)
+	if _, err := server.EnsureAdmin(ctx, st, cfg.InitialPasswordPath()); err != nil {
+		return err
+	}
+	if err := server.ApplyAppliance(ctx, st, box, cfg.InitialPasswordPath(), answers); err != nil {
+		return err
+	}
+	fmt.Println("Installer settings applied.")
 	return nil
 }
 
