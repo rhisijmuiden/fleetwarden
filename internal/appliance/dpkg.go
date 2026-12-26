@@ -2,6 +2,7 @@ package appliance
 
 import (
 	"bufio"
+	"bytes"
 	"io"
 	"sort"
 	"strings"
@@ -19,20 +20,21 @@ type Package struct {
 }
 
 // ParseDpkgStatus reads /var/lib/dpkg/status and returns the installed
-// packages ("Status: install ok installed"), sorted by name.
+// packages ("Status: install ok installed"), sorted by name. Only the five
+// fields it needs are kept: the status file of a full server is a few MB,
+// mostly descriptions and conffiles.
 func ParseDpkgStatus(r io.Reader) ([]Package, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), 4<<20)
 	var out []Package
-	fields := map[string]string{}
+	var pkg, ver, arch, src, status string
 	flush := func() {
-		if fields["Package"] != "" && fields["Version"] != "" && fields["Status"] == "install ok installed" {
-			p := Package{Package: fields["Package"], Version: fields["Version"], Arch: fields["Architecture"]}
-			src := fields["Source"]
-			name, ver, hasVer := strings.Cut(src, " ")
+		if pkg != "" && ver != "" && status == "install ok installed" {
+			p := Package{Package: pkg, Version: ver, Arch: arch}
+			name, sv, hasVer := strings.Cut(src, " ")
 			p.Source = name
 			if hasVer {
-				p.SourceVersion = strings.Trim(strings.TrimSpace(ver), "()")
+				p.SourceVersion = strings.Trim(strings.TrimSpace(sv), "()")
 			}
 			if p.Source == "" {
 				p.Source = p.Package
@@ -42,22 +44,37 @@ func ParseDpkgStatus(r io.Reader) ([]Package, error) {
 			}
 			out = append(out, p)
 		}
-		clear(fields)
+		pkg, ver, arch, src, status = "", "", "", "", ""
 	}
 	for sc.Scan() {
-		line := sc.Text()
-		if strings.TrimSpace(line) == "" {
+		line := sc.Bytes()
+		if len(bytes.TrimSpace(line)) == 0 {
 			flush()
 			continue
 		}
 		if line[0] == ' ' || line[0] == '\t' {
 			continue // continuation (Description, Conffiles): not needed
 		}
-		k, v, ok := strings.Cut(line, ":")
+		k, v, ok := bytes.Cut(line, []byte(":"))
 		if !ok {
 			continue
 		}
-		fields[k] = strings.TrimSpace(v)
+		var dst *string
+		switch string(k) { // no allocation
+		case "Package":
+			dst = &pkg
+		case "Version":
+			dst = &ver
+		case "Architecture":
+			dst = &arch
+		case "Source":
+			dst = &src
+		case "Status":
+			dst = &status
+		default:
+			continue
+		}
+		*dst = string(bytes.TrimSpace(v))
 	}
 	flush()
 	if err := sc.Err(); err != nil {

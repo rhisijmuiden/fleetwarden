@@ -257,3 +257,65 @@ func TestApplianceAutoRun(t *testing.T) {
 		t.Errorf("automatic reboot: %s %v", raw, err)
 	}
 }
+
+// The cached CVE matches follow the dpkg database, the upgrade candidates
+// and the vuln sources.
+func TestApplianceCacheInvalidation(t *testing.T) {
+	e := applianceEnv(t)
+	ctx := context.Background()
+	raw, err := os.ReadFile(e.srv.cfg.DpkgStatusPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.srv.cfg.DpkgStatusPath = filepath.Join(t.TempDir(), "status")
+	os.WriteFile(e.srv.cfg.DpkgStatusPath, raw, 0o644)
+	if err := e.st.SaveDebian(ctx, []store.VulnDebian{
+		{Release: "trixie", Package: "openssl", CVE: "CVE-2025-0001", Status: "resolved", FixedVersion: "3.5.1-1+deb13u1", Urgency: "high"},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	e.st.SetVulnSourceOK(ctx, vulnSourceDebian, 1, nil)
+	fixed := appliance.Upgradable{Package: "libssl3t64", Installed: "3.5.1-1", Candidate: "3.5.1-1+deb13u1", Security: true}
+	writeApplianceFile(t, e, "state.json", appliance.State{Release: "trixie", Upgradable: []appliance.Upgradable{fixed}})
+	view := func() applianceSummary {
+		t.Helper()
+		v, err := e.srv.applianceView(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.Summary
+	}
+	if sm := view(); sm.CVEs != 1 || sm.CVEsFixable != 1 {
+		t.Fatalf("start: %+v", sm)
+	}
+	// A new check no longer offers the fix.
+	writeApplianceFile(t, e, "state.json", appliance.State{Release: "trixie", Upgradable: []appliance.Upgradable{}})
+	if sm := view(); sm.CVEs != 1 || sm.CVEsFixable != 0 {
+		t.Errorf("candidates changed: %+v", sm)
+	}
+	// The NVD rejects the CVE (seen after that source's sync).
+	time.Sleep(time.Millisecond) // a later synced_at
+	e.st.SaveNVD(ctx, []store.VulnCVE{{ID: "CVE-2025-0001", Rejected: true}})
+	e.st.SetVulnSourceOK(ctx, vulnSourceNVD, 1, nil)
+	if sm := view(); sm.CVEs != 0 {
+		t.Errorf("rejected: %+v", sm)
+	}
+	// The tracker sync brings a CVE of curl.
+	time.Sleep(time.Millisecond)
+	e.st.SaveDebian(ctx, []store.VulnDebian{{Release: "trixie", Package: "curl", CVE: "CVE-2025-0005", Status: "open"}}, nil)
+	e.st.SetVulnSourceOK(ctx, vulnSourceDebian, 1, nil)
+	if sm := view(); sm.CVEs != 1 {
+		t.Errorf("tracker sync: %+v", sm)
+	}
+	// curl is removed (dpkg rewrites its status file).
+	var kept []string
+	for _, block := range strings.Split(string(raw), "\n\n") {
+		if !strings.HasPrefix(block, "Package: curl\n") {
+			kept = append(kept, block)
+		}
+	}
+	os.WriteFile(e.srv.cfg.DpkgStatusPath, []byte(strings.Join(kept, "\n\n")), 0o644)
+	if v, _ := e.srv.applianceView(ctx); v.Summary.CVEs != 0 || v.Packages != 4 {
+		t.Errorf("dpkg changed: %d packages, %+v", v.Packages, v.Summary)
+	}
+}

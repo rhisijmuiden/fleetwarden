@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -36,14 +36,19 @@ const runningStates = ["checking", "upgrading", "rebooting"];
 const stateTone = { checking: "primary", upgrading: "primary", rebooting: "warning", completed: "success", failed: "danger" } as const;
 const CVE_PAGE = 25;
 const UPDATES_PREVIEW = 12;
+const POLL_MS = 3000;
 
 type Msg = { tone: "success" | "danger" | "warning" | "info"; text: string };
 type Confirm = { kind: "upgrade"; mode: ApplianceMode } | { kind: "reboot" } | null;
 
 // The label of a run: "Check", "Security updates", "Update everything", "Restart".
+// Stable per language, so memoized children are not re-rendered for it.
 function useRunLabel() {
   const { t } = useTranslation();
-  return (s: Pick<ApplianceStatus, "action" | "mode">) => (s.action === "upgrade" ? t(`appliance.run.upgrade_${s.mode === "security" ? "security" : "all"}`) : t(`appliance.run.${s.action}`));
+  return useCallback(
+    (s: Pick<ApplianceStatus, "action" | "mode">) => (s.action === "upgrade" ? t(`appliance.run.upgrade_${s.mode === "security" ? "security" : "all"}`) : t(`appliance.run.${s.action}`)),
+    [t],
+  );
 }
 
 function validDate(iso: string | null | undefined) {
@@ -65,27 +70,53 @@ export function Appliance() {
   const [lost, setLost] = useState(false); // server not answering (restart)
   const [cveReload, setCveReload] = useState(0);
   const wasActive = useRef(false);
+  // The last view as JSON: a poll that brings nothing new keeps the old
+  // object, so the page and its tables do not render again.
+  const lastJSON = useRef("");
+  const show = useCallback((next: ApplianceView) => {
+    const raw = JSON.stringify(next);
+    if (raw === lastJSON.current) return;
+    lastJSON.current = raw;
+    setData(next);
+  }, []);
 
-  const load = useCallback(() => get<ApplianceView>("/appliance").then(setData), []);
   useEffect(() => {
-    load().catch((e) => setMsg({ tone: "danger", text: errorText(e) }));
-  }, [load]);
+    get<ApplianceView>("/appliance")
+      .then(show)
+      .catch((e) => setMsg({ tone: "danger", text: errorText(e) }));
+  }, [show]);
 
   const active = !!data && (data.running || data.pending);
-  // While a run is queued or running, poll every 3 s. A reboot takes the
-  // server away for a while: keep polling and say so.
+  // While a run is queued or running, poll every 3 s; otherwise not at all.
+  // The next poll is planned when the previous one answered, so a slow
+  // server never has requests piling up or answering out of order. A
+  // reboot takes the server away for a while: keep polling and say so.
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(() => {
-      get<ApplianceView>("/appliance")
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const ctrl = new AbortController();
+    const poll = () => {
+      get<ApplianceView>("/appliance", ctrl.signal)
         .then((next) => {
+          if (stopped) return;
           setLost(false);
-          setData(next);
+          show(next);
         })
-        .catch(() => setLost(true));
-    }, 3000);
-    return () => clearInterval(id);
-  }, [active]);
+        .catch(() => {
+          if (!stopped) setLost(true);
+        })
+        .finally(() => {
+          if (!stopped) timer = setTimeout(poll, POLL_MS);
+        });
+    };
+    timer = setTimeout(poll, POLL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [active, show]);
 
   // When a run ends, say how it went and refresh the CVE list.
   useEffect(() => {
@@ -100,14 +131,14 @@ export function Appliance() {
     wasActive.current = active;
   }, [data, active]);
 
-  const statusMessage = (m: string) => (m ? t(`appliance.messages.${m}`, { defaultValue: m }) : "");
+  const statusMessage = useCallback((m: string) => (m ? t(`appliance.messages.${m}`, { defaultValue: m }) : ""), [t]);
 
   const run = async (key: string, fn: () => Promise<ApplianceView>, ok?: string) => {
     setBusy(key);
     setMsg(null);
     try {
       const d = await fn();
-      setData(d);
+      show(d);
       if (ok) setMsg({ tone: "success", text: ok });
     } catch (e) {
       setMsg({ tone: "danger", text: errorText(e) });
@@ -203,7 +234,7 @@ export function Appliance() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <UpdatesCard data={data} className="min-w-0 xl:col-span-2" />
-        <SettingsCard data={data} container={container} onSaved={(d) => setData(d)} />
+        <SettingsCard data={data} container={container} onSaved={show} />
       </div>
 
       <CveCard reload={cveReload} synced={data.cveSourceSyncedAt} />
@@ -253,7 +284,7 @@ export function Appliance() {
 }
 
 // Status headline, OS facts and the summary tiles.
-function Overview({ data }: { data: ApplianceView }) {
+const Overview = memo(function Overview({ data }: { data: ApplianceView }) {
   const { t, i18n } = useTranslation();
   const sm = data.summary;
   const st = data.state;
@@ -323,7 +354,7 @@ function Overview({ data }: { data: ApplianceView }) {
       </div>
     </Card>
   );
-}
+});
 
 // Live progress of the queued or running run, with the apt output.
 function RunProgress({ data, lost }: { data: ApplianceView; lost: boolean }) {
@@ -391,15 +422,28 @@ function LiveLog({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const ref = useRef<HTMLPreElement>(null);
+  // Like the page's poll: the next read is planned when the last one
+  // answered (the log can be 2 MiB), and stops when the block closes.
   useEffect(() => {
     if (!open) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const ctrl = new AbortController();
     const fetchLog = () =>
-      getText(`/appliance/logs/${encodeURIComponent(id)}`)
-        .then(setText)
-        .catch(() => undefined);
+      getText(`/appliance/logs/${encodeURIComponent(id)}`, ctrl.signal)
+        .then((next) => {
+          if (!stopped) setText(next);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (!stopped) timer = setTimeout(fetchLog, POLL_MS);
+        });
     fetchLog();
-    const iv = setInterval(fetchLog, 3000);
-    return () => clearInterval(iv);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      ctrl.abort();
+    };
   }, [open, id]);
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
@@ -425,10 +469,11 @@ function LogBlock({ text, ref, loading }: { text: string; ref?: Ref<HTMLPreEleme
 }
 
 // Available package updates; security updates first.
-function UpdatesCard({ data, className }: { data: ApplianceView; className?: string }) {
+const UpdatesCard = memo(function UpdatesCard({ data, className }: { data: ApplianceView; className?: string }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
-  const list = [...(data.state?.upgradable ?? [])].sort((a, b) => Number(b.security) - Number(a.security) || a.package.localeCompare(b.package));
+  const upgradable = data.state?.upgradable;
+  const list = useMemo(() => [...(upgradable ?? [])].sort((a, b) => Number(b.security) - Number(a.security) || a.package.localeCompare(b.package)), [upgradable]);
   const shown = all ? list : list.slice(0, UPDATES_PREVIEW);
   return (
     <Card className={className} title={t("appliance.updates.title")} description={t("appliance.updates.hint")}>
@@ -481,7 +526,7 @@ function UpdatesCard({ data, className }: { data: ApplianceView; className?: str
       )}
     </Card>
   );
-}
+});
 
 function SettingsCard({ data, container, onSaved }: { data: ApplianceView; container: boolean; onSaved: (d: ApplianceView) => void }) {
   const { t, i18n } = useTranslation();
@@ -534,7 +579,9 @@ function SettingsCard({ data, container, onSaved }: { data: ApplianceView; conta
 const severityMap: Record<ApplianceCVE["severity"], VulnSeverity> = { critical: "critical", high: "high", medium: "medium", low: "low", unknown: "none" };
 
 // Known CVEs in the installed packages (Debian security tracker data).
-function CveCard({ reload, synced }: { reload: number; synced: string | null }) {
+// Memoized: its props are plain values, so polls during a run and messages
+// above do not render the table again.
+const CveCard = memo(function CveCard({ reload, synced }: { reload: number; synced: string | null }) {
   const { t, i18n } = useTranslation();
   const errorText = useErrorText();
   const [q, setQ] = useState("");
@@ -554,14 +601,17 @@ function CveCard({ reload, synced }: { reload: number; synced: string | null }) 
     if (fixable) params.set("fixable", "1");
     if (query) params.set("q", query);
     const qs = params.toString();
+    // Aborting the previous request when the search changes keeps an old
+    // answer from overwriting a newer one.
     get<ApplianceCVEList>(`/appliance/cves${qs ? `?${qs}` : ""}`, ctrl.signal)
       .then((l) => {
+        if (ctrl.signal.aborted) return;
         setList(l);
         setError(null);
         setLimit(CVE_PAGE);
       })
       .catch((e) => {
-        if (e?.name !== "AbortError") setError(errorText(e));
+        if (!ctrl.signal.aborted && e?.name !== "AbortError") setError(errorText(e));
       });
     return () => ctrl.abort();
   }, [query, fixable, reload]);
@@ -655,9 +705,9 @@ function CveCard({ reload, synced }: { reload: number; synced: string | null }) 
       </div>
     </Card>
   );
-}
+});
 
-function HistoryCard({
+const HistoryCard = memo(function HistoryCard({
   history,
   runLabel,
   statusMessage,
@@ -682,7 +732,7 @@ function HistoryCard({
       )}
     </Card>
   );
-}
+});
 
 function HistoryRow({ h, label, message, lang }: { h: ApplianceStatus; label: string; message: string; lang: string }) {
   const { t } = useTranslation();

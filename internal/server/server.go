@@ -122,6 +122,8 @@ type Server struct {
 	workersStarted time.Time
 	mods           *modules.State // which modules are switched on
 	groupEval      groupEvalState // dynamic group membership queue
+	// applianceCache keeps the CVE matches of the server's own packages.
+	applianceCache applianceCache
 }
 
 // Session lifetimes.

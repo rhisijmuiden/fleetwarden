@@ -14,7 +14,9 @@
 # docs/appliance-contract.md for the file formats.
 #
 #   fleetwarden-os-update --parse-sim < apt-get-s-output
-# prints the upgradable packages of `apt-get -s` output as JSON (tests).
+# prints the upgradable packages of `apt-get -s` output as JSON, and
+#   fleetwarden-os-update --count-changed before after
+# how many packages a run upgraded or installed (tests).
 set -euo pipefail
 
 REQUEST=/var/lib/fleetwarden/os-update/request.json
@@ -165,11 +167,28 @@ check() {
     [[ -z "$err" ]] || fail "$err"
 }
 
+# installed_versions: "package:arch version" of every installed package,
+# sorted. Comparing the lists from before and after a run counts what it
+# upgraded or newly installed, also when it failed halfway, whatever the
+# language of the apt and dpkg output.
+installed_versions() {
+    { dpkg-query -W -f='${db:Status-Status} ${binary:Package} ${Version}\n' 2>/dev/null || true; } |
+        sed -n 's/^installed //p' | LC_ALL=C sort
+}
+
+# count_changed before after: lines of the "after" list missing from "before".
+count_changed() {
+    LC_ALL=C comm -13 "$1" "$2" | wc -l | tr -d ' '
+}
+
 upgrade() {
-    local out rc=0
+    local out before after rc=0
     status checking
     check
     status upgrading
+    before=$(mktemp)
+    after=$(mktemp)
+    installed_versions >"$before"
     out=$(mktemp)
     export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
     if [[ "$MODE" == all ]]; then
@@ -184,8 +203,9 @@ upgrade() {
         fi
     fi
     cat "$out" >>"$LOG"
-    UPGRADED=$(grep -c '^Unpacking ' "$out" || true)
-    rm -f "$out"
+    installed_versions >"$after"
+    UPGRADED=$(count_changed "$before" "$after")
+    rm -f "$out" "$before" "$after"
     ((rc == 0)) || fail
     status checking
     check noupdate
@@ -276,6 +296,10 @@ main() {
 
 if [[ "${1:-}" == --parse-sim ]]; then
     parse_sim | sim_json
+    exit 0
+fi
+if [[ "${1:-}" == --count-changed && $# == 3 ]]; then
+    count_changed "$2" "$3"
     exit 0
 fi
 main "$@"

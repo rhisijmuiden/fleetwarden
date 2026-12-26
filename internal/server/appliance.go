@@ -9,11 +9,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"math"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rhisijmuiden/fleetwarden/internal/appliance"
@@ -184,16 +187,13 @@ func (s *Server) applianceCVEs(ctx context.Context, release string, pkgs []appli
 	if err != nil {
 		return nil, err
 	}
-	rejected, err := s.st.RejectedCVEs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
 	out := list[:0]
 	for _, c := range list {
-		if rejected[c.CVE] {
+		i, ok := info[c.CVE]
+		if ok && i.Rejected {
 			continue
 		}
-		if i, ok := info[c.CVE]; ok {
+		if ok {
 			c.Summary, c.CVSS, c.KEV = i.Summary, math.Round(i.Score*10)/10, i.KEV // scores are stored as real
 			if i.Severity != "" && i.Severity != vulndb.SeverityNone {
 				c.Severity = i.Severity
@@ -205,8 +205,10 @@ func (s *Server) applianceCVEs(ctx context.Context, release string, pkgs []appli
 	return out, nil
 }
 
-func (s *Server) applianceView(ctx context.Context) (applianceView, error) {
-	now := s.now()
+// applianceRunView reads what deciding on a request needs: support, the
+// last check result, the helper's status and whether a request is pending.
+// It reads no dpkg database and runs no queries.
+func (s *Server) applianceRunView(now time.Time) applianceView {
 	osr := s.readOSRelease()
 	v := applianceView{osr: osr, History: []appliance.Status{}}
 	v.UnsupportedReason = s.applianceSupport(osr)
@@ -222,21 +224,23 @@ func (s *Server) applianceView(ctx context.Context) (applianceView, error) {
 	v.Status = s.applianceStatus(now)
 	v.Running = v.Status.RunningAt(now)
 	v.Pending = appliance.Pending(s.cfg.OSUpdateRequestDir())
+	return v
+}
+
+func (s *Server) applianceView(ctx context.Context) (applianceView, error) {
+	v := s.applianceRunView(s.now())
+	var err error
 	if v.History, err = appliance.ReadHistory(s.cfg.OSUpdateStatusDir); err != nil {
 		s.log.Warn("appliance history", "err", err)
 	}
 	v.Settings = s.loadAppliance(ctx).Settings
 
-	pkgs := s.installedPackages()
-	v.Packages = len(pkgs)
-	if v.cves, err = s.applianceCVEs(ctx, v.OS.Release, pkgs, v.State); err != nil {
+	m, err := s.applianceMatches(ctx, v.OS.Release, v.State)
+	if err != nil {
 		return v, err
 	}
-	if src, err := s.st.VulnSources(ctx); err == nil {
-		if d, ok := src[vulnSourceDebian]; ok {
-			v.CVESourceSyncedAt = d.SyncedAt
-		}
-	}
+	v.Packages, v.cves, v.CVESourceSyncedAt = m.packages, m.cves, m.syncedAt
+	v.Summary = m.summary
 	if v.State != nil {
 		v.Summary.Upgradable = len(v.State.Upgradable)
 		for _, u := range v.State.Upgradable {
@@ -245,22 +249,116 @@ func (s *Server) applianceView(ctx context.Context) (applianceView, error) {
 			}
 		}
 	}
-	v.Summary.CVEs = len(v.cves)
-	for _, c := range v.cves {
-		if c.FixAvailable {
-			v.Summary.CVEsFixable++
+	return v, nil
+}
+
+// applianceCacheTTL bounds how long CVE matches are reused when none of
+// the cache keys changed (a vuln source that is still syncing writes rows
+// before it records its sync time).
+const applianceCacheTTL = 5 * time.Minute
+
+// applianceMatch is the expensive part of the appliance view: the parsed
+// dpkg database matched against the tracker data and the CVE table.
+type applianceMatch struct {
+	packages int
+	cves     []appliance.CVE // shared: read only
+	summary  applianceSummary
+	syncedAt *time.Time // Debian tracker data
+}
+
+// fileStamp identifies a version of a file that is replaced or rewritten
+// as a whole (dpkg writes its status file anew and renames it).
+type fileStamp struct {
+	size  int64
+	mtime int64
+}
+
+func stampOf(path string) fileStamp {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return fileStamp{size: -1}
+	}
+	return fileStamp{size: fi.Size(), mtime: fi.ModTime().UnixNano()}
+}
+
+// applianceCacheKey is everything the matches depend on.
+type applianceCacheKey struct {
+	release    string
+	dpkgPath   string
+	dpkg       fileStamp // taken before the file is parsed
+	candidates string    // upgrade candidates of state.json: they decide whether a fix is available
+	synced     string    // sync times of all vuln sources (tracker, NVD, KEV, ...)
+}
+
+// applianceCache keeps the last matches. The mutex is held while matching,
+// so the page's parallel requests and the 3 s polls during a run do the
+// work at most once.
+type applianceCache struct {
+	mu  sync.Mutex
+	key applianceCacheKey
+	at  time.Time
+	val *applianceMatch
+}
+
+// applianceMatches returns the CVE matches of the installed packages,
+// computed again only when the dpkg database, the upgrade candidates, the
+// release or a vuln source changed, or after applianceCacheTTL.
+func (s *Server) applianceMatches(ctx context.Context, release string, state *appliance.State) (*applianceMatch, error) {
+	// Without the sync times (database trouble) nothing is cached.
+	synced, err := s.st.VulnSyncedAt(ctx)
+	cacheable := err == nil
+	if err != nil {
+		s.log.Warn("appliance: vuln sources", "err", err)
+	}
+	var sk, ck strings.Builder
+	for _, src := range slices.Sorted(maps.Keys(synced)) {
+		sk.WriteString(src)
+		if at := synced[src]; at != nil {
+			sk.WriteString(strconv.FormatInt(at.UnixNano(), 10))
 		}
-		if c.KEV {
-			v.Summary.KEV++
-		}
-		switch c.Severity {
-		case vulndb.SeverityCritical:
-			v.Summary.Critical++
-		case vulndb.SeverityHigh:
-			v.Summary.High++
+		sk.WriteByte(';')
+	}
+	if state != nil {
+		for _, u := range state.Upgradable {
+			ck.WriteString(u.Package)
+			ck.WriteByte(0)
+			ck.WriteString(u.Candidate)
+			ck.WriteByte('\n')
 		}
 	}
-	return v, nil
+	key := applianceCacheKey{release: release, dpkgPath: s.cfg.DpkgStatusPath, dpkg: stampOf(s.cfg.DpkgStatusPath), candidates: ck.String(), synced: sk.String()}
+	c := &s.applianceCache
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now := time.Now()
+	if cacheable && c.val != nil && c.key == key && now.Sub(c.at) < applianceCacheTTL {
+		return c.val, nil
+	}
+	pkgs := s.installedPackages()
+	cves, err := s.applianceCVEs(ctx, release, pkgs, state)
+	if err != nil {
+		return nil, err
+	}
+	m := &applianceMatch{packages: len(pkgs), cves: cves, syncedAt: synced[vulnSourceDebian]}
+	m.summary.CVEs = len(cves)
+	for _, cv := range cves {
+		if cv.FixAvailable {
+			m.summary.CVEsFixable++
+		}
+		if cv.KEV {
+			m.summary.KEV++
+		}
+		switch cv.Severity {
+		case vulndb.SeverityCritical:
+			m.summary.Critical++
+		case vulndb.SeverityHigh:
+			m.summary.High++
+		}
+	}
+	if cacheable {
+		c.key, c.at, c.val = key, now, m
+	}
+	return m, nil
 }
 
 func (s *Server) writeApplianceView(w http.ResponseWriter, r *http.Request, code int) {
@@ -332,11 +430,8 @@ func (s *Server) handleApplianceLog(w http.ResponseWriter, r *http.Request) {
 
 // requestAppliance hands a check, upgrade or reboot to the helper.
 func (s *Server) requestAppliance(w http.ResponseWriter, r *http.Request, action, mode string) {
-	v, err := s.applianceView(r.Context())
-	if err != nil {
-		s.internalError(w, r, err)
-		return
-	}
+	now := s.now()
+	v := s.applianceRunView(now)
 	if !v.Supported {
 		apiError(w, http.StatusConflict, "not_supported")
 		return
@@ -350,9 +445,8 @@ func (s *Server) requestAppliance(w http.ResponseWriter, r *http.Request, action
 		return
 	}
 	u, _ := currentUser(r)
-	now := s.now()
 	req := appliance.Request{ID: appliance.NewID(now), Action: action, Mode: mode, RequestedBy: u.Username, RequestedAt: now}
-	err = appliance.RequestRun(s.cfg.OSUpdateRequestDir(), req, v.Status, now)
+	err := appliance.RequestRun(s.cfg.OSUpdateRequestDir(), req, v.Status, now)
 	if errors.Is(err, appliance.ErrBusy) {
 		apiError(w, http.StatusConflict, "appliance_busy")
 		return
@@ -420,11 +514,10 @@ func (s *Server) applianceTick(ctx context.Context) {
 	if s.applianceSupport(s.readOSRelease()) != "" {
 		return
 	}
-	s.reportApplianceOutcome(ctx)
 	now := s.now()
 	status := s.applianceStatus(now)
+	a := s.reportApplianceOutcome(ctx, now, status, s.loadAppliance(ctx))
 	dir := s.cfg.OSUpdateRequestDir()
-	a := s.loadAppliance(ctx)
 	if !dueAutoRun(now, a.Settings, a.LastAutoRun, status.RunningAt(now) || appliance.Pending(dir)) {
 		return
 	}
@@ -451,20 +544,17 @@ func (s *Server) applianceTick(ctx context.Context) {
 
 // reportApplianceOutcome audits a finished run once, mails the
 // administrators when an upgrade failed and requests the automatic reboot
-// after a successful automatic run.
-func (s *Server) reportApplianceOutcome(ctx context.Context) {
-	now := s.now()
-	st := s.applianceStatus(now)
-	if st.ID == "" || st.State == "" || st.RunningAt(now) {
-		return
+// after a successful automatic run. It returns the stored setting as it is
+// afterwards.
+func (s *Server) reportApplianceOutcome(ctx context.Context, now time.Time, st appliance.Status, a applianceStored) applianceStored {
+	if st.ID == "" || st.State == "" || st.RunningAt(now) || a.LastReported == st.ID {
+		return a
 	}
-	a := s.loadAppliance(ctx)
-	if a.LastReported == st.ID {
-		return
-	}
+	prev := a.LastReported
 	a.LastReported = st.ID
 	if err := s.st.PutSetting(ctx, keyAppliance, a); err != nil {
-		return
+		a.LastReported = prev
+		return a
 	}
 	ok := st.State == appliance.StateCompleted
 	if st.Action != appliance.ActionCheck || !ok {
@@ -477,6 +567,7 @@ func (s *Server) reportApplianceOutcome(ctx context.Context) {
 	if ok && st.Action == appliance.ActionUpgrade && st.ID == a.AutoRunID && a.AutoReboot {
 		s.applianceAutoReboot(ctx, st)
 	}
+	return a
 }
 
 func (s *Server) applianceAutoReboot(ctx context.Context, done appliance.Status) {

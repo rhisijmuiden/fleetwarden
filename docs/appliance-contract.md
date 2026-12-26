@@ -46,6 +46,8 @@ No database migration. Settings live in the settings table under key `appliance`
   "message": "", "requestedBy": "admin", "startedAt": "RFC3339", "updatedAt": "RFC3339", "upgraded": 12 }
 ```
 
+`upgraded` counts the packages an upgrade run upgraded or newly installed (installed versions from `dpkg-query` before and after the apt run, so also right after a partial failure and independent of the output language).
+
 Running = state in `checking|upgrading|rebooting` and `updatedAt` younger than 60 min.
 The helper cannot report the end of a reboot, so the server shows a `rebooting`
 status as `completed` once the system booted after `updatedAt` (from `/proc/uptime`).
@@ -93,6 +95,8 @@ All under `/api/v1`, permission `system.update` (administrators). Every write is
   "history": [ { ...status.json... } ]      // newest first, max 20
 }
 ```
+
+The dpkg parse and CVE matching behind `packages`, `summary`, `cveSourceSyncedAt` and `/appliance/cves` are cached in the server: computed again when the dpkg status file (size, mtime), the upgrade candidates in `state.json`, the release or the sync time of any vuln source changes, and at the latest after 5 minutes. Status, state, history and settings are read on every call.
 
 ### `GET /appliance/cves?fixable=1&q=openssl`
 
