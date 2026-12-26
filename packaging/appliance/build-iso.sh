@@ -133,7 +133,7 @@ cat >"$work/iso/isolinux/menu.cfg" <<EOF
 menu hshift 4
 menu width 70
 
-menu title FleetWarden appliance installer menu (BIOS mode)
+menu title FleetWarden installer (BIOS mode)
 include stdmenu.cfg
 label fleetwarden
 	menu label ^Install FleetWarden appliance (graphical)

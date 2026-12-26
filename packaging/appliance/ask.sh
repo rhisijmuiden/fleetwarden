@@ -48,7 +48,11 @@ valid_proxies() {
 }
 
 # Shows an error; the question it belongs to is asked again.
+# The installer resets the title after a question; set ours every time.
+title() { db_settitle fleetwarden/title || true; }
+
 complain() {
+    title
     db_fset "fleetwarden/err_$1" seen false
     db_input critical "fleetwarden/err_$1" || true
     db_go || true
@@ -56,6 +60,7 @@ complain() {
 
 # Asks one question (again). Returns 30 when the user pressed Go Back.
 ask() {
+    title
     db_fset "$1" seen false
     db_input high "$1" || true
     db_go
@@ -83,6 +88,7 @@ while [ "$step" -gt 0 ] && [ "$step" -le 12 ]; do
             db_set fleetwarden/admin_password_again ""
             db_fset fleetwarden/admin_password seen false
             db_fset fleetwarden/admin_password_again seen false
+            title
             db_beginblock
             db_input high fleetwarden/admin_password || true
             db_input high fleetwarden/admin_password_again || true
