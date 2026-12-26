@@ -38,6 +38,7 @@ import { DeviceDetail } from "./pages/devices/DeviceDetail";
 import { Groups } from "./pages/devices/Groups";
 import { Assets } from "./pages/assets/Assets";
 import { AgentUpdates } from "./pages/admin/AgentUpdates";
+import { Appliance } from "./pages/admin/Appliance";
 import { Gateways } from "./pages/admin/Gateways";
 import { IntegrationEditor, Integrations } from "./pages/admin/Integrations";
 import { Distribution } from "./pages/admin/Distribution";
@@ -221,6 +222,7 @@ const adminPages: {
   },
   { path: "/admin/mail", perm: "settings.manage", element: <Mail /> },
   { path: "/admin/backup", perm: "backup.manage", element: <Backup /> },
+  { path: "/admin/appliance", perm: "system.update", element: <Appliance /> },
   {
     path: "/admin/agent-updates",
     perm: "agents.manage",

@@ -17,6 +17,7 @@ const menuTips: Record<string, string> = {
   "/admin/backup": "backup",
   "/admin/mail": "mail",
   "/admin/agent-updates": "agentUpdates",
+  "/admin/appliance": "appliance",
 };
 
 // Module pages that are not in the area paths of the module bar.

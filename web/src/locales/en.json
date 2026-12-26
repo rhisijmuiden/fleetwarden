@@ -39,6 +39,7 @@
     "settings": "Settings",
     "info": "About",
     "audit": "Audit log",
+    "appliance": "Appliance",
     "agentUpdates": "Agent updates",
     "reverseProxy": "Reverse proxy",
     "gateways": "Secure gateway",
@@ -657,7 +658,10 @@
     "no_packages": "Choose at least one program.",
     "invalid_patch_schedule": "Choose a weekly window or 0 to 27 days after Patch Tuesday.",
     "invalid_patch_rules": "Check the rules for installing outside the window and the weekly restart.",
-    "invalid_patch_exclusions": "Use at most 100 exclusions, each a valid pattern."
+    "invalid_patch_exclusions": "Use at most 100 exclusions, each a valid pattern.",
+    "appliance_busy": "An update run is already queued or in progress. Wait until it has finished.",
+    "container": "Restarting is not possible inside a container. Restart the container from its host.",
+    "invalid_time": "Enter a time as HH:MM, for example 03:30."
   },
   "login": {
     "title": "Sign in",
@@ -1644,6 +1648,191 @@
     "noPackages": "No packages of this version yet: they are downloaded from GitHub.",
     "maxFailuresAllHint": "Failed agents before the update pauses.",
     "saved": "Saved."
+  },
+  "appliance": {
+    "title": "Appliance",
+    "subtitle": "The Debian system this FleetWarden server runs on: package updates, known vulnerabilities and automatic security updates. Managed endpoints are not part of this page.",
+    "actions": {
+      "check": "Check for updates",
+      "upgradeSecurity": "Install security updates",
+      "upgradeAll": "Update everything",
+      "reboot": "Restart server",
+      "rebootNow": "Restart now",
+      "install": "Install"
+    },
+    "busyHint": "A run is in progress. Wait until it has finished.",
+    "lastCheck": "Last checked {{date}}",
+    "neverChecked": "Not checked yet. Choose Check for updates.",
+    "checkError": "The last check failed",
+    "posture": {
+      "ok": "The system is up to date",
+      "updates_one": "{{count}} update available, no security updates",
+      "updates_other": "{{count}} updates available, no security updates",
+      "security_one": "{{count}} security update waiting",
+      "security_other": "{{count}} security updates waiting",
+      "kev_one": "{{count}} actively exploited vulnerability on this server",
+      "kev_other": "{{count}} actively exploited vulnerabilities on this server"
+    },
+    "os": {
+      "system": "System",
+      "kernel": "Kernel",
+      "platform": "Platform",
+      "packages": "Installed packages",
+      "container": "Container",
+      "bareMetal": "Physical server"
+    },
+    "tiles": {
+      "upgradable": "Updates",
+      "security": "Security updates",
+      "cves": "Known CVEs",
+      "cvesFixable": "Fix available",
+      "kev": "Actively exploited",
+      "cvesSub": "{{critical}} critical, {{high}} high"
+    },
+    "run": {
+      "check": "Check for updates",
+      "upgrade_security": "Security updates",
+      "upgrade_all": "Update everything",
+      "reboot": "Restart"
+    },
+    "steps": {
+      "checking": "Fetch package lists",
+      "upgrading": "Install packages",
+      "rebooting": "Restart"
+    },
+    "states": {
+      "checking": "Checking",
+      "upgrading": "Installing",
+      "rebooting": "Restarting",
+      "completed": "Completed",
+      "failed": "Failed"
+    },
+    "messages": {
+      "container": "Restarting is not possible inside a container. Restart the container from its host."
+    },
+    "progress": {
+      "queued": "Waiting for the update service to start",
+      "queuedHint": "The request is ready. The system service picks it up within a few seconds.",
+      "running": "In progress: {{run}}",
+      "meta": "Started by {{by}} at {{when}}",
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "steps": "Steps",
+      "done": "done",
+      "rebooting": "The server is restarting. This page reconnects by itself when the server is back.",
+      "lost": "The server does not answer right now. This is normal while PostgreSQL or the server restarts; the page keeps trying."
+    },
+    "result": {
+      "checked": "Check completed.",
+      "upgraded_one": "Update completed: {{count}} package updated.",
+      "upgraded_other": "Update completed: {{count}} packages updated.",
+      "failed": "{{run}} failed. {{message}}"
+    },
+    "reboot": {
+      "requiredTitle": "Restart required",
+      "requiredBody": "Updates were installed that only take effect after a restart.",
+      "packages": "Packages: {{packages}}.",
+      "container": "Updates were installed that need a restart, but this server runs in a container. Restart the container from its host."
+    },
+    "confirm": {
+      "securityTitle_one": "Install {{count}} security update?",
+      "securityTitle_other": "Install {{count}} security updates?",
+      "allTitle_one": "Install {{count}} update?",
+      "allTitle_other": "Install {{count}} updates?",
+      "upgradeBody": "The server keeps running. PostgreSQL may restart during the update, so the web interface and agents can be unreachable for a few seconds.",
+      "allNote": "Packages are never removed. Configuration files you changed are kept.",
+      "rebootTitle": "Restart the server?",
+      "rebootBody": "The server and all connections to it stop for a few minutes. Agents reconnect by themselves when the server is back."
+    },
+    "cveSource": {
+      "neverTitle": "Vulnerability data not downloaded yet",
+      "neverBody": "CVEs are matched against the Debian security tracker. Synchronise that source first; after that it refreshes daily.",
+      "link": "Go to vulnerability sources"
+    },
+    "updates": {
+      "title": "Available updates",
+      "hint": "Security updates come from the Debian security archive and are listed first.",
+      "notChecked": "No check has run yet.",
+      "none": "All packages are up to date.",
+      "security": "Security"
+    },
+    "cols": {
+      "package": "Package",
+      "installed": "Installed",
+      "candidate": "New version",
+      "origin": "Source",
+      "cve": "CVE",
+      "fixedIn": "Fixed in",
+      "severity": "Severity"
+    },
+    "showAll_one": "Show {{count}} update",
+    "showAll_other": "Show all {{count}} updates",
+    "showLess": "Show fewer",
+    "settings": {
+      "title": "Automatic security updates",
+      "hint": "Installs security updates once a day when nothing else is running.",
+      "autoSecurity": "Install security updates automatically",
+      "autoSecurityHint": "Only packages from the Debian security archive.",
+      "autoTime": "Time",
+      "autoTimeHint": "Server time (24-hour clock).",
+      "autoReboot": "Restart automatically when needed",
+      "autoRebootHint": "Only after a successful run that requires a restart.",
+      "containerNote": "This server runs in a container, so it cannot restart itself. Restart the container from its host when a restart is required.",
+      "lastAutoRun": "Last automatic run: {{date}}"
+    },
+    "cves": {
+      "title": "Known vulnerabilities",
+      "hint": "CVEs in the installed packages, according to the Debian security tracker (data from {{date}}).",
+      "hintNever": "CVEs in the installed packages, according to the Debian security tracker.",
+      "search": "Search CVE or package",
+      "fixableOnly": "Only with a fix available",
+      "count_one": "{{count}} CVE",
+      "count_other": "{{count}} CVEs",
+      "none": "No known vulnerabilities in the installed packages.",
+      "noMatch": "No CVEs match this filter.",
+      "noData": "No vulnerability data yet.",
+      "noFix": "No fix yet",
+      "source": "source: {{name}}",
+      "opensTracker": "(opens the Debian security tracker in a new tab)",
+      "more_one": "Show {{count}} more",
+      "more_other": "Show {{count}} more",
+      "shown": "{{shown}} of {{total}} shown",
+      "capped": "The first {{count}} of {{total}} CVEs are shown. Use search to narrow the list."
+    },
+    "history": {
+      "title": "Recent runs",
+      "hint": "The last 20 checks, updates and restarts, with the apt output.",
+      "none": "Nothing has run yet.",
+      "meta": "{{when}} by {{by}}",
+      "upgraded_one": "{{count}} package",
+      "upgraded_other": "{{count}} packages"
+    },
+    "log": {
+      "show": "Show log",
+      "hide": "Hide log",
+      "showLive": "Show live output",
+      "hideLive": "Hide live output",
+      "label": "apt output",
+      "empty": "No output yet."
+    },
+    "unsupported": {
+      "detected": "Detected system: {{os}}",
+      "not_debian": {
+        "title": "Only available on Debian",
+        "body": "This server does not run on Debian, so FleetWarden cannot manage its system packages. Keep the operating system up to date with its own tools."
+      },
+      "helper_missing": {
+        "title": "Update service not installed",
+        "body": "The system service that runs apt is missing. It is installed with the FleetWarden Debian package; reinstall or upgrade that package to enable this page."
+      }
+    },
+    "info": {
+      "security_one": "System: {{count}} security update",
+      "security_other": "System: {{count}} security updates",
+      "open": "View appliance"
+    }
   },
   "patches": {
     "title": "Patch management",
@@ -9196,6 +9385,15 @@
       "items": [
         "Agents always run the server version: update the server and every agent follows by itself.",
         "Agents update within the update window of their group and are never downgraded."
+      ]
+    },
+    "appliance": {
+      "title": "Tips for the appliance",
+      "items": [
+        "This page is about the server FleetWarden runs on. Updates for managed endpoints are under Patch management.",
+        "Turn on automatic security updates so the server stays patched without anyone having to remember it.",
+        "A restart is only needed after kernel or core library updates; the page tells you when.",
+        "CVEs are matched against the Debian security tracker, which the vulnerability sources sync daily."
       ]
     }
   }
