@@ -40,7 +40,7 @@ rm -f "$T/etc/apt/fleetwarden-local.list"
 rm -rf "$T/var/lib/fleetwarden-appliance" "$T"/var/lib/apt/lists/*_repo_* "$T"/var/cache/apt/archives/*.deb
 
 # ---- Debian sources for updates (the appliance updater needs security) ----
-rm -f "$T/etc/apt/sources.list"
+rm -f "$T/etc/apt/sources.list" "$T/etc/apt/sources.list~"
 cat >"$T/etc/apt/sources.list.d/debian.sources" <<'EOF'
 Types: deb
 URIs: https://deb.debian.org/debian
@@ -68,6 +68,13 @@ if [ -s /tmp/fleetwarden-answers ]; then
     chmod 0600 "$T$STATE/answers.env"
 fi
 rm -f /tmp/fleetwarden-answers
+
+# Keep kernel and early boot warnings off the console screen, so it shows
+# only what fleetwarden-issue writes.
+if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT="quiet"$' "$T/etc/default/grub"; then
+    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="quiet"$/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3"/' "$T/etc/default/grub"
+    in-target update-grub || true
+fi
 
 # The console shows the address and first sign-in once the server runs.
 install -m 0644 "$SRC/issue" "$T/etc/issue"

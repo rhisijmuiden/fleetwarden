@@ -85,7 +85,18 @@ api "http://127.0.0.1:$port/api/v1/system/update" | jq -e '.channel == "test"' >
 
 # First boot goes on after the server is up (Debian updates). Ask the QEMU
 # guest agent, which the appliance installs for Proxmox, when it is done.
-qga() { printf '%s\n' "$1" | socat -t5 - "UNIX-CONNECT:$work/qga.sock" 2>/dev/null || true; }
+# Answers of earlier, timed-out requests can still be queued in the agent's
+# channel, so sync on a random id first. (socat closes its write side at the
+# end of input, which the agent takes as a hang-up, hence python.)
+qga() {
+    python3 -c 'import json, random, socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(20); s.connect(sys.argv[1]); f = s.makefile("rwb")
+n = random.randrange(1, 2**31)
+f.write(json.dumps({"execute": "guest-sync", "arguments": {"id": n}}).encode() + b"\n"); f.flush()
+while json.loads(f.readline()).get("return") != n: pass
+f.write(sys.argv[2].encode() + b"\n"); f.flush()
+print(f.readline().decode())' "$work/qga.sock" "$1" 2>/dev/null || true
+}
 echo "== Waiting for first boot to finish (guest agent)"
 done=0
 for _ in $(seq 1 360); do
