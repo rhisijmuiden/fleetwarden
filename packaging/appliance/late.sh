@@ -25,14 +25,17 @@ repo=/var/lib/fleetwarden-appliance/repo
 mkdir -p "$T$repo"
 cp -a "$SRC/repo/." "$T$repo/"
 echo "deb [trusted=yes] file:$repo ./" >"$T/etc/apt/fleetwarden-local.list"
+# Only the local repository: nothing is fetched from the network. (No
+# --no-download: with a file: repository it makes apt look for the packages
+# under a relative path.)
 apt_local="-o Dir::Etc::SourceList=/etc/apt/fleetwarden-local.list -o Dir::Etc::SourceParts=/dev/null -o APT::Get::List-Cleanup=false"
 # shellcheck disable=SC2086
 in-target sh -c "apt-get $apt_local update"
 # shellcheck disable=SC2086,SC2046
-in-target sh -c "DEBIAN_FRONTEND=noninteractive apt-get $apt_local -y --no-download --install-recommends install $(tr '\n' ' ' <"$SRC/packages")"
+in-target sh -c "DEBIAN_FRONTEND=noninteractive apt-get $apt_local -y --install-recommends install $(tr '\n' ' ' <"$SRC/packages")"
 # Bring what the ISO's base system installed up to the versions in the bundle.
 # shellcheck disable=SC2086
-in-target sh -c "DEBIAN_FRONTEND=noninteractive apt-get $apt_local -y --no-download upgrade" || true
+in-target sh -c "DEBIAN_FRONTEND=noninteractive apt-get $apt_local -y upgrade" || true
 rm -f "$T/etc/apt/fleetwarden-local.list"
 rm -rf "$T/var/lib/fleetwarden-appliance" "$T"/var/lib/apt/lists/*_repo_* "$T"/var/cache/apt/archives/*.deb
 
