@@ -57,9 +57,13 @@ const zoomKey = "fw.remote.zoom";
 const fitPad = 8; // px of room around the screen in fit mode
 
 export function loadZoom(): Zoom {
-  const v = localStorage.getItem(zoomKey);
-  const n = Number(v);
-  return v && v !== "fit" && zoomSteps.includes(n) ? n : "fit";
+  try {
+    const v = localStorage.getItem(zoomKey);
+    const n = Number(v);
+    return v && v !== "fit" && zoomSteps.includes(n) ? n : "fit";
+  } catch {
+    return "fit"; // storage blocked by the browser
+  }
 }
 
 // fitScale is the largest scale at which a w×h screen fits in box.
@@ -107,7 +111,11 @@ export function RemoteViewer() {
 
   const setZoom = (z: Zoom) => {
     setZoomState(z);
-    localStorage.setItem(zoomKey, String(z));
+    try {
+      localStorage.setItem(zoomKey, String(z));
+    } catch {
+      // storage blocked: the zoom still works, it is just not remembered
+    }
   };
 
   // Track the size of the area the screen is shown in, for fit mode.
