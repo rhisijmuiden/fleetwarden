@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import {
   ClipboardCopy,
   ClipboardPaste,
-  Expand,
   Keyboard,
   Loader2,
   LogOut,
@@ -18,6 +17,8 @@ import {
   ShieldCheck,
   X,
   Zap,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { get, post, type Device, type RemoteSession, type RemoteState } from "../../api";
 import { useBranding } from "../../branding";
@@ -48,6 +49,35 @@ export type StatusMsg = { type: "status"; state: RemoteState; reason?: string; c
 
 export const finished = (p: Phase) => p === "ended" || p === "denied" || p === "failed";
 
+// Zoom of the remote screen: "fit" scales it to the window (up or down),
+// a number is a fixed scale where 1 is actual size.
+export type Zoom = "fit" | number;
+export const zoomSteps = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+const zoomKey = "fw.remote.zoom";
+const fitPad = 8; // px of room around the screen in fit mode
+
+export function loadZoom(): Zoom {
+  try {
+    const v = localStorage.getItem(zoomKey);
+    const n = Number(v);
+    return v && v !== "fit" && zoomSteps.includes(n) ? n : "fit";
+  } catch {
+    return "fit"; // storage blocked by the browser
+  }
+}
+
+// fitScale is the largest scale at which a w×h screen fits in box.
+export function fitScale(w: number, h: number, box: { w: number; h: number }): number {
+  if (w <= 0 || h <= 0 || box.w <= 0 || box.h <= 0) return 1;
+  return Math.max(0.05, Math.min((box.w - 2 * fitPad) / w, (box.h - 2 * fitPad) / h));
+}
+
+// nextZoom steps from the current scale to the next fixed step up or down.
+export function nextZoom(current: number, dir: 1 | -1): number {
+  if (dir > 0) return zoomSteps.find((z) => z > current + 0.001) ?? zoomSteps[zoomSteps.length - 1];
+  return [...zoomSteps].reverse().find((z) => z < current - 0.001) ?? zoomSteps[0];
+}
+
 // RemoteViewer is the full-window remote control page, opened in its own
 // tab from a device. It starts a session, shows the remote screen and sends
 // mouse and keyboard input.
@@ -67,7 +97,8 @@ export function RemoteViewer() {
   const [desktop, setDesktop] = useState("Default");
   const [notice, setNotice] = useState<string | null>(null);
   const [remoteClip, setRemoteClip] = useState("");
-  const [fit, setFit] = useState(true);
+  const [zoom, setZoomState] = useState<Zoom>(loadZoom);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   const [panel, setPanel] = useState<"none" | "clipboard" | "keys">("none");
   const [full, setFull] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -76,6 +107,25 @@ export function RemoteViewer() {
 
   const ws = useRef<WebSocket | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  const stage = useRef<HTMLDivElement | null>(null);
+
+  const setZoom = (z: Zoom) => {
+    setZoomState(z);
+    try {
+      localStorage.setItem(zoomKey, String(z));
+    } catch {
+      // storage blocked: the zoom still works, it is just not remembered
+    }
+  };
+
+  // Track the size of the area the screen is shown in, for fit mode.
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const started = useRef(-1);
 
@@ -352,6 +402,9 @@ export function RemoteViewer() {
   };
 
   const active = phase === "active";
+  const fit = zoom === "fit";
+  const scale = info ? (fit ? fitScale(info.width, info.height, box) : zoom) : 1;
+  const zoomBy = (dir: 1 | -1) => setZoom(nextZoom(scale, dir));
 
   useEffect(() => {
     const c = canvas.current;
@@ -543,8 +596,30 @@ export function RemoteViewer() {
               <Tool label={t("remote.refresh")} onClick={() => send(control({ op: "refresh" }))}>
                 <RefreshCw className="size-4" />
               </Tool>
-              <Tool label={fit ? t("remote.actualSize") : t("remote.fit")} onClick={() => setFit(!fit)}>
-                {fit ? <Scan className="size-4" /> : <Expand className="size-4" />}
+              <div role="group" aria-label={t("remote.zoom")} className="flex items-center rounded-md border border-line">
+                <Tool label={t("remote.zoomOut")} onClick={() => zoomBy(-1)}>
+                  <ZoomOut className="size-4" />
+                </Tool>
+                <select
+                  aria-label={t("remote.zoom")}
+                  title={t("remote.zoom")}
+                  className="hidden h-8 bg-transparent px-1.5 text-xs lg:block tabular-nums focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                  value={fit ? "fit" : String(zoom)}
+                  onChange={(e) => setZoom(e.target.value === "fit" ? "fit" : Number(e.target.value))}
+                >
+                  <option value="fit">{fit ? t("remote.fitPercent", { n: Math.round(scale * 100) }) : t("remote.fit")}</option>
+                  {zoomSteps.map((z) => (
+                    <option key={z} value={String(z)}>
+                      {z === 1 ? `100% · ${t("remote.actualSize")}` : `${Math.round(z * 100)}%`}
+                    </option>
+                  ))}
+                </select>
+                <Tool label={t("remote.zoomIn")} onClick={() => zoomBy(1)}>
+                  <ZoomIn className="size-4" />
+                </Tool>
+              </div>
+              <Tool label={t("remote.fit")} pressed={fit} onClick={() => setZoom(fit ? 1 : "fit")}>
+                <Scan className="size-4" />
               </Tool>
               <Tool
                 label={full ? t("remote.exitFullscreen") : t("remote.fullscreen")}
@@ -563,15 +638,15 @@ export function RemoteViewer() {
       </header>
 
       <div className="relative flex min-h-0 flex-1">
-        <div className={`min-w-0 flex-1 ${fit ? "grid place-items-center overflow-hidden p-2" : "overflow-auto"}`}>
+        <div ref={stage} className={`flex min-w-0 flex-1 ${fit ? "overflow-hidden" : "overflow-auto"}`}>
           <canvas
             ref={canvas}
             tabIndex={0}
             aria-label={t("remote.screen", { host: hostname })}
             width={1}
             height={1}
-            className={`touch-none outline-none ${active && info ? "" : "invisible"} ${fit ? "max-h-full max-w-full" : ""}`}
-            style={{ cursor: "default" }}
+            className={`m-auto block shrink-0 touch-none outline-none ${active && info ? "" : "invisible"}`}
+            style={info ? { cursor: "default", width: info.width * scale, height: info.height * scale } : { cursor: "default" }}
           />
         </div>
 
@@ -646,7 +721,7 @@ export function Tool({ label, onClick, pressed, children }: { label: string; onC
       aria-label={label}
       aria-pressed={pressed}
       onClick={onClick}
-      className={`inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-muted transition-colors hover:bg-surface-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${pressed ? "bg-surface-muted text-fg" : ""}`}
+      className={`inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-md px-2 text-muted transition-colors hover:bg-surface-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${pressed ? "bg-surface-muted text-fg" : ""}`}
     >
       {children}
     </button>
