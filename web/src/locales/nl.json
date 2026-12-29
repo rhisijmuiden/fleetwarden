@@ -2732,6 +2732,10 @@
     "refresh": "Scherm verversen",
     "fit": "Passend in venster",
     "actualSize": "Werkelijke grootte",
+    "zoom": "Zoom",
+    "zoomIn": "Inzoomen",
+    "zoomOut": "Uitzoomen",
+    "fitPercent": "Passend · {{n}}%",
     "fullscreen": "Volledig scherm",
     "exitFullscreen": "Volledig scherm sluiten",
     "notices": {

@@ -2732,6 +2732,10 @@
     "refresh": "Refresh the screen",
     "fit": "Fit to window",
     "actualSize": "Actual size",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitPercent": "Fit · {{n}}%",
     "fullscreen": "Full screen",
     "exitFullscreen": "Exit full screen",
     "notices": {
